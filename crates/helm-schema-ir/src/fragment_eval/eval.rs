@@ -12,7 +12,7 @@ use crate::contract::ContractIr;
 use crate::resource_identity::PlacedResource;
 use crate::value::yaml::PayloadShape;
 
-use crate::value::yaml::{NodeIx, PlacedDocument, PlacedTerm};
+use crate::value::yaml::{NodeIx, PlacedDocument, PlacedSerialization, PlacedTerm};
 use crate::value::{DocumentExecution, Observation, ObservationId, RenderedContainerUse};
 use crate::{ContractProvenance, ContractUse, SourceSpan, ValueKind, YamlPath};
 
@@ -189,10 +189,10 @@ impl<'a> Projection<'a, '_> {
         contract: &mut Vec<ContractUse>,
     ) {
         let pairs = self.document.children(index);
+        let sequences = self.document.indentless_sequences(index);
         let mut payloads = pairs
             .iter()
             .filter_map(|pair| {
-                self.document.kind(*pair)?;
                 let rows = self.serialized(*pair, path, ambient);
                 (!rows.is_empty()).then_some((*pair, rows))
             })
@@ -233,7 +233,7 @@ impl<'a> Projection<'a, '_> {
         );
         for pair in pairs {
             if let Some(rows) = payloads.remove(pair) {
-                let later_keys = pairs
+                let Some(later_keys) = pairs
                     .iter()
                     .filter(|other| *other > pair)
                     .filter_map(|other| {
@@ -241,8 +241,8 @@ impl<'a> Projection<'a, '_> {
                             .mapping_key(*other)
                             .map(|key| self.literal_key(key))
                     })
-                    .collect::<Option<BTreeSet<_>>>();
-                let Some(later_keys) = later_keys else {
+                    .collect::<Option<BTreeSet<_>>>()
+                else {
                     continue;
                 };
                 // A whole-input claim requires the other unknown member contributions to be inactive.
@@ -267,18 +267,18 @@ impl<'a> Projection<'a, '_> {
             let Some(key) = self.document.mapping_key(*pair) else {
                 continue;
             };
-            let child_path = if let Some(key) = self.literal_key(key) {
-                let mut path = path.clone();
-                path.0.push(key);
-                path
-            } else {
-                dynamic_mapping_value_path(path)
+            let child_path = match self.literal_key(key) {
+                Some(key) => YamlPath(path.0.iter().cloned().chain([key]).collect()),
+                None => dynamic_mapping_value_path(path),
             };
             let survives = self.db.predicate_memo().normalize(Predicate::all(vec![
                 ambient.clone(),
                 self.document.placement_guard(key),
                 survivors.get(pair).cloned().unwrap_or(Predicate::False),
             ]));
+            if let Some(splices) = sequences.get(pair) {
+                contract.extend(self.indentless_items(splices, &child_path, &survives));
+            }
             for child in self
                 .document
                 .children(*pair)
@@ -288,6 +288,54 @@ impl<'a> Projection<'a, '_> {
                 self.node(*child, &child_path, &survives, contract);
             }
         }
+    }
+
+    fn indentless_items(
+        &self,
+        splices: &[(NodeIx, Predicate)],
+        path: &YamlPath,
+        ambient: &Predicate,
+    ) -> Vec<ContractUse> {
+        let path = sequence_item_path(path);
+        let mut rows = Vec::new();
+        for (node, host_guard) in splices {
+            let Some(placement) = self.document.serialization(*node) else {
+                continue;
+            };
+            let term = &placement.term;
+            let Some(alternatives) = term.frozen_alternatives() else {
+                continue;
+            };
+            let occurrence = term.execution_guard(self.execution, self.db.predicate_memo(), &mut {
+                PLACEMENT_ALLOWANCE
+            });
+            for (guard, value) in alternatives {
+                for arm in self.payload(value) {
+                    if arm.capture.is_some()
+                        || !arm.output_path.is_empty()
+                        || arm.flow_node
+                        || !matches!(
+                            arm.kind,
+                            ValueKind::YamlSerialized | ValueKind::TemplatedYamlSerialized
+                        )
+                    {
+                        continue;
+                    }
+                    let condition = GuardDnf::from_conjunction([
+                        ambient.clone(),
+                        host_guard.clone(),
+                        guard.clone(),
+                        occurrence.clone(),
+                        arm.condition.clone(),
+                        arm.unchanged_condition(),
+                    ]);
+                    let row = serialized_row(arm, &path, condition);
+                    rows.extend(self.stamped_items(row, term, *node, &Predicate::True));
+                }
+            }
+        }
+        rows.retain(|row| !row.condition.is_never());
+        rows
     }
 
     fn payload_member_absent(&self, pair: NodeIx, key: &str) -> Predicate {
@@ -323,6 +371,7 @@ impl<'a> Projection<'a, '_> {
         let occurrence = term.execution_guard(self.execution, self.db.predicate_memo(), &mut {
             PLACEMENT_ALLOWANCE
         });
+        let destination = self.document.term_placement_guard(node, term);
 
         let mut rows = Vec::new();
         let mut captures = BTreeMap::new();
@@ -341,7 +390,7 @@ impl<'a> Projection<'a, '_> {
                         guard.clone(),
                         occurrence.clone(),
                         arm.condition,
-                        self.document.term_placement_guard(term),
+                        destination.clone(),
                     ]));
                     captures
                         .entry(key)
@@ -360,7 +409,7 @@ impl<'a> Projection<'a, '_> {
                     guard.clone(),
                     occurrence.clone(),
                     arm.condition.clone(),
-                    self.document.term_placement_guard(term),
+                    destination.clone(),
                 ];
                 if !member && self.document.flow_context(node) && !arm.flow_node {
                     if !arm.omitted_members.is_empty() {
@@ -374,23 +423,7 @@ impl<'a> Projection<'a, '_> {
                         conditions.push(arm.flow_condition());
                     }
                 }
-                let mut row = ContractUse::with_condition_and_provenances(
-                    arm.source.as_ref().clone(),
-                    YamlPath(path.0.iter().chain(&arm.output_path).cloned().collect()),
-                    arm.kind,
-                    GuardDnf::from_conjunction(conditions),
-                    None,
-                    std::iter::empty(),
-                );
-                row.strip_marker = arm.strip_marker;
-                row.stringified = arm.stringified;
-                row.nil_omitting = arm.nil_omitting;
-                row.digest = arm.digest;
-                row.omitted_members = arm
-                    .omitted_members
-                    .into_iter()
-                    .map(|key| (key, Vec::new()))
-                    .collect();
+                let row = serialized_row(arm, path, GuardDnf::from_conjunction(conditions));
                 rows.extend(self.stamped_serialized(row, &placement, node));
             }
         }
@@ -404,25 +437,13 @@ impl<'a> Projection<'a, '_> {
     fn stamped_serialized(
         &self,
         mut row: ContractUse,
-        placement: &crate::value::yaml::PlacedSerialization<'_>,
+        placement: &PlacedSerialization<'_>,
         node: NodeIx,
     ) -> Vec<ContractUse> {
         let term = &placement.term;
         let mut result = Vec::new();
         if placement.sequence {
-            let mut items = row.clone();
-            items.source_expr.push_each_member();
-            items.condition = self.guard(
-                &items.condition,
-                &Predicate::all(vec![
-                    placement.peers.clone(),
-                    Predicate::from(helm_schema_core::Guard::TypeIs {
-                        path: row.source_expr.clone(),
-                        schema_type: "array".to_owned(),
-                    }),
-                ]),
-            );
-            result.extend(self.stamp(items, term, node, None));
+            result.extend(self.stamped_items(row.clone(), term, node, placement.peers));
             row.condition = self.guard(&row.condition, &placement.peers.negated());
             if let Some(last) = row.path.0.pop() {
                 if let Some(parent) = last.strip_suffix("[*]") {
@@ -436,6 +457,27 @@ impl<'a> Projection<'a, '_> {
         }
         result.extend(self.stamp(row, term, node, None));
         result
+    }
+
+    fn stamped_items(
+        &self,
+        mut row: ContractUse,
+        term: &PlacedTerm<'_>,
+        node: NodeIx,
+        peers: &Predicate,
+    ) -> Vec<ContractUse> {
+        row.condition = self.guard(
+            &row.condition,
+            &Predicate::all(vec![
+                peers.clone(),
+                Predicate::from(helm_schema_core::Guard::TypeIs {
+                    path: row.source_expr.clone(),
+                    schema_type: "array".to_owned(),
+                }),
+            ]),
+        );
+        row.source_expr.push_each_member();
+        self.stamp(row, term, node, None)
     }
 
     fn captured(
@@ -721,6 +763,31 @@ impl<'a> Projection<'a, '_> {
             })
             .collect()
     }
+}
+
+fn serialized_row(
+    arm: crate::value::use_policy::RelationshipUse<'_>,
+    path: &YamlPath,
+    condition: GuardDnf,
+) -> ContractUse {
+    let mut row = ContractUse::with_condition_and_provenances(
+        arm.source.as_ref().clone(),
+        YamlPath(path.0.iter().chain(&arm.output_path).cloned().collect()),
+        arm.kind,
+        condition,
+        None,
+        std::iter::empty(),
+    );
+    row.strip_marker = arm.strip_marker;
+    row.stringified = arm.stringified;
+    row.nil_omitting = arm.nil_omitting;
+    row.digest = arm.digest;
+    row.omitted_members = arm
+        .omitted_members
+        .into_iter()
+        .map(|key| (key, Vec::new()))
+        .collect();
+    row
 }
 
 fn condition_predicate(condition: &GuardDnf) -> Predicate {

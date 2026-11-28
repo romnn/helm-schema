@@ -520,43 +520,52 @@ pub(crate) fn references_serialized_schema(schema: &Value, name: &str) -> bool {
     found
 }
 
+pub(crate) fn serialized_definition_bodies() -> std::collections::BTreeMap<String, Value> {
+    let forbidden_pattern = |name, pattern| {
+        recursive_serialized_strings(
+            name,
+            serde_json::Map::from_iter([(
+                "not".to_owned(),
+                serde_json::json!({"pattern": pattern}),
+            )]),
+        )
+    };
+    [
+        (
+            TEMPLATED_MARKER_FREE_DEFINITION_NAME,
+            unchanged_serialized_schema(TEMPLATED_MARKER_FREE_DEFINITION_NAME, true),
+        ),
+        (
+            "helm-marker-free",
+            unchanged_serialized_schema("helm-marker-free", false),
+        ),
+        (
+            YAML_FLOW_STABLE_DEFINITION_NAME,
+            forbidden_pattern(
+                YAML_FLOW_STABLE_DEFINITION_NAME,
+                helm_schema_core::ValuePattern::YAML_FLOW_UNSTABLE_STRING_PATTERN,
+            ),
+        ),
+        (
+            NO_TEMPLATE_ACTIONS_DEFINITION_NAME,
+            forbidden_pattern(NO_TEMPLATE_ACTIONS_DEFINITION_NAME, "\\{\\{"),
+        ),
+    ]
+    .into_iter()
+    .map(|(name, schema)| (name.to_owned(), schema))
+    .collect()
+}
+
 pub(crate) fn serialized_definitions<'a>(
     schemas: impl IntoIterator<Item = &'a Value>,
 ) -> std::collections::BTreeMap<String, Value> {
-    let mut needed = [false; 4];
-    for schema in schemas {
-        for (required, name) in needed.iter_mut().zip([
-            TEMPLATED_MARKER_FREE_DEFINITION_NAME,
-            "helm-marker-free",
-            YAML_FLOW_STABLE_DEFINITION_NAME,
-            NO_TEMPLATE_ACTIONS_DEFINITION_NAME,
-        ]) {
-            if !*required {
-                *required = references_serialized_schema(schema, name);
-            }
-        }
-        if needed.iter().all(|required| *required) {
-            break;
-        }
-    }
+    let mut available = serialized_definition_bodies();
     let mut definitions = std::collections::BTreeMap::new();
-    for (required, (name, templated)) in needed.into_iter().zip([
-        (TEMPLATED_MARKER_FREE_DEFINITION_NAME, true),
-        ("helm-marker-free", false),
-        (YAML_FLOW_STABLE_DEFINITION_NAME, false),
-        (NO_TEMPLATE_ACTIONS_DEFINITION_NAME, false),
-    ]) {
-        if required {
-            definitions.insert(
-                name.to_owned(),
-                if name == YAML_FLOW_STABLE_DEFINITION_NAME {
-                    recursive_serialized_strings(name, serde_json::Map::from_iter([("not".to_owned(), serde_json::json!({"pattern": helm_schema_core::ValuePattern::YAML_FLOW_UNSTABLE_STRING_PATTERN}))]))
-                } else if name == NO_TEMPLATE_ACTIONS_DEFINITION_NAME {
-                    recursive_serialized_strings(name, serde_json::Map::from_iter([("not".to_owned(), serde_json::json!({"pattern": "\\{\\{"}))]))
-                } else {
-                    unchanged_serialized_schema(name, templated)
-                },
-            );
+    for schema in schemas {
+        definitions
+            .extend(available.extract_if(.., |name, _| references_serialized_schema(schema, name)));
+        if available.is_empty() {
+            break;
         }
     }
     definitions

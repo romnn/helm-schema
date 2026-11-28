@@ -7,6 +7,178 @@ use test_util::prelude::sim_assert_eq;
 use super::*;
 
 #[test]
+fn guarded_helper_capture_keeps_ingress_class_placement() {
+    let helpers = indoc! {r#"
+        {{- define "ingress.class" -}}
+        {{- if .Values.enabled -}}
+        ingressClassName: {{ .Values.className }}
+        {{- end -}}
+        {{- end -}}
+    "#};
+    let source = indoc! {r#"
+        apiVersion: networking.k8s.io/v1
+        kind: Ingress
+        metadata:
+          name: probe
+        spec:
+          defaultBackend:
+            service:
+              name: probe
+              port:
+                number: 80
+          {{- ternary (include "ingress.class" .) "" .Values.enabled | nindent 2 }}
+    "#};
+    let values = indoc! {"
+        enabled: false
+        className: nginx
+    "};
+    let signals = parse_ir_with_helpers(source, helpers).into_schema_signals();
+    let provider = Chain::new(vec![Box::new(
+        KubernetesJsonSchemaProvider::new("v1.29.0-standalone-strict")
+            .with_cache_dir(bundle_cache_dir())
+            .with_allow_download(false),
+    )]);
+    let schema = generate_values_schema(
+        ValuesSchemaInput::new(&signals, &provider)
+            .with_values_documents(&prepared_values_documents(Some(values))),
+    );
+    for (enabled, class_name, accepts) in [
+        (false, serde_json::json!(5), true),
+        (true, serde_json::json!("nginx"), true),
+        (true, serde_json::json!(5), false),
+    ] {
+        let instance = serde_json::json!({"enabled": enabled, "className": class_name});
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: accepts,
+            "{instance} against {schema}"
+        );
+    }
+}
+
+#[test]
+fn serialized_items_can_continue_an_indentless_sequence() {
+    let source = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: probe
+        spec:
+          containers:
+            - name: probe
+              image: busybox
+              args:
+              - check
+              - --wait={{ .Values.wait }}
+              {{- with .Values.extraArgs }}
+              {{- toYaml . | nindent 6 }}
+              {{- end }}
+              env:
+              - name: FIXED
+                value: "yes"
+    "#};
+    let schema = schema_for_values_yaml(parse_ir(source), Some("extraArgs: [\"-v\"]\nwait: 1m\n"));
+    for (args, accepts) in [
+        (serde_json::json!(["-v"]), true),
+        (serde_json::json!([]), true),
+        (serde_json::json!("bogus"), false),
+    ] {
+        let instance = serde_json::json!({"extraArgs": args, "wait": "1m"});
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: accepts,
+            "{instance} against {schema}"
+        );
+    }
+}
+
+#[test]
+fn serialized_items_can_open_an_indentless_sequence() {
+    let source = indoc! {"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: probe
+        spec:
+          containers:
+            - name: probe
+              image: busybox
+          {{- if or .Values.tolerations .Values.fallback .Values.platform }}
+          tolerations:
+            {{- with .Values.platform }}
+        {{ toYaml . | indent 2 }}
+            {{- end }}
+            {{- if or .Values.tolerations .Values.fallback }}
+        {{ default .Values.fallback .Values.tolerations | toYaml | indent 2 }}
+            {{- end }}
+          {{- end }}
+          restartPolicy: Never
+    "};
+    let defaults = indoc! {"
+        tolerations: []
+        fallback: []
+        platform: []
+    "};
+    let schema = schema_for_values_yaml(parse_ir(source), Some(defaults));
+    for (instance, accepts) in [
+        (
+            serde_json::json!({"tolerations": [{}], "fallback": [], "platform": []}),
+            true,
+        ),
+        (
+            serde_json::json!({"tolerations": [], "fallback": [{}], "platform": []}),
+            true,
+        ),
+        (
+            serde_json::json!({"tolerations": [{}], "fallback": [], "platform": [{}]}),
+            true,
+        ),
+        (
+            serde_json::json!({"tolerations": [], "fallback": [], "platform": []}),
+            true,
+        ),
+        (
+            serde_json::json!({"tolerations": "bogus", "fallback": [], "platform": []}),
+            false,
+        ),
+    ] {
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: accepts,
+            "{instance} against {schema}"
+        );
+    }
+}
+
+#[test]
+fn serialized_items_use_the_indentless_sequence_field_schema() {
+    let source = indoc! {"
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: probe
+        spec:
+          ports:
+            - port: 443
+          {{- if .Values.families }}
+          ipFamilies: {{ .Values.families | toYaml | nindent 2 }}
+          {{- end }}
+    "};
+    let schema = schema_for_values_yaml(parse_ir(source), Some("families: []\n"));
+    for (families, accepts) in [
+        (serde_json::json!(["IPv4"]), true),
+        (serde_json::json!([{}]), false),
+    ] {
+        let instance = serde_json::json!({"families": families});
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: accepts,
+            "{instance} against {schema}"
+        );
+    }
+}
+
+#[test]
 fn provider_key_projection_preserves_ecma_whitespace() -> eyre::Result<()> {
     #[derive(Debug)]
     struct WhitespaceProvider;

@@ -722,8 +722,51 @@ impl<'a> PlacedDocument<'a> {
         self.span_selection_guard(term.range)
     }
 
-    pub(crate) fn term_placement_guard(&self, term: &PlacedTerm<'_>) -> Predicate {
+    pub(crate) fn term_placement_guard(&self, node: NodeIx, term: &PlacedTerm<'_>) -> Predicate {
+        if term
+            .node
+            .serializer
+            .is_some_and(|spelling| spelling.shape == PayloadShape::Mapping && !spelling.flow_node)
+            && !sequence_hosts(self.ownership, node.0, &self.document.selections).is_empty()
+            && let Some(pair) = self.span(node)
+        {
+            // The mapping spelling may be a sequence at the preceding key.
+            // Require this spelling's preservation proof before using its destination.
+            let span = Span::new(pair.start, term.range.end);
+            let preserved = self
+                .document
+                .boundaries
+                .iter()
+                .find(|boundary| boundary.span == span)
+                .map_or(Predicate::False, |boundary| boundary.preserved.clone());
+            return Predicate::all(vec![self.span_selection_guard(span), preserved]);
+        }
         self.span_placement_guard(term.range)
+    }
+
+    pub(crate) fn indentless_sequences(
+        &self,
+        mapping: NodeIx,
+    ) -> BTreeMap<NodeIx, Vec<(NodeIx, Predicate)>> {
+        let mut sequences = BTreeMap::<_, Vec<_>>::new();
+        for site in &self.document.serializations {
+            let node = NodeIx(site.node);
+            if site.shape != PayloadShape::Mapping || self.parent(node) != Some(mapping) {
+                continue;
+            }
+            for (host, condition) in
+                sequence_hosts(self.ownership, site.node, &self.document.selections)
+            {
+                let start = site.range.start;
+                let guard = Predicate::all(vec![
+                    condition,
+                    self.span_selection_guard(site.range),
+                    self.prefix_guard(Span::new(start, start)),
+                ]);
+                sequences.entry(host).or_default().push((node, guard));
+            }
+        }
+        sequences
     }
 
     #[tracing::instrument(
@@ -839,8 +882,14 @@ impl OutputPlacement {
             syntax,
         };
         build.lexical.remaining = limit;
-        let LayoutContexts { known, unknown } =
-            build.walk(graph, 0, &Rc::new(Vec::new()), condition, Continuation::End);
+        let LayoutContexts { known, unknown } = build.walk(
+            graph,
+            0,
+            &Rc::new(Vec::new()),
+            condition,
+            Continuation::End,
+            LayoutContexts::empty_prefix(),
+        );
         // Graph-local unknown coverage gains the file's path condition only at sealing.
         let unknown = memo.normalize(Predicate::all(vec![condition.clone(), unknown]));
         if unknown != Predicate::False {
@@ -856,7 +905,7 @@ impl OutputPlacement {
                 memo.normalize(Predicate::all(vec![condition.clone(), context.condition]));
             if context.condition != Predicate::False {
                 build.remaining = limit;
-                build.lexical = LexicalTransfers::new(input_paths, input_objects);
+                build.lexical = LexicalTransfers::new(input_paths, build.input_objects);
                 build.lexical.remaining = limit;
                 build.finish_layout(context);
                 if build.remaining == 0 || build.lexical.remaining == 0 {
@@ -1267,6 +1316,15 @@ struct LayoutContexts {
     unknown: Predicate,
 }
 
+impl LayoutContexts {
+    fn empty_prefix() -> Self {
+        Self {
+            known: vec![LayoutContext::empty()],
+            unknown: Predicate::False,
+        }
+    }
+}
+
 #[derive(PartialEq, Eq)]
 struct LayoutVariant {
     condition: Predicate,
@@ -1366,17 +1424,14 @@ impl LayoutBuilder<'_> {
         context: &Rc<Vec<ObservationId>>,
         ambient: &Predicate,
         following: Continuation,
+        mut contexts: LayoutContexts,
     ) -> LayoutContexts {
         if !self.feasible(ambient, &Predicate::True) {
             return LayoutContexts {
                 known: Vec::new(),
-                unknown: Predicate::False,
+                unknown: contexts.unknown,
             };
         }
-        let mut contexts = LayoutContexts {
-            known: vec![LayoutContext::empty()],
-            unknown: Predicate::False,
-        };
         let mut suffixes = None;
         for (index, output) in graph.parts.iter().enumerate() {
             if contexts.known.is_empty() {
@@ -1439,10 +1494,8 @@ impl LayoutBuilder<'_> {
                     if (payload.known.is_empty() || payload.unknown != Predicate::False)
                         && let Some(capture) = captured_layout(value, &mut 128)
                     {
-                        let active = self.active(&contexts, ambient);
                         let following = continuation(self);
-                        let captured = self.capture(&capture, &node, &active, following);
-                        contexts = self.then(contexts, captured, ambient);
+                        contexts = self.capture(&capture, &node, ambient, following, contexts);
                     } else if !payload.known.is_empty() {
                         let delta = self.payload_layouts(payload, &node);
                         contexts = self.then(contexts, delta, ambient);
@@ -1510,32 +1563,20 @@ impl LayoutBuilder<'_> {
         node: &NodeRef,
         ambient: &Predicate,
         following: Continuation,
+        mut contexts: LayoutContexts,
     ) -> LayoutContexts {
-        let mut prefix = LayoutContext::empty();
-        if !prefix.append(&capture.prefix, false, node.clone()) {
-            return LayoutContexts {
-                known: Vec::new(),
-                unknown: Predicate::True,
-            };
-        }
+        self.append(&mut contexts, &capture.prefix, false, node);
         let occurrences = node
             .node()
             .into_iter()
             .flat_map(|output| &output.occurrences);
-        let nested = self.walk(
+        self.walk(
             &capture.graph,
             node.indentation.saturating_add(capture.indentation),
             &Rc::new(node.context.iter().chain(occurrences).copied().collect()),
             ambient,
             following,
-        );
-        self.then(
-            LayoutContexts {
-                known: vec![prefix],
-                unknown: Predicate::False,
-            },
-            nested,
-            ambient,
+            contexts,
         )
     }
 
@@ -1597,7 +1638,14 @@ impl LayoutBuilder<'_> {
     ) -> LayoutContexts {
         let [yes, no] = branches;
         if Rc::ptr_eq(yes, no) {
-            return self.walk(yes, node.indentation, &node.context, ambient, following);
+            return self.walk(
+                yes,
+                node.indentation,
+                &node.context,
+                ambient,
+                following,
+                LayoutContexts::empty_prefix(),
+            );
         }
         let FrozenTest {
             id: _,
@@ -1620,7 +1668,14 @@ impl LayoutBuilder<'_> {
                     Predicate::True
                 },
             ]));
-            self.walk(graph, node.indentation, &node.context, &active, following)
+            self.walk(
+                graph,
+                node.indentation,
+                &node.context,
+                &active,
+                following,
+                LayoutContexts::empty_prefix(),
+            )
         };
         let LayoutContexts {
             known: yes,
@@ -2342,7 +2397,6 @@ impl LayoutBuilder<'_> {
                 &document.serializations,
                 &terms,
                 &mut self.lexical,
-                self.input_objects,
                 &document.selections,
                 self.memo,
             );
@@ -2572,6 +2626,82 @@ struct CapturedLayout {
     indentation: usize,
 }
 
+fn has_captured_yaml_block(value: &super::Value, remaining: &mut usize) -> bool {
+    let Some(next) = remaining.checked_sub(1) else {
+        return false;
+    };
+    *remaining = next;
+    match value.node.as_ref() {
+        ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } => has_captured_yaml_block(yes, remaining) || has_captured_yaml_block(no, remaining),
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Text(text),
+            origin: _,
+        }) => match text.term() {
+            super::text::TextTerm::Capture {
+                graph,
+                strip_marker: false,
+            } => starts_yaml_block(graph, remaining),
+            super::text::TextTerm::Indent {
+                value,
+                width: _,
+                newline: _,
+            } => has_captured_yaml_block(&value.value, remaining),
+            _ => false,
+        },
+        ValueNode::Leaf(_) => false,
+    }
+}
+
+fn starts_yaml_block(graph: &TextBuffer, remaining: &mut usize) -> bool {
+    let mut parts = graph.parts.iter().peekable();
+    while let Some(part) = parts.next() {
+        let Some(next) = remaining.checked_sub(1) else {
+            return false;
+        };
+        *remaining = next;
+        match part.content() {
+            TextPart::Bytes(bytes) if bytes.trim().is_empty() => {}
+            TextPart::Bytes(bytes) => {
+                let prefix = SPLITTER
+                    .as_ref()
+                    .ok()
+                    .and_then(|splitter| {
+                        splitter.split(bytes).find(|chunk| !chunk.trim().is_empty())
+                    })
+                    .unwrap_or(bytes);
+                let delimiter = match parts.peek().map(|next| next.content()) {
+                    Some(TextPart::Frozen(value))
+                        if Continuation::Opaque.after_frozen(value, 0)
+                            == Continuation::LineBreak =>
+                    {
+                        "\n"
+                    }
+                    _ => "",
+                };
+                return helm_schema_syntax::yaml_block_start(
+                    &format!("{prefix}{delimiter}00000000"),
+                    true,
+                )
+                .is_some();
+            }
+            TextPart::Select {
+                decision: _,
+                yes,
+                no,
+            } => {
+                return starts_yaml_block(yes, remaining) || starts_yaml_block(no, remaining);
+            }
+            TextPart::Frozen(value) => return has_captured_yaml_block(&value.value, remaining),
+            TextPart::Unknown(_) | TextPart::Repeat(_) => return false,
+        }
+    }
+    false
+}
+
 fn captured_layout(value: &FrozenValue, remaining: &mut usize) -> Option<CapturedLayout> {
     *remaining = remaining.checked_sub(1)?;
     let text = match value.value.node.as_ref() {
@@ -2594,12 +2724,31 @@ fn captured_layout(value: &FrozenValue, remaining: &mut usize) -> Option<Capture
                 }
                 | Datum::Unknown(_),
             origin: _,
-        })
-        | ValueNode::Select {
-            decision: _,
-            yes: _,
-            no: _,
-        } => return None,
+        }) => return None,
+        ValueNode::Select { decision, yes, no } => {
+            // A scalar capture retains its lexical transfer through the caller's hole.
+            if !has_captured_yaml_block(yes, remaining) && !has_captured_yaml_block(no, remaining) {
+                return None;
+            }
+            let [yes, no] = [yes, no].map(|branch| {
+                let frozen = FrozenValue::at(Rc::clone(&value.heap), branch.clone());
+                Rc::new(TextBuffer::immutable_text(vec![
+                    TextPart::Frozen(frozen).into(),
+                ]))
+            });
+            return Some(CapturedLayout {
+                graph: Rc::new(TextBuffer::immutable_text(vec![
+                    TextPart::Select {
+                        decision: Rc::clone(decision),
+                        yes,
+                        no,
+                    }
+                    .into(),
+                ])),
+                prefix: String::new(),
+                indentation: 0,
+            });
+        }
     };
     match text.0.as_ref() {
         super::text::TextTerm::Capture {
@@ -3847,7 +3996,6 @@ fn quoted_tokens(
     serializations: &[SerializationSite],
     terms: &[NodeRef],
     lexical: &mut LexicalTransfers,
-    inputs: &BTreeMap<ValuesPath, super::InputBacking>,
     selections: &[SelectedSpan],
     memo: &PredicateMemo,
 ) -> QuotedPrefix {
@@ -3868,9 +4016,7 @@ fn quoted_tokens(
         if let Some(transfer) = serializations
             .iter()
             .find(|site| site.node == index)
-            .and_then(|site| {
-                serialization_transfer(owned, site, terms, inputs, memo, &mut lexical.remaining)
-            })
+            .and_then(|site| serialization_transfer(owned, site, terms, selections, memo, lexical))
         {
             let active = selection_guard(selections, transfer.span);
             failures.push(Predicate::all(vec![
@@ -5031,6 +5177,73 @@ impl<'a> PlacedDocument<'a> {
     }
 }
 
+fn sequence_hosts(
+    owned: &YamlOwnership,
+    index: usize,
+    selections: &[SelectedSpan],
+) -> Vec<(NodeIx, Predicate)> {
+    let Some(node) = owned.nodes.get(index) else {
+        return Vec::new();
+    };
+    let Some(preceding) = owned.nodes.get(..index) else {
+        return Vec::new();
+    };
+    if node.kind != YamlNodeKind::Pair {
+        return Vec::new();
+    }
+    let column = |start| {
+        owned
+            .skeleton
+            .text
+            .get(..start)?
+            .rsplit('\n')
+            .next()
+            .map(str::len)
+    };
+    let Some(splice_column) = column(node.span.start) else {
+        return Vec::new();
+    };
+    let guard_at = |start| selection_guard(selections, Span::new(start, start + 1));
+    let mut skipped = Predicate::True;
+    let mut hosts = Vec::new();
+    let mut end = index;
+    for (previous, pair) in
+        preceding.iter().enumerate().rev().filter(|(_, sibling)| {
+            sibling.parent == node.parent && sibling.kind == YamlNodeKind::Pair
+        })
+    {
+        let active = guard_at(pair.span.start);
+        let value = preceding.get(previous + 1..end).and_then(|children| {
+            children
+                .iter()
+                .find(|child| child.parent == Some(previous) && !child.key)
+        });
+        let host = match value {
+            Some(value)
+                if value.kind == YamlNodeKind::Sequence
+                    && column(value.span.start) == Some(splice_column) =>
+            {
+                guard_at(value.span.start)
+            }
+            None if column(pair.span.start) == Some(splice_column) => Predicate::True,
+            _ => Predicate::False,
+        };
+        if host != Predicate::False {
+            hosts.push((
+                NodeIx(previous),
+                Predicate::all(vec![skipped.clone(), active.clone(), host]),
+            ));
+        }
+        // Only an omitted sibling can expose another preceding pair.
+        if active == Predicate::True {
+            break;
+        }
+        skipped = Predicate::all(vec![skipped, active.negated()]);
+        end = previous;
+    }
+    hosts
+}
+
 fn coexecuting_structure(
     owned: &YamlOwnership,
     index: usize,
@@ -5094,9 +5307,9 @@ fn serialization_transfer(
     owned: &YamlOwnership,
     site: &SerializationSite,
     terms: &[NodeRef],
-    inputs: &BTreeMap<ValuesPath, super::InputBacking>,
+    selections: &[SelectedSpan],
     memo: &PredicateMemo,
-    remaining: &mut usize,
+    lexical: &mut LexicalTransfers,
 ) -> Option<SerializationTransfer> {
     let node = owned.nodes.get(site.node)?;
     let term = PlacedTerm {
@@ -5105,11 +5318,18 @@ fn serialization_transfer(
         node: terms.get(site.piece)?,
     };
     let alternatives = term.frozen_alternatives()?;
+    let sequence_continuation = Predicate::Or(
+        sequence_hosts(owned, site.node, selections)
+            .into_iter()
+            .map(|(_, condition)| condition)
+            .collect(),
+    );
     let flow_node = term
         .node
         .serializer
         .is_some_and(|spelling| spelling.flow_node);
-    let mut query = super::relationship::RelationshipQuery::new(inputs, *remaining);
+    let mut query =
+        super::relationship::RelationshipQuery::new(lexical.input_objects, lexical.remaining);
     // Constant arms resolve under their own bound, so their work never widens other facts.
     let mut arms = super::work::WorkBudget::new(CONSTANT_ARM_WORK);
     let mut judged = Judged::default();
@@ -5134,6 +5354,7 @@ fn serialization_transfer(
                 &payload,
                 coverage,
                 !payload.omitted_members.is_empty(),
+                &sequence_continuation,
                 &mut judged,
             );
         }
@@ -5153,7 +5374,7 @@ fn serialization_transfer(
             ]));
         }
     }
-    *remaining = remaining.saturating_sub(query.work());
+    lexical.remaining = lexical.remaining.saturating_sub(query.work());
     let Judged { preserved, invalid } = judged;
     if preserved.is_empty() {
         return None;
@@ -5253,6 +5474,7 @@ impl SerializationSite {
         payload: &impl PayloadFacts,
         coverage: Predicate,
         omitted_members: bool,
+        sequence_continuation: &Predicate,
         judged: &mut Judged,
     ) {
         let unchanged = payload.unchanged();
@@ -5283,7 +5505,17 @@ impl SerializationSite {
                 if payload.flow_node() {
                     Predicate::True
                 } else {
-                    self.structural(payload).negated()
+                    Predicate::Or(vec![
+                        self.structural(payload),
+                        // An indentless sequence can continue where this mapping spelling
+                        // starts a sibling key.
+                        Predicate::all(vec![
+                            sequence_continuation.clone(),
+                            payload.type_is("array"),
+                            payload.truthy(),
+                        ]),
+                    ])
+                    .negated()
                 },
             ]));
         }

@@ -143,6 +143,30 @@ fn parts_judge_as_the_whole_constraint_document() {
     }
 }
 
+#[test]
+fn captured_yaml_guard_can_judge_a_required_value_against_lint_defaults() {
+    let conditions = BTreeMap::from([(
+        "labels-preserved".to_owned(),
+        json!({
+            "properties": { "labels": { "$ref": "#/definitions/helm-marker-free" } },
+        }),
+    )]);
+    let condition = json!({ "$ref": "#/definitions/labels-preserved" });
+    let then_value = json!({ "required": ["serviceType"] });
+    let instances = [
+        json!({}),
+        json!({ "labels": { "app": "demo" } }),
+        json!({ "labels": { "app": "<no value>" } }),
+        json!({ "serviceType": "ClusterIP" }),
+    ];
+    let providers = BTreeMap::new();
+    let validators = LintValidators::new(&providers);
+    sim_assert_eq!(
+        have: part_verdicts(&validators, &condition, &then_value, &conditions, &instances),
+        want: Some(vec![false, false, true, true])
+    );
+}
+
 /// Asserts that judging part by part agrees with the whole document
 /// holding every provider definition the constraint names, every
 /// condition definition and Helm truthiness.

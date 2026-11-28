@@ -348,7 +348,7 @@ impl Projection<'_> {
                 let mut fragment = super::lower::lower_serialized_payload(&arm);
                 fragment.guard_all(&guard, self.db.predicate_memo());
                 fragment.guard_all(
-                    &self.document.term_placement_guard(&term),
+                    &self.document.term_placement_guard(node, &term),
                     self.db.predicate_memo(),
                 );
                 self.stamp(&mut fragment, &term, node, None);
@@ -371,7 +371,7 @@ impl Projection<'_> {
                     super::lower::lower_serialized_items(&arm, self.db.predicate_memo());
                 fragment.guard_all(&guard, self.db.predicate_memo());
                 fragment.guard_all(
-                    &self.document.term_placement_guard(&term),
+                    &self.document.term_placement_guard(node, &term),
                     self.db.predicate_memo(),
                 );
                 self.stamp(&mut fragment, &term, node, None);

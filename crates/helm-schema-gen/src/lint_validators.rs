@@ -4,7 +4,7 @@
 //! A constraint `if condition then then_value` is judged against the
 //! document `{definitions: D, allOf: [{if: condition, then: then_value}]}`,
 //! where `D` holds the provider and condition definitions the constraint
-//! reaches and Helm truthiness when either references it. Its verdict is
+//! reaches and any built-ins those schemas reference. Its verdict is
 //! a boolean expression over parts: draft-07 `if`/`then` holds unless the
 //! condition holds and `then` fails; a sole `allOf`, `anyOf` or `not`
 //! keyword is the conjunction, disjunction or negation of its members; a
@@ -36,13 +36,16 @@ use crate::condition_encoding::{
     EncodedConjunction, EncodedPrefix, HELM_TRUTHY_DEFINITION_NAME, helm_truthy_definition_schema,
     value_references_helm_truthy,
 };
+use crate::resolve_policy::scalar_preimage::{
+    references_serialized_schema, serialized_definition_bodies,
+};
 
 /// The map a reachable definition's body is read from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum DefinitionSource {
     Provider,
     Condition,
-    HelmTruthy,
+    Builtin,
 }
 
 /// The definitions of one constraint's document by name.
@@ -156,6 +159,8 @@ impl Junction {
 struct BodyReferences {
     /// The root definition names it references.
     names: Rc<[String]>,
+    /// The generated definitions it references directly.
+    builtins: Rc<[String]>,
     /// Whether it holds a reference other than to a root definition or an
     /// identifier, which resolve against the document it sits in.
     document_relative: bool,
@@ -176,10 +181,8 @@ struct PrefixJudge {
 /// The compiled parts of one generation's lint constraints.
 pub(crate) struct LintValidators<'a> {
     providers: &'a BTreeMap<String, Value>,
-    helm_truthy: Value,
+    builtins: BTreeMap<String, Value>,
     references: RefCell<HashMap<DefinitionKey, BodyReferences>>,
-    /// Whether each definition body references Helm truthiness.
-    references_helm_truthy: RefCell<HashMap<DefinitionKey, bool>>,
     /// Whether each definition body is a valid draft-07 schema.
     meta_valid: RefCell<HashMap<DefinitionKey, bool>>,
     parts: RefCell<HashMap<PartKey, Option<Rc<Judge>>>>,
@@ -197,11 +200,15 @@ impl<'a> LintValidators<'a> {
     }
 
     pub(crate) fn new(providers: &'a BTreeMap<String, Value>) -> Self {
+        let mut builtins = serialized_definition_bodies();
+        builtins.insert(
+            HELM_TRUTHY_DEFINITION_NAME.to_owned(),
+            helm_truthy_definition_schema(),
+        );
         Self {
             providers,
-            helm_truthy: helm_truthy_definition_schema(),
+            builtins,
             references: RefCell::new(HashMap::new()),
-            references_helm_truthy: RefCell::new(HashMap::new()),
             meta_valid: RefCell::new(HashMap::new()),
             parts: RefCell::new(HashMap::new()),
             prefixes: RefCell::default(),
@@ -270,7 +277,7 @@ impl<'a> LintValidators<'a> {
         if document_relative {
             return flat();
         }
-        // The prefix introduces only immutable condition definitions and the builtin truthiness.
+        // The prefix introduces only immutable condition definitions and generated built-ins.
         // Keep those names visible to references reached from the rest of the constraint.
         let full_scope = ScopeView::WithPrefix {
             prefix: &closed.scope,
@@ -322,10 +329,10 @@ impl<'a> LintValidators<'a> {
             return None;
         }
         for (name, source) in &scope {
-            // A later exact reference to Helm truthiness can replace a non-builtin `t`.
+            // Built-in names and provider collisions may resolve differently in a wider scope.
             if self.providers.contains_key(name)
                 || *source == DefinitionSource::Provider
-                || (name == HELM_TRUTHY_DEFINITION_NAME && *source != DefinitionSource::HelmTruthy)
+                || (self.builtins.contains_key(name) && *source != DefinitionSource::Builtin)
             {
                 return None;
             }
@@ -350,8 +357,8 @@ impl<'a> LintValidators<'a> {
 
     /// The definitions of the constraint's document: the provider and the
     /// condition definitions it reaches, each within its own map, the
-    /// condition's taking precedence, and Helm truthiness when the
-    /// constraint or one of them references it; and whether the constraint
+    /// condition's taking precedence, and the generated built-ins reached
+    /// by those definitions or the constraint itself; and whether the constraint
     /// or one of them is document-relative (see [`BodyReferences`]).
     fn scope(
         &self,
@@ -385,17 +392,25 @@ impl<'a> LintValidators<'a> {
                 scope.insert(name, source);
             }
         }
-        let references_helm_truthy = value_references_helm_truthy(condition)
-            || value_references_helm_truthy(then_value)
-            || scope
-                .iter()
-                .any(|(name, source)| self.body_references_helm_truthy(name, *source, conditions));
-        if references_helm_truthy {
-            scope.insert(
-                HELM_TRUTHY_DEFINITION_NAME.to_string(),
-                DefinitionSource::HelmTruthy,
-            );
+        let mut builtins = Scope::new();
+        for name in referenced {
+            if !builtins.contains_key(&name)
+                && (self.references_builtin(condition, &name)
+                    || self.references_builtin(then_value, &name))
+            {
+                builtins.insert(name, DefinitionSource::Builtin);
+            }
         }
+        for (name, source) in &scope {
+            for builtin in self
+                .body_references(name, *source, conditions)
+                .builtins
+                .iter()
+            {
+                builtins.insert(builtin.clone(), DefinitionSource::Builtin);
+            }
+        }
+        scope.extend(builtins);
         document_relative |= scope.iter().any(|(name, source)| {
             self.body_references(name, *source, conditions)
                 .document_relative
@@ -525,7 +540,7 @@ impl<'a> LintValidators<'a> {
         match source {
             DefinitionSource::Provider => self.providers.get(name),
             DefinitionSource::Condition => conditions.get(name),
-            DefinitionSource::HelmTruthy => Some(&self.helm_truthy),
+            DefinitionSource::Builtin => self.builtins.get(name),
         }
     }
 
@@ -540,15 +555,30 @@ impl<'a> LintValidators<'a> {
             return references.clone();
         }
         let mut names = Vec::new();
-        let document_relative = self
-            .body(name, source, conditions)
-            .is_some_and(|body| collect_references(body, &mut names));
+        let mut builtins = Vec::new();
+        let document_relative = self.body(name, source, conditions).is_some_and(|body| {
+            let relative = collect_references(body, &mut names);
+            for name in &names {
+                if !builtins.contains(name) && self.references_builtin(body, name) {
+                    builtins.push(name.clone());
+                }
+            }
+            relative
+        });
         let references = BodyReferences {
             names: Rc::from(names),
+            builtins: Rc::from(builtins),
             document_relative,
         };
         self.references.borrow_mut().insert(key, references.clone());
         references
+    }
+
+    fn references_builtin(&self, schema: &Value, name: &str) -> bool {
+        if name == HELM_TRUTHY_DEFINITION_NAME {
+            return value_references_helm_truthy(schema);
+        }
+        self.builtins.contains_key(name) && references_serialized_schema(schema, name)
     }
 
     /// The definition a sole `$ref` names when the constraint's document
@@ -618,25 +648,6 @@ impl<'a> LintValidators<'a> {
             .is_some_and(jsonschema::draft7::meta::is_valid);
         self.meta_valid.borrow_mut().insert(key, valid);
         valid
-    }
-
-    fn body_references_helm_truthy(
-        &self,
-        name: &str,
-        source: DefinitionSource,
-        conditions: &BTreeMap<String, Value>,
-    ) -> bool {
-        let key = (name.to_string(), source);
-        if let Some(references) = self.references_helm_truthy.borrow().get(&key) {
-            return *references;
-        }
-        let references = self
-            .body(name, source, conditions)
-            .is_some_and(value_references_helm_truthy);
-        self.references_helm_truthy
-            .borrow_mut()
-            .insert(key, references);
-        references
     }
 }
 
