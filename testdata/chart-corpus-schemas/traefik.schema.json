@@ -4,108 +4,35 @@
   "allOf": [
     {
       "if": {
-        "$ref": "#/definitions/constrains~1versionOverride:t"
-      },
-      "then": {
         "allOf": [
           {
-            "additionalProperties": {},
-            "properties": {
-              "oci_meta": {
-                "additionalProperties": {},
-                "description": "Required for OCI Marketplace integration.\nSee https://docs.public.content.oci.oraclecloud.com/en-us/iaas/Content/Marketplace/understanding-helm-charts.htm",
-                "properties": {
-                  "enabled": {
-                    "description": "Enable specific values for Oracle Cloud Infrastructure",
-                    "type": "boolean"
-                  }
-                }
-              }
-            }
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
           },
           {
-            "additionalProperties": {},
-            "properties": {
-              "global": {
-                "additionalProperties": {},
-                "properties": {
-                  "azure": {
-                    "additionalProperties": {},
-                    "description": "Required for Azure Marketplace integration.\nSee https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-container-technical-assets-kubernetes?tabs=linux,linux2#update-the-helm-chart",
-                    "properties": {
-                      "enabled": {
-                        "type": "boolean"
-                      }
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/definitions/constrains~1serviceAccount.name:t"
           }
         ]
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1providers.knative+providers.knative=null+providers.kubernetesGateway+1more"
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "rbac": {
-            "type": "object"
+          "fullnameOverride": {
+            "description": "Overrides the resource name for templates (i.e deployment, service, etc..)",
+            "type": "string"
           }
         }
       }
     },
     {
       "if": {
-        "allOf": [
-          {
-            "properties": {
-              "oci_meta": {
-                "$ref": "#/definitions/constrains~1images.proxy.tag:t"
-              }
-            },
-            "required": [
-              "oci_meta"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1versionOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1oci_meta.enabled:t"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1hub.token:t@2"
-            }
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1global.azure.enabled:t"
-            }
-          }
-        ]
+        "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "oci_meta": {
-            "additionalProperties": {},
-            "description": "Required for OCI Marketplace integration.\nSee https://docs.public.content.oci.oraclecloud.com/en-us/iaas/Content/Marketplace/understanding-helm-charts.htm",
-            "properties": {
-              "images": {
-                "additionalProperties": {},
-                "properties": {
-                  "proxy": {
-                    "$ref": "#/definitions/constrains~1tag"
-                  }
-                }
-              }
-            }
+          "namespaceOverride": {
+            "description": "This field overrides the default Release Namespace for Helm.\nIt will not affect optional CRDs such as `ServiceMonitor` and `PrometheusRules`",
+            "type": "string"
           }
         }
       }
@@ -117,16 +44,61 @@
             "$ref": "#/definitions/constrains~1serviceAccount.name:t"
           },
           {
-            "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            "$ref": "#/definitions/constrains~1instanceLabelOverride:t@2"
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "nameOverride": {
-            "description": "overrides the app.kubernetes.io/name label",
+          "instanceLabelOverride": {
+            "description": "This field overrides the default app.kubernetes.io/instance label for all Objects.",
             "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "not": {
+          "$ref": "#/definitions/constrains~1providers.kubernetesGateway+providers.kubernetesGateway=null"
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "providers": {
+            "additionalProperties": {},
+            "properties": {
+              "kubernetesGateway": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/when~1providers.knative+providers.knative=null~1then~1providers.kubernetesCRD+providers.kubernetesIngress.namespaces~1else~1providers.kubernetesGateway+providers.kubernetesGateway=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1providers.knative+providers.knative=null+providers.kubernetesGateway+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "providers": {
+            "additionalProperties": {},
+            "properties": {
+              "knative": {
+                "type": "object"
+              }
+            }
           }
         }
       }
@@ -135,12 +107,12 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1providers.kubernetesGateway+providers.kubernetesGateway=null@2"
-          },
-          {
             "not": {
               "$ref": "#/definitions/constrains~1providers.kubernetesGateway+providers.kubernetesGateway=null"
             }
+          },
+          {
+            "$ref": "#/definitions/constrains~1providers.kubernetesGateway+providers.kubernetesGateway=null@2"
           }
         ]
       },
@@ -165,6 +137,19 @@
       }
     },
     {
+      "additionalProperties": {},
+      "properties": {
+        "providers": {
+          "additionalProperties": {},
+          "properties": {
+            "kubernetesCRD": {
+              "$ref": "#/definitions/constrains~1namespaces"
+            }
+          }
+        }
+      }
+    },
+    {
       "if": {
         "allOf": [
           {
@@ -181,270 +166,6 @@
           "versionOverride": {
             "description": "This field overrides the default version extracted from image.tag. Required when pinning by `image.digest`, since the version cannot be derived from a digest.",
             "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "providers": {
-          "additionalProperties": {},
-          "properties": {
-            "kubernetesCRD": {
-              "$ref": "#/definitions/constrains~1namespaces"
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceAccountAnnotations": {
-            "anyOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null~1:helm-marker-free"
-                }
-              },
-              {
-                "additionalProperties": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "description": "Annotations is an unstructured key value map stored with a resource that may be set by external tools to store and retrieve arbitrary metadata. They are not queryable and should be preserved when modifying objects. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations",
-                "type": [
-                  "object",
-                  "null"
-                ]
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/t"
-                }
-              }
-            ],
-            "description": "Additional serviceAccount annotations (e.g. for oidc authentication)"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1versionOverride:t"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1oci_meta.enabled:t"
-            }
-          },
-          {
-            "properties": {
-              "image": {
-                "$ref": "#/definitions/constrains~1tag:t"
-              }
-            },
-            "required": [
-              "image"
-            ],
-            "type": "object"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1global.azure.enabled:t"
-            }
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "properties": {
-            "image": {
-              "properties": {
-                "tag": {
-                  "not": {
-                    "enum": [
-                      null
-                    ]
-                  }
-                }
-              },
-              "required": [
-                "tag"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "image"
-          ],
-          "type": "object"
-        },
-        "then": {
-          "additionalProperties": {},
-          "properties": {
-            "image": {
-              "$ref": "#/definitions/constrains~1tag"
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1versionOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1hub.token:t"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "global": {
-                "additionalProperties": {},
-                "properties": {
-                  "azure": {
-                    "additionalProperties": {},
-                    "description": "Required for Azure Marketplace integration.\nSee https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-container-technical-assets-kubernetes?tabs=linux,linux2#update-the-helm-chart",
-                    "properties": {
-                      "images": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "proxy": {
-                            "type": "object"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "oci_meta": {
-                "additionalProperties": {},
-                "description": "Required for OCI Marketplace integration.\nSee https://docs.public.content.oci.oraclecloud.com/en-us/iaas/Content/Marketplace/understanding-helm-charts.htm",
-                "properties": {
-                  "images": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "proxy": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1group-5"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "commonLabels": {
-            "anyOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null~1:helm-marker-free"
-                }
-              },
-              {
-                "additionalProperties": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "description": "Map of string keys and values that can be used to organize and categorize (scope and select) objects. May match selectors of replication controllers and services. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels",
-                "type": [
-                  "object",
-                  "null"
-                ]
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/t"
-                }
-              }
-            ],
-            "description": "Add additional label to all resources"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/when~1providers.knative+providers.knative=null~1then~1hub.namespaces+providers.knative+providers.kubernetesCRD+1more~1else~1providers.kubernetesGateway+providers.kubernetesGateway=null"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "hub": {
-            "additionalProperties": {},
-            "description": "Traefik Hub configuration. See https://doc.traefik.io/traefik-hub/",
-            "properties": {
-              "namespaces": {
-                "type": "array"
-              }
-            }
           }
         }
       }
@@ -519,277 +240,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1versionOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1hub.token:t@2"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "oci_meta": {
-                "additionalProperties": {},
-                "description": "Required for OCI Marketplace integration.\nSee https://docs.public.content.oci.oraclecloud.com/en-us/iaas/Content/Marketplace/understanding-helm-charts.htm",
-                "properties": {
-                  "images": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "hub": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "global": {
-                "additionalProperties": {},
-                "properties": {
-                  "azure": {
-                    "additionalProperties": {},
-                    "description": "Required for Azure Marketplace integration.\nSee https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-container-technical-assets-kubernetes?tabs=linux,linux2#update-the-helm-chart",
-                    "properties": {
-                      "images": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "hub": {
-                            "type": "object"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1versionOverride:t"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1hub.token:t@2"
-            }
-          },
-          {
-            "properties": {
-              "global": {
-                "properties": {
-                  "azure": {
-                    "$ref": "#/definitions/constrains~1images.proxy.tag:t"
-                  }
-                },
-                "required": [
-                  "azure"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "global"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.azure.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
-            "additionalProperties": {},
-            "properties": {
-              "azure": {
-                "additionalProperties": {},
-                "description": "Required for Azure Marketplace integration.\nSee https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-container-technical-assets-kubernetes?tabs=linux,linux2#update-the-helm-chart",
-                "properties": {
-                  "images": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "proxy": {
-                        "$ref": "#/definitions/constrains~1tag"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1versionOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1hub.token:t@2"
-          },
-          {
-            "properties": {
-              "global": {
-                "properties": {
-                  "azure": {
-                    "$ref": "#/definitions/constrains~1images.hub.tag:t"
-                  }
-                },
-                "required": [
-                  "azure"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "global"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.azure.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
-            "additionalProperties": {},
-            "properties": {
-              "azure": {
-                "additionalProperties": {},
-                "description": "Required for Azure Marketplace integration.\nSee https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-container-technical-assets-kubernetes?tabs=linux,linux2#update-the-helm-chart",
-                "properties": {
-                  "images": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "hub": {
-                        "$ref": "#/definitions/constrains~1tag"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1versionOverride:t"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "global": {
-                "additionalProperties": {},
-                "properties": {
-                  "azure": {
-                    "description": "Required for Azure Marketplace integration.\nSee https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-container-technical-assets-kubernetes?tabs=linux,linux2#update-the-helm-chart",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "oci_meta": {
-                "description": "Required for OCI Marketplace integration.\nSee https://docs.public.content.oci.oraclecloud.com/en-us/iaas/Content/Marketplace/understanding-helm-charts.htm",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "global": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "global": {
-                "additionalProperties": {},
-                "properties": {
-                  "azure": {
-                    "additionalProperties": {},
-                    "description": "Required for Azure Marketplace integration.\nSee https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-container-technical-assets-kubernetes?tabs=linux,linux2#update-the-helm-chart",
-                    "properties": {
-                      "images": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "image": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "oci_meta": {
-                "additionalProperties": {},
-                "description": "Required for OCI Marketplace integration.\nSee https://docs.public.content.oci.oraclecloud.com/en-us/iaas/Content/Marketplace/understanding-helm-charts.htm",
-                "properties": {
-                  "images": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "providers": {
-          "additionalProperties": {},
-          "properties": {
-            "kubernetesIngress": {
-              "$ref": "#/definitions/constrains~1namespaces"
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "anyOf": [
           {
             "properties": {
@@ -803,16 +253,6 @@
               "hub"
             ],
             "type": "object"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1hub+providers+providers.knative+providers.kubernetesCRD+1more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1providers.kubernetesIngress.namespaces+1more"
-              }
-            ]
           },
           {
             "properties": {
@@ -830,6 +270,640 @@
           {
             "allOf": [
               {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "oci_meta": {
+                          "$ref": "#/definitions/constrains~1images.hub"
+                        }
+                      },
+                      "required": [
+                        "oci_meta"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "oci_meta": {
+                        "$ref": "#/definitions/constrains~1images.hub=null"
+                      }
+                    },
+                    "required": [
+                      "oci_meta"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1versionOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hub.token:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more"
+                      }
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1instanceLabelOverride"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1instanceLabelOverride"
+                              }
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1instanceLabelOverride:t"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1serviceAccount.name:t@2"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1instanceLabelOverride:t@2"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1namespaceOverride"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+                      },
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1instanceLabelOverride"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1instanceLabelOverride:t"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "oci_meta": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "oci_meta"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "oci_meta": {}
+                      },
+                      "required": [
+                        "oci_meta"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1versionOverride:t"
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "serviceAccount": {}
+              },
+              "required": [
+                "serviceAccount"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1providers+providers=null"
+              },
+              {
+                "$ref": "#/definitions/when~1providers.knative+providers.knative=null~1then~1providers.knative+providers.kubernetesCRD+providers.kubernetesIngress.namespaces~1else~1providers.kubernetesGateway+providers.kubernetesGateway=null"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "providers": {
+                          "$ref": "#/definitions/constrains~1knative.namespaces@2"
+                        }
+                      },
+                      "required": [
+                        "providers"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "providers": {
+                        "$ref": "#/definitions/constrains~1knative.namespaces=null"
+                      }
+                    },
+                    "required": [
+                      "providers"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1versionOverride:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "global": {
+                        "properties": {
+                          "azure": {
+                            "properties": {
+                              "images": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            },
+                            "required": [
+                              "images"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "azure"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "global"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "global": {
+                          "properties": {
+                            "azure": {
+                              "properties": {
+                                "images": {}
+                              },
+                              "required": [
+                                "images"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "azure"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "global"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "hub": {
+                        "$ref": "#/definitions/constrains~1namespaces=null"
+                      }
+                    },
+                    "required": [
+                      "hub"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "hub": {
+                          "$ref": "#/definitions/constrains~1namespaces@3"
+                        }
+                      },
+                      "required": [
+                        "hub"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/when~1providers.knative+providers.knative=null~1then~1hub.namespaces+providers.knative+providers.kubernetesCRD+1more~1else~1providers.kubernetesGateway+providers.kubernetesGateway=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "global": {
+                        "properties": {
+                          "azure": {
+                            "$ref": "#/definitions/constrains~1images.hub=null"
+                          }
+                        },
+                        "required": [
+                          "azure"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "global"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "global": {
+                          "properties": {
+                            "azure": {
+                              "$ref": "#/definitions/constrains~1images.hub"
+                            }
+                          },
+                          "required": [
+                            "azure"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "global"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1versionOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hub.token:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1versionOverride:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "global": {
+                        "properties": {
+                          "azure": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "azure"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "global"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "global": {
+                          "properties": {
+                            "azure": {}
+                          },
+                          "required": [
+                            "azure"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "global"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1providers.knative"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1providers.kubernetesGateway=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1providers.kubernetesGateway"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1providers.knative=null"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1providers.knative"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1providers.kubernetesGateway=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1providers.kubernetesGateway"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1providers.knative=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1namespaceOverride"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1versionOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hub.token:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "global": {
+                        "properties": {
+                          "azure": {
+                            "$ref": "#/definitions/constrains~1images.proxy=null"
+                          }
+                        },
+                        "required": [
+                          "azure"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "global"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "global": {
+                          "properties": {
+                            "azure": {
+                              "$ref": "#/definitions/constrains~1images.proxy"
+                            }
+                          },
+                          "required": [
+                            "azure"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "global"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1providers+providers=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1providers.kubernetesCRD+providers.kubernetesCRD=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1hub+providers+providers.knative+providers.kubernetesCRD+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1providers.kubernetesIngress.namespaces+1more"
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "hub": {}
+              },
+              "required": [
+                "hub"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "rbac": {}
+                      },
+                      "required": [
+                        "rbac"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "rbac": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "rbac"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1providers.knative+providers.knative=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1providers.kubernetesGateway+providers.kubernetesGateway=null@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1versionOverride:t"
               },
               {
@@ -838,14 +912,14 @@
                     "properties": {
                       "oci_meta": {
                         "properties": {
-                          "images": {
+                          "enabled": {
                             "enum": [
                               null
                             ]
                           }
                         },
                         "required": [
-                          "images"
+                          "enabled"
                         ],
                         "type": "object"
                       }
@@ -860,10 +934,10 @@
                       "properties": {
                         "oci_meta": {
                           "properties": {
-                            "images": {}
+                            "enabled": {}
                           },
                           "required": [
-                            "images"
+                            "enabled"
                           ],
                           "type": "object"
                         }
@@ -946,6 +1020,17 @@
             ]
           },
           {
+            "not": {
+              "properties": {
+                "providers": {}
+              },
+              "required": [
+                "providers"
+              ],
+              "type": "object"
+            }
+          },
+          {
             "allOf": [
               {
                 "$ref": "#/definitions/constrains~1versionOverride:t"
@@ -986,744 +1071,10 @@
           {
             "allOf": [
               {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "oci_meta": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "oci_meta"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "oci_meta": {}
-                      },
-                      "required": [
-                        "oci_meta"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1versionOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1providers+providers=null"
-              },
-              {
-                "$ref": "#/definitions/when~1providers.knative+providers.knative=null~1then~1providers.kubernetesCRD+providers.kubernetesIngress.namespaces~1else~1providers.kubernetesGateway+providers.kubernetesGateway=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1providers.knative+providers.knative=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+commonLabels=null+fullnameOverride+15more"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                      },
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1instanceLabelOverride"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1instanceLabelOverride:t"
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1namespaceOverride"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+commonLabels=null+fullnameOverride+15more"
-                      }
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1instanceLabelOverride"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "not": {
-                                "$ref": "#/definitions/constrains~1instanceLabelOverride"
-                              }
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1serviceAccount.name:t@2"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1instanceLabelOverride:t@2"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1instanceLabelOverride:t"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "serviceAccount": {}
-              },
-              "required": [
-                "serviceAccount"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1versionOverride:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "image": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "image"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "image": {}
-                      },
-                      "required": [
-                        "image"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "hub": {
-                        "$ref": "#/definitions/constrains~1namespaces=null"
-                      }
-                    },
-                    "required": [
-                      "hub"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "hub": {
-                          "$ref": "#/definitions/constrains~1namespaces@3"
-                        }
-                      },
-                      "required": [
-                        "hub"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/when~1providers.knative+providers.knative=null~1then~1hub.namespaces+providers.knative+providers.kubernetesCRD+1more~1else~1providers.kubernetesGateway+providers.kubernetesGateway=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1versionOverride:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "oci_meta": {
-                        "properties": {
-                          "enabled": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "enabled"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "oci_meta"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "oci_meta": {
-                          "properties": {
-                            "enabled": {}
-                          },
-                          "required": [
-                            "enabled"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "oci_meta"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "global": {
-                        "properties": {
-                          "azure": {
-                            "$ref": "#/definitions/constrains~1images.hub=null"
-                          }
-                        },
-                        "required": [
-                          "azure"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "global"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "global": {
-                          "properties": {
-                            "azure": {
-                              "$ref": "#/definitions/constrains~1images.hub"
-                            }
-                          },
-                          "required": [
-                            "azure"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "global"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1versionOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1hub.token:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1versionOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1hub.token:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "global": {
-                        "properties": {
-                          "azure": {
-                            "$ref": "#/definitions/constrains~1images.proxy=null"
-                          }
-                        },
-                        "required": [
-                          "azure"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "global"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "global": {
-                          "properties": {
-                            "azure": {
-                              "$ref": "#/definitions/constrains~1images.proxy"
-                            }
-                          },
-                          "required": [
-                            "azure"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "global"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "rbac": {}
-                      },
-                      "required": [
-                        "rbac"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "rbac": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "rbac"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1providers.knative+providers.knative=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1providers.kubernetesGateway+providers.kubernetesGateway=null@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1providers+providers=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1providers.kubernetesCRD+providers.kubernetesCRD=null"
-              }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "hub": {}
-              },
-              "required": [
-                "hub"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1versionOverride:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "global": {
-                        "properties": {
-                          "azure": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "azure"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "global"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "global": {
-                          "properties": {
-                            "azure": {}
-                          },
-                          "required": [
-                            "azure"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "global"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1providers.knative"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1providers.kubernetesGateway=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1providers.kubernetesGateway"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1providers.knative=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1providers.knative"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1providers.kubernetesGateway=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1providers.kubernetesGateway"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1providers.knative=null"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "providers": {}
-              },
-              "required": [
-                "providers"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "oci_meta": {
-                          "$ref": "#/definitions/constrains~1images.hub"
-                        }
-                      },
-                      "required": [
-                        "oci_meta"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "oci_meta": {
-                        "$ref": "#/definitions/constrains~1images.hub=null"
-                      }
-                    },
-                    "required": [
-                      "oci_meta"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1versionOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1hub.token:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1versionOverride:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "global": {
-                        "properties": {
-                          "azure": {
-                            "properties": {
-                              "images": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            },
-                            "required": [
-                              "images"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "azure"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "global"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "global": {
-                          "properties": {
-                            "azure": {
-                              "properties": {
-                                "images": {}
-                              },
-                              "required": [
-                                "images"
-                              ],
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "azure"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "global"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1providers.kubernetesIngress+providers.kubernetesIngress=null"
               },
               {
                 "$ref": "#/definitions/constrains~1providers.kubernetesIngress.namespaces+1more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1providers+providers=null"
-              },
-              {
-                "$ref": "#/definitions/when~1providers.knative+providers.knative=null~1then~1providers.knative+providers.kubernetesCRD+providers.kubernetesIngress.namespaces~1else~1providers.kubernetesGateway+providers.kubernetesGateway=null"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "providers": {
-                          "$ref": "#/definitions/constrains~1knative.namespaces@2"
-                        }
-                      },
-                      "required": [
-                        "providers"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "providers": {
-                        "$ref": "#/definitions/constrains~1knative.namespaces=null"
-                      }
-                    },
-                    "required": [
-                      "providers"
-                    ],
-                    "type": "object"
-                  }
-                ]
               }
             ]
           },
@@ -1819,7 +1170,106 @@
                 "$ref": "#/definitions/constrains~1providers+providers=null"
               },
               {
+                "$ref": "#/definitions/when~1providers.knative+providers.knative=null~1then~1providers.kubernetesCRD+providers.kubernetesIngress.namespaces~1else~1providers.kubernetesGateway+providers.kubernetesGateway=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1providers.knative+providers.knative=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1versionOverride:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "oci_meta": {
+                        "properties": {
+                          "images": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "images"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "oci_meta"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "oci_meta": {
+                          "properties": {
+                            "images": {}
+                          },
+                          "required": [
+                            "images"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "oci_meta"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1providers+providers=null"
+              },
+              {
                 "$ref": "#/definitions/constrains~1providers.kubernetesIngress+providers.kubernetesIngress=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1versionOverride:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "image": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "image"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "image": {}
+                      },
+                      "required": [
+                        "image"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
               }
             ]
           },
@@ -1832,22 +1282,634 @@
     },
     {
       "if": {
-        "not": {
-          "$ref": "#/definitions/constrains~1providers.kubernetesGateway+providers.kubernetesGateway=null"
-        }
+        "allOf": [
+          {
+            "properties": {
+              "oci_meta": {
+                "$ref": "#/definitions/constrains~1images.proxy.tag:t"
+              }
+            },
+            "required": [
+              "oci_meta"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1versionOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1oci_meta.enabled:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1hub.token:t@2"
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1global.azure.enabled:t"
+            }
+          }
+        ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "providers": {
+          "oci_meta": {
             "additionalProperties": {},
+            "description": "Required for OCI Marketplace integration.\nSee https://docs.public.content.oci.oraclecloud.com/en-us/iaas/Content/Marketplace/understanding-helm-charts.htm",
             "properties": {
-              "kubernetesGateway": {
-                "type": "object"
+              "images": {
+                "additionalProperties": {},
+                "properties": {
+                  "proxy": {
+                    "$ref": "#/definitions/constrains~1tag"
+                  }
+                }
               }
             }
           }
         }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "providers": {
+          "additionalProperties": {},
+          "properties": {
+            "kubernetesIngress": {
+              "$ref": "#/definitions/constrains~1namespaces"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "commonLabels": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null~1:helm-marker-free"
+                    }
+                  },
+                  {
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": "Map of string keys and values that can be used to organize and categorize (scope and select) objects. May match selectors of replication controllers and services. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/t"
+                    }
+                  }
+                ],
+                "description": "Add additional label to all resources"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "serviceAccountAnnotations": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null~1:helm-marker-free"
+                    }
+                  },
+                  {
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": "Annotations is an unstructured key value map stored with a resource that may be set by external tools to store and retrieve arbitrary metadata. They are not queryable and should be preserved when modifying objects. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/t"
+                    }
+                  }
+                ],
+                "description": "Additional serviceAccount annotations (e.g. for oidc authentication)"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1versionOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1hub.token:t@2"
+          },
+          {
+            "properties": {
+              "global": {
+                "properties": {
+                  "azure": {
+                    "$ref": "#/definitions/constrains~1images.hub.tag:t"
+                  }
+                },
+                "required": [
+                  "azure"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "global"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global.azure.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "additionalProperties": {},
+            "properties": {
+              "azure": {
+                "additionalProperties": {},
+                "description": "Required for Azure Marketplace integration.\nSee https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-container-technical-assets-kubernetes?tabs=linux,linux2#update-the-helm-chart",
+                "properties": {
+                  "images": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "hub": {
+                        "$ref": "#/definitions/constrains~1tag"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1providers.knative+providers.knative=null~1then~1hub.namespaces+providers.knative+providers.kubernetesCRD+1more~1else~1providers.kubernetesGateway+providers.kubernetesGateway=null"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "hub": {
+            "additionalProperties": {},
+            "description": "Traefik Hub configuration. See https://doc.traefik.io/traefik-hub/",
+            "properties": {
+              "namespaces": {
+                "type": "array"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1versionOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1hub.token:t@2"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "oci_meta": {
+                "additionalProperties": {},
+                "description": "Required for OCI Marketplace integration.\nSee https://docs.public.content.oci.oraclecloud.com/en-us/iaas/Content/Marketplace/understanding-helm-charts.htm",
+                "properties": {
+                  "images": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "hub": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "additionalProperties": {},
+                "properties": {
+                  "azure": {
+                    "additionalProperties": {},
+                    "description": "Required for Azure Marketplace integration.\nSee https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-container-technical-assets-kubernetes?tabs=linux,linux2#update-the-helm-chart",
+                    "properties": {
+                      "images": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "hub": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1versionOverride:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "additionalProperties": {},
+                "properties": {
+                  "azure": {
+                    "description": "Required for Azure Marketplace integration.\nSee https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-container-technical-assets-kubernetes?tabs=linux,linux2#update-the-helm-chart",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "oci_meta": {
+                "description": "Required for OCI Marketplace integration.\nSee https://docs.public.content.oci.oraclecloud.com/en-us/iaas/Content/Marketplace/understanding-helm-charts.htm",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "additionalProperties": {},
+                "properties": {
+                  "azure": {
+                    "additionalProperties": {},
+                    "description": "Required for Azure Marketplace integration.\nSee https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-container-technical-assets-kubernetes?tabs=linux,linux2#update-the-helm-chart",
+                    "properties": {
+                      "images": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "image": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "oci_meta": {
+                "additionalProperties": {},
+                "description": "Required for OCI Marketplace integration.\nSee https://docs.public.content.oci.oraclecloud.com/en-us/iaas/Content/Marketplace/understanding-helm-charts.htm",
+                "properties": {
+                  "images": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "description": "overrides the app.kubernetes.io/name label",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1versionOverride:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1hub.token:t@2"
+            }
+          },
+          {
+            "properties": {
+              "global": {
+                "properties": {
+                  "azure": {
+                    "$ref": "#/definitions/constrains~1images.proxy.tag:t"
+                  }
+                },
+                "required": [
+                  "azure"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "global"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global.azure.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "additionalProperties": {},
+            "properties": {
+              "azure": {
+                "additionalProperties": {},
+                "description": "Required for Azure Marketplace integration.\nSee https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-container-technical-assets-kubernetes?tabs=linux,linux2#update-the-helm-chart",
+                "properties": {
+                  "images": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "proxy": {
+                        "$ref": "#/definitions/constrains~1tag"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1versionOverride:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1oci_meta.enabled:t"
+            }
+          },
+          {
+            "properties": {
+              "image": {
+                "$ref": "#/definitions/constrains~1tag:t"
+              }
+            },
+            "required": [
+              "image"
+            ],
+            "type": "object"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1global.azure.enabled:t"
+            }
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "properties": {
+            "image": {
+              "properties": {
+                "tag": {
+                  "not": {
+                    "enum": [
+                      null
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "tag"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "image"
+          ],
+          "type": "object"
+        },
+        "then": {
+          "additionalProperties": {},
+          "properties": {
+            "image": {
+              "$ref": "#/definitions/constrains~1tag"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1versionOverride:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "oci_meta": {
+                "additionalProperties": {},
+                "description": "Required for OCI Marketplace integration.\nSee https://docs.public.content.oci.oraclecloud.com/en-us/iaas/Content/Marketplace/understanding-helm-charts.htm",
+                "properties": {
+                  "enabled": {
+                    "description": "Enable specific values for Oracle Cloud Infrastructure",
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "additionalProperties": {},
+                "properties": {
+                  "azure": {
+                    "additionalProperties": {},
+                    "description": "Required for Azure Marketplace integration.\nSee https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-container-technical-assets-kubernetes?tabs=linux,linux2#update-the-helm-chart",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1providers.knative+providers.knative=null+providers.kubernetesGateway+1more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "rbac": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1versionOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1hub.token:t"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "additionalProperties": {},
+                "properties": {
+                  "azure": {
+                    "additionalProperties": {},
+                    "description": "Required for Azure Marketplace integration.\nSee https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-container-technical-assets-kubernetes?tabs=linux,linux2#update-the-helm-chart",
+                    "properties": {
+                      "images": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "proxy": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "oci_meta": {
+                "additionalProperties": {},
+                "description": "Required for OCI Marketplace integration.\nSee https://docs.public.content.oci.oraclecloud.com/en-us/iaas/Content/Marketplace/understanding-helm-charts.htm",
+                "properties": {
+                  "images": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "proxy": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -1873,87 +1935,6 @@
           }
         }
       }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "namespaceOverride": {
-            "description": "This field overrides the default Release Namespace for Helm.\nIt will not affect optional CRDs such as `ServiceMonitor` and `PrometheusRules`",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/when~1providers.knative+providers.knative=null~1then~1providers.kubernetesCRD+providers.kubernetesIngress.namespaces~1else~1providers.kubernetesGateway+providers.kubernetesGateway=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1providers.knative+providers.knative=null+providers.kubernetesGateway+1more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "providers": {
-            "additionalProperties": {},
-            "properties": {
-              "knative": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1instanceLabelOverride:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "instanceLabelOverride": {
-            "description": "This field overrides the default app.kubernetes.io/instance label for all Objects.",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "description": "Overrides the resource name for templates (i.e deployment, service, etc..)",
-            "type": "string"
-          }
-        }
-      }
     }
   ],
   "definitions": {
@@ -1968,8 +1949,270 @@
         "type": "object"
       }
     },
+    "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null": {
+      "anyOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1commonLabels:t"
+          }
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonLabels@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonLabels@2"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+10more": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1instanceLabelOverride:t+namespaceOverride+namespaceOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonLabels:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1instanceLabelOverride+instanceLabelOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1group-1"
+            },
+            {
+              "$ref": "#/definitions/constrains~1group-0"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+12more": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1group-1"
+            },
+            {
+              "$ref": "#/definitions/constrains~1group-0"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1instanceLabelOverride:t+namespaceOverride+namespaceOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonLabels:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1instanceLabelOverride+instanceLabelOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+12more"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+9more"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+10more"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.name:t@2"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+10more"
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+12more"
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+9more"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+9more": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1group-1"
+            },
+            {
+              "$ref": "#/definitions/constrains~1group-0"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1instanceLabelOverride:t+namespaceOverride+namespaceOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonLabels:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1instanceLabelOverride+instanceLabelOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+            }
+          ]
+        }
+      ]
+    },
     "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels=null": {
       "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null@2"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1commonLabels@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonLabels@2"
+                  }
+                ]
+              }
+            }
+          ]
+        },
         {
           "allOf": [
             {
@@ -2019,61 +2262,6 @@
               }
             }
           ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null@2"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels@2"
-                  }
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels=null+12more": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1instanceLabelOverride:t+namespaceOverride+namespaceOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1instanceLabelOverride+instanceLabelOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1group-3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-            }
-          ]
         }
       ]
     },
@@ -2101,317 +2289,7 @@
         }
       ]
     },
-    "constrains/commonLabels+commonLabels:t+commonLabels=null+fullnameOverride+15more": {
-      "allOf": [
-        {
-          "not": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.name:t@2"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels:t@2"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null+fullnameOverride+instanceLabelOverride+9more"
-                    }
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null+instanceLabelOverride+instanceLabelOverride:t+8more"
-                    }
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null+12more"
-                    }
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  },
-                  {
-                    "not": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1group-2"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                  },
-                  {
-                    "not": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1group-4"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1group-1"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  },
-                  {
-                    "not": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1group-2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1commonLabels:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null+fullnameOverride+instanceLabelOverride+9more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1commonLabels:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null+instanceLabelOverride+instanceLabelOverride:t+8more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1commonLabels:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null+12more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1group-4"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1group-1"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1commonLabels:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1group-0"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1group-0"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "constrains/commonLabels+commonLabels=null+fullnameOverride+instanceLabelOverride+9more": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1group-4"
-            },
-            {
-              "$ref": "#/definitions/constrains~1group-1"
-            },
-            {
-              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1group-6"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1instanceLabelOverride:t+namespaceOverride+namespaceOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1instanceLabelOverride+instanceLabelOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null"
-            }
-          ]
-        }
-      ]
-    },
-    "constrains/commonLabels+commonLabels=null+instanceLabelOverride+instanceLabelOverride:t+8more": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1group-3"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1instanceLabelOverride:t+namespaceOverride+namespaceOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1instanceLabelOverride+instanceLabelOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null"
-            }
-          ]
-        }
-      ]
-    },
     "constrains/commonLabels:t": {
-      "not": {
-        "$ref": "#/definitions/constrains~1commonLabels:t@2"
-      }
-    },
-    "constrains/commonLabels:t@2": {
       "properties": {
         "commonLabels": {
           "$ref": "#/definitions/t"
@@ -2489,9 +2367,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1nameOverride"
-            },
-            {
               "anyOf": [
                 {
                   "allOf": [
@@ -2514,6 +2389,9 @@
                   ]
                 }
               ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride"
             }
           ]
         }
@@ -2521,6 +2399,16 @@
     },
     "constrains/fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more": {
       "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1namespaceOverride@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
+            }
+          ]
+        },
         {
           "allOf": [
             {
@@ -2549,16 +2437,6 @@
                   ]
                 }
               ]
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride@3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
             }
           ]
         }
@@ -2659,59 +2537,20 @@
     "constrains/group-0": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-4"
+          "$ref": "#/definitions/constrains~1serviceAccountAnnotations:t"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccountAnnotations@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1commonLabels:t"
         }
       ]
     },
     "constrains/group-1": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1serviceAccountAnnotations@2"
+          "$ref": "#/definitions/constrains~1group-2"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride@2"
-        }
-      ]
-    },
-    "constrains/group-2": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-4"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccountAnnotations@2"
-        }
-      ]
-    },
-    "constrains/group-3": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-4"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccountAnnotations@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-6"
-        }
-      ]
-    },
-    "constrains/group-4": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-7"
+          "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccountAnnotations"
@@ -2721,46 +2560,14 @@
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccountAnnotations:helm-marker-free"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccountAnnotations:t"
         }
       ]
     },
-    "constrains/group-5": {
+    "constrains/group-2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-7"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null"
         },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-        }
-      ]
-    },
-    "constrains/group-6": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1commonLabels@3"
-        }
-      ]
-    },
-    "constrains/group-7": {
-      "allOf": [
         {
           "$ref": "#/definitions/constrains~1instanceLabelOverride+instanceLabelOverride:t"
         },
@@ -2769,9 +2576,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
         }
       ]
     },
@@ -4470,6 +4274,18 @@
                 "$ref": "#/definitions/constrains~1kubernetesIngress=null"
               },
               {
+                "allOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1kubernetesGateway+kubernetesGateway=null"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kubernetesGateway+kubernetesGateway=null"
+                  }
+                ]
+              },
+              {
                 "not": {
                   "properties": {
                     "kubernetesCRD": {}
@@ -4484,18 +4300,6 @@
                 "not": {
                   "$ref": "#/definitions/constrains~1kubernetesIngress"
                 }
-              },
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1kubernetesGateway+kubernetesGateway=null"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kubernetesGateway+kubernetesGateway=null"
-                  }
-                ]
               },
               {
                 "allOf": [

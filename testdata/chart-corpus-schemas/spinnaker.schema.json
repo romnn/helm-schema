@@ -3282,6 +3282,429 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/when~1redis.enabled=false~1then~1redis.enabled=true~1else~1any"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis.enabled=false"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis.master.configmap+redis.master.configmap:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.configmap+redis.configmap:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.slave.configmap+redis.slave.configmap:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.enabled+redis.enabled!=false+redis.enabled!=true+redis.enabled=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.cluster.enabled:t"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "redis": {
+            "additionalProperties": {},
+            "description": "Redis password to use for the in-cluster redis service\nEnable redis to use in-cluster redis",
+            "properties": {
+              "sentinel": {
+                "description": "Use redis sentinel in the redis pod. This will disable the master and slave services and\ncreate one redis service with ports to the sentinel and the redis instances",
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "minio": {
+          "description": "Minio access/secret keys for the in-cluster S3 usage\nMinio is not exposed publically",
+          "type": [
+            "null",
+            "object"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1halyard+halyard.additionalInitScript?+halyard=null"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "halyard": {
+            "additionalProperties": {},
+            "properties": {
+              "additionalInitScript": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1redis+redis.global.redis.password+redis.global.redis.password=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+global.redis+global.redis!=null+global.redis.password+19more"
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1redis.configmap!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis.global.redis!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis.usePassword!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis.sentinel.enabled!=null"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1kubeConfig.enabled:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1rbac.create:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1halyard+halyard.additionalInitScript+halyard.additionalInitScript?+halyard=null"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "additionalProperties": {},
+            "properties": {
+              "spinnakerName": {
+                "$ref": "#/definitions/values~1anyOf~1not~1:t+null;name-must-be-unique+object+string+string;name-must-be-unique+4more"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1gcs.jsonKey:t"
+          },
+          {
+            "$ref": "#/definitions/when~1halyard+halyard=null~1then~1any~1else~1halyard.additionalInitScript?"
+          },
+          {
+            "$ref": "#/definitions/constrains~1gcs.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "gcs": {
+            "additionalProperties": {},
+            "description": "Google Cloud Storage",
+            "properties": {
+              "jsonKey": {
+                "description": "if jsonKey is set, will create a secret containing it",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1redis.cluster.enabled:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis.configmap:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis.sentinel.configmap:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis.enabled=false+redis.enabled=true+redis.slave.configmap:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1redis.master.configmap:t"
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "redis": {
+            "additionalProperties": {},
+            "description": "Redis password to use for the in-cluster redis service\nEnable redis to use in-cluster redis",
+            "properties": {
+              "sentinel": {
+                "additionalProperties": {},
+                "description": "Use redis sentinel in the redis pod. This will disable the master and slave services and\ncreate one redis service with ports to the sentinel and the redis instances",
+                "properties": {
+                  "configmap": {
+                    "description": "Additional Redis configuration for the sentinel nodes\nref: https://redis.io/topics/config",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1redis.cluster.enabled:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis.configmap:t"
+          },
+          {
+            "$ref": "#/definitions/when~1redis.enabled=false~1then~1redis.enabled=true~1else~1any"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis.slave.configmap:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1redis.master.configmap:t"
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "redis": {
+            "additionalProperties": {},
+            "description": "Redis password to use for the in-cluster redis service\nEnable redis to use in-cluster redis",
+            "properties": {
+              "slave": {
+                "additionalProperties": {},
+                "description": "Redis Slave properties\nNote: service.type is a mandatory parameter\nThe rest of the parameters are either optional or, if undefined, will inherit those declared in Redis Master",
+                "properties": {
+                  "configmap": {
+                    "description": "Additional Redis configuration for the slave nodes\nref: https://redis.io/topics/config",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1minio.defaultBucket+minio.defaultBucket=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1halyard+halyard.additionalInitScript?+halyard=null+minio+minio.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1minio.defaultBucket+minio.defaultBucket=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1halyard+halyard.additionalInitScript+halyard.additionalInitScript?+halyard=null+3more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "properties": {
+            "minio": {
+              "not": {
+                "enum": [
+                  null
+                ]
+              }
+            }
+          },
+          "required": [
+            "minio"
+          ],
+          "type": "object"
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1minio.enabled=true"
+          },
+          {
+            "$ref": "#/definitions/constrains~1minio.enabled+minio.enabled!=false+minio.enabled!=true"
+          },
+          {
+            "$ref": "#/definitions/constrains~1minio.enabled=false"
+          },
+          {
+            "$ref": "#/definitions/constrains~1minio.enabled+minio.enabled!=false+minio.enabled!=true+minio.enabled=true+3more@3"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1minio.mode=standalone@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minio.s3gateway.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "minio": {
+                        "properties": {
+                          "s3gateway": {
+                            "$ref": "#/definitions/constrains~1secretKey:t"
+                          }
+                        },
+                        "required": [
+                          "s3gateway"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "minio"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1minio.existingSecret:t"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1minio.enabled+minio.enabled!=false+minio.enabled!=true+minio.enabled=true"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1minio.buckets:t+minio.defaultBucket.enabled:t+minio.enabled+minio.enabled!=false+2more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1minio.enabled+minio.enabled!=false+minio.enabled!=true+minio.enabled=true+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1minio.enabled+minio.enabled!=false+minio.enabled!=true+minio.enabled=true+3more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1minio.enabled+minio.enabled!=false+minio.enabled!=true+minio.enabled=true+2more"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1minio.mode=standalone@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minio.s3gateway.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minio.enabled+minio.enabled!=false+minio.enabled!=true+minio.enabled=true"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "minio": {
+                        "properties": {
+                          "s3gateway": {
+                            "$ref": "#/definitions/constrains~1accessKey:t"
+                          }
+                        },
+                        "required": [
+                          "s3gateway"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "minio"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1minio.existingSecret:t"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1halyard+halyard.additionalInitScript+halyard.additionalInitScript?+halyard=null"
+          },
+          {
+            "$ref": "#/definitions/when~1halyard+halyard=null~1then~1any~1else~1halyard.additionalInitScript?"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "minio": {
+            "description": "Minio access/secret keys for the in-cluster S3 usage\nMinio is not exposed publically",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "anyOf": [
@@ -3723,30 +4146,6 @@
                     "description": "Redis Slave properties\nNote: service.type is a mandatory parameter\nThe rest of the parameters are either optional or, if undefined, will inherit those declared in Redis Master",
                     "properties": {
                       "service": {
-                        "description": "Slave Service properties",
-                        "required": [
-                          "port"
-                        ],
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "redis": {
-                "additionalProperties": {},
-                "description": "Redis password to use for the in-cluster redis service\nEnable redis to use in-cluster redis",
-                "properties": {
-                  "slave": {
-                    "additionalProperties": {},
-                    "description": "Redis Slave properties\nNote: service.type is a mandatory parameter\nThe rest of the parameters are either optional or, if undefined, will inherit those declared in Redis Master",
-                    "properties": {
-                      "service": {
                         "additionalProperties": {},
                         "description": "Slave Service properties",
                         "properties": {
@@ -3763,447 +4162,119 @@
                 }
               }
             }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/when~1redis.enabled=false~1then~1redis.enabled=true~1else~1any"
           },
           {
-            "$ref": "#/definitions/constrains~1redis.enabled=false"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis.master.configmap+redis.master.configmap:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.configmap+redis.configmap:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.slave.configmap+redis.slave.configmap:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.enabled+redis.enabled!=false+redis.enabled!=true+redis.enabled=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.cluster.enabled:t"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "redis": {
-            "additionalProperties": {},
-            "description": "Redis password to use for the in-cluster redis service\nEnable redis to use in-cluster redis",
-            "properties": {
-              "sentinel": {
-                "description": "Use redis sentinel in the redis pod. This will disable the master and slave services and\ncreate one redis service with ports to the sentinel and the redis instances",
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "minio": {
-          "description": "Minio access/secret keys for the in-cluster S3 usage\nMinio is not exposed publically",
-          "type": [
-            "null",
-            "object"
-          ]
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1halyard+halyard.additionalInitScript?+halyard=null"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "halyard": {
-            "additionalProperties": {},
-            "properties": {
-              "additionalInitScript": {
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1redis+redis.global.redis.password+redis.global.redis.password=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+global.redis+global.redis!=null+global.redis.password+19more"
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1redis.configmap!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis.global.redis!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis.usePassword!=null"
-            },
-            {
-              "properties": {
-                "redis": {
+            "if": {
+              "allOf": [
+                {
                   "properties": {
-                    "sentinel": {
-                      "$ref": "#/definitions/constrains~1enabled!=null"
+                    "redis": {
+                      "properties": {
+                        "slave": {
+                          "properties": {
+                            "service": {
+                              "properties": {
+                                "port": {
+                                  "not": {
+                                    "enum": [
+                                      null
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "port"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "service"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "slave"
+                      ],
+                      "type": "object"
                     }
                   },
                   "required": [
-                    "sentinel"
+                    "redis"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1redis.sentinel.enabled!=null"
+                },
+                {
+                  "properties": {
+                    "redis": {
+                      "properties": {
+                        "slave": {
+                          "properties": {
+                            "service": {
+                              "properties": {
+                                "labels": {
+                                  "not": {
+                                    "enum": [
+                                      null
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "labels"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "service"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "slave"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "redis"
                   ],
                   "type": "object"
                 }
-              },
-              "required": [
-                "redis"
-              ],
-              "type": "object"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1kubeConfig.enabled:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1rbac.create:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1halyard+halyard.additionalInitScript+halyard.additionalInitScript?+halyard=null"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceAccount": {
-            "additionalProperties": {},
-            "properties": {
-              "spinnakerName": {
-                "$ref": "#/definitions/values~1anyOf~1not~1:t+null;name-must-be-unique+object+string+string;name-must-be-unique+4more"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1gcs.jsonKey:t"
-          },
-          {
-            "$ref": "#/definitions/when~1halyard+halyard=null~1then~1any~1else~1halyard.additionalInitScript?"
-          },
-          {
-            "$ref": "#/definitions/constrains~1gcs.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "gcs": {
-            "additionalProperties": {},
-            "description": "Google Cloud Storage",
-            "properties": {
-              "jsonKey": {
-                "description": "if jsonKey is set, will create a secret containing it",
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1redis.cluster.enabled:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis.configmap:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis.sentinel.configmap:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis.enabled=false+redis.enabled=true+redis.slave.configmap:t"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1redis.master.configmap:t"
-            }
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "redis": {
-            "additionalProperties": {},
-            "description": "Redis password to use for the in-cluster redis service\nEnable redis to use in-cluster redis",
-            "properties": {
-              "sentinel": {
-                "additionalProperties": {},
-                "description": "Use redis sentinel in the redis pod. This will disable the master and slave services and\ncreate one redis service with ports to the sentinel and the redis instances",
-                "properties": {
-                  "configmap": {
-                    "description": "Additional Redis configuration for the sentinel nodes\nref: https://redis.io/topics/config",
-                    "type": "string"
+              ]
+            },
+            "then": {
+              "additionalProperties": {},
+              "properties": {
+                "redis": {
+                  "additionalProperties": {},
+                  "description": "Redis password to use for the in-cluster redis service\nEnable redis to use in-cluster redis",
+                  "properties": {
+                    "slave": {
+                      "additionalProperties": {},
+                      "description": "Redis Slave properties\nNote: service.type is a mandatory parameter\nThe rest of the parameters are either optional or, if undefined, will inherit those declared in Redis Master",
+                      "properties": {
+                        "service": {
+                          "description": "Slave Service properties",
+                          "required": [
+                            "port"
+                          ],
+                          "type": "object"
+                        }
+                      }
+                    }
                   }
                 }
               }
             }
           }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1redis.cluster.enabled:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis.configmap:t"
-          },
-          {
-            "$ref": "#/definitions/when~1redis.enabled=false~1then~1redis.enabled=true~1else~1any"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis.slave.configmap:t"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1redis.master.configmap:t"
-            }
-          }
         ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "redis": {
-            "additionalProperties": {},
-            "description": "Redis password to use for the in-cluster redis service\nEnable redis to use in-cluster redis",
-            "properties": {
-              "slave": {
-                "additionalProperties": {},
-                "description": "Redis Slave properties\nNote: service.type is a mandatory parameter\nThe rest of the parameters are either optional or, if undefined, will inherit those declared in Redis Master",
-                "properties": {
-                  "configmap": {
-                    "description": "Additional Redis configuration for the slave nodes\nref: https://redis.io/topics/config",
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1minio.defaultBucket+minio.defaultBucket=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1halyard+halyard.additionalInitScript?+halyard=null+minio+minio.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1minio.defaultBucket+minio.defaultBucket=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1halyard+halyard.additionalInitScript+halyard.additionalInitScript?+halyard=null+3more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "properties": {
-            "minio": {
-              "not": {
-                "enum": [
-                  null
-                ]
-              }
-            }
-          },
-          "required": [
-            "minio"
-          ],
-          "type": "object"
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1minio.enabled=true"
-          },
-          {
-            "$ref": "#/definitions/constrains~1minio.enabled+minio.enabled!=false+minio.enabled!=true"
-          },
-          {
-            "$ref": "#/definitions/constrains~1minio.enabled=false"
-          },
-          {
-            "$ref": "#/definitions/constrains~1minio.enabled+minio.enabled!=false+minio.enabled!=true+minio.enabled=true+3more@3"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1minio.mode=standalone@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minio.s3gateway.enabled:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "minio": {
-                        "properties": {
-                          "s3gateway": {
-                            "$ref": "#/definitions/constrains~1secretKey:t"
-                          }
-                        },
-                        "required": [
-                          "s3gateway"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "minio"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1minio.existingSecret:t"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1minio.enabled+minio.enabled!=false+minio.enabled!=true+minio.enabled=true"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1minio.buckets:t+minio.defaultBucket.enabled:t+minio.enabled+minio.enabled!=false+2more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1minio.enabled+minio.enabled!=false+minio.enabled!=true+minio.enabled=true+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1minio.enabled+minio.enabled!=false+minio.enabled!=true+minio.enabled=true+3more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1minio.enabled+minio.enabled!=false+minio.enabled!=true+minio.enabled=true+2more"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1minio.mode=standalone@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minio.s3gateway.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minio.enabled+minio.enabled!=false+minio.enabled!=true+minio.enabled=true"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "minio": {
-                        "properties": {
-                          "s3gateway": {
-                            "$ref": "#/definitions/constrains~1accessKey:t"
-                          }
-                        },
-                        "required": [
-                          "s3gateway"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "minio"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1minio.existingSecret:t"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1halyard+halyard.additionalInitScript+halyard.additionalInitScript?+halyard=null"
-          },
-          {
-            "$ref": "#/definitions/when~1halyard+halyard=null~1then~1any~1else~1halyard.additionalInitScript?"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "minio": {
-            "description": "Minio access/secret keys for the in-cluster S3 usage\nMinio is not exposed publically",
-            "type": "object"
-          }
-        }
       }
     },
     {
@@ -13124,6 +13195,25 @@
       "properties": {
         "redis": {
           "$ref": "#/definitions/constrains~1sentinel.configmap:t@2"
+        }
+      },
+      "required": [
+        "redis"
+      ],
+      "type": "object"
+    },
+    "constrains/redis.sentinel.enabled!=null": {
+      "properties": {
+        "redis": {
+          "properties": {
+            "sentinel": {
+              "$ref": "#/definitions/constrains~1enabled!=null"
+            }
+          },
+          "required": [
+            "sentinel"
+          ],
+          "type": "object"
         }
       },
       "required": [

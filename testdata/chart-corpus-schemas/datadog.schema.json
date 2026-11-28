@@ -10881,83 +10881,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1group-94"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "kube-state-metrics": {
-                "additionalProperties": {},
-                "properties": {
-                  "service": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "port": {
-                        "not": {
-                          "type": "null"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "kube-state-metrics": {
-                "additionalProperties": {},
-                "properties": {
-                  "service": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "port": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/values~1string;pattern-r-n"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1integer:int32;the-port-that-will"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1string;pattern-0-1-9"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "kube-state-metrics": {
-                "additionalProperties": {},
-                "properties": {
-                  "service": {
-                    "required": [
-                      "port"
-                    ],
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
         "$ref": "#/definitions/constrains~1datadog.operator.enabled=false+datadog.operator.enabled=true+1more"
       },
       "then": {
@@ -12462,6 +12385,185 @@
             "object"
           ]
         }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-94"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "kube-state-metrics": {
+                "additionalProperties": {},
+                "properties": {
+                  "service": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "port": {
+                        "not": {
+                          "type": "null"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "kube-state-metrics": {
+                "additionalProperties": {},
+                "properties": {
+                  "service": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "port": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/values~1string;pattern-r-n"
+                          },
+                          {
+                            "$ref": "#/definitions/values~1integer:int32;the-port-that-will"
+                          },
+                          {
+                            "$ref": "#/definitions/values~1string;pattern-0-1-9"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "allOf": [
+                {
+                  "properties": {
+                    "kube-state-metrics": {
+                      "properties": {
+                        "prometheusScrape": {
+                          "not": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "prometheusScrape"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "kube-state-metrics"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "kube-state-metrics": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "port": {
+                              "not": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "port"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "service"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "kube-state-metrics"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "kube-state-metrics": {
+                      "properties": {
+                        "customLabels": {
+                          "not": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "customLabels"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "kube-state-metrics"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "kube-state-metrics": {
+                      "properties": {
+                        "service": {
+                          "$ref": "#/definitions/constrains~1annotations!=null"
+                        }
+                      },
+                      "required": [
+                        "service"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "kube-state-metrics"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "then": {
+              "additionalProperties": {},
+              "properties": {
+                "kube-state-metrics": {
+                  "additionalProperties": {},
+                  "properties": {
+                    "service": {
+                      "required": [
+                        "port"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {

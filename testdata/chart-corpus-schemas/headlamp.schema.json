@@ -480,568 +480,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "podDisruptionBudget": {
-            "additionalProperties": {},
-            "properties": {
-              "maxUnavailable": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-r-n"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1oneOf~1anyOf~1integer+null+string;pattern-0-1-9+string;pattern-a-za-z0-9-t+2more+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  }
-                ],
-                "description": "Maximum number/percentage of pods that may be made unavailable\ntype: [null, string]"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget.maxUnavailable+4more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "podDisruptionBudget": {
-            "additionalProperties": {},
-            "properties": {
-              "minAvailable": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-r-n"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1oneOf~1anyOf~1integer+null+string;pattern-0-1-9+string;pattern-a-za-z0-9-t+2more+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  }
-                ],
-                "description": "Minimum number/percentage of pods that should remain scheduled.\nWhen it's set, maxUnavailable must be disabled by `maxUnavailable: null`\ntype: [null, integer, string]"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "service": {
-          "additionalProperties": {},
-          "properties": {
-            "extraServicePorts": {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/values~1object@3"
-                },
-                {
-                  "items": {
-                    "type": "object"
-                  },
-                  "type": "array"
-                },
-                {
-                  "maximum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Additional ports to expose on the Service in addition to the default\nhttp port. Each entry must have a unique `name` and a `port`. `targetPort`\ndefaults to `port` when omitted. `nodePort` is only honored when\n`service.type` is `NodePort` or `LoadBalancer`. A matching containerPort\nmust be provided by the user (e.g. via a sidecar) for traffic to actually\nbe routed.\n- name: extra\nport: 9090\ntargetPort: extra\nprotocol: TCP\nnodePort: null"
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1config.oidc+config.oidc=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config.oidc.validatorClientID:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config.oidc.secret.create:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config.oidc:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "config": {
-            "additionalProperties": {},
-            "properties": {
-              "oidc": {
-                "additionalProperties": {},
-                "description": "Option 1:\n- OIDC env configuration\n- External OIDC secret configuration",
-                "properties": {
-                  "validatorClientID": {
-                    "description": "OIDC client to be used during token validation",
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1config.oidc+config.oidc.secret.create:t+config.oidc=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config.oidc.scopes:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config.oidc:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "config": {
-            "additionalProperties": {},
-            "properties": {
-              "oidc": {
-                "additionalProperties": {},
-                "description": "Option 1:\n- OIDC env configuration\n- External OIDC secret configuration",
-                "properties": {
-                  "scopes": {
-                    "description": "OIDC scopes to be used",
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1config.oidc+config.oidc.secret.create:t+config.oidc=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config.oidc.clientID:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config.oidc:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "config": {
-            "additionalProperties": {},
-            "properties": {
-              "oidc": {
-                "additionalProperties": {},
-                "description": "Option 1:\n- OIDC env configuration\n- External OIDC secret configuration",
-                "properties": {
-                  "clientID": {
-                    "description": "OIDC client ID",
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride@2"
-          },
-          {
-            "properties": {
-              "podDisruptionBudget": {
-                "properties": {
-                  "maxUnavailable": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "maxUnavailable"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "podDisruptionBudget"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "podDisruptionBudget": {
-            "additionalProperties": {},
-            "properties": {
-              "maxUnavailable": {
-                "anyOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/values~1object@2"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  }
-                ],
-                "description": "Maximum number/percentage of pods that may be made unavailable\ntype: [null, string]"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "namespaceOverride": {
-            "description": "Override the deployment namespace; defaults to .Release.Namespace",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t@2"
-          },
-          {
-            "properties": {
-              "podDisruptionBudget": {
-                "properties": {
-                  "minAvailable": {
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "minAvailable"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "podDisruptionBudget"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget.maxUnavailable+4more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "podDisruptionBudget": {
-            "additionalProperties": {},
-            "properties": {
-              "minAvailable": {
-                "anyOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/values~1array"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  }
-                ],
-                "description": "Minimum number/percentage of pods that should remain scheduled.\nWhen it's set, maxUnavailable must be disabled by `maxUnavailable: null`\ntype: [null, integer, string]"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1config.oidc+config.oidc.secret.create:t+config.oidc=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config.oidc.clientSecret:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config.oidc:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "config": {
-            "additionalProperties": {},
-            "properties": {
-              "oidc": {
-                "additionalProperties": {},
-                "description": "Option 1:\n- OIDC env configuration\n- External OIDC secret configuration",
-                "properties": {
-                  "clientSecret": {
-                    "description": "OIDC client secret",
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1config.oidc+config.oidc=null@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config.oidc:t@2"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "config": {
-                "additionalProperties": {},
-                "properties": {
-                  "oidc": {
-                    "description": "Option 1:\n- OIDC env configuration\n- External OIDC secret configuration",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "config": {
-                "additionalProperties": {},
-                "properties": {
-                  "oidc": {
-                    "additionalProperties": {},
-                    "description": "Option 1:\n- OIDC env configuration\n- External OIDC secret configuration",
-                    "properties": {
-                      "secret": {
-                        "description": "- OIDC secret configuration\nIf you want to use an existing secret, set create to false and provide the name of the secret.\nIf you want to create a new secret, set create to true and provide the name of the secret.\nAlso provide the values for clientID, clientSecret, issuerURL, and scopes.\nExample:\nconfig:\noidc:\nsecret:\ncreate: true\nname: oidc",
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "podDisruptionBudget": {
-                "properties": {
-                  "unhealthyPodEvictionPolicy": {
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "unhealthyPodEvictionPolicy"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "podDisruptionBudget"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1group-20"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "podDisruptionBudget": {
-            "additionalProperties": {},
-            "properties": {
-              "unhealthyPodEvictionPolicy": {
-                "anyOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/values~1array"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  }
-                ],
-                "description": "How are unhealthy, but running, pods counted for eviction"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "podDisruptionBudget": {
-                "properties": {
-                  "unhealthyPodEvictionPolicy": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "unhealthyPodEvictionPolicy"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "podDisruptionBudget"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1group-20"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "podDisruptionBudget": {
-            "additionalProperties": {},
-            "properties": {
-              "unhealthyPodEvictionPolicy": {
-                "anyOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/values~1object@2"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  }
-                ],
-                "description": "How are unhealthy, but running, pods counted for eviction"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "anyOf": [
           {
             "properties": {
@@ -1095,10 +533,10 @@
                             {
                               "allOf": [
                                 {
-                                  "$ref": "#/definitions/constrains~1group-19"
+                                  "$ref": "#/definitions/constrains~1group-24"
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1group-18"
+                                  "$ref": "#/definitions/constrains~1group-23"
                                 },
                                 {
                                   "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t@2"
@@ -1139,7 +577,7 @@
                                   }
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1group-17"
+                                  "$ref": "#/definitions/constrains~1group-22"
                                 },
                                 {
                                   "$ref": "#/definitions/constrains~1pluginsManager.configContent+pluginsManager.enabled:t"
@@ -1195,6 +633,17 @@
             }
           },
           {
+            "not": {
+              "properties": {
+                "config": {}
+              },
+              "required": [
+                "config"
+              ],
+              "type": "object"
+            }
+          },
+          {
             "allOf": [
               {
                 "not": {
@@ -1234,26 +683,6 @@
                     "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+42more"
                   },
                   {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1namespaceOverride"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride"
-                      }
-                    ]
-                  },
-                  {
                     "$ref": "#/definitions/constrains~1service+service.type+service.type=null@3"
                   },
                   {
@@ -1277,22 +706,31 @@
                     ]
                   },
                   {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1namespaceOverride"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                      }
+                    ]
+                  },
+                  {
                     "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
                   }
                 ]
               }
             ]
-          },
-          {
-            "not": {
-              "properties": {
-                "config": {}
-              },
-              "required": [
-                "config"
-              ],
-              "type": "object"
-            }
           },
           {
             "properties": {
@@ -1834,9 +1272,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+22more"
-              },
-              {
                 "not": {
                   "anyOf": [
                     {
@@ -1854,17 +1289,17 @@
                           }
                         },
                         {
-                          "$ref": "#/definitions/constrains~1group-17"
+                          "$ref": "#/definitions/constrains~1group-22"
                         }
                       ]
                     },
                     {
                       "allOf": [
                         {
-                          "$ref": "#/definitions/constrains~1group-19"
+                          "$ref": "#/definitions/constrains~1group-24"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1group-18"
+                          "$ref": "#/definitions/constrains~1group-23"
                         },
                         {
                           "$ref": "#/definitions/constrains~1persistentVolumeClaim.enabled:t@2"
@@ -1876,6 +1311,9 @@
                     }
                   ]
                 }
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+22more"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+22more@2"
@@ -1989,6 +1427,568 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "podDisruptionBudget": {
+            "additionalProperties": {},
+            "properties": {
+              "maxUnavailable": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-r-n"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1oneOf~1anyOf~1integer+null+string;pattern-0-1-9+string;pattern-a-za-z0-9-t+2more+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  }
+                ],
+                "description": "Maximum number/percentage of pods that may be made unavailable\ntype: [null, string]"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget.maxUnavailable+4more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "podDisruptionBudget": {
+            "additionalProperties": {},
+            "properties": {
+              "minAvailable": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-r-n"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1oneOf~1anyOf~1integer+null+string;pattern-0-1-9+string;pattern-a-za-z0-9-t+2more+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  }
+                ],
+                "description": "Minimum number/percentage of pods that should remain scheduled.\nWhen it's set, maxUnavailable must be disabled by `maxUnavailable: null`\ntype: [null, integer, string]"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "service": {
+          "additionalProperties": {},
+          "properties": {
+            "extraServicePorts": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/values~1object@3"
+                },
+                {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                {
+                  "maximum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Additional ports to expose on the Service in addition to the default\nhttp port. Each entry must have a unique `name` and a `port`. `targetPort`\ndefaults to `port` when omitted. `nodePort` is only honored when\n`service.type` is `NodePort` or `LoadBalancer`. A matching containerPort\nmust be provided by the user (e.g. via a sidecar) for traffic to actually\nbe routed.\n- name: extra\nport: 9090\ntargetPort: extra\nprotocol: TCP\nnodePort: null"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1config.oidc+config.oidc=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config.oidc.validatorClientID:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config.oidc.secret.create:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config.oidc:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "config": {
+            "additionalProperties": {},
+            "properties": {
+              "oidc": {
+                "additionalProperties": {},
+                "description": "Option 1:\n- OIDC env configuration\n- External OIDC secret configuration",
+                "properties": {
+                  "validatorClientID": {
+                    "description": "OIDC client to be used during token validation",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1config.oidc+config.oidc.secret.create:t+config.oidc=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config.oidc.scopes:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config.oidc:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "config": {
+            "additionalProperties": {},
+            "properties": {
+              "oidc": {
+                "additionalProperties": {},
+                "description": "Option 1:\n- OIDC env configuration\n- External OIDC secret configuration",
+                "properties": {
+                  "scopes": {
+                    "description": "OIDC scopes to be used",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1config.oidc+config.oidc.secret.create:t+config.oidc=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config.oidc.clientID:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config.oidc:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "config": {
+            "additionalProperties": {},
+            "properties": {
+              "oidc": {
+                "additionalProperties": {},
+                "description": "Option 1:\n- OIDC env configuration\n- External OIDC secret configuration",
+                "properties": {
+                  "clientID": {
+                    "description": "OIDC client ID",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride@2"
+          },
+          {
+            "properties": {
+              "podDisruptionBudget": {
+                "properties": {
+                  "maxUnavailable": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "maxUnavailable"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "podDisruptionBudget"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "podDisruptionBudget": {
+            "additionalProperties": {},
+            "properties": {
+              "maxUnavailable": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/values~1object@2"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  }
+                ],
+                "description": "Maximum number/percentage of pods that may be made unavailable\ntype: [null, string]"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "namespaceOverride": {
+            "description": "Override the deployment namespace; defaults to .Release.Namespace",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t@2"
+          },
+          {
+            "properties": {
+              "podDisruptionBudget": {
+                "properties": {
+                  "minAvailable": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "minAvailable"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "podDisruptionBudget"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget.maxUnavailable+4more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "podDisruptionBudget": {
+            "additionalProperties": {},
+            "properties": {
+              "minAvailable": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/values~1array"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  }
+                ],
+                "description": "Minimum number/percentage of pods that should remain scheduled.\nWhen it's set, maxUnavailable must be disabled by `maxUnavailable: null`\ntype: [null, integer, string]"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1config.oidc+config.oidc.secret.create:t+config.oidc=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config.oidc.clientSecret:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config.oidc:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "config": {
+            "additionalProperties": {},
+            "properties": {
+              "oidc": {
+                "additionalProperties": {},
+                "description": "Option 1:\n- OIDC env configuration\n- External OIDC secret configuration",
+                "properties": {
+                  "clientSecret": {
+                    "description": "OIDC client secret",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1config.oidc+config.oidc=null@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config.oidc:t@2"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "properties": {
+                  "oidc": {
+                    "description": "Option 1:\n- OIDC env configuration\n- External OIDC secret configuration",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "properties": {
+                  "oidc": {
+                    "additionalProperties": {},
+                    "description": "Option 1:\n- OIDC env configuration\n- External OIDC secret configuration",
+                    "properties": {
+                      "secret": {
+                        "description": "- OIDC secret configuration\nIf you want to use an existing secret, set create to false and provide the name of the secret.\nIf you want to create a new secret, set create to true and provide the name of the secret.\nAlso provide the values for clientID, clientSecret, issuerURL, and scopes.\nExample:\nconfig:\noidc:\nsecret:\ncreate: true\nname: oidc",
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "podDisruptionBudget": {
+                "properties": {
+                  "unhealthyPodEvictionPolicy": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "unhealthyPodEvictionPolicy"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "podDisruptionBudget"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-17"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "podDisruptionBudget": {
+            "additionalProperties": {},
+            "properties": {
+              "unhealthyPodEvictionPolicy": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/values~1array"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  }
+                ],
+                "description": "How are unhealthy, but running, pods counted for eviction"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "podDisruptionBudget": {
+                "properties": {
+                  "unhealthyPodEvictionPolicy": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "unhealthyPodEvictionPolicy"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "podDisruptionBudget"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-17"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "podDisruptionBudget": {
+            "additionalProperties": {},
+            "properties": {
+              "unhealthyPodEvictionPolicy": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/values~1object@2"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  }
+                ],
+                "description": "How are unhealthy, but running, pods counted for eviction"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1persistentVolumeClaim.enabled:t@2"
       },
       "then": {
@@ -2077,7 +2077,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1group-20"
+            "$ref": "#/definitions/constrains~1group-17"
           }
         ]
       },
@@ -3468,10 +3468,49 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-16"
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
             },
             {
+              "$ref": "#/definitions/constrains~1persistentVolumeClaim.enabled:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+19more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1persistentVolumeClaim.enabled:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t+namespaceOverride+17more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1group-21"
+            },
+            {
+              "$ref": "#/definitions/constrains~1group-14"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1group-13"
+            },
+            {
+              "$ref": "#/definitions/constrains~1group-14"
             },
             {
               "$ref": "#/definitions/constrains~1fullnameOverride:t"
@@ -3494,52 +3533,13 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              "$ref": "#/definitions/constrains~1group-20"
             },
             {
-              "$ref": "#/definitions/constrains~1persistentVolumeClaim.enabled:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+19more"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1group-24"
-            },
-            {
-              "$ref": "#/definitions/constrains~1group-13"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1persistentVolumeClaim.enabled:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t+namespaceOverride+17more"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1group-23"
+              "$ref": "#/definitions/constrains~1group-16"
             },
             {
               "$ref": "#/definitions/constrains~1group-15"
-            },
-            {
-              "$ref": "#/definitions/constrains~1group-14"
             },
             {
               "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
@@ -3597,7 +3597,7 @@
               },
               {
                 "not": {
-                  "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+8more"
+                  "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+namespaceOverride+namespaceOverride:t+16more"
                 }
               }
             ]
@@ -3612,7 +3612,7 @@
               },
               {
                 "not": {
-                  "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+namespaceOverride+namespaceOverride:t+16more"
+                  "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+8more"
                 }
               }
             ]
@@ -3857,6 +3857,40 @@
     "constrains/fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+42more": {
       "allOf": [
         {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t+namespaceOverride+38more"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+namespaceOverride+namespaceOverride:t+service+36more"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+40more"
+                }
+              ]
+            }
+          ]
+        },
+        {
           "not": {
             "anyOf": [
               {
@@ -3897,40 +3931,6 @@
               }
             ]
           }
-        },
-        {
-          "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t+namespaceOverride+38more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+namespaceOverride+namespaceOverride:t+service+36more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+40more"
-                }
-              ]
-            }
-          ]
         }
       ]
     },
@@ -4436,7 +4436,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-21"
+              "$ref": "#/definitions/constrains~1group-18"
             },
             {
               "$ref": "#/definitions/constrains~1group-12"
@@ -4490,10 +4490,10 @@
               "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.size+3more"
             },
             {
-              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.volumeMode+4more"
+              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.storageClassName@2"
             },
             {
-              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.storageClassName@2"
+              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.volumeMode+4more"
             }
           ]
         },
@@ -4520,16 +4520,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-9"
-            },
-            {
-              "$ref": "#/definitions/constrains~1group-8"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1fullnameOverride@2"
             },
             {
@@ -4550,6 +4540,16 @@
             },
             {
               "$ref": "#/definitions/constrains~1service+service.port@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1group-9"
+            },
+            {
+              "$ref": "#/definitions/constrains~1group-8"
             }
           ]
         },
@@ -4613,7 +4613,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-23"
+              "$ref": "#/definitions/constrains~1group-20"
             },
             {
               "$ref": "#/definitions/constrains~1group-5"
@@ -4625,7 +4625,7 @@
     "constrains/fullnameOverride+nameOverride+nameOverride:t+namespaceOverride+6more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-23"
+          "$ref": "#/definitions/constrains~1group-20"
         },
         {
           "$ref": "#/definitions/constrains~1group-4"
@@ -4729,7 +4729,7 @@
     "constrains/group-11": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-24"
+          "$ref": "#/definitions/constrains~1group-21"
         },
         {
           "$ref": "#/definitions/constrains~1service+service.clusterIP+service.clusterIP:t+service.clusterIP=false+3more"
@@ -4755,17 +4755,27 @@
     "constrains/group-13": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-15"
+          "$ref": "#/definitions/constrains~1group-21"
         },
         {
-          "$ref": "#/definitions/constrains~1group-14"
+          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+        }
+      ]
+    },
+    "constrains/group-14": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-16"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-15"
         },
         {
           "$ref": "#/definitions/constrains~1persistentVolumeClaim.enabled:t@2"
         }
       ]
     },
-    "constrains/group-14": {
+    "constrains/group-15": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1persistentVolumeClaim.annotations:t"
@@ -4775,7 +4785,7 @@
         }
       ]
     },
-    "constrains/group-15": {
+    "constrains/group-16": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.annotations"
@@ -4788,55 +4798,42 @@
         }
       ]
     },
-    "constrains/group-16": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-24"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-        }
-      ]
-    },
     "constrains/group-17": {
       "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-19"
-        },
         {
           "$ref": "#/definitions/constrains~1group-18"
         },
         {
-          "$ref": "#/definitions/constrains~1persistentVolumeClaim.enabled:t+persistentVolumeClaim.size+2more"
+          "$ref": "#/definitions/constrains~1podDisruptionBudget.unhealthyPodEvictionPolicy?"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t@2"
         }
       ]
     },
     "constrains/group-18": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1service+service.clusterIP:t+service.type+service.type=null"
+          "$ref": "#/definitions/constrains~1group-20"
         },
         {
-          "$ref": "#/definitions/constrains~1service+service.type+service.type=null@2"
+          "$ref": "#/definitions/constrains~1group-19"
         }
       ]
     },
     "constrains/group-19": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+          "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget.maxUnavailable+4more"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+          "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget.minAvailable+4more"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+          "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget=null"
         }
       ]
     },
@@ -4856,56 +4853,59 @@
           "$ref": "#/definitions/constrains~1group-21"
         },
         {
-          "$ref": "#/definitions/constrains~1podDisruptionBudget.unhealthyPodEvictionPolicy?"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t@2"
+          "$ref": "#/definitions/constrains~1fullnameOverride@2"
         }
       ]
     },
     "constrains/group-21": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-23"
+          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1group-22"
+          "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
         }
       ]
     },
     "constrains/group-22": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget.maxUnavailable+4more"
+          "$ref": "#/definitions/constrains~1group-24"
         },
         {
-          "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget.minAvailable+4more"
+          "$ref": "#/definitions/constrains~1group-23"
         },
         {
-          "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget=null"
+          "$ref": "#/definitions/constrains~1persistentVolumeClaim.enabled:t+persistentVolumeClaim.size+2more"
         }
       ]
     },
     "constrains/group-23": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-24"
+          "$ref": "#/definitions/constrains~1service+service.clusterIP:t+service.type+service.type=null"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride@2"
+          "$ref": "#/definitions/constrains~1service+service.type+service.type=null@2"
         }
       ]
     },
     "constrains/group-24": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
         }
       ]
     },
@@ -4928,10 +4928,10 @@
     "constrains/group-4": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-15"
+          "$ref": "#/definitions/constrains~1group-16"
         },
         {
-          "$ref": "#/definitions/constrains~1group-14"
+          "$ref": "#/definitions/constrains~1group-15"
         }
       ]
     },
@@ -4967,7 +4967,7 @@
     "constrains/group-7": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1service+service.loadBalancerSourceRanges"
+          "$ref": "#/definitions/constrains~1service+service.loadBalancerSourceRanges+service.loadBalancerSourceRanges:t+1more"
         },
         {
           "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges+2more"
@@ -6016,10 +6016,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-16"
+              "$ref": "#/definitions/constrains~1group-13"
             },
             {
-              "$ref": "#/definitions/constrains~1group-22"
+              "$ref": "#/definitions/constrains~1group-19"
             },
             {
               "$ref": "#/definitions/constrains~1group-12"
@@ -6074,6 +6074,22 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.size@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1persistentVolumeClaim.volumeMode:t"
             },
             {
@@ -6096,22 +6112,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.size@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1persistentVolumeClaim.storageClassName:t"
             },
             {
@@ -6127,10 +6127,10 @@
               "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.size+3more"
             },
             {
-              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.volumeMode+4more"
+              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.storageClassName@2"
             },
             {
-              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.storageClassName@2"
+              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.volumeMode+4more"
             }
           ]
         },
@@ -6291,7 +6291,33 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-16"
+              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.type@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1group-2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.port@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1group-13"
             },
             {
               "$ref": "#/definitions/constrains~1group-5"
@@ -6364,39 +6390,13 @@
               "$ref": "#/definitions/constrains~1group-7"
             }
           ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.type@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1group-2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.port@2"
-            }
-          ]
         }
       ]
     },
     "constrains/nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+8more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-16"
+          "$ref": "#/definitions/constrains~1group-13"
         },
         {
           "$ref": "#/definitions/constrains~1group-4"
@@ -6408,10 +6408,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-24"
+              "$ref": "#/definitions/constrains~1group-21"
             },
             {
-              "$ref": "#/definitions/constrains~1group-22"
+              "$ref": "#/definitions/constrains~1group-19"
             },
             {
               "$ref": "#/definitions/constrains~1group-12"
@@ -6460,6 +6460,28 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1persistentVolumeClaim.storageClassName:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.size+3more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.storageClassName@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.volumeMode+4more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1persistentVolumeClaim.volumeMode:t"
             },
             {
@@ -6486,28 +6508,6 @@
             },
             {
               "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.size@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1persistentVolumeClaim.storageClassName:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.size+3more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.volumeMode+4more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1persistentVolumeClaim+persistentVolumeClaim.storageClassName@2"
             }
           ]
         },
@@ -10544,18 +10544,6 @@
         }
       ]
     },
-    "constrains/service+service.loadBalancerSourceRanges": {
-      "not": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges@2"
-          }
-        ]
-      }
-    },
     "constrains/service+service.loadBalancerSourceRanges+4more": {
       "anyOf": [
         {
@@ -10584,6 +10572,51 @@
           }
         }
       ]
+    },
+    "constrains/service+service.loadBalancerSourceRanges+service.loadBalancerSourceRanges:t+1more": {
+      "not": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "service": {
+                    "properties": {
+                      "loadBalancerSourceRanges": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "loadBalancerSourceRanges"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "service"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+              }
+            ]
+          }
+        ]
+      }
     },
     "constrains/service+service.nodePort": {
       "anyOf": [

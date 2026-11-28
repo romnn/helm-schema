@@ -105470,6 +105470,19 @@
           "$ref": "#/definitions/values~1dataCoordinator.heaptrack"
         },
         "messageQueue": {
+          "anyOf": [
+            {
+              "enum": [
+                "rocksmq"
+              ]
+            },
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ],
           "description": "Default message queue for milvus standalone\nSupported value: rocksmq, pulsar and kafka"
         },
         "nodeSelector": {
