@@ -94,3 +94,19 @@ fn oversized_and_repeated_capture_widen_on_the_129th_term() -> eyre::Result<()> 
     }
     Ok(())
 }
+
+#[test]
+fn long_helper_keeps_the_output_prefix_through_repeated_overflow() -> eyre::Result<()> {
+    let prefix = r#"x{{ "y" }}"#.repeat(64);
+    let argument = Value::input(ValuesPath::parse("tail"));
+    for suffix in ["{{ . }}".to_owned(), "{{ . }}x".repeat(193)] {
+        let source = prefix.clone() + &suffix;
+        let output = run_capture(&source, &argument, State::new(Value::nil()))?;
+        let retained =
+            TextBuffer::immutable_text(output.parts.iter().take(128).cloned().collect::<Vec<_>>());
+        sim_assert_eq!(have: retained.exact_text(), want: Some("xy".repeat(64)));
+        sim_assert_eq!(have: output.exact_text(), want: None);
+        assert!(output.inputs().contains(&ValuesPath::parse("tail")));
+    }
+    Ok(())
+}

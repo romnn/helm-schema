@@ -351,12 +351,44 @@ fn folded_nindent_proves_its_leading_lf_until_trimmed() -> eyre::Result<()> {
             eyre::bail!("expected an action emission for {source}");
         };
         sim_assert_eq!(
-            have: Continuation::Opaque.after_frozen(value, 0) == Continuation::LineBreak,
+            have: Continuation::Opaque.after_value(&value.value, 0, &mut 128) == Continuation::LineBreak,
             want: proves_lf,
             "{source}"
         );
     }
     Ok(())
+}
+
+#[test]
+fn captured_key_uses_a_line_break_shared_by_the_selected_outputs() {
+    let state = State::new(Value::nil());
+    let decision = state.test(&Value::input(ValuesPath::parse("choose")));
+    let prefix = concat!("\n", "  annotations:");
+    let left = concat!("\n", "    left: value");
+    for (right, block) in [(concat!("\n", "    right: value"), true), ("inline", false)] {
+        let selected_value = Value::select(
+            Rc::clone(&decision),
+            Value::string(left),
+            Value::string(right),
+        );
+        let frozen = TextPart::Frozen(state.heap.freeze(&selected_value));
+        let text_selection = TextPart::Select {
+            decision: Rc::clone(&decision),
+            yes: Rc::new(TextBuffer::immutable_text(vec![
+                TextPart::Bytes(left.to_owned()).into(),
+            ])),
+            no: Rc::new(TextBuffer::immutable_text(vec![
+                TextPart::Bytes(right.to_owned()).into(),
+            ])),
+        };
+        for term in [frozen, text_selection] {
+            let capture = TextBuffer::immutable_text(vec![
+                TextPart::Bytes(prefix.to_owned()).into(),
+                term.into(),
+            ]);
+            sim_assert_eq!(have: super::starts_yaml_block(&capture, &mut 128), want: block);
+        }
+    }
 }
 
 #[test]

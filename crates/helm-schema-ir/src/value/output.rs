@@ -62,36 +62,61 @@ impl TextBuffer {
         };
         tracing::debug_span!(target: "helm_schema_ir::counters", "output_bound", ?reason)
             .in_scope(|| {});
+
+        // Keep the linear prefix of an exact overflow without extending the lives of
+        // heap snapshots. The tail includes any previous widening.
+        let mut parts = self.parts.iter().cloned().peekable();
+        let mut prefix = TextParts::default();
+        if overflow.is_ok() {
+            for _ in 0..OUTPUT_EVENT_LIMIT.min(self.parts.len() - 1) {
+                let Some(part) = parts.next_if(|part| match part.content() {
+                    TextPart::Bytes(_) => true,
+                    TextPart::Frozen(FrozenValue { heap: _, value }) => matches!(
+                        value.node.as_ref(),
+                        ValueNode::Leaf(Leaf {
+                            datum: Datum::Scalar {
+                                go_type: _,
+                                content: _
+                            },
+                            origin: _,
+                        })
+                    ),
+                    TextPart::Unknown(_) | TextPart::Select { .. } | TextPart::Repeat(_) => false,
+                }) else {
+                    break;
+                };
+                prefix.push(part);
+            }
+        }
+        let tail = Self::immutable_text(parts.collect::<Vec<_>>());
+        let unknown: OutputNode = TextPart::Unknown(tail.inputs()).into();
         if let (Some(arena), Ok(overflow)) = (arena, overflow)
             && overflow != counts.domain
         {
-            let unknown = Self::immutable_text(vec![
-                TextPart::Unknown(Self::part_inputs(&self.parts)).into(),
-            ]);
             let allowed = arena.complement_runtime_guard(&overflow);
             let decision = arena.budget_test(overflow.clone());
-            let exact = std::rc::Rc::new(Self::immutable_text(self.parts.clone()));
             let exact = {
                 let _span = tracing::debug_span!(
                     target: "helm_schema_ir::value::output_work",
                     "retain_output"
                 )
                 .entered();
-                TextRetention::default().retain(&exact, &allowed)
+                TextRetention::default().retain(&std::rc::Rc::new(tail), &allowed)
             };
-            self.parts = vec![
+            prefix.push(
                 TextPart::Select {
                     decision,
-                    yes: std::rc::Rc::new(unknown),
+                    yes: std::rc::Rc::new(Self::immutable_text(vec![unknown])),
                     no: exact,
                 }
                 .into(),
-            ]
-            .into();
+            );
+            self.parts = prefix;
             counts.reset_overflow(overflow);
             return;
         }
-        self.parts = vec![TextPart::Unknown(Self::part_inputs(&self.parts)).into()].into();
+        prefix.push(unknown);
+        self.parts = prefix;
         *counts = BranchCounts::constant_on(1, counts.domain.clone());
     }
 

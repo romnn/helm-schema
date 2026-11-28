@@ -1804,7 +1804,7 @@ impl LayoutBuilder<'_> {
                     yes.either(branch(no))
                 }
             }
-            TextPart::Frozen(value) => following.after_frozen(value, indentation),
+            TextPart::Frozen(value) => following.after_value(&value.value, indentation, remaining),
             TextPart::Unknown(_) | TextPart::Repeat(_) => Continuation::Opaque,
         }
     }
@@ -2673,14 +2673,13 @@ fn starts_yaml_block(graph: &TextBuffer, remaining: &mut usize) -> bool {
                         splitter.split(bytes).find(|chunk| !chunk.trim().is_empty())
                     })
                     .unwrap_or(bytes);
-                let delimiter = match parts.peek().map(|next| next.content()) {
-                    Some(TextPart::Frozen(value))
-                        if Continuation::Opaque.after_frozen(value, 0)
-                            == Continuation::LineBreak =>
-                    {
-                        "\n"
-                    }
-                    _ => "",
+                let delimiter = if parts
+                    .peek()
+                    .is_some_and(|part| starts_with_line_break(part, remaining))
+                {
+                    "\n"
+                } else {
+                    ""
                 };
                 return helm_schema_syntax::yaml_block_start(
                     &format!("{prefix}{delimiter}00000000"),
@@ -2700,6 +2699,29 @@ fn starts_yaml_block(graph: &TextBuffer, remaining: &mut usize) -> bool {
         }
     }
     false
+}
+
+fn starts_with_line_break(part: &OutputNode, remaining: &mut usize) -> bool {
+    let Some(next) = remaining.checked_sub(1) else {
+        return false;
+    };
+    *remaining = next;
+    match part.content() {
+        TextPart::Bytes(bytes) => bytes.starts_with('\n'),
+        TextPart::Frozen(value) => {
+            Continuation::Opaque.after_value(&value.value, 0, remaining) == Continuation::LineBreak
+        }
+        TextPart::Select {
+            decision: _,
+            yes,
+            no,
+        } => [yes, no].into_iter().all(|arm| {
+            arm.parts
+                .get(0)
+                .is_some_and(|first| starts_with_line_break(first, remaining))
+        }),
+        TextPart::Unknown(_) | TextPart::Repeat(_) => false,
+    }
 }
 
 fn captured_layout(value: &FrozenValue, remaining: &mut usize) -> Option<CapturedLayout> {
@@ -4358,16 +4380,33 @@ enum Continuation {
 }
 
 impl Continuation {
-    fn after_frozen(self, frozen: &FrozenValue, indentation: usize) -> Self {
+    fn after_value(self, value: &super::Value, indentation: usize, remaining: &mut usize) -> Self {
         use super::text::TextTerm;
-        if matches!(frozen.literal(), Some(helm_schema_core::GuardValue::String(text)) if text.starts_with('\n'))
+        if matches!(value.constant(), Some(helm_schema_core::GuardValue::String(text)) if text.starts_with('\n'))
         {
             return Self::LineBreak;
+        }
+        if let ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } = value.node.as_ref()
+        {
+            let Some(next) = remaining.checked_sub(1) else {
+                return Self::Opaque;
+            };
+            *remaining = next;
+            let yes = self.after_value(yes, indentation, remaining);
+            return if yes == Self::Opaque {
+                yes
+            } else {
+                yes.either(self.after_value(no, indentation, remaining))
+            };
         }
         let ValueNode::Leaf(Leaf {
             datum: Datum::Text(text),
             origin: _,
-        }) = frozen.value.node.as_ref()
+        }) = value.node.as_ref()
         else {
             return Self::Opaque;
         };
