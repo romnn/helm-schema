@@ -1061,6 +1061,75 @@ fn live_output_claims(source: &str, values: &Value) -> eyre::Result<BTreeSet<Liv
     Ok(claims)
 }
 
+#[test]
+fn same_line_suffix_preserves_guarded_mapping_destinations() -> eyre::Result<()> {
+    let source = indoc::indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: branch-mapping
+        spec:
+          containers: [{name: probe, image: busybox}]
+          {{- if .Values.primary }}
+          hostPID: {{ .Values.primaryValue }}
+          {{- else }}
+          hostIPC: {{ .Values.fallbackValue }}
+          {{- end }} # selected host setting
+          shareProcessNamespace: {{ .Values.sibling }}
+    "};
+    for (primary, input, field) in [
+        (true, "primaryValue", "hostPID"),
+        (false, "fallbackValue", "hostIPC"),
+    ] {
+        let values = json!({
+            "primary": primary, "primaryValue": true, "fallbackValue": false, "sibling": true,
+        });
+        let want = BTreeSet::from([
+            LiveOutputClaim {
+                input: input.to_owned(),
+                output: vec!["spec".to_owned(), field.to_owned()],
+            },
+            LiveOutputClaim {
+                input: "sibling".to_owned(),
+                output: vec!["spec".to_owned(), "shareProcessNamespace".to_owned()],
+            },
+        ]);
+        sim_assert_eq!(have: live_output_claims(source, &values)?, want: want, "primary={primary}");
+    }
+    Ok(())
+}
+
+#[test]
+fn inline_choice_inside_a_block_scalar_keeps_the_mapping_suffix() -> eyre::Result<()> {
+    let source = indoc::indoc! {r"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: branch-block
+        data:
+          {{- if .Values.enabled }}
+          script: |
+            first
+            {{ if .Values.prefixed }}prefix-{{ end }}{{ .Values.payload | indent 4 }}
+          {{- end }}
+          sibling: {{ .Values.sibling }}
+    "};
+    let want = BTreeSet::from([LiveOutputClaim {
+        input: "sibling".to_owned(),
+        output: vec!["data".to_owned(), "sibling".to_owned()],
+    }]);
+    for enabled in [false, true] {
+        for prefixed in [false, true] {
+            let values = json!({
+                "enabled": enabled, "prefixed": prefixed, "payload": "line one\nline two",
+                "sibling": "suffix",
+            });
+            sim_assert_eq!(have: live_output_claims(source, &values)?, want: want, "values={values}");
+        }
+    }
+    Ok(())
+}
+
 /// A local choice owns only its selected contribution and keeps the shared continuation.
 #[test]
 fn local_continuations_keep_every_selected_owner_and_guard() -> eyre::Result<()> {

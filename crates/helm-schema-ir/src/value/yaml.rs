@@ -1751,7 +1751,11 @@ impl LayoutBuilder<'_> {
                     .chars()
                     .all(|ch| ch == ' ' || helm_schema_syntax::is_yaml_line_break(ch)) =>
             {
-                following
+                if following == Continuation::Opaque && bytes.contains('\n') {
+                    Continuation::LineBreak
+                } else {
+                    following
+                }
             }
             TextPart::Bytes(bytes) => {
                 if indentation == 0
@@ -1772,7 +1776,8 @@ impl LayoutBuilder<'_> {
                     matches!(ch, ' ' | '\t') || helm_schema_syntax::is_yaml_line_break(ch)
                 }) || !matches!(following, Continuation::Opaque);
                 let text = indented_spelling(bytes, indentation);
-                if complete && let Some(block) = self.syntax.block_contribution(&text) {
+                let text = text.trim_start_matches([' ', '\t']);
+                if complete && let Some(block) = self.syntax.block_contribution(text) {
                     return Continuation::Block {
                         indentation: block.indentation,
                         kind: Some(block.kind),
@@ -1783,8 +1788,8 @@ impl LayoutBuilder<'_> {
                 {
                     return Continuation::Opaque;
                 }
-                helm_schema_syntax::yaml_block_start(&text, following != Continuation::Opaque)
-                    .map_or(Continuation::Opaque, |(kind, indentation)| {
+                helm_schema_syntax::yaml_block_start(text, following != Continuation::Opaque)
+                    .map_or(Continuation::LineBreak, |(kind, indentation)| {
                         Continuation::Block {
                             indentation,
                             kind: Some(kind),
@@ -1846,8 +1851,8 @@ impl LayoutBuilder<'_> {
         let Some(contribution) = contribution else {
             return;
         };
-        // A witnessed child or change of collection can depend on the preceding arm.
-        if following.changes_owner(contribution)
+        // A joined contribution must end before the same continuation in every arm.
+        if !following.allows_contribution(contribution)
             || !prefixes.known.iter().all(|prefix| {
                 self.syntax
                     .contribution_host(&prefix.skeleton, contribution)
@@ -1879,9 +1884,12 @@ impl LayoutBuilder<'_> {
         let mut covered = Vec::new();
         for mut branch in delta.known.clone() {
             covered.push(branch.condition.clone());
-            for selection in &mut branch.selections {
-                selection.local = true;
-            }
+            // Keep local ownership and sufficient guards for inexact decisions.
+            // Exact decisions inside this arm are already included in its guard.
+            branch.selections.retain_mut(|selection| {
+                selection.local = selection.local || selection.condition.contains_approximation();
+                selection.local
+            });
             branch.selections.push(SelectedSpan {
                 range: Span::new(0, branch.skeleton.text.len()),
                 condition: branch.condition.clone(),
@@ -1891,6 +1899,9 @@ impl LayoutBuilder<'_> {
             if !merged.extend(branch) {
                 return;
             }
+        }
+        if !merged.local_selections_complete() {
+            return;
         }
         merged.condition = self.memo.normalize(Predicate::Or(covered));
         delta.known = vec![merged];
@@ -2522,6 +2533,7 @@ impl LayoutContext {
                     .text
                     .get(selection.range.end..)
                     .is_some_and(|suffix| {
+                        let suffix = suffix.trim_start_matches([' ', '\t']);
                         !suffix.is_empty()
                             && !suffix.starts_with('\n')
                             && !self
@@ -4560,15 +4572,15 @@ impl Continuation {
         }
     }
 
-    fn changes_owner(self, block: BlockContribution) -> bool {
+    fn allows_contribution(self, block: BlockContribution) -> bool {
         match self {
+            Self::End | Self::Column(_) | Self::LineBreak => true,
             Self::Block { indentation, kind } => {
-                indentation > block.indentation
+                indentation < block.indentation
                     || indentation == block.indentation
-                        && block.kind != YamlNodeKind::Sequence
-                        && kind != Some(block.kind)
+                        && (block.kind == YamlNodeKind::Sequence || kind == Some(block.kind))
             }
-            Self::End | Self::Column(_) | Self::LineBreak | Self::Opaque => false,
+            Self::Opaque => false,
         }
     }
 }
