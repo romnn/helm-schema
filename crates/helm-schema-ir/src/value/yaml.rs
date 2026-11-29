@@ -1423,7 +1423,7 @@ impl LayoutBuilder<'_> {
         indentation: usize,
         context: &Rc<Vec<ObservationId>>,
         ambient: &Predicate,
-        following: Continuation,
+        tail: Continuation,
         mut contexts: LayoutContexts,
     ) -> LayoutContexts {
         if !self.feasible(ambient, &Predicate::True) {
@@ -1456,10 +1456,10 @@ impl LayoutBuilder<'_> {
             };
             match output.content() {
                 TextPart::Select { decision, yes, no } => {
-                    let following = self.following(&node, following, &mut suffixes);
+                    let following = self.following(&node, tail, &mut suffixes, &Predicate::True);
                     let active = self.active(&contexts, ambient);
                     let mut delta = self.choices(decision, [yes, no], &node, &active, following);
-                    self.local_choices(&contexts, &mut delta, following);
+                    self.local_choices(&contexts, &mut delta, following, &node, tail);
                     contexts = self.then(contexts, delta, ambient);
                 }
                 TextPart::Frozen(value) => {
@@ -1474,7 +1474,8 @@ impl LayoutBuilder<'_> {
                     if (payload.known.is_empty() || payload.unknown != Predicate::False)
                         && let Some(capture) = captured_layout(value, &mut 128)
                     {
-                        let following = self.following(&node, following, &mut suffixes);
+                        let following =
+                            self.following(&node, tail, &mut suffixes, &Predicate::True);
                         contexts = self.capture(&capture, &node, ambient, following, contexts);
                     } else if !payload.known.is_empty() {
                         let delta = self.payload_layouts(payload, &node);
@@ -1484,7 +1485,8 @@ impl LayoutBuilder<'_> {
                             line_start_choices(value, &output.occurrences, &mut 32)
                     {
                         let active = self.active(&contexts, ambient);
-                        let following = self.following(&node, following, &mut suffixes);
+                        let following =
+                            self.following(&node, tail, &mut suffixes, &Predicate::True);
                         let mut delta = self.walk(
                             &selected,
                             indentation,
@@ -1493,7 +1495,7 @@ impl LayoutBuilder<'_> {
                             following,
                             LayoutContexts::empty_prefix(),
                         );
-                        self.local_choices(&contexts, &mut delta, following);
+                        self.local_choices(&contexts, &mut delta, following, &node, tail);
                         contexts = self.then(contexts, delta, ambient);
                     } else {
                         let text = spelling.text;
@@ -1519,6 +1521,7 @@ impl LayoutBuilder<'_> {
         node: &NodeRef,
         following: Continuation,
         suffixes: &mut Option<Vec<Continuation>>,
+        condition: &Predicate,
     ) -> Continuation {
         if matches!(self.output, FileOutput::Text) {
             return Continuation::End;
@@ -1530,7 +1533,7 @@ impl LayoutBuilder<'_> {
                 let mut next = following;
                 let mut continuations = vec![next];
                 for part in node.buffer.parts.iter().rev().take(trailing) {
-                    next = self.preceding(part, node.indentation, next, &mut remaining);
+                    next = self.preceding(part, node.indentation, next, condition, &mut remaining);
                     continuations.push(next);
                 }
                 continuations
@@ -1739,6 +1742,7 @@ impl LayoutBuilder<'_> {
         part: &OutputNode,
         indentation: usize,
         following: Continuation,
+        condition: &Predicate,
         remaining: &mut usize,
     ) -> Continuation {
         let Some(next) = remaining.checked_sub(1) else {
@@ -1777,11 +1781,26 @@ impl LayoutBuilder<'_> {
                 }) || !matches!(following, Continuation::Opaque);
                 let text = indented_spelling(bytes, indentation);
                 let text = text.trim_start_matches([' ', '\t']);
-                if complete && let Some(block) = self.syntax.block_contribution(text) {
-                    return Continuation::Block {
-                        indentation: block.indentation,
-                        kind: Some(block.kind),
-                    };
+                if complete {
+                    match self.syntax.block_fragment(text) {
+                        BlockFragment::Trivia => {
+                            return if following == Continuation::Opaque {
+                                Continuation::LineBreak
+                            } else {
+                                following
+                            };
+                        }
+                        BlockFragment::Block {
+                            contribution,
+                            open_slot: _,
+                        } => {
+                            return Continuation::Block {
+                                indentation: contribution.indentation,
+                                kind: Some(contribution.kind),
+                            };
+                        }
+                        BlockFragment::Other => {}
+                    }
                 }
                 if !text.starts_with(helm_schema_syntax::is_yaml_line_break)
                     || text.contains(REMOVED_MARKER)
@@ -1796,21 +1815,22 @@ impl LayoutBuilder<'_> {
                         }
                     })
             }
-            TextPart::Select {
-                decision: _,
-                yes,
-                no,
-            } => {
-                let mut branch = |graph: &TextBuffer| {
+            TextPart::Select { decision, yes, no } => {
+                let mut branch = |graph: &TextBuffer, taken| {
+                    if *condition != Predicate::True
+                        && !self.feasible(condition, &possible_layout_guard(decision, taken))
+                    {
+                        return Continuation::End;
+                    }
                     graph.parts.iter().rev().fold(following, |tail, part| {
-                        self.preceding(part, indentation, tail, remaining)
+                        self.preceding(part, indentation, tail, condition, remaining)
                     })
                 };
-                let yes = branch(yes);
+                let yes = branch(yes, true);
                 if matches!(yes, Continuation::Opaque) {
                     yes
                 } else {
-                    yes.either(branch(no))
+                    yes.either(branch(no, false))
                 }
             }
             TextPart::Frozen(value) => following.after_value(&value.value, indentation, remaining),
@@ -1823,6 +1843,8 @@ impl LayoutBuilder<'_> {
         prefixes: &LayoutContexts,
         delta: &mut LayoutContexts,
         following: Continuation,
+        node: &NodeRef,
+        tail: Continuation,
     ) {
         if delta.unknown != Predicate::False
             || delta.known.len() < 2
@@ -1836,29 +1858,50 @@ impl LayoutBuilder<'_> {
             return;
         }
         let mut contribution = None;
+        let mut needs_absent_boundary = false;
         for branch in &delta.known {
             if branch.skeleton.text.trim().is_empty() {
                 continue;
             }
-            let Some(found) = self.syntax.block_contribution(&branch.skeleton.text) else {
+            let BlockFragment::Block {
+                contribution: found,
+                open_slot,
+            } = self.syntax.block_fragment(&branch.skeleton.text)
+            else {
                 return;
             };
             if contribution.is_some_and(|previous| previous != found) {
                 return;
             }
+            needs_absent_boundary |= !following.allows_contribution(found, open_slot);
             contribution = Some(found);
         }
         let Some(contribution) = contribution else {
             return;
         };
-        // A joined contribution must end before the same continuation in every arm.
-        if !following.allows_contribution(contribution)
-            || !prefixes.known.iter().all(|prefix| {
-                self.syntax
-                    .contribution_host(&prefix.skeleton, contribution)
-                    .is_some()
-            })
-        {
+        if needs_absent_boundary {
+            // An optional contribution can own the deeper continuation if omitting it also
+            // removes the continuation that would have used its YAML slot.
+            let empty = delta
+                .known
+                .iter()
+                .filter(|branch| branch.skeleton.text.is_empty());
+            if empty.clone().count() + 1 != delta.known.len() {
+                return;
+            }
+            let absent = self.memo.normalize(Predicate::Or(
+                empty.map(|branch| branch.condition.clone()).collect(),
+            ));
+            let following_absent = self.following(node, tail, &mut None, &absent);
+            if !following_absent.allows_contribution(contribution, true) {
+                return;
+            }
+        }
+        if !prefixes.known.iter().all(|prefix| {
+            self.syntax
+                .contribution_host(&prefix.skeleton, contribution)
+                .is_some()
+        }) {
             return;
         }
         let exclusive = delta.known.iter().enumerate().all(|(index, branch)| {
@@ -2902,7 +2945,7 @@ struct SyntaxContexts {
     spelling_bytes: usize,
     entries: ahash::AHashMap<Skeleton, SyntaxContext>,
     bytes: usize,
-    contributions: BTreeMap<String, Option<BlockContribution>>,
+    contributions: BTreeMap<String, BlockFragment>,
     contribution_bytes: usize,
 }
 
@@ -2992,11 +3035,11 @@ impl SyntaxContexts {
         result
     }
 
-    fn block_contribution(&mut self, text: &str) -> Option<BlockContribution> {
+    fn block_fragment(&mut self, text: &str) -> BlockFragment {
         if let Some(cached) = self.contributions.get(text) {
             return *cached;
         }
-        let result = block_contribution(text);
+        let result = block_fragment(text);
         if self.contributions.len() < 256
             && self.contribution_bytes.saturating_add(text.len()) <= 256 * 1024
         {
@@ -4473,7 +4516,6 @@ enum Continuation {
         indentation: usize,
         kind: Option<YamlNodeKind>,
     },
-    Column(usize),
     // The first LF is known even when the YAML that follows it is opaque.
     LineBreak,
     Opaque,
@@ -4532,7 +4574,12 @@ impl Continuation {
         {
             // The serializer opens its root at column zero. An empty serialization leaves the
             // subsequent continuation in charge.
-            match Self::Column(indentation.saturating_add(*width)).either(self) {
+            match (Self::Block {
+                indentation: indentation.saturating_add(*width),
+                kind: None,
+            })
+            .either(self)
+            {
                 Self::Opaque => Self::LineBreak,
                 continuation => continuation,
             }
@@ -4546,15 +4593,6 @@ impl Continuation {
             (Self::Opaque, _) | (_, Self::Opaque) => Self::Opaque,
             (Self::End, continuation) | (continuation, Self::End) => continuation,
             (Self::LineBreak, _) | (_, Self::LineBreak) => Self::LineBreak,
-            (Self::Column(left), Self::Column(right)) => Self::Column(left.max(right)),
-            (Self::Column(column), block @ Self::Block { indentation, .. })
-            | (block @ Self::Block { indentation, .. }, Self::Column(column)) => {
-                if indentation > column {
-                    block
-                } else {
-                    Self::Column(column)
-                }
-            }
             (
                 Self::Block { indentation, kind },
                 Self::Block {
@@ -4572,9 +4610,10 @@ impl Continuation {
         }
     }
 
-    fn allows_contribution(self, block: BlockContribution) -> bool {
+    fn allows_contribution(self, block: BlockContribution, open_slot: bool) -> bool {
         match self {
-            Self::End | Self::Column(_) | Self::LineBreak => true,
+            Self::End => true,
+            Self::LineBreak => !open_slot,
             Self::Block { indentation, kind } => {
                 indentation < block.indentation
                     || indentation == block.indentation
@@ -4648,55 +4687,70 @@ fn contribution_host(
     None
 }
 
+#[derive(Clone, Copy)]
+enum BlockFragment {
+    Trivia,
+    Block {
+        contribution: BlockContribution,
+        open_slot: bool,
+    },
+    Other,
+}
+
 #[tracing::instrument(skip_all)]
-fn block_contribution(text: &str) -> Option<BlockContribution> {
-    if !text.starts_with('\n') || SPLITTER.as_ref().ok()?.is_match(text) {
-        return None;
-    }
-    let lines = text
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .collect::<Vec<_>>();
-    let indentation = lines.first()?.len() - lines.first()?.trim_start_matches(' ').len();
-    if lines
-        .iter()
-        .any(|line| line.len() - line.trim_start_matches(' ').len() < indentation)
+fn block_fragment(text: &str) -> BlockFragment {
+    if !text.starts_with(helm_schema_syntax::is_yaml_line_break)
+        || SPLITTER
+            .as_ref()
+            .map_or(true, |splitter| splitter.is_match(text))
     {
-        return None;
+        return BlockFragment::Other;
     }
-    let text = lines
-        .iter()
-        .map(|line| line.get(indentation..))
-        .collect::<Option<Vec<_>>>()?
-        .join("\n");
-    let documents = documents(&Skeleton {
-        text,
+    let Ok(owned) = helm_schema_syntax::skeleton_ownership(Skeleton {
+        text: text.to_owned(),
         segments: Vec::new(),
-    })?;
-    let [document] = documents.owned.as_slice() else {
-        return None;
+    }) else {
+        return BlockFragment::Other;
     };
-    if document.offset != 0
-        || document
-            .ownership
-            .nodes
-            .iter()
-            .any(|node| node.kind == YamlNodeKind::DocumentEnd)
+    let mut nodes = owned
+        .nodes
+        .iter()
+        .filter(|node| node.kind != YamlNodeKind::Comment);
+    let Some(document) = nodes.next() else {
+        return BlockFragment::Trivia;
+    };
+    let Some(root) = nodes.next() else {
+        return BlockFragment::Other;
+    };
+    if document.kind != YamlNodeKind::Document
+        || !matches!(root.kind, YamlNodeKind::Mapping | YamlNodeKind::Sequence)
+        || nodes.clone().any(|node| {
+            matches!(
+                node.kind,
+                YamlNodeKind::Document | YamlNodeKind::DocumentEnd
+            )
+        })
     {
-        return None;
+        return BlockFragment::Other;
     }
-    let owned = &document.ownership;
-    let root = owned.nodes.iter().find(|node| {
-        node.parent
-            .and_then(|parent| owned.nodes.get(parent))
-            .is_some_and(|parent| parent.kind == YamlNodeKind::Document)
-    })?;
-    matches!(root.kind, YamlNodeKind::Mapping | YamlNodeKind::Sequence).then_some(
-        BlockContribution {
+    let Some(prefix) = text.get(..root.span.start) else {
+        return BlockFragment::Other;
+    };
+    let indentation = prefix
+        .rsplit(helm_schema_syntax::is_yaml_line_break)
+        .next()
+        .unwrap_or_default()
+        .chars()
+        .count();
+    let last = nodes.next_back().unwrap_or(root);
+    BlockFragment::Block {
+        contribution: BlockContribution {
             kind: root.kind,
             indentation,
         },
-    )
+        // The reader emits no value node for an implicit null.
+        open_slot: last.key || last.kind == YamlNodeKind::Item,
+    }
 }
 
 fn ends_document(owned: &YamlOwnership, span: Span) -> bool {

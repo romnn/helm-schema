@@ -1130,6 +1130,51 @@ fn inline_choice_inside_a_block_scalar_keeps_the_mapping_suffix() -> eyre::Resul
     Ok(())
 }
 
+#[test]
+fn yaml_arm_child_after_comments_keeps_its_selected_parent() -> eyre::Result<()> {
+    let guarded = indoc::indoc! {"
+        {{- if .Values.b }}
+            runAsUser: {{ .Values.uid }}
+        {{- end }}
+    "};
+    for (comment, child, guarded_child) in [
+        (r#"  # note: "runAsUser""#, guarded, true),
+        ("# note", guarded, true),
+        ("# note", "    runAsUser: {{ .Values.uid }}\n", false),
+    ] {
+        let source = indoc::formatdoc! {r"
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: guarded-child
+            spec:
+              containers: [{{name: c, image: busybox}}]
+            {{{{- if .Values.a }}}}
+              securityContext:
+            {{{{- else }}}}
+              dnsConfig:
+            {{{{- end }}}}
+            {comment}
+            {child}
+        "};
+        for (a, parent) in [(true, "securityContext"), (false, "dnsConfig")] {
+            for b in [true, false] {
+                let values = json!({"a": a, "b": b, "uid": 1000});
+                let want = if b || !guarded_child {
+                    BTreeSet::from([LiveOutputClaim {
+                        input: "uid".to_owned(),
+                        output: vec!["spec".to_owned(), parent.to_owned(), "runAsUser".to_owned()],
+                    }])
+                } else {
+                    BTreeSet::new()
+                };
+                sim_assert_eq!(have: live_output_claims(&source, &values)?, want: want, "{comment}: {child}: {values}");
+            }
+        }
+    }
+    Ok(())
+}
+
 /// A local choice owns only its selected contribution and keeps the shared continuation.
 #[test]
 fn local_continuations_keep_every_selected_owner_and_guard() -> eyre::Result<()> {

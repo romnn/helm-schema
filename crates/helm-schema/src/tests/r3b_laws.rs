@@ -2856,6 +2856,139 @@ fn provider_law_schema(files: &[(&str, &str)]) -> eyre::Result<Value> {
     })?)
 }
 
+const POD_WITH_ALTERNATIVE_CONTEXT: &str = indoc! {"
+    apiVersion: v1
+    kind: Pod
+    metadata:
+      name: review
+    spec:
+      containers: [{name: c, image: busybox}]
+    {{- if .Values.a }}
+      securityContext:
+    {{- else }}
+      dnsConfig:
+    {{- end }}
+"};
+
+#[test]
+fn yaml_arm_child_after_a_comment_and_guard() -> eyre::Result<()> {
+    let template = formatdoc! {"
+        {POD_WITH_ALTERNATIVE_CONTEXT}  # note
+          {{{{- if .Values.b }}}}
+            runAsUser: {{{{ .Values.uid }}}}
+          {{{{- end }}}}
+    "};
+    let schema = provider_law_schema(&[("Chart.yaml", CHART), ("templates/pod.yaml", &template)])?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("integer UID", json!({"a": true, "b": true, "uid": 1000})),
+            (
+                "inactive child",
+                json!({"a": true, "b": false, "uid": "ten"}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[("string UID", json!({"a": true, "b": true, "uid": "ten"}))],
+        false,
+    )
+}
+
+#[test]
+fn yaml_arm_child_after_a_column_zero_comment() -> eyre::Result<()> {
+    let template = formatdoc! {"
+        {POD_WITH_ALTERNATIVE_CONTEXT}# note
+            runAsUser: {{{{ .Values.uid }}}}
+    "};
+    let schema = provider_law_schema(&[("Chart.yaml", CHART), ("templates/pod.yaml", &template)])?;
+    assert_helm_verdicts(
+        &schema,
+        &[("integer UID", json!({"a": true, "uid": 1000}))],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[("string UID", json!({"a": true, "uid": "ten"}))],
+        false,
+    )
+}
+
+#[test]
+fn yaml_arm_child_from_indented_serialization() -> eyre::Result<()> {
+    let template = formatdoc! {"
+        {POD_WITH_ALTERNATIVE_CONTEXT}  {{{{- toYaml .Values.sub | nindent 4 }}}}
+    "};
+    let schema = provider_law_schema(&[("Chart.yaml", CHART), ("templates/pod.yaml", &template)])?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "integer UID",
+                json!({"a": true, "sub": {"runAsUser": 1000}}),
+            ),
+            (
+                "DNS nameserver",
+                json!({"a": false, "sub": {"nameservers": ["1.1.1.1"]}}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "string UID",
+                json!({"a": true, "sub": {"runAsUser": "ten"}}),
+            ),
+            (
+                "unknown DNS field",
+                json!({"a": false, "sub": {"runAsUser": 1000}}),
+            ),
+        ],
+        false,
+    )
+}
+
+#[test]
+fn yaml_arm_child_on_a_deeper_scalar_line() -> eyre::Result<()> {
+    let template = indoc! {"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: review
+        spec:
+          containers: [{name: c, image: busybox}]
+        {{- if .Values.a }}
+          serviceAccountName:
+        {{- else }}
+          restartPolicy:
+        {{- end }}
+            {{ .Values.val }}
+    "};
+    let plain = provider_law_schema(&[("Chart.yaml", CHART), ("templates/pod.yaml", template)])?;
+    let quoted_template = template.replace("{{ .Values.val }}", r#""{{ .Values.val }}""#);
+    let quoted = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        ("templates/pod.yaml", &quoted_template),
+    ])?;
+    let strings = [
+        ("service account", json!({"a": true, "val": "my-sa"})),
+        ("restart policy", json!({"a": false, "val": "Never"})),
+        (
+            "type-valid restart policy",
+            json!({"a": false, "val": "my-sa"}),
+        ),
+    ];
+    assert_helm_verdicts(&plain, &strings, true)?;
+    assert_helm_verdicts(&quoted, &strings, true)?;
+    let number = [("numeric service account", json!({"a": true, "val": 1000}))];
+    assert_helm_verdicts(&quoted, &number, true)?;
+    assert_helm_verdicts(&plain, &number, false)
+}
+
 /// (6a1-X, external-dns) A range whose body runs an unknown `tpl` needs the Rest passes, and
 /// their exits must keep the document's placement facts: `serviceAccount.name` lands in a
 /// `ServiceAccount`'s `metadata.name`, which the API server requires to be a string. Each selected
