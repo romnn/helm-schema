@@ -1054,80 +1054,6 @@
     }
   ],
   "definitions": {
-    "constrains/enabled": {
-      "properties": {
-        "enabled": {}
-      },
-      "required": [
-        "enabled"
-      ],
-      "type": "object"
-    },
-    "constrains/enabled!=false": {
-      "properties": {
-        "enabled": {
-          "not": {
-            "enum": [
-              false
-            ]
-          }
-        }
-      },
-      "required": [
-        "enabled"
-      ],
-      "type": "object"
-    },
-    "constrains/enabled!=true": {
-      "properties": {
-        "enabled": {
-          "not": {
-            "enum": [
-              true
-            ]
-          }
-        }
-      },
-      "required": [
-        "enabled"
-      ],
-      "type": "object"
-    },
-    "constrains/enabled+enabled!=false+enabled!=true+enabled=true": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1enabled=true"
-        },
-        {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1enabled"
-                  }
-                },
-                {
-                  "$ref": "#/definitions/constrains~1enabled!=false"
-                }
-              ]
-            },
-            {
-              "anyOf": [
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1enabled"
-                  }
-                },
-                {
-                  "$ref": "#/definitions/constrains~1enabled!=true"
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
     "constrains/enabled:t": {
       "properties": {
         "enabled": {
@@ -1354,32 +1280,6 @@
       ],
       "type": "object"
     },
-    "constrains/fullnameOverride+fullnameOverride:t+nameOverride": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
-        }
-      ]
-    },
-    "constrains/fullnameOverride+fullnameOverride:t+nameOverride:t": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride:t"
-        }
-      ]
-    },
     "constrains/fullnameOverride:t": {
       "not": {
         "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
@@ -1483,25 +1383,6 @@
       "properties": {
         "haproxy": {
           "$ref": "#/definitions/constrains~1enabled:t"
-        }
-      },
-      "required": [
-        "haproxy"
-      ],
-      "type": "object"
-    },
-    "constrains/haproxy.podDisruptionBudget:t": {
-      "properties": {
-        "haproxy": {
-          "properties": {
-            "podDisruptionBudget": {
-              "$ref": "#/definitions/t"
-            }
-          },
-          "required": [
-            "podDisruptionBudget"
-          ],
-          "type": "object"
         }
       },
       "required": [
@@ -1619,33 +1500,6 @@
         }
       ]
     },
-    "constrains/haproxy.serviceAccount.create:t": {
-      "properties": {
-        "haproxy": {
-          "properties": {
-            "serviceAccount": {
-              "properties": {
-                "create": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "create"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "serviceAccount"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "haproxy"
-      ],
-      "type": "object"
-    },
     "constrains/metrics.enabled:t": {
       "properties": {
         "metrics": {
@@ -1708,7 +1562,13 @@
       "not": {
         "properties": {
           "redis-ha": {
-            "$ref": "#/definitions/constrains~1enabled"
+            "properties": {
+              "enabled": {}
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
           }
         },
         "required": [
@@ -1724,7 +1584,19 @@
             {
               "properties": {
                 "redis-ha": {
-                  "$ref": "#/definitions/constrains~1enabled!=true"
+                  "properties": {
+                    "enabled": {
+                      "not": {
+                        "enum": [
+                          true
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ],
+                  "type": "object"
                 }
               },
               "required": [
@@ -1742,7 +1614,19 @@
             {
               "properties": {
                 "redis-ha": {
-                  "$ref": "#/definitions/constrains~1enabled!=false"
+                  "properties": {
+                    "enabled": {
+                      "not": {
+                        "enum": [
+                          false
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ],
+                  "type": "object"
                 }
               },
               "required": [
@@ -2220,7 +2104,23 @@
     "constrains/redis-ha.haproxy.podDisruptionBudget:t": {
       "properties": {
         "redis-ha": {
-          "$ref": "#/definitions/constrains~1haproxy.podDisruptionBudget:t"
+          "properties": {
+            "haproxy": {
+              "properties": {
+                "podDisruptionBudget": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "podDisruptionBudget"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "haproxy"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -2231,7 +2131,31 @@
     "constrains/redis-ha.haproxy.serviceAccount.create:t": {
       "properties": {
         "redis-ha": {
-          "$ref": "#/definitions/constrains~1haproxy.serviceAccount.create:t"
+          "properties": {
+            "haproxy": {
+              "properties": {
+                "serviceAccount": {
+                  "properties": {
+                    "create": {
+                      "$ref": "#/definitions/t"
+                    }
+                  },
+                  "required": [
+                    "create"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "serviceAccount"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "haproxy"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -2315,7 +2239,24 @@
       "not": {
         "properties": {
           "redis-ha": {
-            "$ref": "#/definitions/constrains~1tls.secretName@2"
+            "properties": {
+              "tls": {
+                "properties": {
+                  "secretName": {
+                    "pattern": "\\{\\{",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "secretName"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "tls"
+            ],
+            "type": "object"
           }
         },
         "required": [
@@ -2359,41 +2300,6 @@
       ],
       "type": "object"
     },
-    "constrains/redis.tlsPort:t+tls.secretName+tls.secretName:t": {
-      "anyOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1tls.secretName@2"
-          }
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1tls.secretName@2"
-            },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1tls.secretName:t"
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1tls.secretName:t@2"
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1redis.tlsPort:t"
-                      }
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
     "constrains/sentinel.auth!=null": {
       "properties": {
         "sentinel": {
@@ -2421,37 +2327,6 @@
       "not": {
         "$ref": "#/definitions/constrains~1sentinel.auth:t@2"
       }
-    },
-    "constrains/sentinel.auth:t+sentinel.existingSecret+sentinel.existingSecret:t": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1sentinel.existingSecret"
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1sentinel.existingSecret@2"
-            },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1sentinel.existingSecret:t"
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1sentinel.existingSecret:t@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1sentinel.auth:t"
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ]
     },
     "constrains/sentinel.auth:t@2": {
       "properties": {
@@ -2597,26 +2472,6 @@
           "properties": {
             "secretName": {
               "$ref": "#/definitions/t"
-            }
-          },
-          "required": [
-            "secretName"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "tls"
-      ],
-      "type": "object"
-    },
-    "constrains/tls.secretName@2": {
-      "properties": {
-        "tls": {
-          "properties": {
-            "secretName": {
-              "pattern": "\\{\\{",
-              "type": "string"
             }
           },
           "required": [
@@ -2973,81 +2828,6 @@
       "allOf": [
         {
           "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1haproxy.podDisruptionBudget:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride:t"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.tlsPort:t+tls.secretName+tls.secretName:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1sentinel.auth:t+sentinel.existingSecret+sentinel.existingSecret:t"
-              }
-            ]
-          },
-          "then": {
-            "if": {
-              "allOf": [
-                {
-                  "properties": {
-                    "haproxy": {
-                      "properties": {
-                        "podDisruptionBudget": {
-                          "not": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        }
-                      },
-                      "required": [
-                        "podDisruptionBudget"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "haproxy"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1sentinel.existingSecret!=null"
-                }
-              ]
-            },
-            "then": false
-          }
-        },
-        {
-          "if": {
             "anyOf": [
               {
                 "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride:t+nameOverride+nameOverride:t+redis.tlsPort:t+3more"
@@ -3104,113 +2884,6 @@
                 },
                 {
                   "$ref": "#/definitions/constrains~1fullnameOverride!=null"
-                }
-              ]
-            },
-            "then": false
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1haproxy.serviceAccount.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride:t"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.tlsPort:t+tls.secretName+tls.secretName:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1sentinel.auth:t+sentinel.existingSecret+sentinel.existingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1haproxy.enabled:t"
-              }
-            ]
-          },
-          "then": {
-            "if": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1sentinel.existingSecret!=null"
-                },
-                {
-                  "properties": {
-                    "haproxy": {
-                      "properties": {
-                        "serviceAccount": {
-                          "properties": {
-                            "create": {
-                              "not": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            }
-                          },
-                          "required": [
-                            "create"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "serviceAccount"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "haproxy"
-                  ],
-                  "type": "object"
                 }
               ]
             },
@@ -3704,7 +3377,6 @@
           "description": "provision an instance of the redis-ha sub-chart\nRedis specific helm chart settings, please see:\nhttps://artifacthub.io/packages/helm/dandydev-charts/redis-ha#general-parameters\nRecommended:\nredisPassword: xxxxx\nreplicas: 1\nIMPORTANT: When using a single replica (replicas: 1), you MUST also configure\nmin-replicas-to-write to 0 to avoid \"NOREPLICAS Not enough good replicas to write\" errors.\nSee: https://stackoverflow.com/a/59737862\nredis:\nconfig:\nmin-replicas-to-write: 0\npersistentVolume:\nenabled: false\nIf you install Redis using this sub chart, make sure that the password of the sub chart matches the password\nyou set in sessionStorage.redis.password (see above).\nIf you want to use redis in sentinel mode see:\nhttps://artifacthub.io/packages/helm/dandydev-charts/redis-ha#redis-sentinel-parameters"
         },
         "extraLabels": {
-          "additionalProperties": {},
           "description": "Labels added here are applied to all created resources"
         },
         "fullnameOverride": {
@@ -3752,7 +3424,6 @@
                       "description": "Set how frequently Prometheus should scrape (default is 30s)"
                     },
                     "labels": {
-                      "additionalProperties": {},
                       "description": "Set labels for the ServiceMonitor, use this to define your scrape label for Prometheus Operator"
                     },
                     "namespace": {
@@ -3772,7 +3443,6 @@
               "additionalProperties": {},
               "properties": {
                 "annotations": {
-                  "additionalProperties": {},
                   "description": "Annotations for Haproxy NetworkPolicy"
                 },
                 "egressRules": {
@@ -3782,7 +3452,6 @@
                   "description": "whether NetworkPolicy for Haproxy should be created"
                 },
                 "labels": {
-                  "additionalProperties": {},
                   "description": "Labels for Haproxy NetworkPolicy"
                 }
               }
@@ -3816,7 +3485,6 @@
                   "description": "(string) HAProxy service externalTrafficPolicy value (haproxy.service.type must be LoadBalancer)"
                 },
                 "labels": {
-                  "additionalProperties": {},
                   "description": "HAProxy service labels"
                 },
                 "loadBalancerIP": {

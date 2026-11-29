@@ -1056,7 +1056,16 @@
       "description": "This is the pod affinity settings as defined in\nhttps://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#types-of-inter-pod-affinity-and-anti-affinity"
     },
     "podAnnotations": {
-      "additionalProperties": {},
+      "anyOf": [
+        {
+          "additionalProperties": {},
+          "type": "object"
+        },
+        {
+          "items": {},
+          "type": "array"
+        }
+      ],
       "description": "iam.amazonaws.com/role: es-cluster"
     },
     "podManagementPolicy": {

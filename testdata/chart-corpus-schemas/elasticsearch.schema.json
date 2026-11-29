@@ -45,10 +45,7 @@
         "secretMounts": {
           "anyOf": [
             {
-              "additionalProperties": {
-                "type": "object"
-              },
-              "type": "object"
+              "$ref": "#/definitions/constrains~1paths~1object"
             },
             {
               "items": {
@@ -139,18 +136,90 @@
         ]
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress": {
+        "allOf": [
+          {
             "additionalProperties": {},
-            "description": "Enabling this will publicly expose your Elasticsearch instance.\nOnly enable this if you have security enabled on your cluster",
             "properties": {
-              "hosts": {
-                "$ref": "#/definitions/values~1anyOf~1array+integer+null+object"
+              "ingress": {
+                "additionalProperties": {},
+                "description": "Enabling this will publicly expose your Elasticsearch instance.\nOnly enable this if you have security enabled on your cluster",
+                "properties": {
+                  "hosts": {
+                    "anyOf": [
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/constrains~1paths@2"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/constrains~1paths@2"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "description": "Enabling this will publicly expose your Elasticsearch instance.\nOnly enable this if you have security enabled on your cluster",
+                "properties": {
+                  "hosts": {
+                    "$ref": "#/definitions/values~1anyOf~1array+integer+null+object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "description": "Enabling this will publicly expose your Elasticsearch instance.\nOnly enable this if you have security enabled on your cluster",
+                "properties": {
+                  "hosts": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "$ref": "#/definitions/constrains~1paths"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/constrains~1paths"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
               }
             }
           }
-        }
+        ]
       }
     },
     {
@@ -12203,6 +12272,49 @@
       ],
       "type": "object"
     },
+    "constrains/paths": {
+      "properties": {
+        "paths": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1paths~1object"
+            },
+            {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "constrains/paths/object": {
+      "additionalProperties": {
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "constrains/paths@2": {
+      "properties": {
+        "paths": {
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "constrains/podSecurityPolicy+podSecurityPolicy.name+podSecurityPolicy.name=null": {
       "allOf": [
         {
@@ -12602,10 +12714,7 @@
     "values/anyOf/array+integer+null+object": {
       "anyOf": [
         {
-          "additionalProperties": {
-            "type": "object"
-          },
-          "type": "object"
+          "$ref": "#/definitions/constrains~1paths~1object"
         },
         {
           "items": {
@@ -12718,14 +12827,12 @@
       "description": "Allows you to load environment variables from kubernetes secret or config map\n- secretRef:\nname: env-secret\n- configMapRef:\nname: config-map"
     },
     "esConfig": {
-      "additionalProperties": {},
       "description": "Allows you to add any config files in /usr/share/elasticsearch/config/\nsuch as elasticsearch.yml and log4j2.properties\nelasticsearch.yml: |\nkey:\nnestedkey: value\nlog4j2.properties: |\nkey = value"
     },
     "esJavaOpts": {
       "description": "example: \"-Xmx1g -Xms1g\""
     },
     "esJvmOptions": {
-      "additionalProperties": {},
       "description": "processors.options: |\n-XX:ActiveProcessorCount=3"
     },
     "esMajorVersion": {},
@@ -12778,7 +12885,16 @@
     },
     "keystore": {},
     "labels": {
-      "additionalProperties": {},
+      "anyOf": [
+        {
+          "additionalProperties": {},
+          "type": "object"
+        },
+        {
+          "items": {},
+          "type": "array"
+        }
+      ],
       "description": "additionals labels"
     },
     "lifecycle": {
@@ -12885,7 +13001,16 @@
       "type": "object"
     },
     "podAnnotations": {
-      "additionalProperties": {},
+      "anyOf": [
+        {
+          "additionalProperties": {},
+          "type": "object"
+        },
+        {
+          "items": {},
+          "type": "array"
+        }
+      ],
       "description": "iam.amazonaws.com/role: es-cluster"
     },
     "podManagementPolicy": {

@@ -93,88 +93,6 @@
       "if": {
         "allOf": [
           {
-            "anyOf": [
-              {
-                "not": {
-                  "properties": {
-                    "ingress": {
-                      "properties": {
-                        "hosts": {}
-                      },
-                      "required": [
-                        "hosts"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "ingress"
-                  ],
-                  "type": "object"
-                }
-              },
-              {
-                "properties": {
-                  "ingress": {
-                    "properties": {
-                      "hosts": {
-                        "$ref": "#/definitions/constrains~1name~1keywords~1maxItems+maxProperties"
-                      }
-                    },
-                    "required": [
-                      "hosts"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "ingress"
-                ],
-                "type": "object"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1ingress.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress": {
-            "additionalProperties": {},
-            "properties": {
-              "hosts": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1object@3"
-                  },
-                  {
-                    "items": {
-                      "type": "object"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Hostname(s) for the Ingress resource\nPlease refer to https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/#IngressSpec for more information.\nEach path may optionally specify `backend.service.{name,port}` to override\nthe default Headlamp Service / `service.port`. `name` supports `tpl` so\nvalues like `{{ .Release.Name }}-extra` can be used. `port` accepts either\n`number` or `name` (matching `service.extraServicePorts[].name`)."
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
           },
           {
@@ -304,65 +222,6 @@
                     "type": "string"
                   }
                 }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "ingress": {
-                "properties": {
-                  "tls": {
-                    "$ref": "#/definitions/t"
-                  }
-                },
-                "required": [
-                  "tls"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "ingress"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ingress.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress": {
-            "additionalProperties": {},
-            "properties": {
-              "tls": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1object@3"
-                  },
-                  {
-                    "items": {
-                      "type": "object"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Ingress TLS configuration\n- secretName: chart-example-tls\nhosts:\n- chart-example.local"
               }
             }
           }
@@ -2182,6 +2041,223 @@
             "type": "string"
           }
         }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "ingress": {
+                "properties": {
+                  "tls": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "tls"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "ingress"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "properties": {
+                  "tls": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/values~1object@3"
+                      },
+                      {
+                        "items": {
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Ingress TLS configuration\n- secretName: chart-example-tls\nhosts:\n- chart-example.local"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "properties": {
+                  "tls": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/constrains~1hosts"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/constrains~1hosts"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Ingress TLS configuration\n- secretName: chart-example-tls\nhosts:\n- chart-example.local"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "not": {
+                  "properties": {
+                    "ingress": {
+                      "properties": {
+                        "hosts": {}
+                      },
+                      "required": [
+                        "hosts"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "ingress"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "properties": {
+                  "ingress": {
+                    "properties": {
+                      "hosts": {
+                        "$ref": "#/definitions/constrains~1name~1keywords~1maxItems+maxProperties"
+                      }
+                    },
+                    "required": [
+                      "hosts"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "ingress"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "properties": {
+                  "hosts": {
+                    "anyOf": [
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/constrains~1paths"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/constrains~1paths"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Hostname(s) for the Ingress resource\nPlease refer to https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/#IngressSpec for more information.\nEach path may optionally specify `backend.service.{name,port}` to override\nthe default Headlamp Service / `service.port`. `name` supports `tpl` so\nvalues like `{{ .Release.Name }}-extra` can be used. `port` accepts either\n`number` or `name` (matching `service.extraServicePorts[].name`)."
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "properties": {
+                  "hosts": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/values~1object@3"
+                      },
+                      {
+                        "items": {
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Hostname(s) for the Ingress resource\nPlease refer to https://kubernetes.io/docs/reference/kubernetes-api/service-resources/ingress-v1/#IngressSpec for more information.\nEach path may optionally specify `backend.service.{name,port}` to override\nthe default Headlamp Service / `service.port`. `name` supports `tpl` so\nvalues like `{{ .Release.Name }}-extra` can be used. `port` accepts either\n`number` or `name` (matching `service.extraServicePorts[].name`)."
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   ],
@@ -5006,6 +5082,19 @@
         }
       ]
     },
+    "constrains/hosts": {
+      "properties": {
+        "hosts": {
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "constrains/ingress.enabled:t": {
       "properties": {
         "ingress": {
@@ -6821,6 +6910,19 @@
       "required": [
         "oidc"
       ],
+      "type": "object"
+    },
+    "constrains/paths": {
+      "properties": {
+        "paths": {
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      },
       "type": "object"
     },
     "constrains/persistentVolumeClaim+persistentVolumeClaim.annotations": {

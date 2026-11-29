@@ -487,45 +487,6 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1tika.enabled=false+tika.enabled=true+tika.ingress.enabled:t"
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1tika.config.base_url:t@2"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1tika.enabled=false+tika.enabled=true+tika.ingress.enabled:t"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tika": {
-            "additionalProperties": {},
-            "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "properties": {
-                  "hosts": {
-                    "$ref": "#/definitions/values~1anyOf~1array+integer+null+object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
             "$ref": "#/definitions/constrains~1ollama.enabled=false"
           },
           {
@@ -1524,6 +1485,125 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1tika.enabled=false+tika.enabled=true+tika.ingress.enabled:t"
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1tika.config.base_url:t@2"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1tika.enabled=false+tika.enabled=true+tika.ingress.enabled:t"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "tika": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "hosts": {
+                        "anyOf": [
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/constrains~1paths@2"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "items": {
+                              "$ref": "#/definitions/constrains~1paths@2"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "tika": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "hosts": {
+                        "$ref": "#/definitions/values~1anyOf~1array+integer+null+object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "tika": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "hosts": {
+                        "anyOf": [
+                          {
+                            "items": {
+                              "$ref": "#/definitions/constrains~1paths"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/constrains~1paths"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "not": {
@@ -1665,6 +1745,105 @@
                 "properties": {
                   "persistence": {
                     "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/when~1tika.enabled=false~1then~1tika.enabled=true~1else~1any"
+          },
+          {
+            "properties": {
+              "tika": {
+                "properties": {
+                  "ingress": {
+                    "properties": {
+                      "tls": {
+                        "$ref": "#/definitions/t"
+                      }
+                    },
+                    "required": [
+                      "tls"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "ingress"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "tika"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tika.ingress.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "tika": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "tls": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/constrains~1hosts"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "items": {
+                              "$ref": "#/definitions/constrains~1hosts"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "tika": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "tls": {
+                        "$ref": "#/definitions/values~1anyOf~1array+integer+null+object"
+                      }
+                    }
                   }
                 }
               }
@@ -2260,63 +2439,6 @@
                       "null",
                       "object"
                     ]
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/when~1tika.enabled=false~1then~1tika.enabled=true~1else~1any"
-          },
-          {
-            "properties": {
-              "tika": {
-                "properties": {
-                  "ingress": {
-                    "properties": {
-                      "tls": {
-                        "$ref": "#/definitions/t"
-                      }
-                    },
-                    "required": [
-                      "tls"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "ingress"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "tika"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1tika.ingress.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tika": {
-            "additionalProperties": {},
-            "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "properties": {
-                  "tls": {
-                    "$ref": "#/definitions/values~1anyOf~1array+integer+null+object"
                   }
                 }
               }
@@ -5461,6 +5583,19 @@
         }
       ]
     },
+    "constrains/hosts": {
+      "properties": {
+        "hosts": {
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "constrains/ingress.enabled!=null": {
       "properties": {
         "ingress": {
@@ -6525,6 +6660,46 @@
       "required": [
         "ollama"
       ],
+      "type": "object"
+    },
+    "constrains/paths": {
+      "properties": {
+        "paths": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "object"
+              },
+              "type": "object"
+            },
+            {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "constrains/paths@2": {
+      "properties": {
+        "paths": {
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      },
       "type": "object"
     },
     "constrains/persistence": {

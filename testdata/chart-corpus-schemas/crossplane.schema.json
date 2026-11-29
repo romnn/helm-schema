@@ -4,6 +4,47 @@
   "allOf": [
     {
       "if": {
+        "$ref": "#/definitions/constrains~1rbacManager.deploy:t@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "rbacManager": {
+                "additionalProperties": {},
+                "properties": {
+                  "args": {
+                    "description": "Add custom arguments to the RBAC Manager pod.",
+                    "type": [
+                      "array",
+                      "integer",
+                      "null",
+                      "object"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraEnvVarsRBACManager": {
+                "description": "Add custom environmental variables to the RBAC Manager pod deployment.\nReplaces any `.` in a variable name with `_`. For example, `SAMPLE.KEY=value1` becomes `SAMPLE_KEY=value1`.",
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "properties": {
@@ -17,43 +58,6 @@
               "serviceAccount"
             ],
             "type": "object"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+43more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+43more@2"
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+serviceAccount.create:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+webhooks.enabled:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+rbacManager.deploy:t@2"
-                    },
-                    {
-                      "not": {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+43more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+43more@2"
-                          }
-                        ]
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
           },
           {
             "not": {
@@ -89,6 +93,35 @@
               ],
               "type": "object"
             }
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "extraEnvVarsRBACManager": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "extraEnvVarsRBACManager"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "extraEnvVarsRBACManager": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "extraEnvVarsRBACManager"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbacManager.deploy:t@2"
+              }
+            ]
           },
           {
             "not": {
@@ -295,6 +328,43 @@
           {
             "allOf": [
               {
+                "not": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+serviceAccount.create:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+webhooks.enabled:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+rbacManager.deploy:t@2"
+                    },
+                    {
+                      "not": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+43more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+43more"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+43more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+43more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1customLabels@10"
               },
               {
@@ -349,6 +419,72 @@
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbacManager.deploy:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels@10"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbacManager.deploy:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels:helm-marker-free"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbacManager.deploy:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels=null@2"
               }
             ]
           },
@@ -371,53 +507,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels:helm-marker-free"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbacManager.deploy:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels=null@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels@10"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbacManager.deploy:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1nameOverride:t"
               },
               {
@@ -455,10 +544,10 @@
                 "$ref": "#/definitions/constrains~1rbacManager.deploy:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels=null@2"
+                "$ref": "#/definitions/constrains~1customLabels"
               },
               {
-                "$ref": "#/definitions/constrains~1customLabels"
+                "$ref": "#/definitions/constrains~1customLabels+customLabels=null@2"
               }
             ]
           },
@@ -471,70 +560,10 @@
                 "$ref": "#/definitions/constrains~1nameOverride:t"
               }
             ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbacManager.deploy:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels@2"
-              }
-            ]
           }
         ]
       },
       "then": false
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1rbacManager.deploy:t@2"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "rbacManager": {
-                "additionalProperties": {},
-                "properties": {
-                  "args": {
-                    "description": "Add custom arguments to the RBAC Manager pod.",
-                    "type": [
-                      "array",
-                      "integer",
-                      "null",
-                      "object"
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraEnvVarsRBACManager": {
-                "description": "Add custom environmental variables to the RBAC Manager pod deployment.\nReplaces any `.` in a variable name with `_`. For example, `SAMPLE.KEY=value1` becomes `SAMPLE_KEY=value1`.",
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        ]
-      }
     },
     {
       "if": {
@@ -949,6 +978,77 @@
         }
       ]
     },
+    "constrains/customAnnotations+customAnnotations:helm-marker-free+customAnnotations:t+30more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-6"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image+image.repository@6"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image.ignoreTag:t@2"
+        }
+      ]
+    },
+    "constrains/customAnnotations+customAnnotations:helm-marker-free+customAnnotations:t+35more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-6"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image+image.ignoreTag:t+image.repository+image.repository=false+2more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image.ignoreTag:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+3more"
+        }
+      ]
+    },
+    "constrains/customAnnotations+customAnnotations:helm-marker-free+customAnnotations:t+39more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-6"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image+image.ignoreTag:t+image.repository+image.repository=false+2more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image+image.ignoreTag:t+image.repository+image.repository=false+7more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image+image.pullPolicy"
+        }
+      ]
+    },
+    "constrains/customAnnotations+customAnnotations:helm-marker-free+customAnnotations:t+42more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-5"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image+image.repository@6"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image.ignoreTag:t@2"
+        }
+      ]
+    },
+    "constrains/customAnnotations+customAnnotations:helm-marker-free+customAnnotations:t+42more@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-5"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image.ignoreTag:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+3more"
+        }
+      ]
+    },
     "constrains/customAnnotations+customAnnotations:helm-marker-free+customAnnotations=null": {
       "anyOf": [
         {
@@ -1015,78 +1115,7 @@
         }
       ]
     },
-    "constrains/customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+29more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image+image.repository@6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image.ignoreTag:t@2"
-        }
-      ]
-    },
-    "constrains/customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+34more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image+image.ignoreTag:t+image.repository+image.repository=false+2more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image.ignoreTag:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+3more"
-        }
-      ]
-    },
-    "constrains/customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+38more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image+image.ignoreTag:t+image.repository+image.repository=false+2more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image+image.ignoreTag:t+image.repository+image.repository=false+7more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image+image.pullPolicy"
-        }
-      ]
-    },
     "constrains/customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+41more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-5"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image+image.repository@6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image.ignoreTag:t@2"
-        }
-      ]
-    },
-    "constrains/customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+41more@2": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-5"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image.ignoreTag:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+3more"
-        }
-      ]
-    },
-    "constrains/customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+41more@3": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1group-4"
@@ -1095,16 +1124,6 @@
     },
     "constrains/customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more": {
       "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1group-5"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image+image.pullPolicy"
-            }
-          ]
-        },
         {
           "allOf": [
             {
@@ -1473,32 +1492,6 @@
                 {
                   "allOf": [
                     {
-                      "properties": {
-                        "rbacManager": {
-                          "properties": {
-                            "leaderElection": {
-                              "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1allOf~1not~1object+object@7"
-                            }
-                          },
-                          "required": [
-                            "leaderElection"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "rbacManager"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1rbacManager+rbacManager.leaderElection"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
                       "$ref": "#/definitions/constrains~1rbacManager+rbacManager.leaderElection"
                     },
                     {
@@ -1571,6 +1564,32 @@
                         "rbacManager"
                       ],
                       "type": "object"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "properties": {
+                        "rbacManager": {
+                          "properties": {
+                            "leaderElection": {
+                              "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1allOf~1not~1object+object@7"
+                            }
+                          },
+                          "required": [
+                            "leaderElection"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "rbacManager"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1rbacManager+rbacManager.leaderElection"
                     }
                   ]
                 },
@@ -1711,6 +1730,16 @@
             },
             {
               "$ref": "#/definitions/constrains~1group-5"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1group-5"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image+image.pullPolicy"
             }
           ]
         },
@@ -4067,7 +4096,7 @@
               "$ref": "#/definitions/constrains~1rbacManager.deploy:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+41more@3"
+              "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more"
             }
           ]
         },
@@ -4077,7 +4106,7 @@
               "$ref": "#/definitions/constrains~1rbacManager.deploy:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more"
+              "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+41more"
             }
           ]
         }
@@ -4096,7 +4125,7 @@
               },
               {
                 "not": {
-                  "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+41more@3"
+                  "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more"
                 }
               }
             ]
@@ -4108,7 +4137,7 @@
               },
               {
                 "not": {
-                  "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more"
+                  "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+41more"
                 }
               }
             ]
@@ -4283,10 +4312,10 @@
           "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
         },
         {
-          "$ref": "#/definitions/constrains~1rbacManager+rbacManager.replicas+rbacManager.replicas=false+2more"
+          "$ref": "#/definitions/constrains~1deploymentStrategy+deploymentStrategy=false+deploymentStrategy=null+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1deploymentStrategy+deploymentStrategy=false+deploymentStrategy=null+1more"
+          "$ref": "#/definitions/constrains~1rbacManager+rbacManager.replicas+rbacManager.replicas=false+2more"
         },
         {
           "$ref": "#/definitions/constrains~1rbacManager.revisionHistoryLimit:t"
@@ -5935,24 +5964,6 @@
             {
               "allOf": [
                 {
-                  "properties": {
-                    "deploymentStrategy": {
-                      "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+13more~1allOf~1not~1object+object@5"
-                    }
-                  },
-                  "required": [
-                    "deploymentStrategy"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1deploymentStrategy"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
                   "$ref": "#/definitions/constrains~1deploymentStrategy"
                 },
                 {
@@ -5965,6 +5976,24 @@
                     "deploymentStrategy"
                   ],
                   "type": "object"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "properties": {
+                    "deploymentStrategy": {
+                      "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+13more~1allOf~1not~1object+object@5"
+                    }
+                  },
+                  "required": [
+                    "deploymentStrategy"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1deploymentStrategy"
                 }
               ]
             },
@@ -6539,25 +6568,25 @@
     "constrains/group-4": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:helm-marker-free+customAnnotations:t+30more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:helm-marker-free+customAnnotations:t+35more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:helm-marker-free+customAnnotations:t+39more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:helm-marker-free+customAnnotations:t+42more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:helm-marker-free+customAnnotations:t+42more@2"
+        },
+        {
           "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+20more"
         },
         {
           "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+20more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+29more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+34more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+38more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+41more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+41more@2"
         },
         {
           "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+5more"
@@ -7525,35 +7554,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
-            },
-            {
-              "properties": {
-                "image": {
-                  "properties": {
-                    "tag": {
-                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@10"
-                    }
-                  },
-                  "required": [
-                    "tag"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "image"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.tag:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "properties": {
                 "image": {
                   "properties": {
@@ -7619,36 +7619,7 @@
                 "image": {
                   "properties": {
                     "tag": {
-                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@12"
-                    }
-                  },
-                  "required": [
-                    "tag"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "image"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.tag:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
-            },
-            {
-              "properties": {
-                "image": {
-                  "properties": {
-                    "tag": {
-                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@11"
+                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@18"
                     }
                   },
                   "required": [
@@ -7706,122 +7677,6 @@
                 "image": {
                   "properties": {
                     "tag": {
-                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@20"
-                    }
-                  },
-                  "required": [
-                    "tag"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "image"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.tag:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
-            },
-            {
-              "properties": {
-                "image": {
-                  "properties": {
-                    "tag": {
-                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@17"
-                    }
-                  },
-                  "required": [
-                    "tag"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "image"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.tag:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
-            },
-            {
-              "properties": {
-                "image": {
-                  "properties": {
-                    "tag": {
-                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@18"
-                    }
-                  },
-                  "required": [
-                    "tag"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "image"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.tag:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
-            },
-            {
-              "properties": {
-                "image": {
-                  "properties": {
-                    "tag": {
-                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@15"
-                    }
-                  },
-                  "required": [
-                    "tag"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "image"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.tag:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
-            },
-            {
-              "properties": {
-                "image": {
-                  "properties": {
-                    "tag": {
                       "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@16"
                     }
                   },
@@ -7851,7 +7706,7 @@
                 "image": {
                   "properties": {
                     "tag": {
-                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@13"
+                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@17"
                     }
                   },
                   "required": [
@@ -7905,13 +7760,158 @@
               "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
             },
             {
+              "properties": {
+                "image": {
+                  "properties": {
+                    "tag": {
+                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@15"
+                    }
+                  },
+                  "required": [
+                    "tag"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "image"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image.tag:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
+            },
+            {
+              "properties": {
+                "image": {
+                  "properties": {
+                    "tag": {
+                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@12"
+                    }
+                  },
+                  "required": [
+                    "tag"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "image"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image.tag:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
+            },
+            {
+              "properties": {
+                "image": {
+                  "properties": {
+                    "tag": {
+                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@13"
+                    }
+                  },
+                  "required": [
+                    "tag"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "image"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image.tag:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
+            },
+            {
+              "properties": {
+                "image": {
+                  "properties": {
+                    "tag": {
+                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@10"
+                    }
+                  },
+                  "required": [
+                    "tag"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "image"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image.tag:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
+            },
+            {
+              "properties": {
+                "image": {
+                  "properties": {
+                    "tag": {
+                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@11"
+                    }
+                  },
+                  "required": [
+                    "tag"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "image"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1image.tag:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
+            },
+            {
               "anyOf": [
                 {
                   "properties": {
                     "image": {
                       "properties": {
                         "tag": {
-                          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1allOf~1not~1object+object"
+                          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1anyOf~1array"
                         }
                       },
                       "required": [
@@ -7930,7 +7930,7 @@
                     "image": {
                       "properties": {
                         "tag": {
-                          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1anyOf~1allOf~1array+not~1array+array@3"
+                          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@3"
                         }
                       },
                       "required": [
@@ -7943,53 +7943,37 @@
                     "image"
                   ],
                   "type": "object"
-                },
-                {
-                  "properties": {
-                    "image": {
-                      "properties": {
-                        "tag": {
-                          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@8"
-                        }
-                      },
-                      "required": [
-                        "tag"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "image"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1image+image.tag"
-                    },
-                    {
-                      "properties": {
-                        "image": {
-                          "properties": {
-                            "tag": {
-                              "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1allOf~1not~1object+object@9"
-                            }
-                          },
-                          "required": [
-                            "tag"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "image"
-                      ],
-                      "type": "object"
-                    }
-                  ]
                 }
               ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1image.tag:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
+            },
+            {
+              "properties": {
+                "image": {
+                  "properties": {
+                    "tag": {
+                      "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@20"
+                    }
+                  },
+                  "required": [
+                    "tag"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "image"
+              ],
+              "type": "object"
             },
             {
               "$ref": "#/definitions/constrains~1image.tag:t"
@@ -8202,58 +8186,6 @@
                     "image": {
                       "properties": {
                         "tag": {
-                          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1anyOf~1array"
-                        }
-                      },
-                      "required": [
-                        "tag"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "image"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "properties": {
-                    "image": {
-                      "properties": {
-                        "tag": {
-                          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@3"
-                        }
-                      },
-                      "required": [
-                        "tag"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "image"
-                  ],
-                  "type": "object"
-                }
-              ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.tag:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
-            },
-            {
-              "anyOf": [
-                {
-                  "properties": {
-                    "image": {
-                      "properties": {
-                        "tag": {
                           "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1anyOf~1allOf~1array+not~1array+array@4"
                         }
                       },
@@ -8312,6 +8244,103 @@
                     "image"
                   ],
                   "type": "object"
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1image.tag:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1image+image.repository+image.repository=false+image.repository=null+1more"
+            },
+            {
+              "anyOf": [
+                {
+                  "properties": {
+                    "image": {
+                      "properties": {
+                        "tag": {
+                          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1allOf~1not~1object+object"
+                        }
+                      },
+                      "required": [
+                        "tag"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "image"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "image": {
+                      "properties": {
+                        "tag": {
+                          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1anyOf~1allOf~1array+not~1array+array@3"
+                        }
+                      },
+                      "required": [
+                        "tag"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "image"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "image": {
+                      "properties": {
+                        "tag": {
+                          "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1string;pattern-x09-x@8"
+                        }
+                      },
+                      "required": [
+                        "tag"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "image"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1image+image.tag"
+                    },
+                    {
+                      "properties": {
+                        "image": {
+                          "properties": {
+                            "tag": {
+                              "$ref": "#/definitions/constrains~1customAnnotations+customAnnotations:t+customAnnotations=null+customLabels+42more~1allOf~1not~1object+object@9"
+                            }
+                          },
+                          "required": [
+                            "tag"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "image"
+                      ],
+                      "type": "object"
+                    }
+                  ]
                 }
               ]
             },
@@ -9424,6 +9453,12 @@
           }
         },
         {
+          "$ref": "#/definitions/constrains~1priorityClassName"
+        },
+        {
+          "$ref": "#/definitions/constrains~1priorityClassName=null"
+        },
+        {
           "not": {
             "anyOf": [
               {
@@ -9434,12 +9469,6 @@
               }
             ]
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1priorityClassName"
-        },
-        {
-          "$ref": "#/definitions/constrains~1priorityClassName=null"
         }
       ]
     },
@@ -10411,7 +10440,6 @@
       "description": "Add custom environmental variables to the Crossplane pod deployment init container.\nReplaces any `.` in a variable name with `_`. For example, `SAMPLE.KEY=value1` becomes `SAMPLE_KEY=value1`."
     },
     "extraEnvVarsRBACManager": {
-      "additionalProperties": {},
       "description": "Add custom environmental variables to the RBAC Manager pod deployment.\nReplaces any `.` in a variable name with `_`. For example, `SAMPLE.KEY=value1` becomes `SAMPLE_KEY=value1`."
     },
     "extraObjects": {
@@ -10578,7 +10606,6 @@
       "additionalProperties": {},
       "properties": {
         "customAnnotations": {
-          "additionalProperties": {},
           "description": "Configure annotations on the service object. Only enabled when webhooks.enabled = true"
         }
       }

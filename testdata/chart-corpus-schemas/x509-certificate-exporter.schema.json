@@ -40,51 +40,51 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
                 "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
               },
               {
-                "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
+                "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride@14"
+                "$ref": "#/definitions/constrains~1namespaceOverride"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
               },
               {
                 "$ref": "#/definitions/constrains~1service.create:t"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride@14"
+                "$ref": "#/definitions/constrains~1namespaceOverride"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
               },
               {
                 "$ref": "#/definitions/constrains~1prometheusServiceMonitor.create:t"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride@14"
+                "$ref": "#/definitions/constrains~1namespaceOverride"
               }
             ]
           },
@@ -100,7 +100,7 @@
                 "$ref": "#/definitions/constrains~1cabundlesExporter.enabled:t+secretsExporter"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride@14"
+                "$ref": "#/definitions/constrains~1namespaceOverride"
               }
             ]
           },
@@ -116,26 +116,26 @@
                 "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets:t"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride@14"
+                "$ref": "#/definitions/constrains~1namespaceOverride"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
                 "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
               },
               {
-                "$ref": "#/definitions/constrains~1webConfiguration:t@2"
+                "$ref": "#/definitions/constrains~1webConfiguration:t"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride@14"
+                "$ref": "#/definitions/constrains~1namespaceOverride"
               }
             ]
           }
@@ -294,6 +294,486 @@
             "type": "object"
           }
         }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets:t+psp.create:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "hostPathsExporter": {
+            "additionalProperties": {},
+            "description": "type: object\nadditionalProperties: {type: string}",
+            "properties": {
+              "daemonSets": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1watchDirectories+watchFiles+watchKubeconfFiles"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1watchDirectories+watchFiles+watchKubeconfFiles"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "[SEE README] Map to define one or many DaemonSets running hostPath exporters. Key is used as a name ; value is a map to override all default settings set by `hostPathsExporter.*`."
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets:t+psp.create:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "hostPathsExporter": {
+            "additionalProperties": {},
+            "description": "type: object\nadditionalProperties: {type: string}",
+            "properties": {
+              "daemonSets": {
+                "description": "[SEE README] Map to define one or many DaemonSets running hostPath exporters. Key is used as a name ; value is a map to override all default settings set by `hostPathsExporter.*`.",
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+            },
+            {
+              "$ref": "#/definitions/when~1hostPathsExporter.daemonSets:t~1then~1prometheusRules.create:t+prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+5more~1else~1any"
+            }
+          ]
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1cabundlesExporter.enabled:t"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+            },
+            {
+              "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1any~1else~1prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+4more"
+            }
+          ]
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "description": "Fully override x509-certificate-exporter.fullname template",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1prometheusRules.disableBuiltinAlertGroup:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1prometheusRules.create:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "prometheusRules": {
+            "additionalProperties": {},
+            "properties": {
+              "alertForOverrides": {
+                "description": "Map of alertName -> `for:` duration that replaces the default. The shipped defaults are 5m for operational signals (Source*, KubeTransport*), 15m for state-based ones (Certificate*, CRL*, Keystore*), and 30m for the Sustained critical bands. Override values must be valid Prometheus duration strings (e.g. `30s`, `5m`, `1h`).\nKubeTransportErrorsSustained: \"1h\"\nCertificateError: \"1m\"",
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1prometheusServiceMonitor.create:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "namespaceOverride": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1string;pattern-r-n"
+              },
+              {
+                "$ref": "#/definitions/values~1string@2"
+              },
+              {
+                "$ref": "#/definitions/values~1object"
+              },
+              {
+                "allOf": [
+                  {
+                    "not": {
+                      "pattern": "^[-?:]([ \\t]|$)"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                  },
+                  {
+                    "not": {
+                      "pattern": "^[!&*#{}\\[\\],|>@`%]"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "[ \\t]#"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                  },
+                  {
+                    "not": {
+                      "pattern": "^(|~|null|Null|NULL)$"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": ":[ \\t]|:$"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                  }
+                ],
+                "type": "string"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              }
+            ],
+            "description": "Override the deployment namespace"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/when~1hostPathsExporter.daemonSets:t~1then~1prometheusRules.create:t+prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+5more~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1cabundlesExporter.enabled:t"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1any~1else~1prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+4more"
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "extraLabels": {
+            "description": "Additional labels added to all chart objects",
+            "type": [
+              "array",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1any~1else~1prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+5more@2"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets:t"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1any~1else~1prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+5more"
+              }
+            ]
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1cabundlesExporter.enabled:t"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1any~1else~1prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+4more"
+            }
+          ]
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "description": "Partially override x509-certificate-exporter.fullname template (will prepend the release name)",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1cabundlesExporter.enabled:t+secretsExporter"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1webConfiguration:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.create:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "namespaceOverride": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1string;pattern-r-n"
+              },
+              {
+                "description": "Namespace defines the space within which each name must be unique. An empty namespace is equivalent to the \"default\" namespace, but \"default\" is the canonical representation. Not all objects are required to be scoped to a namespace - the value of this field for those objects will be empty.\n\nMust be a DNS_LABEL. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces",
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/values~1string@2"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-a-za-z0-9-t"
+              },
+              {
+                "$ref": "#/definitions/values~1object"
+              },
+              {
+                "pattern": "^[ \\t]*(#.*)?$",
+                "type": "string"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-null-null-null"
+              },
+              {
+                "allOf": [
+                  {
+                    "not": {
+                      "pattern": "^[-?:]([ \\t]|$)"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                  },
+                  {
+                    "not": {
+                      "pattern": "^[!&*#{}\\[\\],|>@`%]"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "[ \\t]#"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                  },
+                  {
+                    "not": {
+                      "pattern": "^(|~|null|Null|NULL)$"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": ":[ \\t]|:$"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                  }
+                ],
+                "description": "Namespace defines the space within which each name must be unique. An empty namespace is equivalent to the \"default\" namespace, but \"default\" is the canonical representation. Not all objects are required to be scoped to a namespace - the value of this field for those objects will be empty.\n\nMust be a DNS_LABEL. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces",
+                "type": "string"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              }
+            ],
+            "description": "Override the deployment namespace"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1psp.create:t+rbac"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "secretsExporter": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "hostPathsExporter": {
+                "description": "type: object\nadditionalProperties: {type: string}",
+                "type": "object"
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -561,1088 +1041,6 @@
               ],
               "type": "object"
             }
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-20"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-19"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-18"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@5"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-20"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-19"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@9"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-15"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-14"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@5"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-15"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-13"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@9"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-11"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-14"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@5"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-11"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-13"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@9"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-9"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-9"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-16"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride@5"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-8"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@9"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride@2"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-8"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-18"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@5"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride@2"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-21"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1webConfiguration:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-7"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-5"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-18"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@5"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-7"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-5"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@9"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-14"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@5"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-13"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@9"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride@5"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-1"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@9"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride@2"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-1"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-18"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@5"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride@2"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-0"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-6"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-13"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@9"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-0"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-6"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-14"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride@5"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-10"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-6"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              }
-            ]
           },
           {
             "allOf": [
@@ -1927,28 +1325,130 @@
           },
           {
             "else": {
-              "$ref": "#/definitions/constrains~1prometheusServiceMonitor+prometheusServiceMonitor.basicAuth:t+5more"
+              "else": {
+                "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1prometheusRules.disableBuiltinAlertGroup:t+prometheusRules.extraAlertGroups:t+6more~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets:t"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1prometheusRules.disableBuiltinAlertGroup:t+prometheusRules.extraAlertGroups:t+6more~1else~1any"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                },
+                "then": {
+                  "else": {
+                    "$ref": "#/definitions/when~1prometheusServiceMonitor.basicAuth:t~1then~1nameOverride+prometheusServiceMonitor+prometheusServiceMonitor.create:t+5more~1else~1any"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1prometheusRules.create:t"
+                  },
+                  "then": {
+                    "else": {
+                      "$ref": "#/definitions/when~1prometheusServiceMonitor.basicAuth:t~1then~1nameOverride+prometheusServiceMonitor+prometheusServiceMonitor.create:t+5more~1else~1any"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1prometheusRules.disableBuiltinAlertGroup:t@2"
+                    },
+                    "then": {
+                      "else": true,
+                      "if": {
+                        "$ref": "#/definitions/constrains~1prometheusRules.extraAlertGroups:t@2"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/when~1prometheusServiceMonitor.basicAuth:t~1then~1nameOverride+prometheusServiceMonitor+prometheusServiceMonitor.create:t+5more~1else~1any"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "if": {
-              "$ref": "#/definitions/constrains~1prometheusRules.create:t"
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
             },
             "then": {
               "else": {
-                "$ref": "#/definitions/constrains~1prometheusServiceMonitor+prometheusServiceMonitor.basicAuth:t+5more"
+                "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1prometheusRules.disableBuiltinAlertGroup:t+prometheusRules.extraAlertGroups:t+6more~1else~1any"
               },
               "if": {
-                "$ref": "#/definitions/constrains~1prometheusRules.disableBuiltinAlertGroup:t@2"
+                "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets:t"
               },
               "then": {
-                "else": true,
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1prometheusServiceMonitor.basicAuth:t~1then~1fullnameOverride+prometheusServiceMonitor+prometheusServiceMonitor.create:t+5more~1else~1any"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1prometheusRules.create:t"
+                  },
+                  "then": {
+                    "else": {
+                      "$ref": "#/definitions/when~1prometheusServiceMonitor.basicAuth:t~1then~1fullnameOverride+prometheusServiceMonitor+prometheusServiceMonitor.create:t+5more~1else~1any"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1prometheusRules.disableBuiltinAlertGroup:t@2"
+                    },
+                    "then": {
+                      "else": true,
+                      "if": {
+                        "$ref": "#/definitions/constrains~1prometheusRules.extraAlertGroups:t@2"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/when~1prometheusServiceMonitor.basicAuth:t~1then~1fullnameOverride+prometheusServiceMonitor+prometheusServiceMonitor.create:t+5more~1else~1any"
+                      }
+                    }
+                  }
+                },
                 "if": {
-                  "$ref": "#/definitions/constrains~1prometheusRules.extraAlertGroups:t@2"
+                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
                 },
                 "then": {
-                  "$ref": "#/definitions/constrains~1prometheusServiceMonitor+prometheusServiceMonitor.basicAuth:t+5more"
+                  "else": {
+                    "$ref": "#/definitions/when~1prometheusServiceMonitor.basicAuth:t~1then~1fullnameOverride+nameOverride+prometheusServiceMonitor+6more~1else~1any"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1prometheusRules.create:t"
+                  },
+                  "then": {
+                    "else": {
+                      "$ref": "#/definitions/when~1prometheusServiceMonitor.basicAuth:t~1then~1fullnameOverride+nameOverride+prometheusServiceMonitor+6more~1else~1any"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1prometheusRules.disableBuiltinAlertGroup:t@2"
+                    },
+                    "then": {
+                      "else": true,
+                      "if": {
+                        "$ref": "#/definitions/constrains~1prometheusRules.extraAlertGroups:t@2"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/when~1prometheusServiceMonitor.basicAuth:t~1then~1fullnameOverride+nameOverride+prometheusServiceMonitor+6more~1else~1any"
+                      }
+                    }
+                  }
                 }
               }
             }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1psp.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1cabundlesExporter.enabled:t+secretsExporter"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets:t"
+                }
+              }
+            ]
           },
           {
             "allOf": [
@@ -1983,486 +1483,6 @@
         ]
       },
       "then": false
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets:t+psp.create:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "hostPathsExporter": {
-            "additionalProperties": {},
-            "description": "type: object\nadditionalProperties: {type: string}",
-            "properties": {
-              "daemonSets": {
-                "anyOf": [
-                  {
-                    "items": {
-                      "$ref": "#/definitions/constrains~1watchDirectories+watchFiles+watchKubeconfFiles"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1watchDirectories+watchFiles+watchKubeconfFiles"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "[SEE README] Map to define one or many DaemonSets running hostPath exporters. Key is used as a name ; value is a map to override all default settings set by `hostPathsExporter.*`."
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets:t+psp.create:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "hostPathsExporter": {
-            "additionalProperties": {},
-            "description": "type: object\nadditionalProperties: {type: string}",
-            "properties": {
-              "daemonSets": {
-                "description": "[SEE README] Map to define one or many DaemonSets running hostPath exporters. Key is used as a name ; value is a map to override all default settings set by `hostPathsExporter.*`.",
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/when~1hostPathsExporter.daemonSets:t~1then~1prometheusRules.create:t+prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+5more~1else~1any"
-            }
-          ]
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1cabundlesExporter.enabled:t"
-        },
-        "then": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1any~1else~1prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+4more"
-            }
-          ]
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "description": "Fully override x509-certificate-exporter.fullname template",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1prometheusRules.disableBuiltinAlertGroup:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1prometheusRules.alertForOverrides:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1prometheusRules.create:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "prometheusRules": {
-            "additionalProperties": {},
-            "properties": {
-              "alertForOverrides": {
-                "description": "Map of alertName -> `for:` duration that replaces the default. The shipped defaults are 5m for operational signals (Source*, KubeTransport*), 15m for state-based ones (Certificate*, CRL*, Keystore*), and 30m for the Sustained critical bands. Override values must be valid Prometheus duration strings (e.g. `30s`, `5m`, `1h`).\nKubeTransportErrorsSustained: \"1h\"\nCertificateError: \"1m\"",
-                "type": [
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1prometheusServiceMonitor.create:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "namespaceOverride": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/values~1string;pattern-r-n"
-              },
-              {
-                "$ref": "#/definitions/values~1string@2"
-              },
-              {
-                "$ref": "#/definitions/values~1object"
-              },
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "pattern": "^[-?:]([ \\t]|$)"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
-                    "not": {
-                      "pattern": "^[!&*#{}\\[\\],|>@`%]"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "[ \\t]#"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                  },
-                  {
-                    "not": {
-                      "pattern": "^(|~|null|Null|NULL)$"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": ":[ \\t]|:$"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "[\\r\\n]"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                  }
-                ],
-                "type": "string"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              }
-            ],
-            "description": "Override the deployment namespace"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "$ref": "#/definitions/when~1hostPathsExporter.daemonSets:t~1then~1prometheusRules.create:t+prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+5more~1else~1any"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1cabundlesExporter.enabled:t"
-        },
-        "then": {
-          "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1any~1else~1prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+4more"
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "extraLabels": {
-            "description": "Additional labels added to all chart objects",
-            "type": [
-              "array",
-              "null",
-              "object"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "else": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1any~1else~1prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+5more@2"
-              }
-            ]
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets:t"
-          },
-          "then": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1any~1else~1prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+5more"
-              }
-            ]
-          }
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1cabundlesExporter.enabled:t"
-        },
-        "then": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1any~1else~1prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+4more"
-            }
-          ]
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "description": "Partially override x509-certificate-exporter.fullname template (will prepend the release name)",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbac.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1cabundlesExporter.enabled:t+secretsExporter"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1webConfiguration:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.create:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbac.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1hostPathsExporter.daemonSets:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "namespaceOverride": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/values~1string;pattern-r-n"
-              },
-              {
-                "description": "Namespace defines the space within which each name must be unique. An empty namespace is equivalent to the \"default\" namespace, but \"default\" is the canonical representation. Not all objects are required to be scoped to a namespace - the value of this field for those objects will be empty.\n\nMust be a DNS_LABEL. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces",
-                "type": "null"
-              },
-              {
-                "$ref": "#/definitions/values~1string@2"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-a-za-z0-9-t"
-              },
-              {
-                "$ref": "#/definitions/values~1object"
-              },
-              {
-                "pattern": "^[ \\t]*(#.*)?$",
-                "type": "string"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-null-null-null"
-              },
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "pattern": "^[-?:]([ \\t]|$)"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
-                    "not": {
-                      "pattern": "^[!&*#{}\\[\\],|>@`%]"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "[ \\t]#"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                  },
-                  {
-                    "not": {
-                      "pattern": "^(|~|null|Null|NULL)$"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": ":[ \\t]|:$"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "[\\r\\n]"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                  }
-                ],
-                "description": "Namespace defines the space within which each name must be unique. An empty namespace is equivalent to the \"default\" namespace, but \"default\" is the canonical representation. Not all objects are required to be scoped to a namespace - the value of this field for those objects will be empty.\n\nMust be a DNS_LABEL. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces",
-                "type": "string"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              }
-            ],
-            "description": "Override the deployment namespace"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1psp.create:t+rbac"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "secretsExporter": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "hostPathsExporter": {
-                "description": "type: object\nadditionalProperties: {type: string}",
-                "type": "object"
-              }
-            }
-          }
-        ]
-      }
     },
     {
       "if": {
@@ -2567,7 +1587,7 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride@15"
+                "$ref": "#/definitions/constrains~1namespaceOverride@2"
               },
               {
                 "$ref": "#/definitions/constrains~1rbac.create:t"
@@ -2580,13 +1600,13 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride@15"
+                "$ref": "#/definitions/constrains~1namespaceOverride@2"
               },
               {
                 "$ref": "#/definitions/constrains~1service.create:t"
@@ -2599,7 +1619,7 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more@2"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride@15"
+                "$ref": "#/definitions/constrains~1namespaceOverride@2"
               },
               {
                 "$ref": "#/definitions/constrains~1rbac.create:t"
@@ -2612,54 +1632,54 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
                 "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride@15"
+                "$ref": "#/definitions/constrains~1namespaceOverride@2"
               },
               {
-                "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
+                "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
               },
               {
                 "$ref": "#/definitions/constrains~1prometheusServiceMonitor.create:t"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride@15"
+                "$ref": "#/definitions/constrains~1namespaceOverride@2"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
                 "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
               },
               {
-                "$ref": "#/definitions/constrains~1webConfiguration:t@2"
+                "$ref": "#/definitions/constrains~1webConfiguration:t"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride@15"
+                "$ref": "#/definitions/constrains~1namespaceOverride@2"
               }
             ]
           }
@@ -2958,7 +1978,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
+        "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
       },
       "then": {
         "additionalProperties": {},
@@ -3061,10 +2081,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                      "$ref": "#/definitions/constrains~1fullnameOverride"
                     },
                     {
                       "$ref": "#/definitions/constrains~1nameOverride:t"
@@ -3081,13 +2101,13 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
             },
             {
-              "$ref": "#/definitions/constrains~1nameOverride@7"
+              "$ref": "#/definitions/constrains~1nameOverride@6"
             },
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              "$ref": "#/definitions/constrains~1fullnameOverride"
             }
           ]
         }
@@ -3721,10 +2741,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
             },
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride@3"
+              "$ref": "#/definitions/constrains~1fullnameOverride@2"
             }
           ]
         },
@@ -3745,7 +2765,7 @@
                                     {
                                       "anyOf": [
                                         {
-                                          "$ref": "#/definitions/constrains~1nameOverride@3"
+                                          "$ref": "#/definitions/constrains~1nameOverride@2"
                                         },
                                         {
                                           "properties": {
@@ -3777,13 +2797,13 @@
                                           "$ref": "#/definitions/constrains~1nameOverride=null"
                                         },
                                         {
+                                          "$ref": "#/definitions/constrains~1nameOverride@4"
+                                        },
+                                        {
                                           "$ref": "#/definitions/constrains~1nameOverride@5"
                                         },
                                         {
-                                          "$ref": "#/definitions/constrains~1nameOverride@6"
-                                        },
-                                        {
-                                          "$ref": "#/definitions/constrains~1nameOverride@4"
+                                          "$ref": "#/definitions/constrains~1nameOverride@3"
                                         }
                                       ]
                                     },
@@ -3791,7 +2811,7 @@
                                       "not": {
                                         "anyOf": [
                                           {
-                                            "$ref": "#/definitions/constrains~1nameOverride@3"
+                                            "$ref": "#/definitions/constrains~1nameOverride@2"
                                           },
                                           {
                                             "$ref": "#/definitions/constrains~1nameOverride=null"
@@ -3801,13 +2821,13 @@
                                     },
                                     {
                                       "not": {
-                                        "$ref": "#/definitions/constrains~1nameOverride@4"
+                                        "$ref": "#/definitions/constrains~1nameOverride@3"
                                       }
                                     }
                                   ]
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1nameOverride@4"
+                                  "$ref": "#/definitions/constrains~1nameOverride@3"
                                 }
                               ]
                             },
@@ -3815,7 +2835,7 @@
                               "not": {
                                 "anyOf": [
                                   {
-                                    "$ref": "#/definitions/constrains~1nameOverride@3"
+                                    "$ref": "#/definitions/constrains~1nameOverride@2"
                                   },
                                   {
                                     "properties": {
@@ -3843,7 +2863,7 @@
                                     "type": "object"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1nameOverride@6"
+                                    "$ref": "#/definitions/constrains~1nameOverride@5"
                                   }
                                 ]
                               }
@@ -3856,10 +2876,10 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1nameOverride@7"
+                              "$ref": "#/definitions/constrains~1nameOverride@6"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1nameOverride@5"
+                              "$ref": "#/definitions/constrains~1nameOverride@4"
                             }
                           ]
                         }
@@ -3876,18 +2896,35 @@
               ]
             },
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              "not": {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
             }
           ]
         }
       ]
     },
-    "constrains/fullnameOverride:t": {
-      "not": {
-        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-      }
+    "constrains/fullnameOverride+nameOverride+psp.create:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1psp.create:t"
+        },
+        {
+          "$ref": "#/definitions/when~1fullnameOverride~1then~1nameOverride~1else~1any"
+        }
+      ]
     },
-    "constrains/fullnameOverride:t@2": {
+    "constrains/fullnameOverride+psp.create:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1psp.create:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride"
+        }
+      ]
+    },
+    "constrains/fullnameOverride:t": {
       "properties": {
         "fullnameOverride": {
           "$ref": "#/definitions/t"
@@ -3899,19 +2936,6 @@
       "type": "object"
     },
     "constrains/fullnameOverride@2": {
-      "not": {
-        "properties": {
-          "fullnameOverride": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "fullnameOverride"
-        ],
-        "type": "object"
-      }
-    },
-    "constrains/fullnameOverride@3": {
       "properties": {
         "fullnameOverride": {
           "pattern": "^(?:[\\x30-\\x39\\x41-\\x5a\\x61-\\x7a](?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a])*)$",
@@ -3923,301 +2947,16 @@
       ],
       "type": "object"
     },
-    "constrains/group-0": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-22"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-17"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride:t"
+    "constrains/fullnameOverride@3": {
+      "properties": {
+        "fullnameOverride": {
+          "type": "string"
         }
-      ]
-    },
-    "constrains/group-1": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-6"
-        }
-      ]
-    },
-    "constrains/group-10": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride"
-        }
-      ]
-    },
-    "constrains/group-11": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-22"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-12"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-21"
-        }
-      ]
-    },
-    "constrains/group-12": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@8"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride@2"
-        }
-      ]
-    },
-    "constrains/group-13": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@2"
-        }
-      ]
-    },
-    "constrains/group-14": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@3"
-        }
-      ]
-    },
-    "constrains/group-15": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-22"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-17"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-16"
-        }
-      ]
-    },
-    "constrains/group-16": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1nameOverride:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1webConfiguration"
-        },
-        {
-          "$ref": "#/definitions/constrains~1webConfiguration:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t@2"
-        }
-      ]
-    },
-    "constrains/group-17": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@8"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride"
-        }
-      ]
-    },
-    "constrains/group-18": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@3"
-        }
-      ]
-    },
-    "constrains/group-19": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride:t@2"
-        }
-      ]
-    },
-    "constrains/group-2": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-22"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@8"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride:t"
-        }
-      ]
-    },
-    "constrains/group-20": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-22"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@8"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-21"
-        }
-      ]
-    },
-    "constrains/group-21": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1webConfiguration"
-        },
-        {
-          "$ref": "#/definitions/constrains~1webConfiguration:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t@2"
-        }
-      ]
-    },
-    "constrains/group-22": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@10"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@11"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@12"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@13"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@4"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@7"
-        }
-      ]
-    },
-    "constrains/group-3": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1nameOverride:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-6"
-        }
-      ]
-    },
-    "constrains/group-4": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-22"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-12"
-        }
-      ]
-    },
-    "constrains/group-5": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-19"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-6"
-        }
-      ]
-    },
-    "constrains/group-6": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1rbacProxy.tls.existingSecretName:t@2"
-        }
-      ]
-    },
-    "constrains/group-7": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-22"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@8"
-        }
-      ]
-    },
-    "constrains/group-8": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-22"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride@8"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-16"
-        }
-      ]
-    },
-    "constrains/group-9": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-10"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-16"
-        }
-      ]
+      },
+      "required": [
+        "fullnameOverride"
+      ],
+      "type": "object"
     },
     "constrains/hostPathsExporter": {
       "properties": {
@@ -4272,8 +3011,18 @@
     },
     "constrains/nameOverride": {
       "not": {
-        "$ref": "#/definitions/constrains~1nameOverride@7"
+        "$ref": "#/definitions/constrains~1nameOverride@6"
       }
+    },
+    "constrains/nameOverride+psp.create:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1psp.create:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride"
+        }
+      ]
     },
     "constrains/nameOverride:t": {
       "not": {
@@ -4306,11 +3055,6 @@
     },
     "constrains/nameOverride@2": {
       "not": {
-        "$ref": "#/definitions/constrains~1nameOverride@5"
-      }
-    },
-    "constrains/nameOverride@3": {
-      "not": {
         "properties": {
           "nameOverride": {}
         },
@@ -4320,7 +3064,7 @@
         "type": "object"
       }
     },
-    "constrains/nameOverride@4": {
+    "constrains/nameOverride@3": {
       "properties": {
         "nameOverride": {
           "maxItems": 0,
@@ -4332,7 +3076,7 @@
       ],
       "type": "object"
     },
-    "constrains/nameOverride@5": {
+    "constrains/nameOverride@4": {
       "properties": {
         "nameOverride": {
           "pattern": "^(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a])*)$",
@@ -4344,7 +3088,7 @@
       ],
       "type": "object"
     },
-    "constrains/nameOverride@6": {
+    "constrains/nameOverride@5": {
       "properties": {
         "nameOverride": {
           "type": "null"
@@ -4355,7 +3099,7 @@
       ],
       "type": "object"
     },
-    "constrains/nameOverride@7": {
+    "constrains/nameOverride@6": {
       "properties": {
         "nameOverride": {
           "type": "string"
@@ -4367,573 +3111,9 @@
       "type": "object"
     },
     "constrains/namespaceOverride": {
-      "not": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride@9"
-          }
-        ]
-      }
-    },
-    "constrains/namespaceOverride/allOf/array+not/array": {
-      "allOf": [
-        {
-          "items": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1object@5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1array@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1array+not~1array@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1not~1object+object@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d@2"
-              }
-            ]
-          },
-          "type": "array"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1array"
-          }
-        }
-      ]
-    },
-    "constrains/namespaceOverride/allOf/array+not/array@2": {
-      "allOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1array@3"
-          }
-        },
-        {
-          "items": {
-            "anyOf": [
-              false,
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d@2"
-              }
-            ]
-          },
-          "type": "array"
-        }
-      ]
-    },
-    "constrains/namespaceOverride/allOf/array+not/array@3": {
-      "allOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1array"
-          }
-        },
-        {
-          "items": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1object@5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1array@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1array+not~1array@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1not~1object+object"
-              }
-            ]
-          },
-          "type": "array"
-        }
-      ]
-    },
-    "constrains/namespaceOverride/allOf/array+not/array@4": {
-      "allOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1array@3"
-          }
-        },
-        {
-          "items": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d@2"
-              }
-            ]
-          },
-          "type": "array"
-        }
-      ]
-    },
-    "constrains/namespaceOverride/allOf/not/object+object": {
-      "allOf": [
-        {
-          "additionalProperties": {
-            "anyOf": [
-              false,
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a-x2d"
-              }
-            ]
-          },
-          "propertyNames": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d"
-              }
-            ]
-          },
-          "type": "object"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1object@5"
-          }
-        }
-      ]
-    },
-    "constrains/namespaceOverride/allOf/not/object+object@2": {
-      "allOf": [
-        {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1object@5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1array@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1array+not~1array@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1not~1object+object@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a-x2d"
-              }
-            ]
-          },
-          "propertyNames": {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x2d"
-          },
-          "type": "object"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1object@2"
-          }
-        }
-      ]
-    },
-    "constrains/namespaceOverride/allOf/not/object+object@3": {
-      "allOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1object@2"
-          }
-        },
-        {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1object@5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1array@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1array+not~1array@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a-x2d"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1not~1object+object"
-              }
-            ]
-          },
-          "propertyNames": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d"
-              }
-            ]
-          },
-          "type": "object"
-        }
-      ]
-    },
-    "constrains/namespaceOverride/allOf/not/object+object@4": {
-      "allOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1object@5"
-          }
-        },
-        {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a-x2d"
-              }
-            ]
-          },
-          "propertyNames": {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x2d"
-          },
-          "type": "object"
-        }
-      ]
-    },
-    "constrains/namespaceOverride/anyOf/object+string;pattern-x20-x": {
-      "anyOf": [
-        {
-          "pattern": "^(?:(?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
-          "type": "string"
-        },
-        {
-          "additionalProperties": true,
-          "propertyNames": true,
-          "type": "object"
-        }
-      ]
-    },
-    "constrains/namespaceOverride/anyOf/string;pattern-x20-x": {
-      "anyOf": [
-        {
-          "pattern": "^(?:(?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*))$",
-          "type": "string"
-        }
-      ]
-    },
-    "constrains/namespaceOverride/anyOf/string;pattern-x20-x2d": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d"
-        }
-      ]
-    },
-    "constrains/namespaceOverride/anyOf/string;pattern-x20-x@2": {
-      "anyOf": [
-        {
-          "pattern": "^(?:(?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*(?:|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*))$",
-          "type": "string"
-        }
-      ]
-    },
-    "constrains/namespaceOverride/array": {
-      "items": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1object@5"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1array@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d@2"
-          }
-        ]
-      },
-      "type": "array"
-    },
-    "constrains/namespaceOverride/array@2": {
-      "items": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1array"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1object@2"
-          }
-        ]
-      },
-      "type": "array"
-    },
-    "constrains/namespaceOverride/array@3": {
-      "items": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d@2"
-          }
-        ]
-      },
-      "type": "array"
-    },
-    "constrains/namespaceOverride/null,boolean,number": {
-      "type": [
-        "null",
-        "boolean",
-        "number"
-      ]
-    },
-    "constrains/namespaceOverride/object": {
-      "additionalProperties": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a-x2d"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1array"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1object@2"
-          }
-        ]
-      },
-      "propertyNames": {
-        "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d"
-      },
-      "type": "object"
-    },
-    "constrains/namespaceOverride/object@2": {
-      "additionalProperties": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1object@5"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1array@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a-x2d"
-          }
-        ]
-      },
-      "propertyNames": {
-        "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d"
-      },
-      "type": "object"
-    },
-    "constrains/namespaceOverride/object@3": {
-      "additionalProperties": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1array@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a-x2d"
-          }
-        ]
-      },
-      "propertyNames": {
-        "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d"
-      },
-      "type": "object"
-    },
-    "constrains/namespaceOverride/object@4": {
-      "additionalProperties": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a@2"
-          }
-        ]
-      },
-      "propertyNames": {
-        "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d"
-      },
-      "type": "object"
-    },
-    "constrains/namespaceOverride/object@5": {
-      "additionalProperties": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a-x2d"
-          }
-        ]
-      },
-      "propertyNames": {
-        "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d"
-      },
-      "type": "object"
-    },
-    "constrains/namespaceOverride/string;pattern-x20-x2d": {
-      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*(?:|[\\x3a](?:[\\x3a])*))$",
-      "type": "string"
-    },
-    "constrains/namespaceOverride/string;pattern-x20-x2d@2": {
-      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*)$",
-      "type": "string"
-    },
-    "constrains/namespaceOverride/string;pattern-x20-x2d@3": {
-      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
-      "type": "string"
-    },
-    "constrains/namespaceOverride/string;pattern-x3a": {
-      "pattern": "^(?:(?:(?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*|(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*))$",
-      "type": "string"
-    },
-    "constrains/namespaceOverride/string;pattern-x3a-x2d": {
-      "pattern": "^(?:(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*)$",
-      "type": "string"
-    },
-    "constrains/namespaceOverride/string;pattern-x3a@2": {
-      "pattern": "^(?:(?:(?:[\\x3a])*|(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*(?:|[\\x3a](?:[\\x3a])*)))$",
-      "type": "string"
-    },
-    "constrains/namespaceOverride:t": {
-      "not": {
-        "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-      }
-    },
-    "constrains/namespaceOverride:t@2": {
-      "properties": {
-        "namespaceOverride": {
-          "$ref": "#/definitions/t"
-        }
-      },
-      "required": [
-        "namespaceOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/namespaceOverride@10": {
-      "properties": {
-        "namespaceOverride": {
-          "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "namespaceOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/namespaceOverride@11": {
-      "properties": {
-        "namespaceOverride": {
-          "pattern": "^(?:(?:[\\x20])*[\\x25][\\x21](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "namespaceOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/namespaceOverride@12": {
-      "properties": {
-        "namespaceOverride": {
-          "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*))$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "namespaceOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/namespaceOverride@13": {
-      "properties": {
-        "namespaceOverride": {
-          "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "namespaceOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/namespaceOverride@14": {
       "properties": {
         "namespaceOverride": {
           "type": "array"
-        }
-      },
-      "required": [
-        "namespaceOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/namespaceOverride@15": {
-      "properties": {
-        "namespaceOverride": {
-          "type": "object"
         }
       },
       "required": [
@@ -4942,596 +3122,9 @@
       "type": "object"
     },
     "constrains/namespaceOverride@2": {
-      "not": {
-        "properties": {
-          "namespaceOverride": {}
-        },
-        "required": [
-          "namespaceOverride"
-        ],
-        "type": "object"
-      }
-    },
-    "constrains/namespaceOverride@3": {
       "properties": {
         "namespaceOverride": {
-          "allOf": [
-            {
-              "additionalProperties": {
-                "anyOf": [
-                  false,
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a@2"
-                  }
-                ]
-              },
-              "propertyNames": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d"
-                  }
-                ]
-              },
-              "type": "object"
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1object@4"
-              }
-            }
-          ]
-        }
-      },
-      "required": [
-        "namespaceOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/namespaceOverride@4": {
-      "properties": {
-        "namespaceOverride": {
-          "allOf": [
-            {
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1array@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "items": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1not~1object+object@3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1array+not~1array@3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1array"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1object@2"
-                            }
-                          ]
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1namespaceOverride~1array@2"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a-x2d"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1namespaceOverride~1object"
-                        }
-                      },
-                      {
-                        "additionalProperties": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1not~1object+object@3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a-x2d"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1array+not~1array@3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1array"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1object@2"
-                            }
-                          ]
-                        },
-                        "propertyNames": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d"
-                            }
-                          ]
-                        },
-                        "type": "object"
-                      }
-                    ]
-                  }
-                ]
-              },
-              "propertyNames": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d"
-                  }
-                ]
-              },
-              "type": "object"
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1object@3"
-              }
-            }
-          ]
-        }
-      },
-      "required": [
-        "namespaceOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/namespaceOverride@5": {
-      "properties": {
-        "namespaceOverride": {
-          "allOf": [
-            {
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a@2"
-                  }
-                ]
-              },
-              "propertyNames": {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x2d"
-              },
-              "type": "object"
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1object@4"
-              }
-            }
-          ]
-        }
-      },
-      "required": [
-        "namespaceOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/namespaceOverride@6": {
-      "properties": {
-        "namespaceOverride": {
-          "allOf": [
-            {
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1namespaceOverride~1object"
-                        }
-                      },
-                      {
-                        "additionalProperties": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1not~1object+object@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1array+not~1array"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a-x2d"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1array"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1object@2"
-                            }
-                          ]
-                        },
-                        "propertyNames": {
-                          "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x2d"
-                        },
-                        "type": "object"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1array@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "items": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1not~1object+object@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d@3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1array+not~1array"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1array"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1object@2"
-                            }
-                          ]
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1namespaceOverride~1array@2"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x3a-x2d"
-                  }
-                ]
-              },
-              "propertyNames": {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x2d"
-              },
-              "type": "object"
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1object@3"
-              }
-            }
-          ]
-        }
-      },
-      "required": [
-        "namespaceOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/namespaceOverride@7": {
-      "properties": {
-        "namespaceOverride": {
-          "anyOf": [
-            {
-              "additionalItems": false,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x"
-                }
-              ],
-              "minItems": 3,
-              "type": "array"
-            },
-            {
-              "additionalItems": false,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x"
-                }
-              ],
-              "minItems": 1,
-              "type": "array"
-            },
-            {
-              "additionalItems": true,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x"
-                },
-                true
-              ],
-              "minItems": 4,
-              "type": "array"
-            },
-            {
-              "additionalItems": true,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x"
-                },
-                true
-              ],
-              "minItems": 3,
-              "type": "array"
-            },
-            {
-              "additionalItems": true,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x"
-                },
-                true
-              ],
-              "minItems": 5,
-              "type": "array"
-            },
-            {
-              "additionalItems": false,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x"
-                }
-              ],
-              "minItems": 2,
-              "type": "array"
-            },
-            {
-              "additionalItems": true,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x"
-                },
-                true
-              ],
-              "minItems": 2,
-              "type": "array"
-            },
-            {
-              "additionalItems": false,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x"
-                }
-              ],
-              "minItems": 4,
-              "type": "array"
-            }
-          ]
-        }
-      },
-      "required": [
-        "namespaceOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/namespaceOverride@8": {
-      "properties": {
-        "namespaceOverride": {
-          "anyOf": [
-            {
-              "additionalItems": true,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x20-x"
-                },
-                true
-              ],
-              "minItems": 2,
-              "type": "array"
-            },
-            {
-              "additionalItems": false,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x20-x"
-                }
-              ],
-              "minItems": 3,
-              "type": "array"
-            },
-            {
-              "additionalItems": false,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x20-x"
-                }
-              ],
-              "minItems": 4,
-              "type": "array"
-            },
-            {
-              "additionalItems": true,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x20-x"
-                },
-                true
-              ],
-              "minItems": 5,
-              "type": "array"
-            },
-            {
-              "additionalItems": true,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x20-x"
-                },
-                true
-              ],
-              "minItems": 3,
-              "type": "array"
-            },
-            {
-              "additionalItems": true,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x20-x"
-                },
-                true
-              ],
-              "minItems": 4,
-              "type": "array"
-            },
-            {
-              "additionalItems": false,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x20-x"
-                }
-              ],
-              "minItems": 1,
-              "type": "array"
-            },
-            {
-              "additionalItems": false,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x20-x"
-                }
-              ],
-              "minItems": 2,
-              "type": "array"
-            }
-          ]
-        }
-      },
-      "required": [
-        "namespaceOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/namespaceOverride@9": {
-      "properties": {
-        "namespaceOverride": {
-          "maxItems": 1,
-          "maxProperties": 1
+          "type": "object"
         }
       },
       "required": [
@@ -5788,86 +3381,31 @@
           "$ref": "#/definitions/constrains~1prometheusServiceMonitor.create:t"
         },
         {
-          "else": {
-            "else": true,
-            "if": {
-              "properties": {
-                "prometheusServiceMonitor": {
-                  "properties": {
-                    "scheme": {
-                      "enum": [
-                        "https"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "scheme"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "prometheusServiceMonitor"
-              ],
-              "type": "object"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme+prometheusServiceMonitor.scheme=null"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme+prometheusServiceMonitor.scheme=null"
-                },
-                {
-                  "not": {
-                    "properties": {
-                      "prometheusServiceMonitor": {
-                        "properties": {
-                          "scheme": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "scheme"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "prometheusServiceMonitor"
-                    ],
-                    "type": "object"
-                  }
-                }
-              ]
-            }
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
-          },
-          "then": true
+          "$ref": "#/definitions/when~1rbacProxy.enabled:t~1then~1any~1else~1prometheusServiceMonitor+prometheusServiceMonitor.scheme+2more"
         },
         {
+          "$ref": "#/definitions/constrains~1prometheusServiceMonitor.basicAuth:t"
+        }
+      ]
+    },
+    "constrains/prometheusServiceMonitor.basicAuth:t": {
+      "properties": {
+        "prometheusServiceMonitor": {
           "properties": {
-            "prometheusServiceMonitor": {
-              "properties": {
-                "basicAuth": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "basicAuth"
-              ],
-              "type": "object"
+            "basicAuth": {
+              "$ref": "#/definitions/t"
             }
           },
           "required": [
-            "prometheusServiceMonitor"
+            "basicAuth"
           ],
           "type": "object"
         }
-      ]
+      },
+      "required": [
+        "prometheusServiceMonitor"
+      ],
+      "type": "object"
     },
     "constrains/prometheusServiceMonitor.create:t": {
       "properties": {
@@ -5880,37 +3418,35 @@
       ],
       "type": "object"
     },
-    "constrains/prometheusServiceMonitor.scheme+prometheusServiceMonitor.scheme=null": {
+    "constrains/prometheusServiceMonitor.scheme": {
       "not": {
-        "anyOf": [
-          {
-            "not": {
-              "properties": {
-                "prometheusServiceMonitor": {
-                  "properties": {
-                    "scheme": {}
-                  },
-                  "required": [
-                    "scheme"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "prometheusServiceMonitor"
-              ],
-              "type": "object"
-            }
-          },
-          {
+        "properties": {
+          "prometheusServiceMonitor": {
+            "properties": {
+              "scheme": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "scheme"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "prometheusServiceMonitor"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/prometheusServiceMonitor.scheme+prometheusServiceMonitor.scheme=null": {
+      "anyOf": [
+        {
+          "not": {
             "properties": {
               "prometheusServiceMonitor": {
                 "properties": {
-                  "scheme": {
-                    "enum": [
-                      null
-                    ]
-                  }
+                  "scheme": {}
                 },
                 "required": [
                   "scheme"
@@ -5923,8 +3459,50 @@
             ],
             "type": "object"
           }
-        ]
-      }
+        },
+        {
+          "properties": {
+            "prometheusServiceMonitor": {
+              "properties": {
+                "scheme": {
+                  "enum": [
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "scheme"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "prometheusServiceMonitor"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "constrains/prometheusServiceMonitor.scheme=https": {
+      "properties": {
+        "prometheusServiceMonitor": {
+          "properties": {
+            "scheme": {
+              "enum": [
+                "https"
+              ]
+            }
+          },
+          "required": [
+            "scheme"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "prometheusServiceMonitor"
+      ],
+      "type": "object"
     },
     "constrains/psp+rbac.create:t+secretsExporter.enabled:t": {
       "anyOf": [
@@ -6063,11 +3641,6 @@
       "type": "object"
     },
     "constrains/rbacProxy.enabled:t": {
-      "not": {
-        "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
-      }
-    },
-    "constrains/rbacProxy.enabled:t@2": {
       "properties": {
         "rbacProxy": {
           "$ref": "#/definitions/constrains~1enabled:t"
@@ -6162,13 +3735,116 @@
     "constrains/serviceAccountName": {
       "properties": {
         "serviceAccountName": {
-          "$ref": "#/definitions/constrains~1namespaceOverride~1object@4"
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccountName~1null,boolean,number"
+              },
+              {
+                "pattern": "^(?:(?:(?:[\\x3a])*|(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*(?:|[\\x3a](?:[\\x3a])*)))$",
+                "type": "string"
+              }
+            ]
+          },
+          "propertyNames": {
+            "$ref": "#/definitions/constrains~1serviceAccountName~1string;pattern-x20-x2d"
+          },
+          "type": "object"
         }
       },
       "required": [
         "serviceAccountName"
       ],
       "type": "object"
+    },
+    "constrains/serviceAccountName/array": {
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1serviceAccountName~1object@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccountName~1array@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccountName~1null,boolean,number"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccountName~1string;pattern-x20-x2d@2"
+          }
+        ]
+      },
+      "type": "array"
+    },
+    "constrains/serviceAccountName/array@2": {
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1serviceAccountName~1null,boolean,number"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccountName~1string;pattern-x20-x2d@2"
+          }
+        ]
+      },
+      "type": "array"
+    },
+    "constrains/serviceAccountName/null,boolean,number": {
+      "type": [
+        "null",
+        "boolean",
+        "number"
+      ]
+    },
+    "constrains/serviceAccountName/object": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1serviceAccountName~1object@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccountName~1array@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccountName~1null,boolean,number"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccountName~1string;pattern-x3a-x2d"
+          }
+        ]
+      },
+      "propertyNames": {
+        "$ref": "#/definitions/constrains~1serviceAccountName~1string;pattern-x20-x2d"
+      },
+      "type": "object"
+    },
+    "constrains/serviceAccountName/object@2": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1serviceAccountName~1null,boolean,number"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccountName~1string;pattern-x3a-x2d"
+          }
+        ]
+      },
+      "propertyNames": {
+        "$ref": "#/definitions/constrains~1serviceAccountName~1string;pattern-x20-x2d"
+      },
+      "type": "object"
+    },
+    "constrains/serviceAccountName/string;pattern-x20-x2d": {
+      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*(?:|[\\x3a](?:[\\x3a])*))$",
+      "type": "string"
+    },
+    "constrains/serviceAccountName/string;pattern-x20-x2d@2": {
+      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*)$",
+      "type": "string"
+    },
+    "constrains/serviceAccountName/string;pattern-x3a-x2d": {
+      "pattern": "^(?:(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*)$",
+      "type": "string"
     },
     "constrains/serviceAccountName:t": {
       "properties": {
@@ -6243,7 +3919,61 @@
     "constrains/serviceAccountName@2": {
       "properties": {
         "serviceAccountName": {
-          "$ref": "#/definitions/constrains~1namespaceOverride~1object@3"
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccountName~1null,boolean,number"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccountName~1string;pattern-x3a-x2d"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccountName~1array"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccountName~1object"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "$ref": "#/definitions/constrains~1serviceAccountName~1string;pattern-x20-x2d"
+                },
+                "type": "object"
+              },
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccountName~1null,boolean,number"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccountName~1string;pattern-x20-x2d@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccountName~1array"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccountName~1object"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccountName~1null,boolean,number"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccountName~1string;pattern-x3a-x2d"
+              }
+            ]
+          },
+          "propertyNames": {
+            "$ref": "#/definitions/constrains~1serviceAccountName~1string;pattern-x20-x2d"
+          },
+          "type": "object"
         }
       },
       "required": [
@@ -6364,35 +4094,7 @@
         }
       ]
     },
-    "constrains/webConfiguration": {
-      "not": {
-        "properties": {
-          "webConfiguration": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "webConfiguration"
-        ],
-        "type": "object"
-      }
-    },
     "constrains/webConfiguration:t": {
-      "not": {
-        "$ref": "#/definitions/constrains~1webConfiguration:t@2"
-      }
-    },
-    "constrains/webConfiguration:t+webConfigurationExistingSecret:t": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1webConfiguration:t@2"
-        }
-      ]
-    },
-    "constrains/webConfiguration:t@2": {
       "properties": {
         "webConfiguration": {
           "$ref": "#/definitions/t"
@@ -6403,21 +4105,28 @@
       ],
       "type": "object"
     },
+    "constrains/webConfiguration:t+webConfigurationExistingSecret:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1webConfiguration:t"
+        }
+      ]
+    },
     "constrains/webConfigurationExistingSecret:t": {
       "not": {
-        "$ref": "#/definitions/constrains~1webConfigurationExistingSecret:t@2"
+        "properties": {
+          "webConfigurationExistingSecret": {
+            "$ref": "#/definitions/t"
+          }
+        },
+        "required": [
+          "webConfigurationExistingSecret"
+        ],
+        "type": "object"
       }
-    },
-    "constrains/webConfigurationExistingSecret:t@2": {
-      "properties": {
-        "webConfigurationExistingSecret": {
-          "$ref": "#/definitions/t"
-        }
-      },
-      "required": [
-        "webConfigurationExistingSecret"
-      ],
-      "type": "object"
     },
     "t": {
       "anyOf": [
@@ -6447,7 +4156,7 @@
     "values/anyOf/null,boolean,number+string": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
+          "$ref": "#/definitions/constrains~1serviceAccountName~1null,boolean,number"
         },
         {
           "not": {
@@ -6479,7 +4188,7 @@
               "type": "object"
             },
             {
-              "$ref": "#/definitions/constrains~1namespaceOverride~1null,boolean,number"
+              "$ref": "#/definitions/constrains~1serviceAccountName~1null,boolean,number"
             },
             {
               "items": {
@@ -6677,6 +4386,15 @@
       ],
       "type": "string"
     },
+    "when/fullnameOverride/then/nameOverride/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1fullnameOverride@3"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1nameOverride"
+      }
+    },
     "when/hostPathsExporter.daemonSets:t/then/prometheusRules.create:t+prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+5more/else/any": {
       "else": {
         "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1any~1else~1prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+5more@2"
@@ -6686,6 +4404,15 @@
       },
       "then": {
         "$ref": "#/definitions/when~1prometheusRules.create:t~1then~1any~1else~1prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+5more"
+      }
+    },
+    "when/nameOverride/then/prometheusServiceMonitor.scheme/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1nameOverride@6"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme"
       }
     },
     "when/prometheusRules.create:t/then/any/else/prometheusServiceMonitor+psp+rbac+rbacProxy.enabled:t+4more": {
@@ -6769,6 +4496,208 @@
       },
       "then": true
     },
+    "when/prometheusRules.create:t/then/prometheusRules.disableBuiltinAlertGroup:t+prometheusRules.extraAlertGroups:t+6more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1prometheusServiceMonitor+prometheusServiceMonitor.basicAuth:t+5more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1prometheusRules.create:t"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/constrains~1prometheusServiceMonitor+prometheusServiceMonitor.basicAuth:t+5more"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1prometheusRules.disableBuiltinAlertGroup:t@2"
+        },
+        "then": {
+          "else": true,
+          "if": {
+            "$ref": "#/definitions/constrains~1prometheusRules.extraAlertGroups:t@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1prometheusServiceMonitor+prometheusServiceMonitor.basicAuth:t+5more"
+          }
+        }
+      }
+    },
+    "when/prometheusServiceMonitor.basicAuth:t/then/fullnameOverride+nameOverride+prometheusServiceMonitor+6more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+psp.create:t"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1prometheusServiceMonitor.basicAuth:t"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+psp.create:t"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1prometheusServiceMonitor.create:t"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/when~1rbacProxy.enabled:t~1then~1any~1else~1prometheusServiceMonitor+prometheusServiceMonitor.scheme+2more"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1psp.create:t"
+          },
+          "then": {
+            "else": {
+              "else": true,
+              "if": {
+                "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme=https"
+              },
+              "then": {
+                "else": {
+                  "else": {
+                    "else": true,
+                    "if": {
+                      "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/when~1nameOverride~1then~1prometheusServiceMonitor.scheme~1else~1any"
+                    }
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme+prometheusServiceMonitor.scheme=null"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1fullnameOverride~1then~1nameOverride~1else~1any"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme+prometheusServiceMonitor.scheme=null"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1fullnameOverride~1then~1nameOverride~1else~1any"
+                }
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
+            },
+            "then": true
+          }
+        }
+      }
+    },
+    "when/prometheusServiceMonitor.basicAuth:t/then/fullnameOverride+prometheusServiceMonitor+prometheusServiceMonitor.create:t+5more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1fullnameOverride+psp.create:t"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1prometheusServiceMonitor.basicAuth:t"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/constrains~1fullnameOverride+psp.create:t"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1prometheusServiceMonitor.create:t"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/when~1rbacProxy.enabled:t~1then~1any~1else~1prometheusServiceMonitor+prometheusServiceMonitor.scheme+2more"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1psp.create:t"
+          },
+          "then": {
+            "else": {
+              "else": true,
+              "if": {
+                "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme=https"
+              },
+              "then": {
+                "else": {
+                  "else": {
+                    "else": true,
+                    "if": {
+                      "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme"
+                    }
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme+prometheusServiceMonitor.scheme=null"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1fullnameOverride"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme+prometheusServiceMonitor.scheme=null"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1fullnameOverride"
+                }
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
+            },
+            "then": true
+          }
+        }
+      }
+    },
+    "when/prometheusServiceMonitor.basicAuth:t/then/nameOverride+prometheusServiceMonitor+prometheusServiceMonitor.create:t+5more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1nameOverride+psp.create:t"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1prometheusServiceMonitor.basicAuth:t"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/constrains~1nameOverride+psp.create:t"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1prometheusServiceMonitor.create:t"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/when~1rbacProxy.enabled:t~1then~1any~1else~1prometheusServiceMonitor+prometheusServiceMonitor.scheme+2more"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1psp.create:t"
+          },
+          "then": {
+            "else": {
+              "else": true,
+              "if": {
+                "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme=https"
+              },
+              "then": {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1nameOverride~1then~1prometheusServiceMonitor.scheme~1else~1any"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme+prometheusServiceMonitor.scheme=null"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1nameOverride"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme+prometheusServiceMonitor.scheme=null"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1nameOverride"
+                }
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
+            },
+            "then": true
+          }
+        }
+      }
+    },
     "when/rbac.create:t/then/any/else/rbacProxy.enabled:t+rbacProxy.tls.existingSecretName:t+service+2more": {
       "else": {
         "$ref": "#/definitions/when~1rbacProxy.enabled:t~1then~1rbacProxy.tls.existingSecretName:t+service.create:t+webConfiguration:t+1more~1else~1any"
@@ -6778,12 +4707,41 @@
       },
       "then": true
     },
+    "when/rbacProxy.enabled:t/then/any/else/prometheusServiceMonitor+prometheusServiceMonitor.scheme+2more": {
+      "else": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme=https"
+        },
+        "then": {
+          "allOf": [
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme+prometheusServiceMonitor.scheme=null"
+              }
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme+prometheusServiceMonitor.scheme=null"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1prometheusServiceMonitor.scheme"
+            }
+          ]
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
+      },
+      "then": true
+    },
     "when/rbacProxy.enabled:t/then/rbacProxy.tls.existingSecretName:t+secretsExporter+service.create:t+2more/else/any": {
       "else": {
         "$ref": "#/definitions/when~1secretsExporter.enabled:t~1then~1any~1else~1service.create:t+webConfiguration:t+webConfigurationExistingSecret:t"
       },
       "if": {
-        "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
+        "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
       },
       "then": {
         "else": true,
@@ -6800,7 +4758,7 @@
         "$ref": "#/definitions/when~1service.create:t~1then~1any~1else~1webConfiguration:t+webConfigurationExistingSecret:t"
       },
       "if": {
-        "$ref": "#/definitions/constrains~1rbacProxy.enabled:t@2"
+        "$ref": "#/definitions/constrains~1rbacProxy.enabled:t"
       },
       "then": {
         "else": true,
@@ -6884,7 +4842,6 @@
       "description": "type: object\nadditionalProperties: {type: string}",
       "properties": {
         "daemonSets": {
-          "additionalProperties": {},
           "description": "[SEE README] Map to define one or many DaemonSets running hostPath exporters. Key is used as a name ; value is a map to override all default settings set by `hostPathsExporter.*`."
         },
         "watchDirectories": {

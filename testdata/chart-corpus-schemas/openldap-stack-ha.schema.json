@@ -181,70 +181,6 @@
       }
     },
     {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/when~1ltb-passwd.enabled=false~1then~1ltb-passwd.enabled=true+tags.bitnami-common=false+tags.bitnami-common=true~1else~1any"
-          },
-          {
-            "properties": {
-              "ltb-passwd": {
-                "$ref": "#/definitions/constrains~1ingress.tls:t"
-              }
-            },
-            "required": [
-              "ltb-passwd"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ltb-passwd.ingress.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ltb-passwd": {
-            "additionalProperties": {},
-            "description": "ltb-passwd\nFor more parameters check following file: ./charts/ltb-passwd/values.yaml",
-            "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "description": "Configure Ingress based on the documentation here: https://kubernetes.io/docs/concepts/services-networking/ingress/",
-                "properties": {
-                  "tls": {
-                    "anyOf": [
-                      {
-                        "additionalProperties": {
-                          "type": "object"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "items": {
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Ingress cert\n- secretName: ssl-ldap2.example\nhosts:\n- ssl-ldap2.example\nldap:\nif you want to restrict search base tree for users instead of complete domain\nsearchBase: \"ou=....,dc=mydomain,dc=com\"\nif you want to use a dedicated bindDN for the search with less permissions instead of cn=admin one\nbindDN: \"cn=....,dc=mydomain,dc=com\"\nif you want to use a specific key of the credentials secret instead of the default one (LDAP_ADMIN_PASSWORD)\npassKey: LDAP_MY_KEY"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "additionalProperties": {},
       "properties": {
         "phpldapadmin": {
@@ -1260,64 +1196,109 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/when~1phpldapadmin.enabled=false~1then~1phpldapadmin.enabled=true+tags.bitnami-common=false+tags.bitnami-common=true~1else~1any"
+            "$ref": "#/definitions/when~1ltb-passwd.enabled=false~1then~1ltb-passwd.enabled=true+tags.bitnami-common=false+tags.bitnami-common=true~1else~1any"
           },
           {
             "properties": {
-              "phpldapadmin": {
+              "ltb-passwd": {
                 "$ref": "#/definitions/constrains~1ingress.tls:t"
               }
             },
             "required": [
-              "phpldapadmin"
+              "ltb-passwd"
             ],
             "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1phpldapadmin.ingress.enabled:t"
+            "$ref": "#/definitions/constrains~1ltb-passwd.ingress.enabled:t"
           }
         ]
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "phpldapadmin": {
+        "allOf": [
+          {
             "additionalProperties": {},
-            "description": "phpldapadmin\nFor more parameters check following file: ./charts/phpldapadmin/values.yaml",
             "properties": {
-              "ingress": {
+              "ltb-passwd": {
                 "additionalProperties": {},
-                "description": "Configure Ingress based on the documentation here: https://kubernetes.io/docs/concepts/services-networking/ingress/",
+                "description": "ltb-passwd\nFor more parameters check following file: ./charts/ltb-passwd/values.yaml",
                 "properties": {
-                  "tls": {
-                    "anyOf": [
-                      {
-                        "additionalProperties": {
-                          "type": "object"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "items": {
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
+                  "ingress": {
+                    "additionalProperties": {},
+                    "description": "Configure Ingress based on the documentation here: https://kubernetes.io/docs/concepts/services-networking/ingress/",
+                    "properties": {
+                      "tls": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/constrains~1hosts@2"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "items": {
+                              "$ref": "#/definitions/constrains~1hosts@2"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Ingress cert\n- secretName: ssl-ldap2.example\nhosts:\n- ssl-ldap2.example\nldap:\nif you want to restrict search base tree for users instead of complete domain\nsearchBase: \"ou=....,dc=mydomain,dc=com\"\nif you want to use a dedicated bindDN for the search with less permissions instead of cn=admin one\nbindDN: \"cn=....,dc=mydomain,dc=com\"\nif you want to use a specific key of the credentials secret instead of the default one (LDAP_ADMIN_PASSWORD)\npassKey: LDAP_MY_KEY"
                       }
-                    ],
-                    "description": "Ingress cert\n- secretName: phpldapadmin.example\nhosts:\n- phpldapadmin.example"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ltb-passwd": {
+                "additionalProperties": {},
+                "description": "ltb-passwd\nFor more parameters check following file: ./charts/ltb-passwd/values.yaml",
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "description": "Configure Ingress based on the documentation here: https://kubernetes.io/docs/concepts/services-networking/ingress/",
+                    "properties": {
+                      "tls": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "type": "object"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "items": {
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Ingress cert\n- secretName: ssl-ldap2.example\nhosts:\n- ssl-ldap2.example\nldap:\nif you want to restrict search base tree for users instead of complete domain\nsearchBase: \"ou=....,dc=mydomain,dc=com\"\nif you want to use a dedicated bindDN for the search with less permissions instead of cn=admin one\nbindDN: \"cn=....,dc=mydomain,dc=com\"\nif you want to use a specific key of the credentials secret instead of the default one (LDAP_ADMIN_PASSWORD)\npassKey: LDAP_MY_KEY"
+                      }
+                    }
                   }
                 }
               }
             }
           }
-        }
+        ]
       }
     },
     {
@@ -1388,6 +1369,115 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/when~1phpldapadmin.enabled=false~1then~1phpldapadmin.enabled=true+tags.bitnami-common=false+tags.bitnami-common=true~1else~1any"
+          },
+          {
+            "properties": {
+              "phpldapadmin": {
+                "$ref": "#/definitions/constrains~1ingress.tls:t"
+              }
+            },
+            "required": [
+              "phpldapadmin"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1phpldapadmin.ingress.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "phpldapadmin": {
+                "additionalProperties": {},
+                "description": "phpldapadmin\nFor more parameters check following file: ./charts/phpldapadmin/values.yaml",
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "description": "Configure Ingress based on the documentation here: https://kubernetes.io/docs/concepts/services-networking/ingress/",
+                    "properties": {
+                      "tls": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/constrains~1hosts@2"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "items": {
+                              "$ref": "#/definitions/constrains~1hosts@2"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Ingress cert\n- secretName: phpldapadmin.example\nhosts:\n- phpldapadmin.example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "phpldapadmin": {
+                "additionalProperties": {},
+                "description": "phpldapadmin\nFor more parameters check following file: ./charts/phpldapadmin/values.yaml",
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "description": "Configure Ingress based on the documentation here: https://kubernetes.io/docs/concepts/services-networking/ingress/",
+                    "properties": {
+                      "tls": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "type": "object"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "items": {
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Ingress cert\n- secretName: phpldapadmin.example\nhosts:\n- phpldapadmin.example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   ],
@@ -1640,6 +1730,19 @@
           ]
         }
       }
+    },
+    "constrains/hosts@2": {
+      "properties": {
+        "hosts": {
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      },
+      "type": "object"
     },
     "constrains/image": {
       "properties": {

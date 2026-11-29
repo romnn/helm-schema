@@ -112,7 +112,7 @@
                               "$ref": "#/definitions/constrains~1group-48"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec+2more"
+                              "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec+2more@2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec.hostAliases:t+starrocks.starrocksCluster.enabledBe:t"
@@ -287,7 +287,7 @@
                                               "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.enabledBe:t"
                                             },
                                             {
-                                              "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.serviceAccount:t+1more@2"
+                                              "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.serviceAccount:t+1more"
                                             }
                                           ]
                                         },
@@ -301,7 +301,7 @@
                                                 "$ref": "#/definitions/constrains~1group-54"
                                               },
                                               {
-                                                "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec+2more@2"
+                                                "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec+2more@3"
                                               },
                                               {
                                                 "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec.topologySpreadConstraints:t+1more"
@@ -310,7 +310,7 @@
                                                 "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.enabledBe:t"
                                               },
                                               {
-                                                "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.tolerations:t+1more@2"
+                                                "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.tolerations:t+1more"
                                               }
                                             ]
                                           },
@@ -327,7 +327,7 @@
                                                   "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.enabledBe:t"
                                                 },
                                                 {
-                                                  "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.topologySpreadConstraints:t+1more@2"
+                                                  "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.topologySpreadConstraints:t+1more"
                                                 }
                                               ]
                                             },
@@ -904,6 +904,34 @@
                   }
                 }
               }
+            }
+          }
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "starrocks": {
+          "additionalProperties": {},
+          "properties": {
+            "secrets": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1@items.data"
+                },
+                {
+                  "maximum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1@*.data"
+                }
+              ],
+              "description": "create secrets if necessary.\ne.g., create my-secret\n- name: my-secret\ndata:\nkey: |\nthis is the content of the secret\nwhen mounted, the key will be the name of the file"
             }
           }
         }
@@ -5056,6 +5084,34 @@
       }
     },
     {
+      "additionalProperties": {},
+      "properties": {
+        "starrocks": {
+          "additionalProperties": {},
+          "properties": {
+            "configMaps": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1@items.data"
+                },
+                {
+                  "maximum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1@*.data"
+                }
+              ],
+              "description": "create configmaps if necessary.\ne.g., create my-configmap\n- name: my-configmap\ndata:\nkey: |\nthis is the content of the configmap\nwhen mounted, the key will be the name of the file"
+            }
+          }
+        }
+      }
+    },
+    {
       "if": {
         "properties": {
           "starrocks": {
@@ -5737,6 +5793,36 @@
     }
   ],
   "definitions": {
+    "constrains/@*.data": {
+      "additionalProperties": {
+        "properties": {
+          "data": {
+            "type": [
+              "array",
+              "null",
+              "object"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "constrains/@items.data": {
+      "items": {
+        "properties": {
+          "data": {
+            "type": [
+              "array",
+              "null",
+              "object"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "type": "array"
+    },
     "constrains/affinity:t": {
       "properties": {
         "affinity": {
@@ -11282,7 +11368,7 @@
           "$ref": "#/definitions/constrains~1group-48"
         },
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec+2more"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec+2more@2"
         },
         {
           "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec.hostAliases:t+starrocks.starrocksCluster.enabledBe:t"
@@ -11378,7 +11464,7 @@
           "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec.schedulerName:t+starrocks.starrocksCluster.enabledBe:t"
         },
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec+2more@3"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec+2more"
         },
         {
           "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec.runAsNonRoot:t+starrocks.starrocksCluster.enabledBe:t"
@@ -11388,7 +11474,7 @@
     "constrains/group-53": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec+2more@2"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec+2more@3"
         },
         {
           "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec.topologySpreadConstraints:t+1more"
@@ -11435,13 +11521,13 @@
     "constrains/group-55": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.tolerations:t+1more"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.tolerations:t+1more@2"
         },
         {
           "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.tolerations:t+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.topologySpreadConstraints:t+1more"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.topologySpreadConstraints:t+1more@2"
         },
         {
           "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.topologySpreadConstraints:t+2more"
@@ -11487,7 +11573,7 @@
           "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.schedulerName:t+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.serviceAccount:t+1more"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.serviceAccount:t+1more@2"
         },
         {
           "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.serviceAccount:t+2more"
@@ -14588,6 +14674,18 @@
     "constrains/starrocks.starrocksBeSpec+2more": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.runAsNonRoot:t+1more"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec.runAsNonRoot:t"
+          }
+        }
+      ]
+    },
+    "constrains/starrocks.starrocksBeSpec+2more@2": {
+      "allOf": [
+        {
           "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.hostAliases:t+1more"
         },
         {
@@ -14597,26 +14695,14 @@
         }
       ]
     },
-    "constrains/starrocks.starrocksBeSpec+2more@2": {
+    "constrains/starrocks.starrocksBeSpec+2more@3": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.topologySpreadConstraints:t+1more@2"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.topologySpreadConstraints:t+1more"
         },
         {
           "not": {
             "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec.topologySpreadConstraints:t"
-          }
-        }
-      ]
-    },
-    "constrains/starrocks.starrocksBeSpec+2more@3": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.runAsNonRoot:t+1more"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1starrocks.starrocksBeSpec.runAsNonRoot:t"
           }
         }
       ]
@@ -14975,7 +15061,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.serviceAccount:t+1more@2"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.serviceAccount:t+1more"
         }
       ]
     },
@@ -14998,7 +15084,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.tolerations:t+1more@2"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.tolerations:t+1more"
         }
       ]
     },
@@ -15402,7 +15488,7 @@
           "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.serviceAccount:t"
         },
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksFESpec.serviceAccount:t"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.enabledBe:t"
         }
       ]
     },
@@ -15412,7 +15498,7 @@
           "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.serviceAccount:t"
         },
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.enabledBe:t"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksFESpec.serviceAccount:t"
         }
       ]
     },
@@ -15443,7 +15529,7 @@
           "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.tolerations:t"
         },
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksFESpec.tolerations:t"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.enabledBe:t"
         }
       ]
     },
@@ -15453,7 +15539,7 @@
           "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.tolerations:t"
         },
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.enabledBe:t"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksFESpec.tolerations:t"
         }
       ]
     },
@@ -15484,7 +15570,7 @@
           "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.topologySpreadConstraints:t"
         },
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksFESpec.topologySpreadConstraints:t"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.enabledBe:t"
         }
       ]
     },
@@ -15494,7 +15580,7 @@
           "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.componentValues.topologySpreadConstraints:t"
         },
         {
-          "$ref": "#/definitions/constrains~1starrocks.starrocksCluster.enabledBe:t"
+          "$ref": "#/definitions/constrains~1starrocks.starrocksFESpec.topologySpreadConstraints:t"
         }
       ]
     },

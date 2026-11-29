@@ -8,10 +8,10 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-13"
+                "$ref": "#/definitions/constrains~1group-14"
               },
               {
-                "$ref": "#/definitions/constrains~1server.ingress.hostname@3"
+                "$ref": "#/definitions/constrains~1global.domain@3"
               }
             ]
           },
@@ -21,7 +21,7 @@
                 "$ref": "#/definitions/constrains~1group-12"
               },
               {
-                "$ref": "#/definitions/constrains~1server.ingress.hostname@3"
+                "$ref": "#/definitions/constrains~1global.domain@3"
               }
             ]
           }
@@ -30,82 +30,15 @@
       "then": {
         "additionalProperties": {},
         "properties": {
-          "server": {
+          "global": {
             "additionalProperties": {},
-            "description": "Server",
+            "description": "Globally shared configuration",
             "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "description": "Argo CD server ingress configuration",
-                "properties": {
-                  "hostname": {
-                    "anyOf": [
-                      {
-                        "not": {
-                          "$ref": "#/definitions/values~1array"
-                        }
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/t"
-                        }
-                      }
-                    ],
-                    "description": "Argo CD server hostname"
-                  }
+              "domain": {
+                "description": "Default domain used by all components\nUsed for ingresses, certificates, SSO, notifications, etc.",
+                "not": {
+                  "$ref": "#/definitions/values~1array"
                 }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-10"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.name@10"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-9"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.name@10"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "server": {
-            "additionalProperties": {},
-            "description": "Server",
-            "properties": {
-              "name": {
-                "anyOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/values~1object"
-                    }
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/t"
-                    }
-                  }
-                ],
-                "description": "Argo CD server name"
               }
             }
           }
@@ -362,6 +295,564 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.ingress.hostname@3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.ingress.hostname@3"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "server": {
+            "additionalProperties": {},
+            "description": "Server",
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "description": "Argo CD server ingress configuration",
+                "properties": {
+                  "hostname": {
+                    "anyOf": [
+                      {
+                        "not": {
+                          "$ref": "#/definitions/values~1array"
+                        }
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/t"
+                        }
+                      }
+                    ],
+                    "description": "Argo CD server hostname"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-9"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.name@10"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-10"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.name@10"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "server": {
+            "additionalProperties": {},
+            "description": "Server",
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/values~1object"
+                    }
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/t"
+                    }
+                  }
+                ],
+                "description": "Argo CD server name"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-14"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-12"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "description": "Globally shared configuration",
+                "required": [
+                  "domain"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "additionalProperties": {},
+                "description": "Globally shared configuration",
+                "properties": {
+                  "domain": {
+                    "description": "Default domain used by all components\nUsed for ingresses, certificates, SSO, notifications, etc.",
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "additionalProperties": {},
+                "description": "Globally shared configuration",
+                "properties": {
+                  "domain": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-a-z0-9-a-z0-9"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-r-n"
+                      }
+                    ],
+                    "description": "Default domain used by all components\nUsed for ingresses, certificates, SSO, notifications, etc."
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.name:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.domain+global.domain=false+global.domain=null+global.domain=true+7more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=gke+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-13"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.domain+global.domain=false+global.domain=null+global.domain=true+7more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=gke+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "server": {
+            "additionalProperties": {},
+            "description": "Server",
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "description": "Argo CD server ingress configuration",
+                "properties": {
+                  "gke": {
+                    "additionalProperties": {},
+                    "description": "Google specific options for Google Application Load Balancer\nApplies only when `server.ingress.controller` is set to `gke`\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/ingress/#google-cloud-load-balancers-with-kubernetes-ingress",
+                    "properties": {
+                      "managedCertificate": {
+                        "additionalProperties": {},
+                        "description": "Managed GKE certificate for ingress hostname",
+                        "properties": {
+                          "extraDomains": {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/values~1anyOf~1not~1:helm-marker-free+string;pattern-a-z0-9-a-z0-9"
+                            },
+                            "description": "Additional domains for ManagedCertificate resource\n- argocd.example.com",
+                            "items": {
+                              "$ref": "#/definitions/values~1anyOf~1not~1:helm-marker-free+string;pattern-a-z0-9-a-z0-9"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.name:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.additionalLabels:t+server.ingress+server.ingress.controller+4more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-13"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.additionalLabels:t+server.ingress+server.ingress.controller+4more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "additionalProperties": {},
+            "description": "Globally shared configuration",
+            "properties": {
+              "additionalLabels": {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/values~1not~1:helm-marker-free"
+                          },
+                          {
+                            "additionalProperties": {
+                              "type": "string"
+                            },
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/values~1not~1:helm-marker-free"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+1more~1object,null"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/t"
+                    }
+                  }
+                ],
+                "description": "Common labels for the all resources\napp: argo-cd"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/when~1server.ingress.enabled:t~1then~1server.ingress.controller=gke+server.route~1else~1any"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "description": "String to fully override `\"argo-cd.fullname\"`",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "configs": {
+                "additionalProperties": {},
+                "description": "Argo Configs",
+                "properties": {
+                  "params": {
+                    "description": "Argo CD configuration parameters\nRef: https://github.com/argoproj/argo-cd/blob/master/docs/operator-manual/argocd-cmd-params-cm.yaml",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "configs": {
+                "description": "Argo Configs",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "server": {
+                "additionalProperties": {},
+                "description": "Server",
+                "properties": {
+                  "service": {
+                    "description": "Server service configuration",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-14"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.domain@4"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-12"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.domain@4"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "additionalProperties": {},
+            "description": "Globally shared configuration",
+            "properties": {
+              "domain": {
+                "description": "Default domain used by all components\nUsed for ingresses, certificates, SSO, notifications, etc.",
+                "not": {
+                  "$ref": "#/definitions/values~1object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/when~1server.ingress.enabled:t~1then~1server.ingress.controller=gke+server.route~1else~1any"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "namespaceOverride": {
+            "description": "Override the namespace",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "redis-ha": {
+          "description": "Redis-HA subchart replaces custom redis deployment when `redis-ha.enabled=true`\nRef: https://github.com/DandyDeveloper/charts/blob/master/charts/redis-ha/values.yaml",
+          "type": [
+            "null",
+            "object"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "server": {
+            "additionalProperties": {},
+            "description": "Server",
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "description": "Argo CD server ingress configuration",
+                "properties": {
+                  "hostname": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-a-z0-9-a-z0-9"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-r-n"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/t"
+                        }
+                      }
+                    ],
+                    "description": "Argo CD server hostname"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
                 "not": {
                   "allOf": [
                     {
@@ -371,6 +862,19 @@
                       "anyOf": [
                         {
                           "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.create:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+5more"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.create:t"
+                            },
                             {
                               "anyOf": [
                                 {
@@ -382,10 +886,10 @@
                                 {
                                   "allOf": [
                                     {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+5more"
+                                      "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null"
                                     },
                                     {
-                                      "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null"
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+5more"
                                     }
                                   ]
                                 },
@@ -393,28 +897,267 @@
                                   "$ref": "#/definitions/constrains~1server.ingress.controller@2"
                                 }
                               ]
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.create:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.create:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+5more"
                             }
                           ]
                         }
                       ]
                     },
                     {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+36more"
-                      }
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@6"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@6"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.route.enabled:t@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.route.enabled:t@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.route.enabled:t@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.name:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.name:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@6"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.name:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.name:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@6"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                            }
+                          ]
+                        }
+                      ]
                     },
                     {
                       "anyOf": [
@@ -433,7 +1176,9 @@
                       ]
                     },
                     {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+4more"
+                      "not": {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+36more"
+                      }
                     }
                   ]
                 }
@@ -455,32 +1200,10 @@
                         "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=gke+2more"
                       },
                       {
+                        "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
+                      },
+                      {
                         "$ref": "#/definitions/constrains~1fullnameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=gke+2more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
                       }
                     ]
                   },
@@ -499,10 +1222,32 @@
                         "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=gke+2more"
                       },
                       {
+                        "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
+                      },
+                      {
                         "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=gke+2more"
                       },
                       {
                         "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
                       }
                     ]
                   },
@@ -531,7 +1276,16 @@
                         "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                            }
+                          ]
+                        }
                       }
                     ]
                   },
@@ -559,80 +1313,6 @@
               },
               {
                 "$ref": "#/definitions/when~1server.ingress.enabled:t~1then~1server.ingress.controller=gke+server.route~1else~1any"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+17more"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+4more"
-                    }
-                  ]
-                }
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+17more"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1server.name:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                      }
-                    ]
-                  }
-                ]
               }
             ]
           },
@@ -880,479 +1560,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-14"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.domain+global.domain=false+global.domain=null+global.domain=true+7more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=gke+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.name:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.domain+global.domain=false+global.domain=null+global.domain=true+7more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=gke+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "server": {
-            "additionalProperties": {},
-            "description": "Server",
-            "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "description": "Argo CD server ingress configuration",
-                "properties": {
-                  "gke": {
-                    "additionalProperties": {},
-                    "description": "Google specific options for Google Application Load Balancer\nApplies only when `server.ingress.controller` is set to `gke`\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/ingress/#google-cloud-load-balancers-with-kubernetes-ingress",
-                    "properties": {
-                      "managedCertificate": {
-                        "additionalProperties": {},
-                        "description": "Managed GKE certificate for ingress hostname",
-                        "properties": {
-                          "extraDomains": {
-                            "additionalProperties": {
-                              "$ref": "#/definitions/values~1anyOf~1not~1:helm-marker-free+string;pattern-a-z0-9-a-z0-9"
-                            },
-                            "description": "Additional domains for ManagedCertificate resource\n- argocd.example.com",
-                            "items": {
-                              "$ref": "#/definitions/values~1anyOf~1not~1:helm-marker-free+string;pattern-a-z0-9-a-z0-9"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/when~1server.ingress.enabled:t~1then~1server.ingress.controller=gke+server.route~1else~1any"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "description": "String to fully override `\"argo-cd.fullname\"`",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "configs": {
-                "additionalProperties": {},
-                "description": "Argo Configs",
-                "properties": {
-                  "params": {
-                    "description": "Argo CD configuration parameters\nRef: https://github.com/argoproj/argo-cd/blob/master/docs/operator-manual/argocd-cmd-params-cm.yaml",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "configs": {
-                "description": "Argo Configs",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "server": {
-                "additionalProperties": {},
-                "description": "Server",
-                "properties": {
-                  "service": {
-                    "description": "Server service configuration",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/when~1server.ingress.enabled:t~1then~1server.ingress.controller=gke+server.route~1else~1any"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "namespaceOverride": {
-            "description": "Override the namespace",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "redis-ha": {
-          "description": "Redis-HA subchart replaces custom redis deployment when `redis-ha.enabled=true`\nRef: https://github.com/DandyDeveloper/charts/blob/master/charts/redis-ha/values.yaml",
-          "type": [
-            "null",
-            "object"
-          ]
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-14"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.name:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
-            "additionalProperties": {},
-            "description": "Globally shared configuration",
-            "properties": {
-              "additionalLabels": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1not~1:helm-marker-free"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+1more~1object,null"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/t"
-                    }
-                  }
-                ],
-                "description": "Common labels for the all resources\napp: argo-cd"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-12"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-13"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "server": {
-            "additionalProperties": {},
-            "description": "Server",
-            "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "description": "Argo CD server ingress configuration",
-                "properties": {
-                  "hostname": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-a-z0-9-a-z0-9"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-r-n"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/t"
-                        }
-                      }
-                    ],
-                    "description": "Argo CD server hostname"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-6"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-5"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "global": {
-                "description": "Globally shared configuration",
-                "required": [
-                  "domain"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "global": {
-                "additionalProperties": {},
-                "description": "Globally shared configuration",
-                "properties": {
-                  "domain": {
-                    "description": "Default domain used by all components\nUsed for ingresses, certificates, SSO, notifications, etc.",
-                    "not": {
-                      "type": "null"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "global": {
-                "additionalProperties": {},
-                "description": "Globally shared configuration",
-                "properties": {
-                  "domain": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-a-z0-9-a-z0-9"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-r-n"
-                      }
-                    ],
-                    "description": "Default domain used by all components\nUsed for ingresses, certificates, SSO, notifications, etc."
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-14"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.additionalLabels:t+server.ingress+server.ingress.controller+4more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.name:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.additionalLabels:t+server.ingress+server.ingress.controller+4more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
-            "additionalProperties": {},
-            "description": "Globally shared configuration",
-            "properties": {
-              "additionalLabels": {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/values~1not~1:helm-marker-free"
-                          },
-                          {
-                            "additionalProperties": {
-                              "type": "string"
-                            },
-                            "type": "object"
-                          }
-                        ]
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/values~1not~1:helm-marker-free"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+1more~1object,null"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/t"
-                    }
-                  }
-                ],
-                "description": "Common labels for the all resources\napp: argo-cd"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "properties": {
@@ -1418,20 +1625,35 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-10"
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
               },
               {
-                "$ref": "#/definitions/constrains~1server.name@7"
+                "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.name:t"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-9"
+                "$ref": "#/definitions/constrains~1group-5"
               },
               {
-                "$ref": "#/definitions/constrains~1server.name@7"
+                "$ref": "#/definitions/constrains~1group-13"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
               }
             ]
           }
@@ -1440,16 +1662,17 @@
       "then": {
         "additionalProperties": {},
         "properties": {
-          "server": {
+          "global": {
             "additionalProperties": {},
-            "description": "Server",
+            "description": "Globally shared configuration",
             "properties": {
-              "name": {
+              "additionalLabels": {
                 "anyOf": [
                   {
-                    "not": {
-                      "$ref": "#/definitions/values~1array"
-                    }
+                    "$ref": "#/definitions/values~1not~1:helm-marker-free"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+1more~1object,null"
                   },
                   {
                     "not": {
@@ -1457,65 +1680,7 @@
                     }
                   }
                 ],
-                "description": "Argo CD server name"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-13"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.ingress.hostname@4"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-12"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.ingress.hostname@4"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "server": {
-            "additionalProperties": {},
-            "description": "Server",
-            "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "description": "Argo CD server ingress configuration",
-                "properties": {
-                  "hostname": {
-                    "anyOf": [
-                      {
-                        "not": {
-                          "$ref": "#/definitions/values~1object"
-                        }
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/t"
-                        }
-                      }
-                    ],
-                    "description": "Argo CD server hostname"
-                  }
-                }
+                "description": "Common labels for the all resources\napp: argo-cd"
               }
             }
           }
@@ -1545,49 +1710,6 @@
                       "object"
                     ]
                   }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.domain@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.domain@3"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
-            "additionalProperties": {},
-            "description": "Globally shared configuration",
-            "properties": {
-              "domain": {
-                "description": "Default domain used by all components\nUsed for ingresses, certificates, SSO, notifications, etc.",
-                "not": {
-                  "$ref": "#/definitions/values~1array"
                 }
               }
             }
@@ -1659,20 +1781,20 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-6"
+                "$ref": "#/definitions/constrains~1group-8"
               },
               {
-                "$ref": "#/definitions/constrains~1global.domain@4"
+                "$ref": "#/definitions/constrains~1server.ingress.hostname@4"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-5"
+                "$ref": "#/definitions/constrains~1group-7"
               },
               {
-                "$ref": "#/definitions/constrains~1global.domain@4"
+                "$ref": "#/definitions/constrains~1server.ingress.hostname@4"
               }
             ]
           }
@@ -1681,14 +1803,29 @@
       "then": {
         "additionalProperties": {},
         "properties": {
-          "global": {
+          "server": {
             "additionalProperties": {},
-            "description": "Globally shared configuration",
+            "description": "Server",
             "properties": {
-              "domain": {
-                "description": "Default domain used by all components\nUsed for ingresses, certificates, SSO, notifications, etc.",
-                "not": {
-                  "$ref": "#/definitions/values~1object"
+              "ingress": {
+                "additionalProperties": {},
+                "description": "Argo CD server ingress configuration",
+                "properties": {
+                  "hostname": {
+                    "anyOf": [
+                      {
+                        "not": {
+                          "$ref": "#/definitions/values~1object"
+                        }
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/t"
+                        }
+                      }
+                    ],
+                    "description": "Argo CD server hostname"
+                  }
                 }
               }
             }
@@ -1807,6 +1944,58 @@
             }
           }
         ]
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-9"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.name@7"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-10"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.name@7"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "server": {
+            "additionalProperties": {},
+            "description": "Server",
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/values~1array"
+                    }
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/t"
+                    }
+                  }
+                ],
+                "description": "Argo CD server name"
+              }
+            }
+          }
+        }
       }
     }
   ],
@@ -1952,165 +2141,69 @@
     "constrains/fullnameOverride+fullnameOverride:t+global+global.additionalLabels+16more": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+        },
+        {
           "$ref": "#/definitions/constrains~1global.additionalLabels:t"
         },
         {
-          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+server+server.name+server.name=false+2more"
+          "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
         },
         {
           "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1server+server.name+server.name:t+server.name=false+server.name=null+1more"
+          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+server+server.name+server.name=false+2more"
         },
         {
           "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
+          "$ref": "#/definitions/constrains~1server+server.name+server.name:t+server.name=false+server.name=null+1more"
         }
       ]
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.additionalLabels+16more@2": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+        },
+        {
           "$ref": "#/definitions/constrains~1global.additionalLabels:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
         },
         {
           "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1server+server.name+server.name:t+server.name=false+server.name=null+1more"
-        },
-        {
           "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
-        }
-      ]
-    },
-    "constrains/fullnameOverride+fullnameOverride:t+global+global.additionalLabels+16more@3": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+16more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+11more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more"
-        }
-      ]
-    },
-    "constrains/fullnameOverride+fullnameOverride:t+global+global.additionalLabels+16more@4": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+16more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+11more@2"
-        }
-      ]
-    },
-    "constrains/fullnameOverride+fullnameOverride:t+global+global.additionalLabels+17more": {
-      "allOf": [
-        {
-          "not": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1server.route.enabled:t@2"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.name:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+16more@4"
-                    }
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1server.name:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+16more@3"
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1server.name:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+16more@3"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.name:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+16more@4"
-                }
-              ]
-            }
-          ]
+          "$ref": "#/definitions/constrains~1server+server.name+server.name:t+server.name=false+server.name=null+1more"
         }
       ]
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+        },
+        {
           "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+2more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
         },
         {
           "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+server+server.name+server.name=false+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1server+server.name+server.name:t+server.name=false+server.name=null+1more"
-        },
-        {
           "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
+          "$ref": "#/definitions/constrains~1server+server.name+server.name:t+server.name=false+server.name=null+1more"
         },
         {
           "$ref": "#/definitions/constrains~1global+global.domain+server+server.ingress+server.ingress.hostname+1more"
@@ -2120,19 +2213,19 @@
     "constrains/fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more@2": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+        },
+        {
           "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1server+server.name+server.name:t+server.name=false+server.name=null+1more"
+          "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
         },
         {
           "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
+          "$ref": "#/definitions/constrains~1server+server.name+server.name:t+server.name=false+server.name=null+1more"
         },
         {
           "$ref": "#/definitions/constrains~1global+global.domain+server+server.ingress+server.ingress.hostname+1more"
@@ -2148,70 +2241,70 @@
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+11more"
         },
         {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+2more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+server+server.name+server.name=false+2more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server+server.name+server.name:t+server.name=false+server.name=null+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.domain+server.ingress+server.ingress.hostname+1more"
-            }
-          ]
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more"
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more"
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+2more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+server+server.name+server.name=false+2more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1server+server.name+server.name:t+server.name=false+server.name=null+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.domain+server.ingress+server.ingress.hostname+1more"
+            }
+          ]
         }
       ]
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more@4": {
       "anyOf": [
         {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+2more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server+server.name+server.name:t+server.name=false+server.name=null+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.domain+server.ingress+server.ingress.hostname+1more"
-            }
-          ]
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+16more@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+11more@2"
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+16more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+11more@2"
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+2more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
+            },
+            {
+              "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1server+server.name+server.name:t+server.name=false+server.name=null+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.domain+server.ingress+server.ingress.hostname+1more"
+            }
+          ]
         }
       ]
     },
@@ -2224,15 +2317,9 @@
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+11more"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more"
-        },
-        {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-7"
+              "$ref": "#/definitions/constrains~1group-5"
             },
             {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+server+server.name+server.name=false+2more"
@@ -2250,15 +2337,27 @@
               "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains+2more"
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more"
         }
       ]
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.additionalLabels+31more@2": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+16more@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+11more@2"
+        },
+        {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-7"
+              "$ref": "#/definitions/constrains~1group-5"
             },
             {
               "$ref": "#/definitions/constrains~1server+server.name+server.name:t+server.name=false+server.name=null+1more"
@@ -2276,116 +2375,106 @@
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+16more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+11more@2"
         }
       ]
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.additionalLabels+36more": {
       "allOf": [
         {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.name:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more@3"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.name:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more@4"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.name:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+31more"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.name:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+31more@2"
+                }
+              ]
+            }
+          ]
+        },
+        {
           "not": {
             "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.name:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more@3"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.name:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more@4"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.name:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t@2"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+31more"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.name:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+31more@2"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
-                  }
-                ]
-              },
               {
                 "not": {
                   "allOf": [
@@ -2400,109 +2489,110 @@
                     }
                   ]
                 }
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.name:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+31more@2"
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.name:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+31more"
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.name:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more@4"
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.name:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more@3"
+                    }
+                  }
+                ]
               }
             ]
           }
-        },
-        {
-          "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.name:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+31more@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.name:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+31more"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.name:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more@4"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.enabled:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.name:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.controller=gke@3"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.gke.managedCertificate.extraDomains:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.additionalLabels+20more@3"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress+server.ingress.controller+server.ingress.controller=null+1more"
-                }
-              ]
-            }
-          ]
         }
       ]
     },
     "constrains/fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more": {
       "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
-        },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
         },
@@ -2510,7 +2600,170 @@
           "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
         },
         {
+          "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
+        },
+        {
           "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1server.name@3"
+                    },
+                    {
+                      "properties": {
+                        "server": {
+                          "properties": {
+                            "name": {
+                              "anyOf": [
+                                {
+                                  "additionalItems": false,
+                                  "items": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
+                                    }
+                                  ],
+                                  "minItems": 2,
+                                  "type": "array"
+                                },
+                                {
+                                  "additionalItems": true,
+                                  "items": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
+                                    },
+                                    true
+                                  ],
+                                  "minItems": 3,
+                                  "type": "array"
+                                },
+                                {
+                                  "additionalItems": true,
+                                  "items": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
+                                    },
+                                    true
+                                  ],
+                                  "minItems": 2,
+                                  "type": "array"
+                                },
+                                {
+                                  "additionalItems": true,
+                                  "items": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
+                                    },
+                                    true
+                                  ],
+                                  "minItems": 4,
+                                  "type": "array"
+                                },
+                                {
+                                  "additionalItems": false,
+                                  "items": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
+                                    }
+                                  ],
+                                  "minItems": 1,
+                                  "type": "array"
+                                },
+                                {
+                                  "additionalItems": true,
+                                  "items": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
+                                    },
+                                    true
+                                  ],
+                                  "minItems": 5,
+                                  "type": "array"
+                                },
+                                {
+                                  "additionalItems": false,
+                                  "items": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
+                                    }
+                                  ],
+                                  "minItems": 3,
+                                  "type": "array"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1allOf~1array+not~1array"
+                                },
+                                {
+                                  "additionalItems": false,
+                                  "items": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
+                                    }
+                                  ],
+                                  "minItems": 4,
+                                  "type": "array"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "server"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1server+server.name@2"
+                    }
+                  ]
+                }
+              ]
+            },
             {
               "allOf": [
                 {
@@ -2685,166 +2938,6 @@
                     },
                     {
                       "$ref": "#/definitions/constrains~1server+server.name@3"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                },
-                {
-                  "anyOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1server.name@3"
-                    },
-                    {
-                      "properties": {
-                        "server": {
-                          "properties": {
-                            "name": {
-                              "anyOf": [
-                                {
-                                  "additionalItems": false,
-                                  "items": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
-                                    }
-                                  ],
-                                  "minItems": 2,
-                                  "type": "array"
-                                },
-                                {
-                                  "additionalItems": true,
-                                  "items": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
-                                    },
-                                    true
-                                  ],
-                                  "minItems": 3,
-                                  "type": "array"
-                                },
-                                {
-                                  "additionalItems": true,
-                                  "items": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
-                                    },
-                                    true
-                                  ],
-                                  "minItems": 2,
-                                  "type": "array"
-                                },
-                                {
-                                  "additionalItems": true,
-                                  "items": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
-                                    },
-                                    true
-                                  ],
-                                  "minItems": 4,
-                                  "type": "array"
-                                },
-                                {
-                                  "additionalItems": false,
-                                  "items": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
-                                    }
-                                  ],
-                                  "minItems": 1,
-                                  "type": "array"
-                                },
-                                {
-                                  "additionalItems": true,
-                                  "items": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
-                                    },
-                                    true
-                                  ],
-                                  "minItems": 5,
-                                  "type": "array"
-                                },
-                                {
-                                  "additionalItems": false,
-                                  "items": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
-                                    }
-                                  ],
-                                  "minItems": 3,
-                                  "type": "array"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1allOf~1array+not~1array"
-                                },
-                                {
-                                  "additionalItems": false,
-                                  "items": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1array+object+string;pattern-x20-x2d"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
-                                    }
-                                  ],
-                                  "minItems": 4,
-                                  "type": "array"
-                                }
-                              ]
-                            }
-                          },
-                          "required": [
-                            "name"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "server"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1server+server.name@2"
                     }
                   ]
                 }
@@ -3298,19 +3391,19 @@
           "$ref": "#/definitions/constrains~1server.name:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+server+server.name+server.name=false+2more"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
         },
         {
-          "$ref": "#/definitions/constrains~1server+server.name@4"
+          "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+server+server.name+server.name=false+2more"
         },
         {
           "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
+          "$ref": "#/definitions/constrains~1server+server.name@4"
         }
       ]
     },
@@ -3320,16 +3413,16 @@
           "$ref": "#/definitions/constrains~1server.name:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1server+server.name@4"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
         },
         {
           "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1server+server.name+server.name=false+server.name=null+server.name=true"
+          "$ref": "#/definitions/constrains~1server+server.name@4"
         }
       ]
     },
@@ -3338,48 +3431,11 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            },
-            {
-              "properties": {
-                "fullnameOverride": {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more~1string;pattern-x30-x39-x41"
-                }
-              },
-              "required": [
-                "fullnameOverride"
-              ],
-              "type": "object"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-            },
-            {
               "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                },
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                    },
-                    {
                       "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@6"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@3"
-                            }
-                          ]
-                        },
                         {
                           "allOf": [
                             {
@@ -3420,15 +3476,26 @@
                               }
                             },
                             {
-                              "$ref": "#/definitions/constrains~1nameOverride"
-                            },
-                            {
                               "anyOf": [
                                 {
-                                  "$ref": "#/definitions/constrains~1nameOverride@4"
-                                },
-                                {
                                   "allOf": [
+                                    {
+                                      "not": {
+                                        "$ref": "#/definitions/constrains~1nameOverride@4"
+                                      }
+                                    },
+                                    {
+                                      "not": {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1nameOverride@2"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1nameOverride=null"
+                                          }
+                                        ]
+                                      }
+                                    },
                                     {
                                       "anyOf": [
                                         {
@@ -3473,35 +3540,61 @@
                                           "$ref": "#/definitions/constrains~1nameOverride@4"
                                         }
                                       ]
-                                    },
-                                    {
-                                      "not": {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1nameOverride@2"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1nameOverride=null"
-                                          }
-                                        ]
-                                      }
-                                    },
-                                    {
-                                      "not": {
-                                        "$ref": "#/definitions/constrains~1nameOverride@4"
-                                      }
                                     }
                                   ]
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride@4"
                                 }
                               ]
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@6"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@3"
                             }
                           ]
                         }
                       ]
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride:t@2"
                     }
                   ]
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t"
                 }
               ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+            },
+            {
+              "properties": {
+                "fullnameOverride": {
+                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more~1string;pattern-x30-x39-x41"
+                }
+              },
+              "required": [
+                "fullnameOverride"
+              ],
+              "type": "object"
             }
           ]
         }
@@ -3510,263 +3603,6 @@
     "constrains/fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more/string;pattern-x30-x39-x41": {
       "pattern": "^(?:[\\x30-\\x39\\x41-\\x5a\\x61-\\x7a](?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a])*)$",
       "type": "string"
-    },
-    "constrains/fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+4more": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.name:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride@6"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.route.enabled:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.route.enabled:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.name:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride@6"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.name:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.name:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.route.enabled:t@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1nameOverride@6"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1nameOverride@6"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.route.enabled:t@3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-            }
-          ]
-        }
-      ]
     },
     "constrains/fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+5more": {
       "anyOf": [
@@ -3791,38 +3627,9 @@
                     {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/constrains~1namespaceOverride"
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride:t"
-                            },
-                            {
-                              "not": {
-                                "$ref": "#/definitions/constrains~1namespaceOverride"
-                              }
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "anyOf": [
-                        {
                           "allOf": [
                             {
                               "$ref": "#/definitions/constrains~1server.name:t"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                                }
-                              ]
                             },
                             {
                               "anyOf": [
@@ -3834,6 +3641,16 @@
                                 },
                                 {
                                   "$ref": "#/definitions/constrains~1nameOverride:t"
+                                }
+                              ]
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
                                 }
                               ]
                             }
@@ -3877,6 +3694,25 @@
                                   ]
                                 }
                               ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1namespaceOverride"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                            },
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1namespaceOverride"
+                              }
                             }
                           ]
                         }
@@ -4025,25 +3861,6 @@
             },
             {
               "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1global.additionalLabels@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global.additionalLabels@3"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1global.additionalLabels+global.additionalLabels:helm-marker-free+1more"
-            },
-            {
-              "not": {
                 "anyOf": [
                   {
                     "$ref": "#/definitions/constrains~1global.additionalLabels"
@@ -4088,6 +3905,25 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1global.additionalLabels=null"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1global.additionalLabels+global.additionalLabels:helm-marker-free+1more"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1global.additionalLabels@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global.additionalLabels@3"
                   }
                 ]
               }
@@ -4160,276 +3996,6 @@
       "anyOf": [
         {
           "allOf": [
-            {
-              "anyOf": [
-                {
-                  "properties": {
-                    "server": {
-                      "properties": {
-                        "ingress": {
-                          "properties": {
-                            "hostname": {
-                              "$ref": "#/definitions/constrains~1global+global.domain+global.domain=false+global.domain=null+global.domain=true+7more~1string;pattern-x20@2"
-                            }
-                          },
-                          "required": [
-                            "hostname"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "ingress"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "server"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
-                }
-              ]
-            },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.hostname:t@2"
-                },
-                {
-                  "properties": {
-                    "global": {
-                      "properties": {
-                        "domain": {
-                          "$ref": "#/definitions/constrains~1global+global.domain+global.domain=false+global.domain=null+global.domain=true+7more~1string;pattern-x20@2"
-                        }
-                      },
-                      "required": [
-                        "domain"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "global"
-                  ],
-                  "type": "object"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
-            },
-            {
-              "anyOf": [
-                {
-                  "properties": {
-                    "global": {
-                      "properties": {
-                        "domain": {
-                          "type": "number"
-                        }
-                      },
-                      "required": [
-                        "domain"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "global"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "properties": {
-                    "global": {
-                      "properties": {
-                        "domain": {
-                          "$ref": "#/definitions/constrains~1global+global.domain+global.domain=false+global.domain=null+global.domain=true+7more~1object@2"
-                        }
-                      },
-                      "required": [
-                        "domain"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "global"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "properties": {
-                    "global": {
-                      "properties": {
-                        "domain": {
-                          "enum": [
-                            true
-                          ]
-                        }
-                      },
-                      "required": [
-                        "domain"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "global"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "allOf": [
-                    {
-                      "properties": {
-                        "global": {
-                          "properties": {
-                            "domain": {
-                              "$ref": "#/definitions/constrains~1global+global.domain~1object"
-                            }
-                          },
-                          "required": [
-                            "domain"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "global"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1global+global.domain@2"
-                    }
-                  ]
-                },
-                {
-                  "properties": {
-                    "global": {
-                      "properties": {
-                        "domain": {
-                          "$ref": "#/definitions/constrains~1global+global.domain+global.domain=false+global.domain=null+global.domain=true+7more~1string;pattern-x20"
-                        }
-                      },
-                      "required": [
-                        "domain"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "global"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "properties": {
-                    "global": {
-                      "properties": {
-                        "domain": {
-                          "enum": [
-                            false
-                          ]
-                        }
-                      },
-                      "required": [
-                        "domain"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "global"
-                  ],
-                  "type": "object"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.hostname:t@2"
-                },
-                {
-                  "properties": {
-                    "global": {
-                      "properties": {
-                        "domain": {
-                          "enum": [
-                            null
-                          ]
-                        }
-                      },
-                      "required": [
-                        "domain"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "global"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "properties": {
-                    "global": {
-                      "properties": {
-                        "domain": {
-                          "type": "null"
-                        }
-                      },
-                      "required": [
-                        "domain"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "global"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1global.domain"
-                },
-                {
-                  "properties": {
-                    "global": {
-                      "properties": {
-                        "domain": {
-                          "pattern": "^(?:(?:[\\x20])*)$",
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "domain"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "global"
-                  ],
-                  "type": "object"
-                }
-              ]
-            },
             {
               "anyOf": [
                 {
@@ -4521,6 +4087,76 @@
                 },
                 {
                   "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
+                }
+              ]
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.hostname:t@2"
+                },
+                {
+                  "properties": {
+                    "global": {
+                      "properties": {
+                        "domain": {
+                          "enum": [
+                            null
+                          ]
+                        }
+                      },
+                      "required": [
+                        "domain"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "global"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "global": {
+                      "properties": {
+                        "domain": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "domain"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "global"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1global.domain"
+                },
+                {
+                  "properties": {
+                    "global": {
+                      "properties": {
+                        "domain": {
+                          "pattern": "^(?:(?:[\\x20])*)$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "domain"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "global"
+                  ],
+                  "type": "object"
                 }
               ]
             }
@@ -4709,6 +4345,206 @@
               ]
             }
           ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
+            },
+            {
+              "anyOf": [
+                {
+                  "properties": {
+                    "global": {
+                      "properties": {
+                        "domain": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "domain"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "global"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "global": {
+                      "properties": {
+                        "domain": {
+                          "$ref": "#/definitions/constrains~1global+global.domain+global.domain=false+global.domain=null+global.domain=true+7more~1object@2"
+                        }
+                      },
+                      "required": [
+                        "domain"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "global"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "global": {
+                      "properties": {
+                        "domain": {
+                          "enum": [
+                            true
+                          ]
+                        }
+                      },
+                      "required": [
+                        "domain"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "global"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "allOf": [
+                    {
+                      "properties": {
+                        "global": {
+                          "properties": {
+                            "domain": {
+                              "$ref": "#/definitions/constrains~1global+global.domain~1object"
+                            }
+                          },
+                          "required": [
+                            "domain"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "global"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1global+global.domain@2"
+                    }
+                  ]
+                },
+                {
+                  "properties": {
+                    "global": {
+                      "properties": {
+                        "domain": {
+                          "$ref": "#/definitions/constrains~1global+global.domain+global.domain=false+global.domain=null+global.domain=true+7more~1string;pattern-x20"
+                        }
+                      },
+                      "required": [
+                        "domain"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "global"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "global": {
+                      "properties": {
+                        "domain": {
+                          "enum": [
+                            false
+                          ]
+                        }
+                      },
+                      "required": [
+                        "domain"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "global"
+                  ],
+                  "type": "object"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "properties": {
+                    "server": {
+                      "properties": {
+                        "ingress": {
+                          "properties": {
+                            "hostname": {
+                              "$ref": "#/definitions/constrains~1global+global.domain+global.domain=false+global.domain=null+global.domain=true+7more~1string;pattern-x20@2"
+                            }
+                          },
+                          "required": [
+                            "hostname"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "ingress"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "server"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
+                }
+              ]
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.hostname:t@2"
+                },
+                {
+                  "properties": {
+                    "global": {
+                      "properties": {
+                        "domain": {
+                          "$ref": "#/definitions/constrains~1global+global.domain+global.domain=false+global.domain=null+global.domain=true+7more~1string;pattern-x20@2"
+                        }
+                      },
+                      "required": [
+                        "domain"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "global"
+                  ],
+                  "type": "object"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -4842,41 +4678,8 @@
         {
           "allOf": [
             {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1global.domain@2"
-                },
-                {
-                  "properties": {
-                    "global": {
-                      "properties": {
-                        "domain": {
-                          "$ref": "#/definitions/constrains~1global+global.domain+server+server.ingress+server.ingress.hostname+1more~1string;pattern-x20-x25"
-                        }
-                      },
-                      "required": [
-                        "domain"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "global"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1global+global.domain"
-                }
-              ]
-            },
-            {
               "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
+            },
             {
               "anyOf": [
                 {
@@ -4924,14 +4727,14 @@
                   "$ref": "#/definitions/constrains~1global+global.domain"
                 }
               ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
             }
           ]
         },
         {
           "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
+            },
             {
               "anyOf": [
                 {
@@ -4979,9 +4782,42 @@
                   "$ref": "#/definitions/constrains~1global+global.domain"
                 }
               ]
-            },
+            }
+          ]
+        },
+        {
+          "allOf": [
             {
               "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1global.domain@2"
+                },
+                {
+                  "properties": {
+                    "global": {
+                      "properties": {
+                        "domain": {
+                          "$ref": "#/definitions/constrains~1global+global.domain+server+server.ingress+server.ingress.hostname+1more~1string;pattern-x20-x25"
+                        }
+                      },
+                      "required": [
+                        "domain"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "global"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1global+global.domain"
+                }
+              ]
             }
           ]
         },
@@ -5476,70 +5312,6 @@
                     "global": {
                       "properties": {
                         "domain": {
-                          "$ref": "#/definitions/constrains~1global+global.domain+server.ingress+server.ingress.hostname+1more~1string;pattern-x20-x5b@2"
-                        }
-                      },
-                      "required": [
-                        "domain"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "global"
-                  ],
-                  "type": "object"
-                }
-              ]
-            },
-            {
-              "anyOf": [
-                {
-                  "properties": {
-                    "server": {
-                      "properties": {
-                        "ingress": {
-                          "properties": {
-                            "hostname": {
-                              "$ref": "#/definitions/constrains~1global+global.domain+server.ingress+server.ingress.hostname+1more~1string;pattern-x20-x5b@2"
-                            }
-                          },
-                          "required": [
-                            "hostname"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "ingress"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "server"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1server.ingress.hostname:t@2"
-                },
-                {
-                  "properties": {
-                    "global": {
-                      "properties": {
-                        "domain": {
                           "$ref": "#/definitions/constrains~1global+global.domain+server.ingress+server.ingress.hostname+1more~1string;pattern-x20-x5b"
                         }
                       },
@@ -5587,6 +5359,70 @@
                 },
                 {
                   "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "properties": {
+                    "server": {
+                      "properties": {
+                        "ingress": {
+                          "properties": {
+                            "hostname": {
+                              "$ref": "#/definitions/constrains~1global+global.domain+server.ingress+server.ingress.hostname+1more~1string;pattern-x20-x5b@2"
+                            }
+                          },
+                          "required": [
+                            "hostname"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "ingress"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "server"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
+                }
+              ]
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1server.ingress.hostname:t@2"
+                },
+                {
+                  "properties": {
+                    "global": {
+                      "properties": {
+                        "domain": {
+                          "$ref": "#/definitions/constrains~1global+global.domain+server.ingress+server.ingress.hostname+1more~1string;pattern-x20-x5b@2"
+                        }
+                      },
+                      "required": [
+                        "domain"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "global"
+                  ],
+                  "type": "object"
                 }
               ]
             }
@@ -6373,21 +6209,14 @@
           "$ref": "#/definitions/constrains~1group-15"
         },
         {
-          "$ref": "#/definitions/constrains~1server.name:t"
+          "$ref": "#/definitions/constrains~1group-13"
+        },
+        {
+          "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
         }
       ]
     },
     "constrains/group-13": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-15"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-14"
-        }
-      ]
-    },
-    "constrains/group-14": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+server+server.name+server.name=false+2more"
@@ -6397,6 +6226,19 @@
         },
         {
           "$ref": "#/definitions/constrains~1server+server.name+server.name:t+server.name=false+server.name=null+1more"
+        }
+      ]
+    },
+    "constrains/group-14": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-15"
+        },
+        {
+          "$ref": "#/definitions/constrains~1server.name:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
         }
       ]
     },
@@ -6515,32 +6357,6 @@
     "constrains/group-5": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-15"
-        },
-        {
-          "$ref": "#/definitions/constrains~1server.name:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
-        }
-      ]
-    },
-    "constrains/group-6": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-15"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-14"
-        },
-        {
-          "$ref": "#/definitions/constrains~1server.ingress.hostname:t"
-        }
-      ]
-    },
-    "constrains/group-7": {
-      "allOf": [
-        {
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
         },
         {
@@ -6554,7 +6370,7 @@
         }
       ]
     },
-    "constrains/group-8": {
+    "constrains/group-6": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1group-17"
@@ -6564,6 +6380,26 @@
         },
         {
           "$ref": "#/definitions/constrains~1global+global.additionalLabels+global.additionalLabels:helm-marker-free+2more"
+        }
+      ]
+    },
+    "constrains/group-7": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-15"
+        },
+        {
+          "$ref": "#/definitions/constrains~1server.name:t"
+        }
+      ]
+    },
+    "constrains/group-8": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-15"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-13"
         }
       ]
     },
@@ -6613,6 +6449,9 @@
     "constrains/nameOverride+nameOverride:t": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1nameOverride:t"
+        },
+        {
           "properties": {
             "nameOverride": {
               "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more~1string;pattern-x30-x39-x41"
@@ -6622,9 +6461,6 @@
             "nameOverride"
           ],
           "type": "object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride:t"
         }
       ]
     },
@@ -6928,18 +6764,6 @@
         }
       ]
     },
-    "constrains/namespaceOverride+namespaceOverride:t@2": {
-      "not": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride:t"
-          }
-        ]
-      }
-    },
     "constrains/namespaceOverride:t": {
       "not": {
         "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
@@ -7124,27 +6948,24 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1server.name@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1server.name@11"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1server.name@11"
-              }
-            },
-            {
               "anyOf": [
                 {
                   "$ref": "#/definitions/constrains~1server.name@6"
                 },
                 {
                   "allOf": [
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1server.name=null"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1server.name"
+                          }
+                        ]
+                      }
+                    },
                     {
                       "anyOf": [
                         {
@@ -7172,24 +6993,17 @@
                     },
                     {
                       "not": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1server.name=null"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1server.name"
-                          }
-                        ]
-                      }
-                    },
-                    {
-                      "not": {
                         "$ref": "#/definitions/constrains~1server.name@6"
                       }
                     }
                   ]
                 }
               ]
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1server.name@11"
+              }
             },
             {
               "not": {
@@ -7227,6 +7041,16 @@
                   }
                 ]
               }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1server.name@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1server.name@11"
             }
           ]
         }
@@ -9269,7 +9093,6 @@
           "description": "Argo CD server ingress configuration",
           "properties": {
             "annotations": {
-              "additionalProperties": {},
               "description": "Additional ingress annotations\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/ingress/#option-1-ssl-passthrough\nnginx.ingress.kubernetes.io/force-ssl-redirect: \"true\"\nnginx.ingress.kubernetes.io/ssl-passthrough: \"true\""
             },
             "controller": {
@@ -9336,7 +9159,6 @@
           "description": "Create a OpenShift Route with SSL passthrough for UI and CLI\nConsider setting 'hostname' e.g. https://argocd.apps-crc.testing/ using your Default Ingress Controller Domain\nFind your domain with: kubectl describe --namespace=openshift-ingress-operator ingresscontroller/default | grep Domain:\nIf 'hostname' is an empty string \"\" OpenShift will create a hostname for you.",
           "properties": {
             "annotations": {
-              "additionalProperties": {},
               "description": "Openshift Route annotations"
             },
             "enabled": {

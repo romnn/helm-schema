@@ -260,6 +260,61 @@
       "if": {
         "anyOf": [
           {
+            "$ref": "#/definitions/constrains~1clickhouse.enabled=false+clickhouse.enabled=true+signoz-otel-gateway+4more"
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1signoz-otel-gateway+signoz-otel-gateway.enabled=false+5more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1signoz-otel-gateway.enabled=false+signoz-otel-gateway.postgresql+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1clickhouse!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.architecture!=null"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
             "$ref": "#/definitions/when~1signoz-otel-gateway.enabled=false~1then~1signoz-otel-gateway.enabled=true~1else~1any"
           },
           {
@@ -481,83 +536,300 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "else": {
-              "$ref": "#/definitions/when~1clickhouse.zookeeper.enabled=false~1then~1signoz-otel-gateway+signoz-otel-gateway.enabled=true+3more~1else~1signoz-otel-gateway.postgresql.architecture=replication+1more"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
-                },
-                {
-                  "$ref": "#/definitions/when~1clickhouse.zookeeper.enabled=false~1then~1signoz-otel-gateway+signoz-otel-gateway.enabled=true+3more~1else~1signoz-otel-gateway.postgresql.architecture=replication+1more"
-                }
-              ]
-            }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1clickhouse.enabled=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1clickhouse.zookeeper.enabled=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1signoz-otel-gateway.enabled=false@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.architecture=replication@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1signoz-otel-gateway.enabled=false@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.architecture=replication@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1clickhouse.enabled=false+clickhouse.enabled=true+signoz-otel-gateway+4more"
-          }
-        ]
+        "$ref": "#/definitions/when~1signoz-otel-gateway.enabled=false~1then~1signoz-otel-gateway.enabled=true~1else~1any"
       },
       "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1clickhouse.zookeeper!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled!=null"
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "signoz-otel-gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "env": {
+                    "description": "Define env as key value pairs",
+                    "type": [
+                      "array",
+                      "null",
+                      "object"
+                    ]
+                  }
+                }
+              }
             }
-          ]
-        },
-        "then": false
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "signoz-otel-gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/constrains~1hosts"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/constrains~1hosts"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "signoz-otel-gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "service": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "ports": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/constrains~1containerPort+protocol"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "items": {
+                              "$ref": "#/definitions/constrains~1containerPort+protocol"
+                            },
+                            "type": "array"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "signoz-otel-gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/constrains~1hosts@*.paths+hosts@items.paths"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/constrains~1hosts@*.paths+hosts@items.paths"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "signoz-otel-gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/constrains~1annotations+hosts+ingressClassName+name+paths+tls"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/constrains~1annotations+hosts+ingressClassName+name+paths+tls"
+                        },
+                        "type": "array"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "signoz-otel-gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "service": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "ports": {
+                        "type": [
+                          "array",
+                          "null",
+                          "object"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "signoz-otel-gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/constrains~1hosts@*.paths"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/constrains~1hosts@*.paths"
+                        },
+                        "type": "array"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "signoz-otel-gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "type": [
+                      "array",
+                      "null",
+                      "object"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "signoz-otel-gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "args": {
+                    "description": "-",
+                    "type": [
+                      "array",
+                      "integer",
+                      "null",
+                      "object"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "signoz-otel-gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "properties": {
+                            "hosts": {
+                              "$ref": "#/definitions/constrains~1hosts@*.paths+hosts@items.paths~1anyOf~1array+integer+null+object"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "additionalProperties": {
+                          "properties": {
+                            "hosts": {
+                              "$ref": "#/definitions/constrains~1hosts@*.paths+hosts@items.paths~1anyOf~1array+integer+null+object"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -604,6 +876,61 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1signoz-otel-gateway+signoz-otel-gateway.enabled=false+7more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1signoz-otel-gateway+signoz-otel-gateway.enabled=false+7more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.commonLabels!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1clickhouse!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.architecture!=null"
+            }
+          ]
+        },
+        "then": false
       }
     },
     {
@@ -1726,61 +2053,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1clickhouse.enabled=false+clickhouse.enabled=true+signoz-otel-gateway+4more"
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1signoz-otel-gateway.enabled=false+signoz-otel-gateway.postgresql+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1signoz-otel-gateway+signoz-otel-gateway.enabled=false+5more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1clickhouse!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.architecture!=null"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1signoz.initContainers+signoz.initContainers=null"
@@ -2334,64 +2606,6 @@
       "if": {
         "anyOf": [
           {
-            "else": {
-              "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway+signoz-otel-gateway.enabled=false+5more"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway+signoz-otel-gateway.enabled=false+5more"
-                }
-              ]
-            }
-          },
-          {
-            "else": {
-              "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway.enabled=false+5more"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway.enabled=false+5more"
-                }
-              ]
-            }
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1clickhouse.zookeeper!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.architecture!=null"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
             "$ref": "#/definitions/constrains~1signoz-otel-gateway.enabled=false+signoz-otel-gateway.enabled=true+1more"
           },
           {
@@ -2443,6 +2657,67 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway+signoz-otel-gateway.enabled=false+7more@2"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway+signoz-otel-gateway.enabled=false+7more@2"
+                }
+              ]
+            }
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway+signoz-otel-gateway.enabled=false+7more"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway+signoz-otel-gateway.enabled=false+7more"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.commonLabels!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1clickhouse.zookeeper!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.architecture!=null"
+            }
+          ]
+        },
+        "then": false
       }
     },
     {
@@ -2870,61 +3145,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1signoz-otel-gateway+signoz-otel-gateway.enabled=false+7more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1signoz-otel-gateway+signoz-otel-gateway.enabled=false+7more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.commonLabels!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1clickhouse!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.architecture!=null"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
         "properties": {
           "signoz": {
             "properties": {
@@ -3011,7 +3231,7 @@
         "anyOf": [
           {
             "else": {
-              "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway+signoz-otel-gateway.enabled=false+7more@2"
+              "$ref": "#/definitions/when~1clickhouse.zookeeper.enabled=false~1then~1signoz-otel-gateway+signoz-otel-gateway.enabled=true+3more~1else~1signoz-otel-gateway.postgresql.architecture=replication+1more"
             },
             "if": {
               "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
@@ -3022,28 +3242,54 @@
                   "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway+signoz-otel-gateway.enabled=false+7more@2"
+                  "$ref": "#/definitions/when~1clickhouse.zookeeper.enabled=false~1then~1signoz-otel-gateway+signoz-otel-gateway.enabled=true+3more~1else~1signoz-otel-gateway.postgresql.architecture=replication+1more"
                 }
               ]
             }
           },
           {
-            "else": {
-              "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway+signoz-otel-gateway.enabled=false+7more"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway+signoz-otel-gateway.enabled=false+7more"
-                }
-              ]
-            }
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1clickhouse.enabled=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1clickhouse.zookeeper.enabled=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1signoz-otel-gateway.enabled=false@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.architecture=replication@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1signoz-otel-gateway.enabled=false@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.architecture=replication@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1clickhouse.enabled=false+clickhouse.enabled=true+signoz-otel-gateway+4more"
           }
         ]
       },
@@ -3051,16 +3297,10 @@
         "if": {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.commonLabels!=null"
-            },
-            {
               "$ref": "#/definitions/constrains~1clickhouse.zookeeper!=null"
             },
             {
               "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.architecture!=null"
             }
           ]
         },
@@ -3340,108 +3580,6 @@
             "clickhouse"
           ],
           "type": "object"
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1signoz-otel-gateway.enabled=false@3"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "signoz-otel-gateway": {
-                "additionalProperties": {},
-                "properties": {
-                  "service": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "ports": {
-                        "anyOf": [
-                          {
-                            "additionalProperties": {
-                              "$ref": "#/definitions/constrains~1containerPort+protocol"
-                            },
-                            "type": "object"
-                          },
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "items": {
-                              "$ref": "#/definitions/constrains~1containerPort+protocol"
-                            },
-                            "type": "array"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "signoz-otel-gateway": {
-                "additionalProperties": {},
-                "properties": {
-                  "ingress": {
-                    "anyOf": [
-                      {
-                        "additionalProperties": {
-                          "$ref": "#/definitions/constrains~1annotations+hosts+ingressClassName+name+paths+tls"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "items": {
-                          "$ref": "#/definitions/constrains~1annotations+hosts+ingressClassName+name+paths+tls"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1signoz-otel-gateway+signoz-otel-gateway.enabled=false+4more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1clickhouse!=null"
-            }
-          ]
         },
         "then": false
       }
@@ -3777,162 +3915,6 @@
                         "type": "object"
                       }
                     }
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/when~1signoz-otel-gateway.enabled=false~1then~1signoz-otel-gateway.enabled=true~1else~1any"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "signoz-otel-gateway": {
-                "additionalProperties": {},
-                "properties": {
-                  "env": {
-                    "description": "Define env as key value pairs",
-                    "type": [
-                      "array",
-                      "null",
-                      "object"
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "signoz-otel-gateway": {
-                "additionalProperties": {},
-                "properties": {
-                  "service": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "ports": {
-                        "anyOf": [
-                          {
-                            "additionalProperties": {
-                              "$ref": "#/definitions/constrains~1containerPort+protocol"
-                            },
-                            "type": "object"
-                          },
-                          {
-                            "maximum": 0,
-                            "type": "integer"
-                          },
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "items": {
-                              "$ref": "#/definitions/constrains~1containerPort+protocol"
-                            },
-                            "type": "array"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "signoz-otel-gateway": {
-                "additionalProperties": {},
-                "properties": {
-                  "service": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "ports": {
-                        "type": [
-                          "array",
-                          "null",
-                          "object"
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "signoz-otel-gateway": {
-                "additionalProperties": {},
-                "properties": {
-                  "ingress": {
-                    "type": [
-                      "array",
-                      "null",
-                      "object"
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "signoz-otel-gateway": {
-                "additionalProperties": {},
-                "properties": {
-                  "args": {
-                    "description": "-",
-                    "type": [
-                      "array",
-                      "integer",
-                      "null",
-                      "object"
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "signoz-otel-gateway": {
-                "additionalProperties": {},
-                "properties": {
-                  "ingress": {
-                    "anyOf": [
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "additionalProperties": {
-                          "$ref": "#/definitions/constrains~1annotations+hosts+ingressClassName+name+paths+tls"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "items": {
-                          "$ref": "#/definitions/constrains~1annotations+hosts+ingressClassName+name+paths+tls"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
                   }
                 }
               }
@@ -4300,6 +4282,166 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/constrains~1signoz-otel-gateway.enabled=false@3"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "signoz-otel-gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "service": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "ports": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/constrains~1containerPort+protocol"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "items": {
+                              "$ref": "#/definitions/constrains~1containerPort+protocol"
+                            },
+                            "type": "array"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "signoz-otel-gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/constrains~1annotations+hosts+ingressClassName+name+paths+tls"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/constrains~1annotations+hosts+ingressClassName+name+paths+tls"
+                        },
+                        "type": "array"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway+signoz-otel-gateway.enabled=false+5more"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway+signoz-otel-gateway.enabled=false+5more"
+                }
+              ]
+            }
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway.enabled=false+5more"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1clickhouse.zookeeper+signoz-otel-gateway.enabled=false+5more"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1clickhouse.zookeeper!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.architecture!=null"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1clickhouse.enabled=true"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1signoz-otel-gateway+signoz-otel-gateway.enabled=false+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1clickhouse.enabled=false"
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1signoz-otel-gateway.postgresql.enabled!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1clickhouse!=null"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -4523,6 +4665,23 @@
             {
               "additionalProperties": {},
               "properties": {
+                "annotations": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": {},
+                      "type": "object"
+                    },
+                    {
+                      "items": {},
+                      "type": "array"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "additionalProperties": {},
+              "properties": {
                 "tls": {}
               }
             },
@@ -4550,7 +4709,9 @@
             {
               "additionalProperties": {},
               "properties": {
-                "annotations": {}
+                "annotations": {
+                  "additionalProperties": {}
+                }
               }
             }
           ]
@@ -4605,7 +4766,7 @@
             {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@3"
+                  "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@4"
                 },
                 {
                   "allOf": [
@@ -4621,7 +4782,7 @@
                           "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@3"
+                          "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@4"
                         },
                         {
                           "properties": {
@@ -4635,7 +4796,7 @@
                           "type": "object"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@5"
+                          "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@3"
                         },
                         {
                           "properties": {
@@ -4675,7 +4836,7 @@
                     },
                     {
                       "not": {
-                        "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@3"
+                        "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@4"
                       }
                     }
                   ]
@@ -4684,7 +4845,7 @@
             },
             {
               "not": {
-                "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@4"
+                "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@5"
               }
             },
             {
@@ -4719,7 +4880,7 @@
                     "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@5"
+                    "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@3"
                   }
                 ]
               }
@@ -4732,7 +4893,7 @@
               "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@2"
             },
             {
-              "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@4"
+              "$ref": "#/definitions/constrains~1clickhouse.clickhouseOperator.name@5"
             }
           ]
         }
@@ -5363,7 +5524,7 @@
     "constrains/clickhouse.clickhouseOperator.name@3": {
       "properties": {
         "clickhouse": {
-          "$ref": "#/definitions/constrains~1clickhouseOperator.name"
+          "$ref": "#/definitions/constrains~1clickhouseOperator.name@4"
         }
       },
       "required": [
@@ -5374,7 +5535,7 @@
     "constrains/clickhouse.clickhouseOperator.name@4": {
       "properties": {
         "clickhouse": {
-          "$ref": "#/definitions/constrains~1clickhouseOperator.name@6"
+          "$ref": "#/definitions/constrains~1clickhouseOperator.name"
         }
       },
       "required": [
@@ -5385,7 +5546,7 @@
     "constrains/clickhouse.clickhouseOperator.name@5": {
       "properties": {
         "clickhouse": {
-          "$ref": "#/definitions/constrains~1clickhouseOperator.name@4"
+          "$ref": "#/definitions/constrains~1clickhouseOperator.name@6"
         }
       },
       "required": [
@@ -8061,6 +8222,105 @@
         }
       ]
     },
+    "constrains/hosts": {
+      "properties": {
+        "hosts": {
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "constrains/hosts@*.paths": {
+      "properties": {
+        "hosts": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "additionalProperties": {
+                "$ref": "#/definitions/constrains~1paths"
+              },
+              "type": "object"
+            },
+            {
+              "items": {
+                "$ref": "#/definitions/constrains~1paths"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "constrains/hosts@*.paths+hosts@items.paths": {
+      "properties": {
+        "hosts": {
+          "anyOf": [
+            {
+              "items": {
+                "properties": {
+                  "paths": {
+                    "$ref": "#/definitions/constrains~1hosts@*.paths+hosts@items.paths~1anyOf~1array+integer+null+object"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "additionalProperties": {
+                "properties": {
+                  "paths": {
+                    "$ref": "#/definitions/constrains~1hosts@*.paths+hosts@items.paths~1anyOf~1array+integer+null+object"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "constrains/hosts@*.paths+hosts@items.paths/anyOf/array+integer+null+object": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "type": "object"
+          },
+          "type": "object"
+        },
+        {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "constrains/image": {
       "properties": {
         "image": {}
@@ -9379,6 +9639,19 @@
       "required": [
         "namespace"
       ],
+      "type": "object"
+    },
+    "constrains/paths": {
+      "properties": {
+        "paths": {
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      },
       "type": "object"
     },
     "constrains/service": {
@@ -13421,61 +13694,6 @@
         },
         {
           "if": {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled=false"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled=false"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled=false"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride"
-                  }
-                ]
-              }
-            ]
-          },
-          "then": false
-        },
-        {
-          "if": {
             "allOf": [
               {
                 "anyOf": [
@@ -13817,9 +14035,7 @@
         "service": {
           "additionalProperties": {},
           "properties": {
-            "annotations": {
-              "additionalProperties": {}
-            },
+            "annotations": {},
             "ports": {
               "additionalProperties": {}
             },

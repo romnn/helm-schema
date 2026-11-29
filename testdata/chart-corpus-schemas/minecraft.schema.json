@@ -4370,9 +4370,7 @@
     "podLabels": {},
     "podSecurityContext": {},
     "rconServiceAnnotations": {},
-    "rconServiceLabels": {
-      "additionalProperties": {}
-    },
+    "rconServiceLabels": {},
     "readinessProbe": {},
     "replicaCount": {
       "description": "WARNING ###\nMinecraft is not horizontally scalable, adjusting this will most likely break your setup.\nWARNING ###"
@@ -4383,9 +4381,7 @@
     "revisionHistoryLimit": {},
     "securityContext": {},
     "serviceAnnotations": {},
-    "serviceLabels": {
-      "additionalProperties": {}
-    },
+    "serviceLabels": {},
     "sidecarContainers": {
       "description": "Array of additional sidecards to include in the deployment (supports templating)\nsidecarContainers:\n- name: do-something\nimage: busybox\ncommand: ['do', 'something']\nvolumeMounts:\n- name: nfs\nmountPath: /mnt/volume\nreadOnly: true\n- |\nname: {{ template \"minecraft.fullname\" . }}-sidecar\nimage: busybox\ncommand: ['do', 'something', 'with', 'rcon']\nenv:\n- name: RCON_PASSWORD\nvalueFrom:\nsecretKeyRef:\nname: '{{ .Values.minecraftServer.rcon.existingSecret | default (printf \"%s-rcon\" (include \"minecraft.fullname\" .)) }}'\nkey: \"{{ .Values.minecraftServer.rcon.secretKey | default \"rcon-password\" }}\""
     },

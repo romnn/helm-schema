@@ -72,84 +72,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1dashboard.ingress.enabled:t@3"
-          },
-          {
-            "properties": {
-              "dashboard": {
-                "properties": {
-                  "ingress": {
-                    "properties": {
-                      "tls": {
-                        "$ref": "#/definitions/t"
-                      }
-                    },
-                    "required": [
-                      "tls"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "ingress"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "dashboard"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1dashboard.enabled:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "dashboard": {
-            "additionalProperties": {},
-            "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "properties": {
-                  "tls": {
-                    "anyOf": [
-                      {
-                        "additionalProperties": {
-                          "type": "object"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "items": {
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "- secretName: chart-example-tls\nhosts:\n- chart-example.local"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "$ref": "#/definitions/constrains~1dashboard.enabled:t@2"
       },
       "then": {
@@ -1572,7 +1494,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1dashboard+dashboard.ingress.enabled:t"
+                "$ref": "#/definitions/constrains~1dashboard+dashboard.ingress.enabled:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1dashboard+dashboard=null"
@@ -2492,12 +2414,7 @@
                 "additionalProperties": {},
                 "properties": {
                   "args": {
-                    "type": [
-                      "array",
-                      "integer",
-                      "null",
-                      "object"
-                    ]
+                    "$ref": "#/definitions/values~1array,integer,null,object"
                   }
                 }
               }
@@ -2510,12 +2427,7 @@
                 "additionalProperties": {},
                 "properties": {
                   "defaultArgs": {
-                    "type": [
-                      "array",
-                      "integer",
-                      "null",
-                      "object"
-                    ]
+                    "$ref": "#/definitions/values~1array,integer,null,object"
                   }
                 }
               }
@@ -4670,64 +4582,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1dashboard.ingress.enabled:t"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1dashboard.ingress.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1dashboard.enabled:t@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "dashboard": {
-            "additionalProperties": {},
-            "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "properties": {
-                  "hosts": {
-                    "anyOf": [
-                      {
-                        "additionalProperties": {
-                          "type": "object"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "items": {
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "kubernetes.io/ingress.class: nginx\nkubernetes.io/tls-acme: \"true\""
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1vpa+vpa=null"
@@ -4853,6 +4707,134 @@
                     "properties": {
                       "nanny": {
                         "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1dashboard.ingress.enabled:t@3"
+          },
+          {
+            "properties": {
+              "dashboard": {
+                "properties": {
+                  "ingress": {
+                    "properties": {
+                      "tls": {
+                        "$ref": "#/definitions/t"
+                      }
+                    },
+                    "required": [
+                      "tls"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "ingress"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "dashboard"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1dashboard.enabled:t@2"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "dashboard": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "tls": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1paths~1object"
+                          },
+                          {
+                            "items": {
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "- secretName: chart-example-tls\nhosts:\n- chart-example.local"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "dashboard": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "tls": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "properties": {
+                                "hosts": {
+                                  "$ref": "#/definitions/values~1array,integer,null,object"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "items": {
+                              "properties": {
+                                "hosts": {
+                                  "$ref": "#/definitions/values~1array,integer,null,object"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "- secretName: chart-example-tls\nhosts:\n- chart-example.local"
                       }
                     }
                   }
@@ -5053,6 +5035,50 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/constrains~1dashboard+dashboard.ingress.enabled:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "dashboard": {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "properties": {
+                  "hosts": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "$ref": "#/definitions/constrains~1paths"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/constrains~1paths"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "kubernetes.io/ingress.class: nginx\nkubernetes.io/tls-acme: \"true\""
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "$ref": "#/definitions/constrains~1metrics-server.enabled=true@2"
@@ -5204,6 +5230,107 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1dashboard.ingress.enabled:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1dashboard+dashboard.ingress.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "dashboard": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "hosts": {
+                        "anyOf": [
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "additionalProperties": {
+                              "properties": {
+                                "paths": {
+                                  "$ref": "#/definitions/values~1array,integer,null,object"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "items": {
+                              "properties": {
+                                "paths": {
+                                  "$ref": "#/definitions/values~1array,integer,null,object"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "kubernetes.io/ingress.class: nginx\nkubernetes.io/tls-acme: \"true\""
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "dashboard": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "hosts": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1paths~1object"
+                          },
+                          {
+                            "items": {
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "kubernetes.io/ingress.class: nginx\nkubernetes.io/tls-acme: \"true\""
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -5679,7 +5806,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1dashboard+dashboard.ingress.enabled:t"
+        "$ref": "#/definitions/constrains~1dashboard+dashboard.ingress.enabled:t@2"
       },
       "then": {
         "$ref": "#/definitions/constrains~1dashboard.httpRoute"
@@ -8319,12 +8446,7 @@
                     "description": "metrics-server -- configuration options for the [metrics server Helm chart](https://github.com/kubernetes-sigs/metrics-server/tree/master/charts/metrics-server). See the projects [README.md](https://github.com/kubernetes-sigs/metrics-server/tree/master/charts/metrics-server#configuration) for all available options",
                     "properties": {
                       "args": {
-                        "type": [
-                          "array",
-                          "integer",
-                          "null",
-                          "object"
-                        ]
+                        "$ref": "#/definitions/values~1array,integer,null,object"
                       }
                     }
                   }
@@ -8343,12 +8465,7 @@
                     "description": "metrics-server -- configuration options for the [metrics server Helm chart](https://github.com/kubernetes-sigs/metrics-server/tree/master/charts/metrics-server). See the projects [README.md](https://github.com/kubernetes-sigs/metrics-server/tree/master/charts/metrics-server#configuration) for all available options",
                     "properties": {
                       "defaultArgs": {
-                        "type": [
-                          "array",
-                          "integer",
-                          "null",
-                          "object"
-                        ]
+                        "$ref": "#/definitions/values~1array,integer,null,object"
                       }
                     }
                   }
@@ -14228,6 +14345,16 @@
       ]
     },
     "constrains/dashboard+dashboard.ingress.enabled:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1dashboard.ingress.enabled:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1dashboard.enabled:t@2"
+        }
+      ]
+    },
+    "constrains/dashboard+dashboard.ingress.enabled:t@2": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1dashboard.ingress.enabled:t@2"
@@ -22967,6 +23094,36 @@
           }
         }
       }
+    },
+    "constrains/paths": {
+      "properties": {
+        "paths": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1paths~1object"
+            },
+            {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "constrains/paths/object": {
+      "additionalProperties": {
+        "type": "object"
+      },
+      "type": "object"
     },
     "constrains/podAffinityTerm.labelSelector.matchExpressions@items.key+9more": {
       "additionalProperties": false,
@@ -33946,6 +34103,14 @@
         }
       ]
     },
+    "values/array,integer,null,object": {
+      "type": [
+        "array",
+        "integer",
+        "null",
+        "object"
+      ]
+    },
     "values/dashboard.rbac.extraClusterRoleBindings": {
       "description": "controller.rbac.extraClusterRoleBindings -- A list of ClusterRoles for which ClusterRoleBindings will be created for the ServiceAccount, if enabled"
     },
@@ -35163,7 +35328,6 @@
           "description": "controller.enabled -- Whether or not to install the controller deployment"
         },
         "flags": {
-          "additionalProperties": {},
           "description": "controller.flags -- A map of additional flags to pass to the controller. For monitoring all namespaces out of the box, add the following flag \"on-by-default: true\""
         },
         "logVerbosity": {
@@ -35828,7 +35992,6 @@
           "description": "dashboard.excludeContainers -- Container names to exclude from displaying in the Goldilocks dashboard"
         },
         "flags": {
-          "additionalProperties": {},
           "description": "dashboard.flags -- A map of additional flags to pass to the dashboard. For monitoring all namespaces out of the box, add the following flag \"on-by-default: true\"."
         },
         "healthCheckPolicy": {
@@ -45346,7 +45509,6 @@
               "description": "admissionController.enabled -- If true, will install the admission-controller component of vpa"
             },
             "extraArgs": {
-              "additionalProperties": {},
               "description": "admissionController.extraArgs -- A key-value map of flags to pass to the admissionController"
             },
             "generateCertificate": {
@@ -45633,7 +45795,10 @@
             },
             "extraArgs": {
               "additionalProperties": {},
-              "description": "recommender.extraArgs -- A set of key-value flags to be passed to the recommender"
+              "description": "recommender.extraArgs -- A set of key-value flags to be passed to the recommender",
+              "properties": {
+                "use-insights-recommender": {}
+              }
             },
             "image": {
               "additionalProperties": {},
@@ -45719,7 +45884,6 @@
               "description": "updater.enabled -- If true, the updater component will be deployed"
             },
             "extraArgs": {
-              "additionalProperties": {},
               "description": "updater.extraArgs -- A key-value map of flags to pass to the updater.\nSince VPA 1.6.0: set \"in-place-skip-disruption-budget\": \"true\" to skip\nPDB checks for in-place updates when all containers have NotRequired resize policy."
             },
             "image": {

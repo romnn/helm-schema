@@ -274,7 +274,16 @@
     "imageTag": {},
     "ingress": {},
     "labels": {
-      "additionalProperties": {},
+      "anyOf": [
+        {
+          "additionalProperties": {},
+          "type": "object"
+        },
+        {
+          "items": {},
+          "type": "array"
+        }
+      ],
       "description": "additionals labels"
     },
     "lifecycle": {},
@@ -312,7 +321,16 @@
       "description": "This is inter-pod affinity settings as defined in\nhttps://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#inter-pod-affinity-and-anti-affinity"
     },
     "podAnnotations": {
-      "additionalProperties": {}
+      "anyOf": [
+        {
+          "additionalProperties": {},
+          "type": "object"
+        },
+        {
+          "items": {},
+          "type": "array"
+        }
+      ]
     },
     "podManagementPolicy": {
       "description": "The default is to deploy all pods serially. By setting this to parallel all pods are started at\nthe same time when bootstrapping the cluster"

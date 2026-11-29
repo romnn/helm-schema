@@ -564,68 +564,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1minio.ingress.enabled:t"
-          },
-          {
-            "properties": {
-              "minio": {
-                "$ref": "#/definitions/constrains~1ingress.tls:t"
-              }
-            },
-            "required": [
-              "minio"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/when~1minio.enabled=false~1then~1minio.enabled=true~1else~1tags.minio=false+tags.minio=true"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "minio": {
-            "additionalProperties": {},
-            "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "properties": {
-                  "tls": {
-                    "anyOf": [
-                      {
-                        "additionalProperties": {
-                          "type": "object"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "items": {
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "- secretName: chart-example-tls\nhosts:\n- chart-example.local"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1etcd.commonLabels:t"
           },
           {
@@ -20339,7 +20277,7 @@
           },
           "then": {
             "else": {
-              "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@35"
+              "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37"
             },
             "if": {
               "$ref": "#/definitions/constrains~1mysql.nameOverride:t"
@@ -21535,13 +21473,13 @@
                 "then": {
                   "else": {
                     "else": {
-                      "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38"
+                      "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36"
                     },
                     "if": {
                       "$ref": "#/definitions/constrains~1pulsar.grafana.service.loadBalancerSourceRanges:t"
                     },
                     "then": {
-                      "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38"
+                      "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36"
                     }
                   },
                   "if": {
@@ -21573,13 +21511,13 @@
                   {
                     "else": {
                       "else": {
-                        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37"
+                        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@35"
                       },
                       "if": {
                         "$ref": "#/definitions/constrains~1pulsar.grafana.service.loadBalancerSourceRanges:t"
                       },
                       "then": {
-                        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37"
+                        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@35"
                       }
                     },
                     "if": {
@@ -21606,13 +21544,13 @@
                 "else": {
                   "else": {
                     "else": {
-                      "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36"
+                      "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38"
                     },
                     "if": {
                       "$ref": "#/definitions/constrains~1pulsar.grafana.service.loadBalancerSourceRanges:t"
                     },
                     "then": {
-                      "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36"
+                      "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38"
                     }
                   },
                   "if": {
@@ -22214,12 +22152,7 @@
             "additionalProperties": {},
             "properties": {
               "rules": {
-                "type": [
-                  "array",
-                  "integer",
-                  "null",
-                  "object"
-                ]
+                "$ref": "#/definitions/constrains~1ingress.hosts~1array,integer,null,object"
               }
             }
           }
@@ -22943,7 +22876,7 @@
                   "then": {
                     "else": {
                       "else": {
-                        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38"
+                        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36"
                       },
                       "if": {
                         "$ref": "#/definitions/constrains~1pulsar.grafana.ingress.enabled:t"
@@ -22998,7 +22931,7 @@
                   {
                     "else": {
                       "else": {
-                        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37"
+                        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@35"
                       },
                       "if": {
                         "$ref": "#/definitions/constrains~1pulsar.grafana.ingress.enabled:t"
@@ -23047,7 +22980,7 @@
                 "else": {
                   "else": {
                     "else": {
-                      "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36"
+                      "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38"
                     },
                     "if": {
                       "$ref": "#/definitions/constrains~1pulsar.grafana.ingress.enabled:t"
@@ -23685,6 +23618,121 @@
                   "azuregateway": {
                     "description": "Use minio as an azure blob gateway, you should disable data persistence so no volume claim are created.\nhttps://docs.minio.io/docs/minio-gateway-for-azure",
                     "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1minio.ingress.enabled:t"
+          },
+          {
+            "properties": {
+              "minio": {
+                "$ref": "#/definitions/constrains~1ingress.tls:t"
+              }
+            },
+            "required": [
+              "minio"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/when~1minio.enabled=false~1then~1minio.enabled=true~1else~1tags.minio=false+tags.minio=true"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minio": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "tls": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "properties": {
+                                "hosts": {
+                                  "$ref": "#/definitions/constrains~1ingress.hosts~1array,integer,null,object"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "items": {
+                              "properties": {
+                                "hosts": {
+                                  "$ref": "#/definitions/constrains~1ingress.hosts~1array,integer,null,object"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "- secretName: chart-example-tls\nhosts:\n- chart-example.local"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minio": {
+                "additionalProperties": {},
+                "properties": {
+                  "ingress": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "tls": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "type": "object"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "items": {
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "- secretName: chart-example-tls\nhosts:\n- chart-example.local"
+                      }
+                    }
                   }
                 }
               }
@@ -25435,12 +25483,7 @@
                 "description": "Images\nControl what images to use for each component",
                 "properties": {
                   "imagePullSecrets": {
-                    "type": [
-                      "array",
-                      "integer",
-                      "null",
-                      "object"
-                    ]
+                    "$ref": "#/definitions/constrains~1ingress.hosts~1array,integer,null,object"
                   }
                 }
               }
@@ -35695,7 +35738,7 @@
                 "else": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@35"
+                      "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37"
                     },
                     {
                       "$ref": "#/definitions/constrains~1pulsar.dashboard.ingress.enabled:t@2"
@@ -37836,7 +37879,7 @@
                     "$ref": "#/definitions/constrains~1pulsar.grafana.admin:t"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38"
+                    "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36"
                   }
                 ]
               },
@@ -37896,7 +37939,7 @@
                     "$ref": "#/definitions/constrains~1pulsar.grafana.admin:t"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37"
+                    "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@35"
                   }
                 ]
               },
@@ -37926,7 +37969,7 @@
                     "$ref": "#/definitions/constrains~1pulsar.grafana.admin:t"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36"
+                    "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38"
                   }
                 ]
               },
@@ -42959,7 +43002,7 @@
             },
             "then": {
               "else": {
-                "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38"
+                "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36"
               },
               "if": {
                 "$ref": "#/definitions/constrains~1pulsar.extra.monitoring:t"
@@ -42983,7 +43026,7 @@
             },
             "then": {
               "else": {
-                "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37"
+                "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@35"
               },
               "if": {
                 "$ref": "#/definitions/constrains~1pulsar.extra.monitoring:t"
@@ -42999,7 +43042,7 @@
           "then": {
             "else": {
               "else": {
-                "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36"
+                "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38"
               },
               "if": {
                 "$ref": "#/definitions/constrains~1pulsar.extra.monitoring:t"
@@ -46145,26 +46188,6 @@
     "constrains/etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@35": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1pulsar.extra.dashboard:t"
-        },
-        {
-          "$ref": "#/definitions/when~1etcd.enabled=false~1then~1kafka+mysql+mysql.architecture=replication+mysql.commonLabels+9more~1else~1etcd+tags.etcd=false"
-        }
-      ]
-    },
-    "constrains/etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1pulsar.monitoring.grafana:t"
-        },
-        {
-          "$ref": "#/definitions/when~1etcd.enabled=false~1then~1kafka+mysql+mysql.architecture=replication+mysql.commonLabels+9more~1else~1etcd+tags.etcd=false"
-        }
-      ]
-    },
-    "constrains/etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37": {
-      "allOf": [
-        {
           "$ref": "#/definitions/constrains~1pulsar.monitoring.grafana:t"
         },
         {
@@ -46172,13 +46195,33 @@
         }
       ]
     },
-    "constrains/etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38": {
+    "constrains/etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36": {
       "allOf": [
         {
           "$ref": "#/definitions/when~1etcd.enabled=false~1then~1kafka+mysql+mysql.architecture=replication+mysql.fullnameOverride+9more~1else~1etcd+tags.etcd=false@3"
         },
         {
           "$ref": "#/definitions/constrains~1pulsar.monitoring.grafana:t"
+        }
+      ]
+    },
+    "constrains/etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1pulsar.extra.dashboard:t"
+        },
+        {
+          "$ref": "#/definitions/when~1etcd.enabled=false~1then~1kafka+mysql+mysql.architecture=replication+mysql.commonLabels+9more~1else~1etcd+tags.etcd=false"
+        }
+      ]
+    },
+    "constrains/etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1pulsar.monitoring.grafana:t"
+        },
+        {
+          "$ref": "#/definitions/when~1etcd.enabled=false~1then~1kafka+mysql+mysql.architecture=replication+mysql.commonLabels+9more~1else~1etcd+tags.etcd=false"
         }
       ]
     },
@@ -59716,16 +59759,19 @@
           "additionalProperties": {},
           "properties": {
             "hosts": {
-              "type": [
-                "array",
-                "integer",
-                "null",
-                "object"
-              ]
+              "$ref": "#/definitions/constrains~1ingress.hosts~1array,integer,null,object"
             }
           }
         }
       }
+    },
+    "constrains/ingress.hosts/array,integer,null,object": {
+      "type": [
+        "array",
+        "integer",
+        "null",
+        "object"
+      ]
     },
     "constrains/ingress.tls.enabled:t": {
       "properties": {
@@ -67702,6 +67748,27 @@
           "$ref": "#/definitions/constrains~1mysql.nameOverride@2"
         },
         {
+          "$ref": "#/definitions/constrains~1pulsar.broker.affinity.type"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mysql.fullnameOverride@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mysql.commonLabels@3"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1pulsar.broker.affinity.type+pulsar.broker.affinity.type=null@4"
+          }
+        }
+      ]
+    },
+    "constrains/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@3": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1mysql.nameOverride@2"
+        },
+        {
           "$ref": "#/definitions/constrains~1pulsar.bookkeeper.affinity.type"
         },
         {
@@ -67717,7 +67784,7 @@
         }
       ]
     },
-    "constrains/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@3": {
+    "constrains/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@4": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1mysql.nameOverride@2"
@@ -67738,7 +67805,7 @@
         }
       ]
     },
-    "constrains/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@4": {
+    "constrains/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@5": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1mysql.nameOverride@2"
@@ -67759,7 +67826,7 @@
         }
       ]
     },
-    "constrains/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@5": {
+    "constrains/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@6": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1mysql.nameOverride@2"
@@ -67776,27 +67843,6 @@
         {
           "not": {
             "$ref": "#/definitions/constrains~1pulsar.proxy.affinity.type+pulsar.proxy.affinity.type=null@5"
-          }
-        }
-      ]
-    },
-    "constrains/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@6": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1mysql.nameOverride@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1pulsar.broker.affinity.type"
-        },
-        {
-          "$ref": "#/definitions/constrains~1mysql.fullnameOverride@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1mysql.commonLabels@3"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1pulsar.broker.affinity.type+pulsar.broker.affinity.type=null@4"
           }
         }
       ]
@@ -67856,7 +67902,7 @@
           "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
         },
         {
-          "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@6"
+          "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@2"
         }
       ]
     },
@@ -67876,7 +67922,7 @@
           "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
         },
         {
-          "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@2"
+          "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@3"
         }
       ]
     },
@@ -67886,7 +67932,7 @@
           "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
         },
         {
-          "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@3"
+          "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@4"
         }
       ]
     },
@@ -67896,7 +67942,7 @@
           "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
         },
         {
-          "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@4"
+          "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@5"
         }
       ]
     },
@@ -67913,7 +67959,7 @@
             "$ref": "#/definitions/constrains~1tags.kafka=false@3"
           },
           "then": {
-            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@6"
+            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@2"
           }
         }
       ]
@@ -67949,7 +67995,7 @@
             "$ref": "#/definitions/constrains~1tags.kafka=false@3"
           },
           "then": {
-            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@2"
+            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@3"
           }
         }
       ]
@@ -67967,7 +68013,7 @@
             "$ref": "#/definitions/constrains~1tags.kafka=false@3"
           },
           "then": {
-            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@3"
+            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@4"
           }
         }
       ]
@@ -67985,7 +68031,7 @@
             "$ref": "#/definitions/constrains~1tags.kafka=false@3"
           },
           "then": {
-            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@4"
+            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@5"
           }
         }
       ]
@@ -68012,7 +68058,7 @@
           "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
         },
         {
-          "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@5"
+          "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@6"
         }
       ]
     },
@@ -68032,7 +68078,7 @@
             "$ref": "#/definitions/constrains~1tags.kafka=false@3"
           },
           "then": {
-            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@5"
+            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@6"
           }
         }
       ]
@@ -69653,12 +69699,7 @@
       "additionalProperties": {},
       "properties": {
         "pullSecrets": {
-          "type": [
-            "array",
-            "integer",
-            "null",
-            "object"
-          ]
+          "$ref": "#/definitions/constrains~1ingress.hosts~1array,integer,null,object"
         }
       }
     },
@@ -89319,13 +89360,13 @@
               },
               {
                 "else": {
-                  "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@35"
+                  "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37"
                 },
                 "if": {
                   "$ref": "#/definitions/constrains~1pulsar.dashboard.ingress.tls.enabled:t"
                 },
                 "then": {
-                  "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@35"
+                  "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37"
                 }
               }
             ]
@@ -93483,13 +93524,13 @@
     },
     "when/pulsar.dashboard.tolerations:t/then/etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more/else/any": {
       "else": {
-        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@35"
+        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37"
       },
       "if": {
         "$ref": "#/definitions/constrains~1pulsar.dashboard.tolerations:t"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@35"
+        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37"
       }
     },
     "when/pulsar.dashboard.tolerations:t/then/etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+13more/else/any": {
@@ -94905,35 +94946,35 @@
     },
     "when/pulsar.grafana.ingress.tls:t/then/etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more/else/any@2": {
       "else": {
-        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36"
+        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38"
       },
       "if": {
         "$ref": "#/definitions/constrains~1pulsar.grafana.ingress.tls:t"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36"
+        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38"
       }
     },
     "when/pulsar.grafana.ingress.tls:t/then/etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more/else/any@3": {
       "else": {
-        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37"
+        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@35"
       },
       "if": {
         "$ref": "#/definitions/constrains~1pulsar.grafana.ingress.tls:t"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@37"
+        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@35"
       }
     },
     "when/pulsar.grafana.ingress.tls:t/then/etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more/else/any@4": {
       "else": {
-        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38"
+        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36"
       },
       "if": {
         "$ref": "#/definitions/constrains~1pulsar.grafana.ingress.tls:t"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@38"
+        "$ref": "#/definitions/constrains~1etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+12more@36"
       }
     },
     "when/pulsar.grafana.ingress.tls:t/then/etcd+etcd.enabled=false+kafka+mysql+mysql.architecture=replication+13more/else/any": {
@@ -100944,7 +100985,7 @@
     },
     "when/tags.mysql=false/then/pulsar.autorecovery.affinity+pulsar.autorecovery.affinity.type+2more/else/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride": {
       "else": {
-        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@3"
+        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@4"
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.mysql=false"
@@ -100988,7 +101029,7 @@
     },
     "when/tags.mysql=false/then/pulsar.bookkeeper.affinity+pulsar.bookkeeper.affinity.type+2more/else/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride": {
       "else": {
-        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@2"
+        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@3"
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.mysql=false"
@@ -101032,7 +101073,7 @@
     },
     "when/tags.mysql=false/then/pulsar.broker.affinity+pulsar.broker.affinity.type+2more/else/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride": {
       "else": {
-        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@6"
+        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@2"
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.mysql=false"
@@ -101076,7 +101117,7 @@
     },
     "when/tags.mysql=false/then/pulsar.certs.internal_issuer+pulsar.certs.internal_issuer.type+2more/else/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride": {
       "else": {
-        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@4"
+        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@5"
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.mysql=false"
@@ -101120,7 +101161,7 @@
     },
     "when/tags.mysql=false/then/pulsar.proxy.affinity+pulsar.proxy.affinity.type+pulsar.proxy.affinity.type=null+1more/else/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride": {
       "else": {
-        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@5"
+        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@6"
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.mysql=false"
@@ -101416,24 +101457,6 @@
     },
     "when/tags.pulsar=false/then/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+4more/else/any@2": {
       "else": {
-        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@5"
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1tags.pulsar=false@3"
-      },
-      "then": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@5"
-          },
-          {
-            "$ref": "#/definitions/constrains~1tags.pulsar=true"
-          }
-        ]
-      }
-    },
-    "when/tags.pulsar=false/then/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+4more/else/any@3": {
-      "else": {
         "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@6"
       },
       "if": {
@@ -101443,6 +101466,24 @@
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@6"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.pulsar=true"
+          }
+        ]
+      }
+    },
+    "when/tags.pulsar=false/then/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+4more/else/any@3": {
+      "else": {
+        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@2"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.pulsar=false@3"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@2"
           },
           {
             "$ref": "#/definitions/constrains~1tags.pulsar=true"
@@ -101470,24 +101511,6 @@
     },
     "when/tags.pulsar=false/then/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+4more/else/any@5": {
       "else": {
-        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@2"
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1tags.pulsar=false@3"
-      },
-      "then": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1tags.pulsar=true"
-          }
-        ]
-      }
-    },
-    "when/tags.pulsar=false/then/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+4more/else/any@6": {
-      "else": {
         "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@3"
       },
       "if": {
@@ -101504,7 +101527,7 @@
         ]
       }
     },
-    "when/tags.pulsar=false/then/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+4more/else/any@7": {
+    "when/tags.pulsar=false/then/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+4more/else/any@6": {
       "else": {
         "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@4"
       },
@@ -101515,6 +101538,24 @@
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@4"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.pulsar=true"
+          }
+        ]
+      }
+    },
+    "when/tags.pulsar=false/then/mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+4more/else/any@7": {
+      "else": {
+        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@5"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.pulsar=false@3"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.fullnameOverride+mysql.nameOverride+3more@5"
           },
           {
             "$ref": "#/definitions/constrains~1tags.pulsar=true"

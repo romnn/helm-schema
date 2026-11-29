@@ -6661,7 +6661,16 @@
       ],
       "properties": {
         "extraArgs": {
-          "additionalProperties": {},
+          "anyOf": [
+            {
+              "additionalProperties": {},
+              "type": "object"
+            },
+            {
+              "items": {},
+              "type": "array"
+            }
+          ],
           "description": "allowPrivilegeEscalation: false\ncapabilities:\ndrop:\n- ALL\nreadOnlyRootFilesystem: true\nAdditional container arguments"
         },
         "extraEnv": {

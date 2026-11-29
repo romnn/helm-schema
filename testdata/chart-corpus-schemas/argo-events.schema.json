@@ -2758,13 +2758,13 @@
                       }
                     },
                     {
-                      "$ref": "#/definitions/constrains~1controller.rbac.namespaced:t+nameOverride+nameOverride:t+namespaceOverride:t+2more@2"
+                      "$ref": "#/definitions/constrains~1controller.rbac.namespaced:t+nameOverride+nameOverride:t+namespaceOverride:t+2more"
                     },
                     {
                       "$ref": "#/definitions/constrains~1controller.rbac.namespaced:t+nameOverride:t+namespaceOverride+2more"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1controller.rbac.namespaced:t+nameOverride+nameOverride:t+namespaceOverride:t+2more"
+                      "$ref": "#/definitions/constrains~1controller.rbac.namespaced:t+nameOverride+nameOverride:t+namespaceOverride:t+2more@2"
                     },
                     {
                       "$ref": "#/definitions/constrains~1controller.rbac.namespaced:t+nameOverride:t+namespaceOverride+3more"
@@ -14961,10 +14961,10 @@
           "$ref": "#/definitions/constrains~1controller.rbac.namespaced:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+          "$ref": "#/definitions/constrains~1webhook.name:t"
         },
         {
-          "$ref": "#/definitions/constrains~1webhook.name:t"
+          "$ref": "#/definitions/constrains~1namespaceOverride:t"
         },
         {
           "$ref": "#/definitions/constrains~1webhook.enabled:t"
@@ -14983,10 +14983,10 @@
           "$ref": "#/definitions/constrains~1controller.rbac.namespaced:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1webhook.name:t"
+          "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1namespaceOverride:t"
+          "$ref": "#/definitions/constrains~1webhook.name:t"
         },
         {
           "$ref": "#/definitions/constrains~1webhook.enabled:t"
@@ -23265,10 +23265,6 @@
     "values/controller.livenessProbe.timeoutSeconds": {
       "description": "Number of seconds after which the [probe] times out"
     },
-    "values/controller.serviceAccount.annotations": {
-      "additionalProperties": {},
-      "description": "Annotations applied to created service account"
-    },
     "values/integer:int32;number-of-desired-pods": {
       "description": "Number of desired pods. This is a pointer to distinguish between explicit zero and not specified. Defaults to 1.",
       "format": "int32",
@@ -24274,7 +24270,6 @@
               "additionalProperties": {},
               "properties": {
                 "annotations": {
-                  "additionalProperties": {},
                   "description": "Metrics service annotations"
                 },
                 "labels": {
@@ -24325,7 +24320,6 @@
           "description": "Pod disruption budget",
           "properties": {
             "annotations": {
-              "additionalProperties": {},
               "description": "Annotations to be added to events controller pdb"
             },
             "enabled": {
@@ -24484,7 +24478,7 @@
           ],
           "properties": {
             "annotations": {
-              "$ref": "#/definitions/values~1controller.serviceAccount.annotations"
+              "description": "Annotations applied to created service account"
             },
             "automountServiceAccountToken": {
               "description": "Automount API credentials for the Service Account"
@@ -24840,7 +24834,6 @@
           "description": "Pod disruption budget",
           "properties": {
             "annotations": {
-              "additionalProperties": {},
               "description": "Annotations to be added to admission webhook pdb"
             },
             "enabled": {
@@ -24899,7 +24892,7 @@
           "additionalProperties": {},
           "properties": {
             "annotations": {
-              "$ref": "#/definitions/values~1controller.serviceAccount.annotations"
+              "description": "Annotations applied to created service account"
             },
             "automountServiceAccountToken": {
               "description": "Automount API credentials for the Service Account"

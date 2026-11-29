@@ -58984,7 +58984,6 @@
       "description": "List of expressions that define custom  metric relabeling rules for metric server PodMonitor crd after scrape has happened (prometheus operator). [RelabelConfig Spec]"
     },
     "values/prometheus.metricServer.serviceMonitor.additionalLabels": {
-      "additionalProperties": {},
       "description": "Additional labels to add for metric server using ServiceMonitor crd (prometheus operator)"
     },
     "values/prometheus.metricServer.serviceMonitor.interval": {
@@ -59254,15 +59253,22 @@
       "description": "Extra KEDA Operator and Metrics Adapter container arguments",
       "properties": {
         "keda": {
-          "additionalProperties": {},
+          "anyOf": [
+            {
+              "additionalProperties": {},
+              "type": "object"
+            },
+            {
+              "items": {},
+              "type": "array"
+            }
+          ],
           "description": "Additional KEDA Operator container arguments"
         },
         "metricsAdapter": {
           "description": "Additional Metrics Adapter container arguments"
         },
-        "webhooks": {
-          "additionalProperties": {}
-        }
+        "webhooks": {}
       }
     },
     "extraObjects": {
@@ -60021,7 +60027,6 @@
               "description": "caFile: /etc/prom-certs/root-cert.pem\ncertFile: /etc/prom-certs/cert-chain.pem\ninsecureSkipVerify: true\nkeyFile: /etc/prom-certs/key.pem",
               "properties": {
                 "additionalLabels": {
-                  "additionalProperties": {},
                   "description": "Additional labels to add for metric server using podMonitor crd (prometheus operator)"
                 },
                 "enabled": {
@@ -60182,7 +60187,6 @@
               "description": "caFile: /etc/prom-certs/root-cert.pem\ncertFile: /etc/prom-certs/cert-chain.pem\ninsecureSkipVerify: true\nkeyFile: /etc/prom-certs/key.pem",
               "properties": {
                 "additionalLabels": {
-                  "additionalProperties": {},
                   "description": "Additional labels to add for KEDA Operator using podMonitor crd (prometheus operator)"
                 },
                 "enabled": {
@@ -60212,7 +60216,6 @@
               "additionalProperties": {},
               "properties": {
                 "additionalLabels": {
-                  "additionalProperties": {},
                   "description": "Additional labels to add for KEDA Operator using prometheusRules crd (prometheus operator)"
                 },
                 "alerts": {
@@ -60294,7 +60297,6 @@
               "description": "caFile: /etc/prom-certs/root-cert.pem\ncertFile: /etc/prom-certs/cert-chain.pem\ninsecureSkipVerify: true\nkeyFile: /etc/prom-certs/key.pem",
               "properties": {
                 "additionalLabels": {
-                  "additionalProperties": {},
                   "description": "Additional labels to add for KEDA admission webhooks using prometheusRules crd (prometheus operator)"
                 },
                 "alerts": {
@@ -60407,7 +60409,6 @@
       "additionalProperties": {},
       "properties": {
         "annotations": {
-          "additionalProperties": {},
           "description": "Annotations to add the KEDA Metric Server service"
         },
         "minTlsVersion": {

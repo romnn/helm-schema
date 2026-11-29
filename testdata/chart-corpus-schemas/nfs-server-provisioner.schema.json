@@ -17326,7 +17326,16 @@
   "properties": {
     "affinity": {},
     "extraArgs": {
-      "additionalProperties": {},
+      "anyOf": [
+        {
+          "additionalProperties": {},
+          "type": "object"
+        },
+        {
+          "items": {},
+          "type": "array"
+        }
+      ],
       "description": "For a list of available arguments\nPlease see https://github.com/kubernetes-incubator/external-storage/blob/HEAD/nfs/docs/deployment.md#arguments\ndevice-based-fsids: false\ngrace-period: 0"
     },
     "fullnameOverride": {},

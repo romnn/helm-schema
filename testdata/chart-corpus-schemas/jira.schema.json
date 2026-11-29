@@ -277,6 +277,144 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/constrains~1additionalConfigMaps:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "additionalConfigMaps": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1keys"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1keys"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "additionalConfigMaps": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1keys+name"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1keys+name"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "additionalConfigMaps": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1keys@2"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1keys@2"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "additionalConfigMaps": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1keys@*.content+keys@items.content"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1keys@*.content+keys@items.content"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "additionalConfigMaps": {
+                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>",
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "$ref": "#/definitions/when~1opensearch.enabled=false~1then~1opensearch.enabled=true~1else~1any"
@@ -367,57 +505,6 @@
             "object"
           ]
         }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1additionalConfigMaps:t"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "additionalConfigMaps": {
-                "anyOf": [
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1keys+name"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "items": {
-                      "$ref": "#/definitions/constrains~1keys+name"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "additionalConfigMaps": {
-                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>",
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        ]
       }
     },
     {
@@ -1846,6 +1933,33 @@
         }
       ]
     },
+    "constrains/keys": {
+      "properties": {
+        "keys": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "object"
+              },
+              "type": "object"
+            },
+            {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
     "constrains/keys+name": {
       "allOf": [
         {
@@ -1871,6 +1985,62 @@
           ]
         }
       ]
+    },
+    "constrains/keys@*.content+keys@items.content": {
+      "properties": {
+        "keys": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "items": {
+                "properties": {
+                  "content": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "content"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": {
+                "properties": {
+                  "content": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "content"
+                ],
+                "type": "object"
+              },
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "constrains/keys@2": {
+      "properties": {
+        "keys": {
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      },
+      "type": "object"
     },
     "constrains/majorVersion:t": {
       "not": {
@@ -2753,7 +2923,6 @@
           "description": "Set to 'true' if the Fluentd sidecar (DaemonSet) should be added to each pod"
         },
         "fluentdCustomConfig": {
-          "additionalProperties": {},
           "description": "Custom fluent.conf file\nfluent.conf: |\n<source>\n<parse>\nformat_firstline /\\d{4}-\\d{1,2}-\\d{1,2}/\n</parse>\npath /opt/atlassian/jira/logs/access_log.*\npos_file /tmp/jiralog.pos\ntag jira-access-logs\n</source>"
         },
         "httpPort": {
@@ -3431,7 +3600,6 @@
           }
         },
         "podAnnotations": {
-          "additionalProperties": {},
           "description": "iam.amazonaws.com/role: es-cluster"
         },
         "podManagementPolicy": {

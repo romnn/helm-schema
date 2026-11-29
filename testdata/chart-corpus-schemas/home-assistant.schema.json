@@ -44,6 +44,120 @@
     },
     {
       "if": {
+        "else": {
+          "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1configuration.enabled:t@2"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1controller.type=StatefulSet@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+            }
+          ]
+        }
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "description": "Ingress settings",
+                "properties": {
+                  "hosts": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1@*.paths~1object"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1@*.paths~1array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "kubernetes.io/ingress.class: nginx\nkubernetes.io/tls-acme: \"true\""
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "description": "Ingress settings",
+                "properties": {
+                  "hosts": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1@items.paths"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1@*.paths@2"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "kubernetes.io/ingress.class: nginx\nkubernetes.io/tls-acme: \"true\""
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "description": "Ingress settings",
+                "properties": {
+                  "hosts": {
+                    "anyOf": [
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1@*.paths"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/constrains~1paths"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "kubernetes.io/ingress.class: nginx\nkubernetes.io/tls-acme: \"true\""
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1controller.type=StatefulSet@3"
       },
       "then": {
@@ -116,37 +230,65 @@
     },
     {
       "if": {
-        "else": {
-          "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1configuration.enabled:t@2"
-        },
-        "then": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1controller.type=StatefulSet@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
-            }
-          ]
-        }
+        "$ref": "#/definitions/when~1configuration.enabled:t~1then~1controller.type=StatefulSet~1else~1any"
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress": {
+        "allOf": [
+          {
             "additionalProperties": {},
-            "description": "Ingress settings",
             "properties": {
-              "hosts": {
+              "additionalIngresses": {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/values~1object"
+                    "items": {
+                      "$ref": "#/definitions/constrains~1rules"
+                    },
+                    "type": "array"
                   },
                   {
-                    "$ref": "#/definitions/values~1array"
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1rules"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Additional ingresses for exposing Home Assistant on different paths/hosts\nUseful for IoT devices that don't support TLS or need specific path routing\n- name: dlna\nclassName: \"\"\nlabels: {}\nannotations: {}\nrules:\n- host: \"\"  # Optional: omit for path-only routing\npaths:\n- path: /notify\npathType: Prefix\nserviceName: \"\"  # Optional: defaults to main HA service\nservicePort: \"\"  # Optional: defaults to service.port\ntls: []"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "additionalIngresses": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "properties": {
+                        "rules": {
+                          "$ref": "#/definitions/constrains~1@*.paths~1anyOf~1array+integer+null+object"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": {
+                      "properties": {
+                        "rules": {
+                          "$ref": "#/definitions/constrains~1@*.paths~1anyOf~1array+integer+null+object"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "object"
                   },
                   {
                     "maximum": 0,
@@ -156,11 +298,151 @@
                     "type": "null"
                   }
                 ],
-                "description": "kubernetes.io/ingress.class: nginx\nkubernetes.io/tls-acme: \"true\""
+                "description": "Additional ingresses for exposing Home Assistant on different paths/hosts\nUseful for IoT devices that don't support TLS or need specific path routing\n- name: dlna\nclassName: \"\"\nlabels: {}\nannotations: {}\nrules:\n- host: \"\"  # Optional: omit for path-only routing\npaths:\n- path: /notify\npathType: Prefix\nserviceName: \"\"  # Optional: defaults to main HA service\nservicePort: \"\"  # Optional: defaults to service.port\ntls: []"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "additionalIngresses": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1rules@*.paths"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1rules@*.paths"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Additional ingresses for exposing Home Assistant on different paths/hosts\nUseful for IoT devices that don't support TLS or need specific path routing\n- name: dlna\nclassName: \"\"\nlabels: {}\nannotations: {}\nrules:\n- host: \"\"  # Optional: omit for path-only routing\npaths:\n- path: /notify\npathType: Prefix\nserviceName: \"\"  # Optional: defaults to main HA service\nservicePort: \"\"  # Optional: defaults to service.port\ntls: []"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "addons": {
+                "description": "Addons configuration for additional services",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "serviceMonitor": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "addons": {
+                "additionalProperties": {},
+                "description": "Addons configuration for additional services",
+                "properties": {
+                  "codeserver": {
+                    "description": "Code-server addon configuration",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "additionalIngresses": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1@*.paths~1object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1@*.paths~1array"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Additional ingresses for exposing Home Assistant on different paths/hosts\nUseful for IoT devices that don't support TLS or need specific path routing\n- name: dlna\nclassName: \"\"\nlabels: {}\nannotations: {}\nrules:\n- host: \"\"  # Optional: omit for path-only routing\npaths:\n- path: /notify\npathType: Prefix\nserviceName: \"\"  # Optional: defaults to main HA service\nservicePort: \"\"  # Optional: defaults to service.port\ntls: []"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "service": {
+                "description": "Service settings",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "description": "Ingress settings",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "additionalIngresses": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1rules@*.paths+rules@items.paths"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1rules@*.paths+rules@items.paths"
+                    },
+                    "type": "object"
+                  }
+                ],
+                "description": "Additional ingresses for exposing Home Assistant on different paths/hosts\nUseful for IoT devices that don't support TLS or need specific path routing\n- name: dlna\nclassName: \"\"\nlabels: {}\nannotations: {}\nrules:\n- host: \"\"  # Optional: omit for path-only routing\npaths:\n- path: /notify\npathType: Prefix\nserviceName: \"\"  # Optional: defaults to main HA service\nservicePort: \"\"  # Optional: defaults to service.port\ntls: []"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "serviceAccount": {
+                "description": "Service account settings",
+                "type": "object"
               }
             }
           }
-        }
+        ]
       }
     },
     {
@@ -219,97 +501,6 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/when~1configuration.enabled:t~1then~1controller.type=StatefulSet~1else~1any"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "addons": {
-                "description": "Addons configuration for additional services",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "serviceMonitor": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "addons": {
-                "additionalProperties": {},
-                "description": "Addons configuration for additional services",
-                "properties": {
-                  "codeserver": {
-                    "description": "Code-server addon configuration",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "additionalIngresses": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1object"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1array"
-                  },
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Additional ingresses for exposing Home Assistant on different paths/hosts\nUseful for IoT devices that don't support TLS or need specific path routing\n- name: dlna\nclassName: \"\"\nlabels: {}\nannotations: {}\nrules:\n- host: \"\"  # Optional: omit for path-only routing\npaths:\n- path: /notify\npathType: Prefix\nserviceName: \"\"  # Optional: defaults to main HA service\nservicePort: \"\"  # Optional: defaults to service.port\ntls: []"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "service": {
-                "description": "Service settings",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "ingress": {
-                "description": "Ingress settings",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "serviceAccount": {
-                "description": "Service account settings",
-                "type": "object"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/when~1configuration.enabled:t~1then~1controller.type=StatefulSet~1else~1any"
@@ -333,10 +524,10 @@
           "additionalServices": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1object"
+                "$ref": "#/definitions/constrains~1@*.paths~1object"
               },
               {
-                "$ref": "#/definitions/values~1array"
+                "$ref": "#/definitions/constrains~1@*.paths~1array"
               },
               {
                 "maximum": 0,
@@ -347,121 +538,6 @@
               }
             ],
             "description": "if you need to expose additional services\n- name: sia\nport: 8124\ntargetPort: sia\ntype: NodePort\nprotocol: TCP\nnodePort: 30124"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/when~1configuration.enabled:t~1then~1controller.type=StatefulSet~1else~1any"
-          },
-          {
-            "$ref": "#/definitions/constrains~1addons.codeserver.ingress.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1addons.codeserver:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "addons": {
-            "additionalProperties": {},
-            "description": "Addons configuration for additional services",
-            "properties": {
-              "codeserver": {
-                "additionalProperties": {},
-                "description": "Code-server addon configuration",
-                "properties": {
-                  "ingress": {
-                    "additionalProperties": {},
-                    "description": "Ingress settings for the code-server addon",
-                    "properties": {
-                      "hosts": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/values~1object"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1array"
-                          },
-                          {
-                            "maximum": 0,
-                            "type": "integer"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "Ingress hosts configuration"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1ingress.tls:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
-            }
-          ]
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1configuration.enabled:t@2"
-        },
-        "then": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1controller.type=StatefulSet@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress.tls:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
-            }
-          ]
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress": {
-            "additionalProperties": {},
-            "description": "Ingress settings",
-            "properties": {
-              "tls": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1object"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1array"
-                  },
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "- secretName: chart-example-tls\nhosts:\n- chart-example.local"
-              }
-            }
           }
         }
       }
@@ -855,7 +931,7 @@
                         "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
                       },
                       {
                         "$ref": "#/definitions/constrains~1controller.type=StatefulSet@3"
@@ -1801,7 +1877,7 @@
                           "$ref": "#/definitions/constrains~1controller+controller.type+controller.type=null@2"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                          "$ref": "#/definitions/constrains~1fullnameOverride"
                         }
                       ]
                     },
@@ -2167,6 +2243,132 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/when~1configuration.enabled:t~1then~1controller.type=StatefulSet~1else~1any"
+          },
+          {
+            "properties": {
+              "addons": {
+                "properties": {
+                  "codeserver": {
+                    "$ref": "#/definitions/constrains~1ingress.tls:t"
+                  }
+                },
+                "required": [
+                  "codeserver"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "addons"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1addons.codeserver.ingress.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1addons.codeserver:t@2"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "addons": {
+                "additionalProperties": {},
+                "description": "Addons configuration for additional services",
+                "properties": {
+                  "codeserver": {
+                    "additionalProperties": {},
+                    "description": "Code-server addon configuration",
+                    "properties": {
+                      "ingress": {
+                        "additionalProperties": {},
+                        "description": "Ingress settings for the code-server addon",
+                        "properties": {
+                          "tls": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": {
+                                  "$ref": "#/definitions/constrains~1hosts"
+                                },
+                                "type": "object"
+                              },
+                              {
+                                "maximum": 0,
+                                "type": "integer"
+                              },
+                              {
+                                "items": {
+                                  "$ref": "#/definitions/constrains~1hosts"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Ingress TLS configuration"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "addons": {
+                "additionalProperties": {},
+                "description": "Addons configuration for additional services",
+                "properties": {
+                  "codeserver": {
+                    "additionalProperties": {},
+                    "description": "Code-server addon configuration",
+                    "properties": {
+                      "ingress": {
+                        "additionalProperties": {},
+                        "description": "Ingress settings for the code-server addon",
+                        "properties": {
+                          "tls": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1@*.paths~1object"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1@*.paths~1array"
+                              },
+                              {
+                                "maximum": 0,
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Ingress TLS configuration"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1addons.codeserver+configuration.enabled:t+controller.type=StatefulSet@2"
       },
       "then": {
@@ -2249,25 +2451,6 @@
             "$ref": "#/definitions/when~1configuration.enabled:t~1then~1controller.type=StatefulSet~1else~1any"
           },
           {
-            "properties": {
-              "addons": {
-                "properties": {
-                  "codeserver": {
-                    "$ref": "#/definitions/constrains~1ingress.tls:t"
-                  }
-                },
-                "required": [
-                  "codeserver"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "addons"
-            ],
-            "type": "object"
-          },
-          {
             "$ref": "#/definitions/constrains~1addons.codeserver.ingress.enabled:t@2"
           },
           {
@@ -2276,37 +2459,126 @@
         ]
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "addons": {
+        "allOf": [
+          {
             "additionalProperties": {},
-            "description": "Addons configuration for additional services",
             "properties": {
-              "codeserver": {
+              "addons": {
                 "additionalProperties": {},
-                "description": "Code-server addon configuration",
+                "description": "Addons configuration for additional services",
                 "properties": {
-                  "ingress": {
+                  "codeserver": {
                     "additionalProperties": {},
-                    "description": "Ingress settings for the code-server addon",
+                    "description": "Code-server addon configuration",
                     "properties": {
-                      "tls": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/values~1object"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1array"
-                          },
-                          {
-                            "maximum": 0,
-                            "type": "integer"
-                          },
-                          {
-                            "type": "null"
+                      "ingress": {
+                        "additionalProperties": {},
+                        "description": "Ingress settings for the code-server addon",
+                        "properties": {
+                          "hosts": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1@items.paths"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1@*.paths@2"
+                              },
+                              {
+                                "maximum": 0,
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Ingress hosts configuration"
                           }
-                        ],
-                        "description": "Ingress TLS configuration"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "addons": {
+                "additionalProperties": {},
+                "description": "Addons configuration for additional services",
+                "properties": {
+                  "codeserver": {
+                    "additionalProperties": {},
+                    "description": "Code-server addon configuration",
+                    "properties": {
+                      "ingress": {
+                        "additionalProperties": {},
+                        "description": "Ingress settings for the code-server addon",
+                        "properties": {
+                          "hosts": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1@*.paths~1object"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1@*.paths~1array"
+                              },
+                              {
+                                "maximum": 0,
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Ingress hosts configuration"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "addons": {
+                "additionalProperties": {},
+                "description": "Addons configuration for additional services",
+                "properties": {
+                  "codeserver": {
+                    "additionalProperties": {},
+                    "description": "Code-server addon configuration",
+                    "properties": {
+                      "ingress": {
+                        "additionalProperties": {},
+                        "description": "Ingress settings for the code-server addon",
+                        "properties": {
+                          "hosts": {
+                            "anyOf": [
+                              {
+                                "maximum": 0,
+                                "type": "integer"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1@*.paths"
+                              },
+                              {
+                                "items": {
+                                  "$ref": "#/definitions/constrains~1paths"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Ingress hosts configuration"
+                          }
+                        }
                       }
                     }
                   }
@@ -2314,11 +2586,165 @@
               }
             }
           }
+        ]
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1ingress.tls:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+            }
+          ]
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1configuration.enabled:t@2"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1controller.type=StatefulSet@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ingress.tls:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+            }
+          ]
         }
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "description": "Ingress settings",
+                "properties": {
+                  "tls": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/constrains~1hosts"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/constrains~1hosts"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "- secretName: chart-example-tls\nhosts:\n- chart-example.local"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "description": "Ingress settings",
+                "properties": {
+                  "tls": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1@*.paths~1object"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1@*.paths~1array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "- secretName: chart-example-tls\nhosts:\n- chart-example.local"
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   ],
   "definitions": {
+    "constrains/@*.paths": {
+      "additionalProperties": {
+        "$ref": "#/definitions/constrains~1paths"
+      },
+      "type": "object"
+    },
+    "constrains/@*.paths/anyOf/array+integer+null+object": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1@*.paths~1object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1@*.paths~1array"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "constrains/@*.paths/array": {
+      "items": {
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "constrains/@*.paths/object": {
+      "additionalProperties": {
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "constrains/@*.paths@2": {
+      "additionalProperties": {
+        "properties": {
+          "paths": {
+            "$ref": "#/definitions/constrains~1@*.paths~1anyOf~1array+integer+null+object"
+          }
+        },
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "constrains/@items.paths": {
+      "items": {
+        "properties": {
+          "paths": {
+            "$ref": "#/definitions/constrains~1@*.paths~1anyOf~1array+integer+null+object"
+          }
+        },
+        "type": "object"
+      },
+      "type": "array"
+    },
     "constrains/addons.codeserver+configuration.enabled:t+controller.type=StatefulSet": {
       "allOf": [
         {
@@ -2673,7 +3099,7 @@
                       "$ref": "#/definitions/constrains~1fullnameOverride:t"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                      "$ref": "#/definitions/constrains~1fullnameOverride"
                     }
                   ]
                 }
@@ -3994,7 +4420,7 @@
     },
     "constrains/fullnameOverride": {
       "not": {
-        "$ref": "#/definitions/constrains~1fullnameOverride@3"
+        "$ref": "#/definitions/constrains~1fullnameOverride@4"
       }
     },
     "constrains/fullnameOverride+fullnameOverride:t": {
@@ -4028,7 +4454,7 @@
                       "$ref": "#/definitions/constrains~1nameOverride:t"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                      "$ref": "#/definitions/constrains~1fullnameOverride"
                     }
                   ]
                 }
@@ -4045,7 +4471,7 @@
               "$ref": "#/definitions/constrains~1nameOverride@6"
             },
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              "$ref": "#/definitions/constrains~1fullnameOverride"
             }
           ]
         }
@@ -5319,7 +5745,7 @@
           "$ref": "#/definitions/constrains~1namespaceOverride@9"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
+          "$ref": "#/definitions/constrains~1fullnameOverride@2"
         },
         {
           "$ref": "#/definitions/constrains~1group-12"
@@ -5338,7 +5764,7 @@
           "$ref": "#/definitions/constrains~1namespaceOverride@9"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
+          "$ref": "#/definitions/constrains~1fullnameOverride@2"
         },
         {
           "$ref": "#/definitions/constrains~1group-13"
@@ -5404,7 +5830,7 @@
     },
     "constrains/fullnameOverride@2": {
       "not": {
-        "$ref": "#/definitions/constrains~1fullnameOverride@4"
+        "$ref": "#/definitions/constrains~1fullnameOverride@3"
       }
     },
     "constrains/fullnameOverride@3": {
@@ -5462,7 +5888,7 @@
           "$ref": "#/definitions/constrains~1fullnameOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
+          "$ref": "#/definitions/constrains~1fullnameOverride@2"
         },
         {
           "$ref": "#/definitions/constrains~1configuration.enabled:t"
@@ -5518,7 +5944,7 @@
           "$ref": "#/definitions/constrains~1fullnameOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
+          "$ref": "#/definitions/constrains~1fullnameOverride@2"
         }
       ]
     },
@@ -5728,6 +6154,19 @@
           "$ref": "#/definitions/constrains~1group-11"
         }
       ]
+    },
+    "constrains/hosts": {
+      "properties": {
+        "hosts": {
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      },
+      "type": "object"
     },
     "constrains/httpRoute.enabled:t": {
       "properties": {
@@ -6673,6 +7112,19 @@
       ],
       "type": "object"
     },
+    "constrains/paths": {
+      "properties": {
+        "paths": {
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "constrains/persistence.enabled:t": {
       "properties": {
         "persistence": {
@@ -6704,6 +7156,64 @@
         ],
         "type": "object"
       }
+    },
+    "constrains/rules": {
+      "properties": {
+        "rules": {
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "constrains/rules@*.paths": {
+      "properties": {
+        "rules": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/definitions/constrains~1@*.paths"
+            },
+            {
+              "items": {
+                "$ref": "#/definitions/constrains~1paths"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "constrains/rules@*.paths+rules@items.paths": {
+      "properties": {
+        "rules": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1@items.paths"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/definitions/constrains~1@*.paths@2"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
     },
     "constrains/serviceAccount+serviceAccount.name": {
       "allOf": [
@@ -6893,18 +7403,6 @@
           "const": true
         }
       ]
-    },
-    "values/array": {
-      "items": {
-        "type": "object"
-      },
-      "type": "array"
-    },
-    "values/object": {
-      "additionalProperties": {
-        "type": "object"
-      },
-      "type": "object"
     },
     "when/configuration.enabled:t/then/controller.type=Deployment+controller.type=StatefulSet/else/any": {
       "else": {

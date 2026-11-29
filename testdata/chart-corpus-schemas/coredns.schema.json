@@ -1492,71 +1492,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
-          },
-          {
-            "anyOf": [
-              {
-                "properties": {
-                  "servers": {
-                    "maxItems": 1,
-                    "maxProperties": 1
-                  }
-                },
-                "required": [
-                  "servers"
-                ],
-                "type": "object"
-              },
-              {
-                "not": {
-                  "properties": {
-                    "servers": {}
-                  },
-                  "required": [
-                    "servers"
-                  ],
-                  "type": "object"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "servers": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "object"
-                },
-                "type": "object"
-              },
-              {
-                "items": {
-                  "type": "object"
-                },
-                "type": "array"
-              },
-              {
-                "maximum": 0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Default zone is what Kubernetes recommends:\nhttps://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/#coredns-configmap-options"
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
       },
       "then": {
@@ -1804,6 +1739,104 @@
             "type": "string"
           }
         }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1deployment.enabled:t@2"
+          },
+          {
+            "anyOf": [
+              {
+                "properties": {
+                  "servers": {
+                    "maxItems": 1,
+                    "maxProperties": 1
+                  }
+                },
+                "required": [
+                  "servers"
+                ],
+                "type": "object"
+              },
+              {
+                "not": {
+                  "properties": {
+                    "servers": {}
+                  },
+                  "required": [
+                    "servers"
+                  ],
+                  "type": "object"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "servers": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1zones"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1zones"
+                    },
+                    "type": "array"
+                  }
+                ],
+                "description": "Default zone is what Kubernetes recommends:\nhttps://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/#coredns-configmap-options"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "servers": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "items": {
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Default zone is what Kubernetes recommends:\nhttps://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/#coredns-configmap-options"
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -12557,6 +12590,19 @@
       "required": [
         "serviceAccount"
       ],
+      "type": "object"
+    },
+    "constrains/zones": {
+      "properties": {
+        "zones": {
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      },
       "type": "object"
     },
     "helm-marker-free": {
