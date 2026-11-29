@@ -354,178 +354,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1gateway.gatewayClass+gateway.gatewayClass.tls.source=rancher+3more"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress": {
-            "description": "Traditional Ingress configuration\nReadme for details and instruction on adding tls secrets.",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1nameOverride:t@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1networkExposure.type=ingress"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ingress.configurationSnippet:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress": {
-            "additionalProperties": {},
-            "description": "Traditional Ingress configuration\nReadme for details and instruction on adding tls secrets.",
-            "properties": {
-              "configurationSnippet": {
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1gateway.gatewayClass+ingress.tls.source=letsEncrypt"
-          },
-          {
-            "$ref": "#/definitions/constrains~1tls=external@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ingress.enabled:t+networkExposure.type=gateway@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "letsEncrypt": {
-            "additionalProperties": {},
-            "description": "LetsEncrypt config ###\nProTip: The production environment only allows you to register a name 5 times a week.\nUse staging until you have your config right.",
-            "properties": {
-              "ingress": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/when~1ingress.configurationSnippet:t~1then~1ingress.enabled:t+networkExposure.type=ingress~1else~1any"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "extraObjects": {
-            "description": "Create a dynamic manifests via values:\nBeware: There will be no validation on these resource manifests in `extraObjects` - they must be valid k8s resources.\nIf you encounter issues installing/upgrading rancher while using these, please investigate these first.\n- apiVersion: \"networking.k8s.io/v1\"\nkind: NetworkPolicy\nmetadata:\nname: allow-https-444-to-rancher\nnamespace: your-namespace  # Change to the appropriate namespace\nspec:\npodSelector:\nmatchLabels:\napp: rancher  # Selects pods labeled with \"app: rancher\"\npolicyTypes:\n- Ingress  # Controls inbound traffic to the selected pods\ningress:\n- ports:\n- protocol: TCP\nport: 444  # Allows only TCP traffic on port 444 (custom HTTPS port)\nSince no other ingress rules are defined, all other traffic is denied by default.\n- apiVersion: \"networking.k8s.io/v1\"\nkind: NetworkPolicy\nmetadata:\nname: rancher-deny-ingress\nnamespace: cattle-system\nspec:\npodSelector:\nmatchLabels:\napp: rancher\npolicyTypes:\n- Ingress",
-            "type": [
-              "array",
-              "integer",
-              "null",
-              "object"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postDelete.enabled:t@2"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/when~1ingress.configurationSnippet:t~1then~1ingress.enabled:t+networkExposure.type=ingress+postDelete~1else~1any"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "postDelete": {
-            "additionalProperties": {},
-            "description": "Rancher post-delete hook\nImportant: update build.yaml when this default image needs to be changed, then run `go generate`.",
-            "properties": {
-              "image": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@3"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@6"
-                          }
-                        ]
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1group-10"
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@6"
-              }
-            ]
-          },
           {
             "allOf": [
               {
@@ -661,6 +490,40 @@
                     ]
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+              },
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "not": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@2"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1group-10"
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@2"
               }
             ]
           },
@@ -1851,13 +1714,17 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1gateway.gatewayClass+gateway.gatewayClass=null"
+              },
+              {
+                "$ref": "#/definitions/when~1ingress.configurationSnippet:t~1then~1ingress.enabled:t+networkExposure.type=gateway+networkExposure.type=ingress+1more~1else~1any"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+17more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+17more"
               },
               {
                 "not": {
@@ -1866,10 +1733,10 @@
                       "not": {
                         "allOf": [
                           {
-                            "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+17more@2"
+                            "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+17more"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+17more"
+                            "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+17more@2"
                           }
                         ]
                       }
@@ -1879,16 +1746,12 @@
                     }
                   ]
                 }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1gateway.gatewayClass+gateway.gatewayClass=null"
               },
               {
-                "$ref": "#/definitions/when~1ingress.configurationSnippet:t~1then~1ingress.enabled:t+networkExposure.type=gateway+networkExposure.type=ingress+1more~1else~1any"
+                "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+17more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+17more@2"
               }
             ]
           },
@@ -1902,6 +1765,76 @@
               ],
               "type": "object"
             }
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1service.disableHTTP"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+8more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+8more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "not": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+8more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+8more"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1group-10"
+                    }
+                  ]
+                }
+              }
+            ]
           },
           {
             "allOf": [
@@ -1930,76 +1863,6 @@
               },
               {
                 "$ref": "#/definitions/constrains~1customLogos+customLogos=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@4"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1service.disableHTTP"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@5"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@4"
-                          }
-                        ]
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1group-10"
-                    }
-                  ]
-                }
               }
             ]
           },
@@ -2686,6 +2549,143 @@
         ]
       },
       "then": false
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1gateway.gatewayClass+gateway.gatewayClass.tls.source=rancher+3more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "description": "Traditional Ingress configuration\nReadme for details and instruction on adding tls secrets.",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1networkExposure.type=ingress"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress.configurationSnippet:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "additionalProperties": {},
+            "description": "Traditional Ingress configuration\nReadme for details and instruction on adding tls secrets.",
+            "properties": {
+              "configurationSnippet": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1gateway.gatewayClass+ingress.tls.source=letsEncrypt"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tls=external@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress.enabled:t+networkExposure.type=gateway@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "letsEncrypt": {
+            "additionalProperties": {},
+            "description": "LetsEncrypt config ###\nProTip: The production environment only allows you to register a name 5 times a week.\nUse staging until you have your config right.",
+            "properties": {
+              "ingress": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1ingress.configurationSnippet:t~1then~1ingress.enabled:t+networkExposure.type=ingress~1else~1any"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "extraObjects": {
+            "description": "Create a dynamic manifests via values:\nBeware: There will be no validation on these resource manifests in `extraObjects` - they must be valid k8s resources.\nIf you encounter issues installing/upgrading rancher while using these, please investigate these first.\n- apiVersion: \"networking.k8s.io/v1\"\nkind: NetworkPolicy\nmetadata:\nname: allow-https-444-to-rancher\nnamespace: your-namespace  # Change to the appropriate namespace\nspec:\npodSelector:\nmatchLabels:\napp: rancher  # Selects pods labeled with \"app: rancher\"\npolicyTypes:\n- Ingress  # Controls inbound traffic to the selected pods\ningress:\n- ports:\n- protocol: TCP\nport: 444  # Allows only TCP traffic on port 444 (custom HTTPS port)\nSince no other ingress rules are defined, all other traffic is denied by default.\n- apiVersion: \"networking.k8s.io/v1\"\nkind: NetworkPolicy\nmetadata:\nname: rancher-deny-ingress\nnamespace: cattle-system\nspec:\npodSelector:\nmatchLabels:\napp: rancher\npolicyTypes:\n- Ingress",
+            "type": [
+              "array",
+              "integer",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postDelete.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/when~1ingress.configurationSnippet:t~1then~1ingress.enabled:t+networkExposure.type=ingress+postDelete~1else~1any"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "postDelete": {
+            "additionalProperties": {},
+            "description": "Rancher post-delete hook\nImportant: update build.yaml when this default image needs to be changed, then run `go generate`.",
+            "properties": {
+              "image": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
     },
     {
       "if": {
@@ -7145,10 +7145,10 @@
     "constrains/gateway+gateway.gatewayClass+gateway.gatewayClass.tls+10more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+4more"
+          "$ref": "#/definitions/constrains~1hostname@3"
         },
         {
-          "$ref": "#/definitions/constrains~1hostname@3"
+          "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+4more"
         },
         {
           "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
@@ -7184,10 +7184,10 @@
     "constrains/gateway+gateway.gatewayClass+gateway.gatewayClass.tls+10more@4": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+10more@2"
+          "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+10more"
         },
         {
-          "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+10more"
+          "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+10more@2"
         },
         {
           "allOf": [
@@ -7203,6 +7203,25 @@
     },
     "constrains/gateway+gateway.gatewayClass+gateway.gatewayClass.tls+17more": {
       "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1tls=external@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+10more@4"
+            },
+            {
+              "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source=secret"
+            }
+          ]
+        },
         {
           "allOf": [
             {
@@ -7234,29 +7253,10 @@
               "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
             },
             {
-              "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source=secret"
-            },
-            {
               "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+10more@3"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1tls=external@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
             },
             {
               "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source=secret"
-            },
-            {
-              "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+10more@4"
             }
           ]
         }
@@ -7265,6 +7265,27 @@
     "constrains/gateway+gateway.gatewayClass+gateway.gatewayClass.tls+17more@2": {
       "not": {
         "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tls=external@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+5more"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source=secret"
+              }
+            ]
+          },
           {
             "allOf": [
               {
@@ -7298,32 +7319,11 @@
               },
               {
                 "not": {
-                  "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+5more"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source=secret"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tls=external@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source=secret"
-              },
-              {
-                "not": {
                   "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+10more@4"
                 }
+              },
+              {
+                "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source=secret"
               }
             ]
           },
@@ -7337,14 +7337,14 @@
               },
               {
                 "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source=secret"
               },
               {
                 "not": {
                   "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+10more@3"
                 }
+              },
+              {
+                "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source=secret"
               }
             ]
           }
@@ -7733,7 +7733,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1hostname@5"
+              "$ref": "#/definitions/constrains~1hostname@3"
             },
             {
               "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+4more"
@@ -7743,10 +7743,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+4more"
+              "$ref": "#/definitions/constrains~1hostname@5"
             },
             {
-              "$ref": "#/definitions/constrains~1hostname@3"
+              "$ref": "#/definitions/constrains~1gateway+gateway.gatewayClass+gateway.gatewayClass.tls+4more"
             }
           ]
         },
@@ -10341,92 +10341,12 @@
         }
       ]
     },
-    "constrains/hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+4more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1tls=external@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1hostname@7"
-        }
-      ]
-    },
-    "constrains/hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+4more@2": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1tls=external@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1hostname@3"
-        }
-      ]
-    },
-    "constrains/hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1tls=external@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1hostname@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-        }
-      ]
-    },
-    "constrains/hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@2": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1tls=external@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1hostname+nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-        }
-      ]
-    },
-    "constrains/hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@3": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+4more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more"
-        }
-      ]
-    },
-    "constrains/hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@4": {
+    "constrains/hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+8more": {
       "anyOf": [
         {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1tls=external@3"
             },
             {
               "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
@@ -10442,7 +10362,69 @@
               "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
             },
             {
-              "$ref": "#/definitions/constrains~1tls=external@3"
+              "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1hostname@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+8more@2": {
+      "not": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hostname+nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hostname@7"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1networkExposure.type=gateway@2"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "constrains/hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1tls=external@2"
             },
             {
               "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
@@ -10456,14 +10438,24 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+4more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more"
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1tls=external@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1hostname@3"
+            }
+          ]
         }
       ]
     },
-    "constrains/hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@5": {
+    "constrains/hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@2": {
       "not": {
         "anyOf": [
           {
@@ -10472,7 +10464,13 @@
                 "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
               },
               {
-                "$ref": "#/definitions/constrains~1networkExposure.type=gateway@2"
+                "$ref": "#/definitions/constrains~1tls=external@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hostname+nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
               }
             ]
           },
@@ -10482,7 +10480,7 @@
                 "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
               },
               {
-                "$ref": "#/definitions/constrains~1tls=external@3"
+                "$ref": "#/definitions/constrains~1tls=external@2"
               },
               {
                 "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
@@ -10492,34 +10490,6 @@
               }
             ]
           },
-          {
-            "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+4more"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tls=external@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1networkExposure.type=gateway@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1hostname+nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    "constrains/hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@6": {
-      "not": {
-        "anyOf": [
           {
             "allOf": [
               {
@@ -10536,12 +10506,6 @@
                 ]
               }
             ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+9more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1hostname+ingress.configurationSnippet+ingress.configurationSnippet:t+4more"
           }
         ]
       }

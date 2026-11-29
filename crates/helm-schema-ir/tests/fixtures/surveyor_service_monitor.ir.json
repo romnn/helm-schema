@@ -54,8 +54,51 @@
             "type": "truthy"
           },
           {
+            "path": "global.labels",
+            "type": "truthy"
+          },
+          {
             "path": "serviceMonitor.enabled",
             "type": "truthy"
+          },
+          {
+            "path": "global",
+            "type": "not_eq",
+            "value": null
+          }
+        ],
+        [
+          {
+            "path": "fullnameOverride",
+            "type": "truthy"
+          },
+          {
+            "path": "serviceMonitor.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "global.labels",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "global",
+                  "type": "eq",
+                  "value": null
+                }
+              ],
+              [
+                {
+                  "path": "global",
+                  "type": "absent"
+                }
+              ]
+            ],
+            "type": "any_of"
           }
         ]
       ],
