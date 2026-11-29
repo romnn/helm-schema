@@ -111,36 +111,60 @@ fn helper_internal_nested_with_keeps_outer_if_condition() {
 }
 
 #[test]
-fn literal_dotted_index_and_get_keys_stay_single_path_segments() {
+fn literal_dotted_index_and_get_keys_stay_single_path_segments() -> eyre::Result<()> {
+    use helm_schema_gen::{
+        AuthoringPolicy, DeclaredTypes, RootPolicy, ValuesSchemaInput, generate_values_schema,
+    };
+    use serde_json::json;
+
     let source = indoc! {r#"
         data:
           direct: {{ index .Values "foo.bar" }}
           selected: {{ (get .Values "foo.bar").baz }}
     "#};
-    // `(get .Values "foo.bar").baz` aborts unless the root's literal `foo.bar` member is a map
-    // (transfer/probes/t1-literal-dotted.txt: absent, null and nested-only documents are rejected),
-    // so the dump's `valid:` domain must state that; its plain-scalar spelling language awaits the
-    // plain-scalar language derivation, so this golden stays red until then.
-    let expected = indoc! {r#"
-        valid: typeIs(foo\.bar: object)
-        when always:
-          mapping:
-            key "data":
-              when always:
-                mapping:
-                  key "direct":
-                    when always:
-                      splice foo\.bar scalar
-                  key "selected":
-                    when always:
-                      splice foo\.bar.baz scalar
-        reads:
-           []
-          foo\.bar []
-          foo\.bar.baz [hasKey(: foo.bar)]
-    "#};
 
-    assert_fragment_dump(source, "", expected);
+    // Sprig get returns an empty string for an absent key, but preserves an
+    // explicit nil. Helm 4.2.3 rejects the string's field access and renders
+    // nil as a null slot (transfer/semantics-table.md).
+    let contract = SymbolicIrContext::new(&DefineIndex::new())
+        .generate_contract_ir(source)
+        .finalize();
+    let schema = generate_values_schema(
+        ValuesSchemaInput::new(contract.schema_signals(), &super::expr_eval::NoProvider)
+            .with_authoring_policy(AuthoringPolicy {
+                root: RootPolicy::Open,
+                declared_types: DeclaredTypes::Assert,
+            }),
+    );
+    let validator = jsonschema::validator_for(&schema)?;
+    for (values, renders) in [
+        (json!({"foo.bar": {"baz": "literal"}}), true),
+        (
+            json!({"foo.bar": {"baz": "literal"}, "foo": {"bar": {"baz": "nested"}}}),
+            true,
+        ),
+        (json!({"foo.bar": {}}), true),
+        (json!({"foo.bar": null}), true),
+        (json!({"foo.bar": "bad"}), false),
+        (json!({"foo": {"bar": {"baz": "nested"}}}), false),
+        (json!({}), false),
+    ] {
+        sim_assert_eq!(have: validator.is_valid(&values), want: renders, "{values}");
+    }
+    let sources = contract
+        .uses()
+        .iter()
+        .filter(|usage| !usage.path.0.is_empty())
+        .map(|usage| (usage.path.0.join("."), usage.source_expr.encode()))
+        .collect::<std::collections::BTreeSet<_>>();
+    sim_assert_eq!(
+        have: sources,
+        want: std::collections::BTreeSet::from([
+            ("data.direct".to_owned(), r"foo\.bar".to_owned()),
+            ("data.selected".to_owned(), r"foo\.bar.baz".to_owned()),
+        ]),
+    );
+    Ok(())
 }
 
 #[test]

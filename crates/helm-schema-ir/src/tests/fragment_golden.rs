@@ -1,4 +1,4 @@
-//! Golden fragment dumps for the Stage-B interpreter micro-cases: branchy
+//! Fragment placement laws for the Stage-B interpreter micro-cases: branchy
 //! mappings, ranges over values, partial scalars, helper splices, block
 //! scalars, and opaque taint. Each expected dump is a reviewed semantic
 //! statement, not a regenerated snapshot; update it only with a reasoned
@@ -11,9 +11,16 @@
 
 use crate::analysis_db::IrAnalysisDb;
 use crate::fragment_eval::dump_document;
-use color_eyre::eyre;
+use crate::tests::guard_oracle::{assert_helm_verdicts, dnf_predicate, predicate_holds, value_at};
+use crate::value::DocumentExecution;
+use crate::value::yaml::Piece;
+use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_ast::DefineIndex;
+use helm_schema_core::Predicate;
+use helm_schema_syntax::YamlNodeKind;
 use indoc::indoc;
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use test_util::prelude::sim_assert_eq;
 
@@ -25,6 +32,129 @@ fn assert_fragment_dump(source: &str, helpers: &str, expected: &str) {
     let document =
         crate::tests::support::eval_complete_document(source, None, &IrAnalysisDb::new(&idx));
     sim_assert_eq!(have: dump_document(&document), want: expected);
+}
+
+fn execute_fragment(source: &str) -> DocumentExecution {
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    crate::value::tests::execute_document(source, Some("templates/fragment.yaml"), &db)
+}
+
+fn rendered_keys(execution: &DocumentExecution, values: &Value) -> eyre::Result<Vec<String>> {
+    let mut keys = Vec::new();
+    for document in execution.inspection_documents() {
+        if !predicate_holds(&document.condition, values)? {
+            continue;
+        }
+        for node in document.nodes().filter(|node| document.is_key(*node)) {
+            if !predicate_holds(&document.placement_guard(node), values)? {
+                continue;
+            }
+            let key = document
+                .literal_key(node)
+                .ok_or_eyre("expected a literal key")?;
+            let mut path = vec![key];
+            let mut ancestor = document.parent(node).and_then(|pair| document.parent(pair));
+            while let Some(node) = ancestor {
+                if document.kind(node) == Some(YamlNodeKind::Pair) {
+                    let parent_key = document
+                        .children(node)
+                        .iter()
+                        .copied()
+                        .find(|child| document.is_key(*child))
+                        .and_then(|child| document.literal_key(child))
+                        .ok_or_eyre("expected a literal parent key")?;
+                    path.push(parent_key);
+                }
+                ancestor = document.parent(node);
+            }
+            path.reverse();
+            keys.push(path.join("."));
+        }
+    }
+    Ok(keys)
+}
+
+fn rendered_item_count(execution: &DocumentExecution, values: &Value) -> eyre::Result<usize> {
+    let mut items = 0;
+    for document in execution.inspection_documents() {
+        if !predicate_holds(&document.condition, values)? {
+            continue;
+        }
+        for item in document
+            .nodes()
+            .filter(|node| document.kind(*node) == Some(YamlNodeKind::Item))
+        {
+            items += usize::from(predicate_holds(&document.placement_guard(item), values)?);
+        }
+    }
+    Ok(items)
+}
+
+fn rendered_scalars(
+    execution: &DocumentExecution,
+    values: &Value,
+    keys: &[&str],
+) -> eyre::Result<Vec<String>> {
+    let mut scalars = Vec::new();
+    for document in execution.inspection_documents() {
+        if !predicate_holds(&document.condition, values)? {
+            continue;
+        }
+        for key in document.nodes().filter(|node| document.is_key(*node)) {
+            if !document
+                .literal_key(key)
+                .is_some_and(|name| keys.contains(&name))
+            {
+                continue;
+            }
+            let pair = document.parent(key).ok_or_eyre("mapping pair")?;
+            let node = document
+                .children(pair)
+                .iter()
+                .copied()
+                .find(|child| *child != key)
+                .ok_or_eyre("scalar value")?;
+            if !predicate_holds(&document.placement_guard(node), values)? {
+                continue;
+            }
+            let mut spelling = String::new();
+            for piece in document.pieces(node).ok_or_eyre("scalar pieces")? {
+                match piece {
+                    Piece::Literal(text) => spelling.push_str(text),
+                    Piece::Hole(term) => {
+                        let mut selected = BTreeSet::new();
+                        for (condition, value) in
+                            term.frozen_alternatives().ok_or_eyre("frozen scalar")?
+                        {
+                            if !predicate_holds(&condition, values)? {
+                                continue;
+                            }
+                            for arm in value.alternatives() {
+                                if !predicate_holds(arm.condition(), values)? {
+                                    continue;
+                                }
+                                let value = arm.value();
+                                let text = if let Some(text) = value.exact_text() {
+                                    text
+                                } else {
+                                    let path = value.identity().ok_or_eyre("scalar source")?;
+                                    value_at(values, path)?
+                                        .and_then(Value::as_str)
+                                        .ok_or_eyre("scalar probe string")?
+                                        .to_owned()
+                                };
+                                selected.insert(text);
+                            }
+                        }
+                        sim_assert_eq!(have: selected.len(), want: 1, "values={values}");
+                        spelling.push_str(selected.first().ok_or_eyre("selected spelling")?);
+                    }
+                }
+            }
+            scalars.push(spelling);
+        }
+    }
+    Ok(scalars)
 }
 
 /// Branch alternatives merge under one mapping key; the second arm carries
@@ -72,7 +202,7 @@ fn branchy_mapping_merges_guarded_entry_arms() {
 
 /// An embedded control scopes only the entries inside its source window.
 #[test]
-fn embedded_control_preserves_before_inside_after_order() {
+fn embedded_control_preserves_before_inside_after_order() -> eyre::Result<()> {
     let source = indoc! {r"
         item:
           before: {{ .Values.before }}
@@ -86,45 +216,57 @@ fn embedded_control_preserves_before_inside_after_order() {
           {{- end }}
           after: {{ .Values.after }}
     "};
-    let expected = indoc! {r#"
-        when always:
-          mapping:
-            key "item":
-              when always:
-                mapping:
-                  key "before":
-                    when always:
-                      splice before scalar
-                  key "branch":
-                    when truthy(outer):
-                      mapping:
-                        key "before":
-                          when always:
-                            splice branchBefore scalar
-                        key "inside":
-                          when truthy(inner):
-                            splice inside scalar
-                        key "after":
-                          when always:
-                            splice branchAfter scalar
-                  key "after":
-                    when always:
-                      splice after scalar
-        reads:
-          after []
-          before []
-          branchAfter [truthy(outer)]
-          branchBefore [truthy(outer)]
-          inner [truthy(outer)]
-          inside [truthy(inner), truthy(outer)]
-          outer []
-    "#};
-    assert_fragment_dump(source, "", expected);
+
+    // Helm 4.2.3 keeps the two unguarded siblings in source order and rejects an
+    // invalid plain spelling in the first sibling (transfer/semantics-table.md).
+    let execution = execute_fragment(source);
+    for (outer, inner, keys) in [
+        (false, true, &["item", "item.before", "item.after"][..]),
+        (
+            true,
+            false,
+            &[
+                "item",
+                "item.before",
+                "item.branch",
+                "item.branch.before",
+                "item.branch.after",
+                "item.after",
+            ],
+        ),
+        (
+            true,
+            true,
+            &[
+                "item",
+                "item.before",
+                "item.branch",
+                "item.branch.before",
+                "item.branch.inside",
+                "item.branch.after",
+                "item.after",
+            ],
+        ),
+    ] {
+        let values = json!({
+            "outer": outer, "inner": inner, "before": "FIRST", "after": "LAST",
+            "branchBefore": "BRANCH-FIRST", "branchAfter": "BRANCH-LAST", "inside": "INSIDE",
+        });
+        sim_assert_eq!(have: rendered_keys(&execution, &values)?, want: keys.to_vec(), "values={values}");
+    }
+    assert_helm_verdicts(
+        &execution.abort_predicate(),
+        &[(
+            json!({"outer": true, "inner": true, "before": "a: b", "after": "LAST",
+            "branchBefore": "BRANCH-FIRST", "branchAfter": "BRANCH-LAST", "inside": "INSIDE"}),
+            true,
+        )],
+    )
 }
 
 /// Nested controls jointly scope a container that escapes both regions.
 #[test]
-fn nested_embedded_controls_conjoin_their_conditions() {
+fn nested_embedded_controls_conjoin_their_conditions() -> eyre::Result<()> {
     let source = indoc! {r"
         {{- if .Values.outer }}
         {{- if .Values.inner }}
@@ -132,18 +274,15 @@ fn nested_embedded_controls_conjoin_their_conditions() {
         {{- end }}
         {{- end }}
     "};
-    let expected = indoc! {r"
-        when always:
-          sequence:
-            item:
-              when (truthy(inner) && truthy(outer)):
-                splice value scalar
-        reads:
-          inner [truthy(outer)]
-          outer []
-          value [truthy(inner), truthy(outer)]
-    "};
-    assert_fragment_dump(source, "", expected);
+
+    // Inspect the item in Helm's debug output before the manifest decoder
+    // checks the document root (transfer/semantics-table.md).
+    let execution = execute_fragment(source);
+    for (outer, inner) in [(true, true), (true, false), (false, true), (false, false)] {
+        let values = json!({"outer": outer, "inner": inner, "value": "VALUE"});
+        sim_assert_eq!(have: rendered_item_count(&execution, &values)?, want: usize::from(outer && inner), "values={values}");
+    }
+    Ok(())
 }
 
 /// Nested rotations keep every guard on the shared escaped item.
@@ -202,36 +341,51 @@ fn shared_container_advances_through_wide_control_chain() -> eyre::Result<()> {
         source.push_str("{{- end }}\n");
     }
 
-    let mut guards = (0..64)
-        .map(|index| format!("truthy(g{index})"))
-        .collect::<Vec<_>>();
-    guards.sort();
-    let mut expected = format!(
-        "when always:\n  sequence:\n    item:\n      when ({}):\n        mapping:\n          key \"name\":\n            when always:\n              scalar [text{{\"fixed\"}}]\n",
-        guards.join(" && "),
-    );
-    for index in 0..128 {
-        write!(
-            expected,
-            "          key \"child{index}\":\n            when always:\n              scalar [text{{\"fixed\"}}]\n"
-        )?;
-    }
-    expected.push_str("reads:\n");
-    for index in 0..64 {
-        let mut read_guards = (0..=index)
-            .map(|guard| format!("truthy(g{guard})"))
-            .collect::<Vec<_>>();
-        read_guards.sort();
-        writeln!(expected, "  g{index} [{}]", read_guards.join(", "))?;
-    }
+    // Helm debug output has one item with all 128 children in source order
+    // only when every condition holds (transfer/semantics-table.md).
+    let execution = execute_fragment(&source);
+    let reads = execution.reads();
+    let all: serde_json::Map<String, Value> = (0..64)
+        .map(|index| (format!("g{index}"), json!(true)))
+        .collect();
+    let mut expected = vec!["name".to_owned()];
+    expected.extend((0..128).map(|index| format!("child{index}")));
+    for first_false in [None, Some(0), Some(31), Some(63)] {
+        let mut values = Value::Object(all.clone());
+        if let Some(index) = first_false {
+            values
+                .as_object_mut()
+                .ok_or_eyre("values object")?
+                .remove(&format!("g{index}"));
+        }
+        let keys = rendered_keys(&execution, &values)?;
+        let expected_keys = if first_false.is_none() {
+            expected.as_slice()
+        } else {
+            &[]
+        };
+        sim_assert_eq!(have: keys, want: expected_keys.to_vec(), "first false flag {first_false:?}");
+        if first_false.is_none() {
+            sim_assert_eq!(have: rendered_item_count(&execution, &values)?, want: 1);
+        }
 
-    assert_fragment_dump(&source, "", &expected);
+        let mut executed = BTreeSet::new();
+        for read in &reads {
+            if predicate_holds(&dnf_predicate(&read.condition), &values)? {
+                executed.insert(read.values_path.encode());
+            }
+        }
+        let expected_reads = (0..=first_false.unwrap_or(63))
+            .map(|index| format!("g{index}"))
+            .collect::<BTreeSet<_>>();
+        sim_assert_eq!(have: executed, want: expected_reads, "first false flag {first_false:?}");
+    }
     Ok(())
 }
 
 /// Sibling adoption does not re-enter the control that performed it.
 #[test]
-fn sibling_adoption_advances_the_owned_control_boundary() {
+fn sibling_adoption_advances_the_owned_control_boundary() -> eyre::Result<()> {
     let source = indoc! {r#"
         data:
         {{- if .Values.outer }}
@@ -244,31 +398,49 @@ fn sibling_adoption_advances_the_owned_control_boundary() {
         {{- include "chart.defaults" . | nindent 2 }}
         {{- end }}
     "#};
-    let expected = indoc! {r#"
-        when always:
-          mapping:
-            key "data":
-              when always:
-                mapping:
-                  key "pre":
-                    when (truthy(inner) && truthy(outer)):
-                      scalar [text{"fixed"}]
-                  key "key":
-                    when (truthy(inner) && truthy(outer)):
-                      mapping:
-                        key "leaf":
-                          when always:
-                            splice leaf scalar
-        reads:
-          outer [truthy(outer)]
-          inner [truthy(inner), truthy(outer)]
-    "#};
-    assert_fragment_dump(source, "", expected);
+
+    // The isolated inspection cannot tell whether a sibling file defines the
+    // helper. A complete chart inventory establishes the Helm abort on that arm
+    // (transfer/semantics-table.md).
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    let path = "fraginsp/templates/fragment.yaml";
+    let charts = [crate::SymbolicChart {
+        namespace: "fraginsp".to_owned(),
+        values_path: helm_schema_core::ValuesPath::default(),
+        enabled: Predicate::True,
+        static_root_strings: std::collections::BTreeMap::new(),
+    }];
+    let mut verdict = Ok(());
+    crate::value::project_chart_documents(
+        vec![db.parsed_source(source, Some(path), path)],
+        &db,
+        &charts,
+        |_, _, execution| {
+            verdict = (|| {
+                for (values, keys) in [
+                    (
+                        json!({"outer": true, "inner": true, "leaf": "LEAF"}),
+                        Some(&["data", "data.pre", "data.key", "data.key.leaf"][..]),
+                    ),
+                    (json!({"outer": true}), Some(&["data"][..])),
+                    (json!({"inner": true}), None),
+                ] {
+                    let aborted = predicate_holds(&execution.abort_predicate(), &values)?;
+                    sim_assert_eq!(have: aborted, want: keys.is_none(), "values={values}");
+                    if let Some(keys) = keys {
+                        sim_assert_eq!(have: rendered_keys(execution, &values)?, want: keys.to_vec(), "values={values}");
+                    }
+                }
+                Ok(())
+            })();
+        },
+    );
+    verdict
 }
 
 /// Deferred branch content does not re-enter an already-owned outer control.
 #[test]
-fn deferred_branch_carries_the_owned_control_boundary() {
+fn deferred_branch_carries_the_owned_control_boundary() -> eyre::Result<()> {
     let source = indoc! {r"
         data:
         {{- if .Values.a }}
@@ -281,32 +453,25 @@ fn deferred_branch_carries_the_owned_control_boundary() {
               x: {{ .Values.x }}
         {{- end }}
     "};
-    let expected = indoc! {r#"
-        when always:
-          mapping:
-            key "data":
-              when always:
-                mapping:
-                  key "key":
-                    when truthy(a):
-                      mapping:
-                        key "leaf":
-                          when always:
-                            scalar [text{"fixed"}]
-                  key "extra":
-                    when (truthy(b) && !(truthy(a))):
-                      mapping:
-                        key "inner":
-                          when always:
-                            splice inner scalar
-                  key "x":
-                    when (!(truthy(a)) && !(truthy(b))):
-                      splice x scalar
-        reads:
-          a [truthy(a)]
-          b [truthy(b), not(a)]
-    "#};
-    assert_fragment_dump(source, "", expected);
+
+    // Helm accepts each indentation separately. A missing x still emits a null
+    // key in the else arm (transfer/semantics-table.md).
+    let execution = execute_fragment(source);
+    for (values, keys) in [
+        (
+            json!({"a": true, "b": true, "inner": "INNER", "x": "X"}),
+            &["data", "data.key", "data.key.leaf"][..],
+        ),
+        (
+            json!({"b": true, "inner": "INNER", "x": "X"}),
+            &["data", "data.extra", "data.extra.inner"][..],
+        ),
+        (json!({"inner": "INNER", "x": "X"}), &["data", "data.x"][..]),
+        (json!({}), &["data", "data.x"][..]),
+    ] {
+        sim_assert_eq!(have: rendered_keys(&execution, &values)?, want: keys.to_vec(), "values={values}");
+    }
+    Ok(())
 }
 
 /// A post-region child follows a conditional parent only on paths that render its header.
@@ -364,9 +529,6 @@ fn a_yaml_nel_preserves_the_selected_parent_of_a_shared_child() -> eyre::Result<
 }
 
 fn assert_after_paths(source: &str, cases: &[(serde_json::Value, &[&str])]) -> eyre::Result<()> {
-    use crate::tests::guard_oracle::predicate_holds;
-    use helm_schema_syntax::YamlNodeKind;
-
     let db = IrAnalysisDb::new(&DefineIndex::new());
     let execution =
         crate::value::tests::execute_document(source, Some("templates/probe.yaml"), &db);
@@ -1020,32 +1182,45 @@ fn range_over_values_splices_list_and_mapping_sources() {
     assert_fragment_dump(source, "", expected);
 }
 
-/// Partial scalars keep ordered parts: splices interleaved with literal
-/// text, and a `default` fallback marks the primary path defaulted while its
-/// fallback text stays a contribution part.
+/// A partial scalar keeps the order of splices and literal text across a default.
 #[test]
-fn partial_scalar_keeps_ordered_parts() {
+fn partial_scalar_keeps_ordered_parts() -> eyre::Result<()> {
     let source = indoc! {r#"
         metadata:
           name: {{ .Values.prefix }}-{{ .Values.suffix }}
           host: {{ .Values.host | default "localhost" }}:8080
     "#};
-    let expected = indoc! {r#"
-        when always:
-          mapping:
-            key "metadata":
-              when always:
-                mapping:
-                  key "name":
-                    when always:
-                      scalar [splice prefix partial text{"-"} splice suffix partial]
-                  key "host":
-                    when !(truthy(host)):
-                      scalar [text{"localhost"} text{":8080"}]
-                    when truthy(host):
-                      scalar [splice host partial text{":8080"}]
-    "#};
-    assert_fragment_dump(source, "", expected);
+
+    // Helm emits both name inputs around a single hyphen, and selects the
+    // literal host before appending the port (transfer/semantics-table.md).
+    let execution = execute_fragment(source);
+    for (values, wanted) in [
+        (
+            json!({"prefix": "LEFT", "suffix": "RIGHT"}),
+            ["LEFT-RIGHT", "localhost:8080"],
+        ),
+        (
+            json!({"prefix": "LEFT", "suffix": "RIGHT", "host": "named"}),
+            ["LEFT-RIGHT", "named:8080"],
+        ),
+        (
+            json!({"prefix": "right", "suffix": "left", "host": ""}),
+            ["right-left", "localhost:8080"],
+        ),
+    ] {
+        sim_assert_eq!(
+            have: rendered_scalars(&execution, &values, &["name", "host"])?,
+            want: wanted.to_vec(),
+            "values={values}",
+        );
+    }
+    assert_helm_verdicts(
+        &execution.abort_predicate(),
+        &[(
+            json!({"prefix": "LEFT", "suffix": "RIGHT", "host": "a: b"}),
+            true,
+        )],
+    )
 }
 
 /// Helper calls splice their memoized summary fragments: a scalar helper's
@@ -1116,58 +1291,80 @@ fn block_scalar_body_is_render_suppressed() {
     assert_fragment_dump(source, "", expected);
 }
 
-/// Unknown calls carry their influence as opaque taint, and an inline
-/// `{{ if }}…{{ end }}` region inside a scalar becomes guarded text arms.
+/// The inline conditional selects text in the sibling slot after `required` succeeds.
 #[test]
-fn opaque_taint_and_inline_region_arms() {
+fn opaque_taint_and_inline_region_arms() -> eyre::Result<()> {
     let source = indoc! {r#"
         metadata:
           name: {{ required "name is required" .Values.nameOverride }}
           kind: {{ if .Values.experimental }}Alpha{{ else }}Stable{{ end }}
     "#};
-    let expected = indoc! {r#"
-        when always:
-          mapping:
-            key "metadata":
-              when always:
-                mapping:
-                  key "name":
-                    when always:
-                      splice nameOverride scalar
-                  key "kind":
-                    when truthy(experimental):
-                      scalar [text{"Alpha"}]
-                    when !(truthy(experimental)):
-                      scalar [text{"Stable"}]
-        reads:
-          experimental []
-          nameOverride []
-    "#};
-    assert_fragment_dump(source, "", expected);
+
+    // Helm's required rejects absence and the empty string. It accepts false,
+    // which still reaches metadata.name (transfer/semantics-table.md).
+    let execution = execute_fragment(source);
+    assert_helm_verdicts(
+        &execution.abort_predicate(),
+        &[
+            (json!({"experimental": true}), true),
+            (json!({"nameOverride": ""}), true),
+            (json!({"nameOverride": "a: b"}), true),
+            (json!({"nameOverride": false}), false),
+        ],
+    )?;
+    for (experimental, expected) in [(true, "Alpha"), (false, "Stable")] {
+        let values = json!({"experimental": experimental, "nameOverride": "NAME"});
+        sim_assert_eq!(
+            have: rendered_scalars(&execution, &values, &["kind"])?,
+            want: vec![expected],
+            "values={values}",
+        );
+    }
+    Ok(())
 }
 
-/// kyverno's `default .Release.Namespace .Values.namespaceOverride`: the
-/// head renders under its own truthiness (its per-path metadata says so),
-/// and the unresolved tail is an opaque arm under the head's falsiness —
-/// the chain's order is the only record of the states that reach it.
-///
-/// RED on 7c6a2f6e: the tail was dropped from the chain, so the fragment
-/// had no arm at all for the falsy states.
+/// The release namespace owns the default slot when the override is falsy.
 #[test]
-fn unresolved_default_tail_lowers_under_the_prior_falsiness() {
+fn unresolved_default_tail_lowers_under_the_prior_falsiness() -> eyre::Result<()> {
     let source = indoc! {r"
         ns: {{ default .Release.Namespace .Values.namespaceOverride }}
     "};
-    let expected = indoc! {r#"
-        when always:
-          mapping:
-            key "ns":
-              when truthy(namespaceOverride):
-                splice namespaceOverride scalar defaulted
-              when !(truthy(namespaceOverride)):
-                opaque
-    "#};
-    assert_fragment_dump(source, "", expected);
+
+    // Helm emits the release namespace for a missing or falsy override. The
+    // environment value owns the same slot without a Values origin
+    // (transfer/semantics-table.md).
+    let execution = execute_fragment(source);
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    let contract =
+        crate::fragment_eval::project_execution_at_offset(source, None, 0, &db, &execution)
+            .finalize();
+    for (values, override_selected) in [
+        (json!({"namespaceOverride": "chosen"}), true),
+        (json!({}), false),
+        (json!({"namespaceOverride": ""}), false),
+        (json!({"namespaceOverride": 0}), false),
+    ] {
+        sim_assert_eq!(have: rendered_keys(&execution, &values)?, want: vec!["ns".to_owned()], "values={values}");
+        let mut sources = BTreeSet::new();
+        for usage in contract
+            .uses()
+            .iter()
+            .filter(|usage| usage.path.0 == ["ns"])
+        {
+            if predicate_holds(&dnf_predicate(&usage.condition), &values)? {
+                sources.insert(usage.source_expr.encode());
+            }
+        }
+        let expected = override_selected
+            .then(|| "namespaceOverride".to_owned())
+            .into_iter()
+            .collect::<BTreeSet<_>>();
+        sim_assert_eq!(have: sources, want: expected, "values={values}");
+    }
+    assert_helm_verdicts(
+        &execution.abort_predicate(),
+        &[(json!({"namespaceOverride": "a: b"}), true)],
+    )
 }
 
 /// The agreement matrix for `default` chains: every arm condition below is

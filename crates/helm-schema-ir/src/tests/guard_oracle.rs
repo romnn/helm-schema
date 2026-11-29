@@ -141,6 +141,11 @@ pub(crate) fn guard_holds(guard: &Guard, document: &serde_json::Value) -> eyre::
                 .matches(value)
                 .ok_or_eyre("an invalid value pattern has no verdict"),
         },
+        Guard::AtMostOneMember { path } => Ok(match value_at(document, path)? {
+            Some(serde_json::Value::Array(members)) => members.len() <= 1,
+            Some(serde_json::Value::Object(members)) => members.len() <= 1,
+            _ => true,
+        }),
         Guard::CollectionPattern {
             path: _,
             domain: _,
@@ -158,7 +163,6 @@ pub(crate) fn guard_holds(guard: &Guard, document: &serde_json::Value) -> eyre::
         | Guard::Default { path: _ }
         | Guard::IntGt { path: _, bound: _ }
         | Guard::IntLt { path: _, bound: _ }
-        | Guard::AtMostOneMember { path: _ }
         | Guard::MinMembers { path: _, bound: _ }
         | Guard::ContainsEquals { path: _, value: _ }
         | Guard::ContainsMemberEquals {
