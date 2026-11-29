@@ -18,13 +18,13 @@ pub struct ValuesPath {
 #[derive(Clone)]
 struct PathData {
     segments: Vec<Segment>,
-    encoded: Box<str>,
+    encoded: String,
     hash: u64,
 }
 
 impl PathData {
     fn new(segments: Vec<Segment>) -> Self {
-        let encoded = encode_segments(&segments).into_boxed_str();
+        let encoded = encode_segments(&segments);
         let hash = path_hash(&segments);
         Self {
             segments,
@@ -34,8 +34,11 @@ impl PathData {
     }
 
     fn append(&mut self, segment: Segment) {
+        if !self.segments.is_empty() {
+            self.encoded.push('.');
+        }
+        encode_segment(&segment, &mut self.encoded);
         self.segments.push(segment);
-        self.encoded = encode_segments(&self.segments).into_boxed_str();
         self.hash = path_hash(&self.segments);
     }
 }
@@ -208,7 +211,7 @@ impl ValuesPath {
     /// Encodes the path in the stable escaped-dot wire spelling.
     #[must_use]
     pub fn encode(&self) -> String {
-        self.data.encoded.to_string()
+        self.data.encoded.clone()
     }
 
     /// Returns the strict structural parent, if this path is non-root.
@@ -271,20 +274,32 @@ fn encode_segments(segments: &[Segment]) -> String {
         if index != 0 {
             encoded.push('.');
         }
-        match segment {
-            Segment::EachMember => encoded.push('*'),
-            Segment::Literal(value) if value == "*" => encoded.push_str(r"\*"),
-            Segment::Literal(value) => {
-                for character in value.chars() {
-                    if matches!(character, '.' | '\\') {
-                        encoded.push('\\');
-                    }
-                    encoded.push(character);
+        encode_segment(segment, &mut encoded);
+    }
+    encoded
+}
+
+fn encode_segment(segment: &Segment, encoded: &mut String) {
+    match segment {
+        Segment::EachMember => encoded.push('*'),
+        Segment::Literal(value) if value == "*" => encoded.push_str(r"\*"),
+        Segment::Literal(value)
+            if !value
+                .as_bytes()
+                .iter()
+                .any(|&byte| matches!(byte, b'.' | b'\\')) =>
+        {
+            encoded.push_str(value);
+        }
+        Segment::Literal(value) => {
+            for character in value.chars() {
+                if matches!(character, '.' | '\\') {
+                    encoded.push('\\');
                 }
+                encoded.push(character);
             }
         }
     }
-    encoded
 }
 
 fn path_hash(segments: &[Segment]) -> u64 {
@@ -295,7 +310,9 @@ fn path_hash(segments: &[Segment]) -> u64 {
 
 impl PartialEq for ValuesPath {
     fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.data, &other.data) || self.data.segments == other.data.segments
+        // Nonempty segments make the escaped spelling unambiguous.
+        Arc::ptr_eq(&self.data, &other.data)
+            || (self.data.hash == other.data.hash && self.data.encoded == other.data.encoded)
     }
 }
 

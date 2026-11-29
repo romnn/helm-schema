@@ -4040,6 +4040,46 @@ fn nats_extra_resources_items_must_be_objects() -> eyre::Result<()> {
     )
 }
 
+#[test]
+fn flux2_labels_require_a_string_map_alongside_eligible_sequence_layouts() -> eyre::Result<()> {
+    assert_chart_cases(
+        "flux2",
+        vec![
+            SemanticCase::rejected(
+                "scalar source controller labels",
+                "",
+                json!({ "sourceController": { "labels": true } }),
+            ),
+            SemanticCase::rejected(
+                "boolean notification controller label",
+                "",
+                json!({ "notificationController": { "labels": { "unknown": true } } }),
+            ),
+            SemanticCase::accepted(
+                "string notification controller label",
+                json!({ "notificationController": { "labels": { "unknown": "value" } } }),
+            ),
+        ],
+    )
+}
+
+#[test]
+fn longhorn_indentless_tolerations_belong_to_the_pod_spec_field() -> eyre::Result<()> {
+    assert_chart_cases(
+        "longhorn",
+        vec![
+            SemanticCase::accepted(
+                "global toleration in the pre-upgrade job",
+                json!({ "global": { "tolerations": [{}] } }),
+            ),
+            SemanticCase::accepted(
+                "manager toleration in the pre-upgrade job",
+                json!({ "longhornManager": { "tolerations": [{}] } }),
+            ),
+        ],
+    )
+}
+
 /// bitnami-postgresql's live parent templates unconditionally include
 /// `common.*` helpers that only the tagged `common` library defines:
 /// disabling the tag makes Helm abort with `no template

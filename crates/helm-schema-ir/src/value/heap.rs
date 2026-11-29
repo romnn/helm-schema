@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeSet, VecDeque};
 use std::hash::{Hash, Hasher};
 
 use ahash::{AHashMap, AHashSet};
@@ -309,8 +309,26 @@ impl Heap {
     }
 
     pub(super) fn unknown_write(&mut self, inputs: Rc<BTreeSet<ValuesPath>>) {
-        let objects = super::Reach::Top;
-        self.advance(&HeapUpdate::UnknownWrite { objects, inputs });
+        self.advance(&HeapUpdate::UnknownWrite { inputs });
+    }
+
+    pub(super) fn widen(
+        &mut self,
+        objects: BTreeSet<ObjectId>,
+        reachable: super::Reach,
+        inputs: Rc<BTreeSet<ValuesPath>>,
+    ) {
+        if !objects
+            .iter()
+            .any(|object| self.version.has_allocated_object(object))
+        {
+            return;
+        }
+        self.advance(&HeapUpdate::Widen {
+            objects,
+            reachable,
+            inputs,
+        });
     }
 
     fn widen_written_object(
@@ -575,12 +593,13 @@ impl InputUnions {
 }
 
 pub(super) fn join_data(
-    decision: &Rc<FrozenTest>,
+    join: &mut super::heap_select::MemberJoin<'_>,
     yes: &ObjectData,
     no: &ObjectData,
-    input_unions: Option<&RefCell<InputUnions>>,
     budget: &mut super::work::WorkBudget,
 ) -> Result<ObjectData, JoinError> {
+    let arena = join.arena;
+    let decision = join.decision;
     match (yes, no) {
         (
             ObjectData::Map {
@@ -592,7 +611,7 @@ pub(super) fn join_data(
                 remainder: no_remainder,
             },
         ) => Ok(join_map_data(
-            decision,
+            join,
             yes,
             yes_remainder.clone(),
             no,
@@ -612,17 +631,37 @@ pub(super) fn join_data(
                 reachable: no_reachable,
             },
         ) => Ok(ObjectData::Widened {
-            inputs: join_input_sets(yes, no, input_unions, budget),
+            inputs: join_input_sets(yes, no, Some(&arena.input_unions), budget),
             reachable: yes_reachable.union(no_reachable),
         }),
-        // A map widened on one arm keeps the other arm's fields under the decision: the widened
-        // arm's members are unknown and reference what its contents may reference.
         (ObjectData::Widened { inputs, reachable }, ObjectData::Map { fields, remainder })
-        | (ObjectData::Map { fields, remainder }, ObjectData::Widened { inputs, reachable }) => {
+        | (ObjectData::Map { fields, remainder }, ObjectData::Widened { inputs, reachable })
+            if decision.certified_guards().is_none() =>
+        {
             Ok(ObjectData::Widened {
                 inputs: Rc::clone(inputs),
                 reachable: reachable.union(&map_reach(fields, remainder)),
             })
+        }
+        (ObjectData::Widened { inputs, reachable }, ObjectData::Map { fields, remainder }) => {
+            Ok(join_map_data(
+                join,
+                &Rc::default(),
+                super::layers::unknown_members(inputs, reachable),
+                fields,
+                remainder.clone(),
+                budget,
+            ))
+        }
+        (ObjectData::Map { fields, remainder }, ObjectData::Widened { inputs, reachable }) => {
+            Ok(join_map_data(
+                join,
+                fields,
+                remainder.clone(),
+                &Rc::default(),
+                super::layers::unknown_members(inputs, reachable),
+                budget,
+            ))
         }
         // Other storage widened on one arm stays widened: its unknown contents may still
         // reference what either arm references.
@@ -638,23 +677,7 @@ pub(super) fn join_data(
             reachable: reachable.union(&data_reach(other)),
         }),
         (ObjectData::Opaque { reachable: yes }, ObjectData::Opaque { reachable: no }) => {
-            if !budget.charge(
-                super::heap_equality::reach_work(yes) + super::heap_equality::reach_work(no),
-            ) {
-                return Ok(ObjectData::Widened {
-                    inputs: Rc::default(),
-                    reachable: yes.union(no),
-                });
-            }
-            Ok(ObjectData::Opaque {
-                reachable: match (yes, no) {
-                    (super::Reach::Bounded(yes), super::Reach::Bounded(no)) => {
-                        super::Reach::Bounded(Rc::new(yes.union(no).cloned().collect()))
-                    }
-                    (super::Reach::Top, super::Reach::Bounded(_) | super::Reach::Top)
-                    | (super::Reach::Bounded(_), super::Reach::Top) => super::Reach::Top,
-                },
-            })
+            Ok(join_opaque(yes, no, budget))
         }
         (
             ObjectData::Opaque { reachable: _ } | ObjectData::Strings(_),
@@ -668,18 +691,35 @@ pub(super) fn join_data(
             ObjectData::Map {
                 fields: _,
                 remainder: _,
-            }
-            | ObjectData::Strings(_),
-            ObjectData::Opaque { reachable: _ },
-        )
-        | (
-            ObjectData::Map {
-                fields: _,
-                remainder: _,
             },
-            ObjectData::Strings(_),
-        ) => Err(JoinError::StorageChanged),
+            ObjectData::Opaque { reachable: _ } | ObjectData::Strings(_),
+        )
+        | (ObjectData::Strings(_), ObjectData::Opaque { reachable: _ }) => {
+            Err(JoinError::StorageChanged)
+        }
     }
+}
+
+fn join_opaque(
+    yes: &super::Reach,
+    no: &super::Reach,
+    budget: &mut super::work::WorkBudget,
+) -> ObjectData {
+    if !budget.charge(super::heap_equality::reach_work(yes) + super::heap_equality::reach_work(no))
+    {
+        return ObjectData::Widened {
+            inputs: Rc::default(),
+            reachable: yes.union(no),
+        };
+    }
+    let reachable = match (yes, no) {
+        (super::Reach::Bounded(yes), super::Reach::Bounded(no)) => {
+            super::Reach::Bounded(Rc::new(yes.union(no).cloned().collect()))
+        }
+        (super::Reach::Top, super::Reach::Bounded(_) | super::Reach::Top)
+        | (super::Reach::Bounded(_), super::Reach::Top) => super::Reach::Top,
+    };
+    ObjectData::Opaque { reachable }
 }
 
 fn join_slots(
@@ -745,54 +785,52 @@ fn union_inputs(
 }
 
 fn join_map_data(
-    decision: &Rc<FrozenTest>,
-    yes: &super::ObjectFields,
+    join: &mut super::heap_select::MemberJoin<'_>,
+    yes: &Rc<super::ObjectFields>,
     yes_remainder: Remainder,
-    no: &super::ObjectFields,
+    no: &Rc<super::ObjectFields>,
     no_remainder: Remainder,
     budget: &mut super::work::WorkBudget,
 ) -> ObjectData {
-    let keys = yes
-        .keys()
-        .chain(no.keys())
-        .collect::<std::collections::BTreeSet<_>>();
-    // A join that cannot keep the fields keeps what they may reference.
-    let widened = || ObjectData::Widened {
-        inputs: Rc::default(),
-        reachable: map_reach(yes, &yes_remainder).union(&map_reach(no, &no_remainder)),
-    };
-    if keys.len() > 128 {
-        return widened();
-    }
-    let mut fields = BTreeMap::new();
-    for key in keys {
-        let yes_field = yes
-            .get(key)
-            .cloned()
-            .unwrap_or_else(|| yes_remainder.missing());
-        let no_field = no
-            .get(key)
-            .cloned()
-            .unwrap_or_else(|| no_remainder.missing());
-        if !field_join_fits(&yes_field, &no_field, budget) {
-            return widened();
+    let mut fields = Rc::clone(yes);
+    let mut yes = yes.iter().peekable();
+    let mut no = no.iter().peekable();
+    let members = std::iter::from_fn(|| match (yes.peek(), no.peek()) {
+        (Some((yes_key, _)), Some((no_key, _))) => match yes_key.cmp(no_key) {
+            std::cmp::Ordering::Less => yes.next().map(|(key, field)| (key, Some(field), None)),
+            std::cmp::Ordering::Greater => no.next().map(|(key, field)| (key, None, Some(field))),
+            std::cmp::Ordering::Equal => yes
+                .next()
+                .zip(no.next())
+                .map(|((key, yes_field), (_, no_field))| (key, Some(yes_field), Some(no_field))),
+        },
+        (Some(_), None) => yes.next().map(|(key, field)| (key, Some(field), None)),
+        (None, Some(_)) => no.next().map(|(key, field)| (key, None, Some(field))),
+        (None, None) => None,
+    });
+    for (key, existing, alternate) in members {
+        let yes_field = existing.cloned().unwrap_or_else(|| yes_remainder.missing());
+        let no_field = alternate.cloned().unwrap_or_else(|| no_remainder.missing());
+        let field = join.member(&yes_field, &no_field).unwrap_or_else(|| {
+            widened_join_member(
+                join.arena,
+                [&yes_field, &no_field],
+                [&yes_remainder, &no_remainder],
+            )
+        });
+        if existing.is_none_or(|field_before| !field_before.shares_storage(&field)) {
+            Rc::make_mut(&mut fields).insert(key.clone(), field);
         }
-        let Some(field) = super::heap_select::field(decision, yes_field, no_field, budget) else {
-            return widened();
-        };
-        fields.insert(key.clone(), field);
     }
+    let decision = join.decision;
     let remainder = match (yes_remainder, no_remainder) {
         (Remainder::Unknown { inputs: yes }, Remainder::Unknown { inputs: no }) => {
             Remainder::Unknown {
                 inputs: join_input_sets(&yes, &no, None, budget),
             }
         }
-        (Remainder::Unknown { inputs }, Remainder::Open | Remainder::Closed | Remainder::Input)
-        | (Remainder::Open | Remainder::Closed | Remainder::Input, Remainder::Unknown { inputs }) => {
-            Remainder::Unknown { inputs }
-        }
-        (yes @ Remainder::Layered(_), no) | (yes, no @ Remainder::Layered(_)) => {
+        (yes @ (Remainder::Layered(_) | Remainder::Unknown { inputs: _ }), no)
+        | (yes, no @ (Remainder::Layered(_) | Remainder::Unknown { inputs: _ })) => {
             super::layers::join_remainders(decision, &yes, &no, budget)
                 .unwrap_or_else(|| super::layers::covering_remainder(&yes, &no))
         }
@@ -803,15 +841,91 @@ fn join_map_data(
         | (Remainder::Input, Remainder::Closed)
         | (Remainder::Closed, Remainder::Input) => Remainder::Open,
     };
-    ObjectData::Map {
-        fields: Rc::new(fields.into()),
-        remainder,
-    }
+    ObjectData::Map { fields, remainder }
 }
 
 impl Heap {
     pub(super) fn data_inputs(&self, data: &ObjectData) -> BTreeSet<ValuesPath> {
         super::heap_snapshot::data_inputs(&self.version, data)
+    }
+}
+
+fn widened_join_member(arena: &Arena, fields: [&Field; 2], remainders: [&Remainder; 2]) -> Field {
+    use helm_schema_core::Predicate;
+
+    let mut values = Vec::new();
+    let mut pending = fields.to_vec();
+    let mut seen = AHashSet::new();
+    let mut remaining = 128usize;
+    let mut unknown = false;
+    let mut absent = false;
+    while let Some(field) = pending.pop() {
+        if !seen.insert(std::ptr::from_ref(field)) {
+            continue;
+        }
+        let Some(next) = remaining.checked_sub(1) else {
+            break;
+        };
+        remaining = next;
+        match field {
+            Field::Absent => absent = true,
+            Field::Unknown => unknown = true,
+            Field::Present(value) => values.push(value),
+            Field::Select {
+                decision: _,
+                yes,
+                no,
+            } => pending.extend([yes.as_ref(), no.as_ref()]),
+        }
+    }
+    let (inputs, aliases) = if remaining == 0 {
+        (BTreeSet::from([ValuesPath::default()]), super::Reach::Top)
+    } else {
+        let mut inputs = BTreeSet::new();
+        let mut aliases = values_reach(values.iter().copied());
+        for value in values {
+            inputs.extend(value.inputs());
+        }
+        if unknown {
+            for remainder in remainders {
+                match remainder {
+                    Remainder::Layered(layers) => {
+                        inputs.extend(
+                            layers
+                                .unknown_inputs()
+                                .into_iter()
+                                .flat_map(|known| known.iter().cloned()),
+                        );
+                        aliases = aliases.union(&layers.references());
+                    }
+                    Remainder::Unknown { inputs: known } => {
+                        inputs.extend(known.iter().cloned());
+                        aliases = super::Reach::Top;
+                    }
+                    Remainder::Input => {
+                        inputs.insert(ValuesPath::default());
+                        aliases = super::Reach::Top;
+                    }
+                    Remainder::Closed | Remainder::Open => {}
+                }
+            }
+        }
+        (inputs, aliases)
+    };
+    let present = Value::with_influences(
+        Value::leaf(Datum::Unknown(super::UnknownValue {
+            types: super::TypeCoverage::Unresolved,
+            aliases,
+        })),
+        inputs,
+    );
+    if !unknown && !absent && remaining > 0 {
+        return Field::Present(present);
+    }
+    Field::Select {
+        decision: arena.decision(Predicate::False, Predicate::False, super::Coverage::Partial),
+        yes: Rc::new(Field::Present(present)),
+        no: Rc::new(Field::Absent),
     }
 }
 
@@ -888,7 +1002,7 @@ impl super::Reach {
     pub(super) fn union(&self, other: &Self) -> Self {
         match (self, other) {
             (Self::Bounded(left), Self::Bounded(right)) => {
-                if right.is_subset(left) {
+                if Rc::ptr_eq(left, right) || right.is_subset(left) {
                     self.clone()
                 } else if left.is_subset(right) {
                     other.clone()
@@ -958,7 +1072,11 @@ pub(super) fn value_references(
 pub(super) fn values_reach<'a>(values: impl IntoIterator<Item = &'a Value>) -> super::Reach {
     let mut pending: Vec<Value> = values.into_iter().cloned().collect();
     let mut targets = BTreeSet::new();
+    let mut seen = AHashSet::new();
     while let Some(value) = pending.pop() {
+        if !seen.insert(Rc::as_ptr(&value.node)) {
+            continue;
+        }
         if !value_references(&value, &mut pending, &mut targets) {
             return super::Reach::Top;
         }

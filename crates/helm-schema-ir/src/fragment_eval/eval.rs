@@ -3,7 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use helm_schema_core::{
-    GuardDnf, Predicate, ValuesPath, dynamic_mapping_value_path, sequence_item_path,
+    GuardDnf, Predicate, PredicateKind, ResourceRef, ValuesPath, dynamic_mapping_value_path,
+    sequence_item_path,
 };
 use helm_schema_syntax::{ScalarStyle, YamlNodeKind};
 
@@ -37,14 +38,25 @@ pub(crate) fn project_execution_at_offset(
 ) -> ContractIr {
     let mut contract = ContractIr::default();
     let mut observed = execution.observed_facts().clone();
+    let mut resource_outcomes = BTreeMap::<(ResourceRef, Predicate, Predicate), [bool; 2]>::new();
     for document in execution.placed_documents() {
         let resources = crate::resource_identity::placed_resources(&document, execution);
-        observed.resources.extend(resources.iter().map(|resource| {
-            crate::observed_facts::ObservedResource {
-                condition: resource.condition.clone(),
-                resource: resource.resource.clone(),
+        for resource in &resources {
+            if let Some((choice, background, taken)) = opaque_resource_outcome(&resource.condition)
+            {
+                let [when_false, when_true] = resource_outcomes
+                    .entry((resource.resource.clone(), choice, background))
+                    .or_default();
+                let seen = if taken { when_true } else { when_false };
+                *seen = true;
             }
-        }));
+            observed
+                .resources
+                .insert(crate::observed_facts::ObservedResource {
+                    condition: resource.condition.clone(),
+                    resource: resource.resource.clone(),
+                });
+        }
 
         execution.with_relationship_query(PLACEMENT_ALLOWANCE, |query| {
             let projection = Projection {
@@ -84,8 +96,58 @@ pub(crate) fn project_execution_at_offset(
             contract.push(row);
         }
     }
+    for ((resource, _, condition), outcomes) in resource_outcomes {
+        if outcomes == [true, true] {
+            observed
+                .resources
+                .insert(crate::observed_facts::ObservedResource {
+                    condition,
+                    resource,
+                });
+        }
+    }
     contract.absorb_observed_facts(&observed);
     contract
+}
+
+// A resource observed on both sides of one opaque output decision has the shared activation.
+// Each layout keeps its own payload and lexical evidence.
+fn opaque_resource_outcome(condition: &Predicate) -> Option<(Predicate, Predicate, bool)> {
+    if !condition.contains_approximation() || condition.node_work(512).is_none() {
+        return None;
+    }
+    let factors = match condition.kind() {
+        PredicateKind::And(factors) => factors,
+        _ => std::slice::from_ref(condition),
+    };
+    let mut background = Vec::new();
+    let mut choice = None;
+    for factor in factors {
+        if !factor.contains_approximation() {
+            background.push(factor.clone());
+            continue;
+        }
+        let (atom, taken) = match factor.kind() {
+            PredicateKind::Not(atom) => (atom, false),
+            _ => (factor, true),
+        };
+        if choice.is_some()
+            || !matches!(
+                atom.kind(),
+                PredicateKind::Approximate {
+                    marker: _,
+                    paths: _,
+                    role: helm_schema_core::ApproximationRole::OutputBranch,
+                    sound_subset: None,
+                }
+            )
+        {
+            return None;
+        }
+        choice = Some((atom.clone(), taken));
+    }
+    let (atom, taken) = choice?;
+    Some((atom, Predicate::all(background), taken))
 }
 
 struct Projection<'a, 'inputs> {
@@ -423,7 +485,11 @@ impl<'a> Projection<'a, '_> {
                         conditions.push(arm.flow_condition());
                     }
                 }
-                let row = serialized_row(arm, path, GuardDnf::from_conjunction(conditions));
+                let row = serialized_row(
+                    arm,
+                    path,
+                    self.db.guard_condition(Predicate::all(conditions)),
+                );
                 rows.extend(self.stamped_serialized(row, &placement, node));
             }
         }
@@ -614,7 +680,7 @@ impl<'a> Projection<'a, '_> {
                             } else {
                                 kind
                             },
-                            GuardDnf::from_conjunction([
+                            self.db.guard_condition(Predicate::all(vec![
                                 condition.clone(),
                                 policy.condition,
                                 if kind == ValueKind::PartialScalar {
@@ -622,7 +688,7 @@ impl<'a> Projection<'a, '_> {
                                 } else {
                                     self.document.placement_guard(node)
                                 },
-                            ]),
+                            ])),
                             None,
                             std::iter::empty(),
                         );
@@ -644,11 +710,11 @@ impl<'a> Projection<'a, '_> {
                                 source,
                                 path.clone(),
                                 kind,
-                                GuardDnf::from_conjunction([
+                                self.db.guard_condition(Predicate::all(vec![
                                     condition.clone(),
                                     selected,
                                     self.document.placement_guard(node),
-                                ]),
+                                ])),
                                 None,
                                 std::iter::empty(),
                             );
@@ -722,10 +788,11 @@ impl<'a> Projection<'a, '_> {
     }
 
     fn guard(&self, condition: &GuardDnf, guard: &Predicate) -> GuardDnf {
-        GuardDnf::from_conjunction([self.db.predicate_memo().normalize(Predicate::all(vec![
-            condition_predicate(condition),
-            guard.clone(),
-        ]))])
+        self.db
+            .guard_condition(self.db.predicate_memo().normalize(Predicate::all(vec![
+                condition_predicate(condition),
+                guard.clone(),
+            ])))
     }
 
     #[tracing::instrument(
@@ -787,23 +854,7 @@ impl<'a> Projection<'a, '_> {
                 row.condition = self.guard(&row.condition, &resource.condition);
                 row.resource = Some(resource.resource.clone());
                 if !row.stringified && row.omitted_members.is_empty() && !row.path.0.is_empty() {
-                    row.condition = GuardDnf::from_disjunction(
-                        row.condition.disjuncts().iter().map(|conjunction| {
-                            conjunction.iter().map(|predicate| match predicate.kind() {
-                                helm_schema_core::PredicateKind::Approximate {
-                                    role,
-                                    sound_subset: Some(subset),
-                                    ..
-                                } if role
-                                    == helm_schema_core::ApproximationRole::OutputSelection
-                                    && predicate.value_paths().contains(&row.source_expr) =>
-                                {
-                                    subset.clone()
-                                }
-                                _ => predicate.clone(),
-                            })
-                        }),
-                    );
+                    row.condition = source_selection_guards(&row.condition, &row.source_expr);
                 }
 
                 if row.path.0.starts_with(&resource.path_prefix) {
@@ -838,6 +889,35 @@ fn serialized_row(
         .map(|key| (key, Vec::new()))
         .collect();
     row
+}
+
+fn source_selection_guards(condition: &GuardDnf, source: &ValuesPath) -> GuardDnf {
+    fn replacement<'a>(predicate: &'a Predicate, source: &ValuesPath) -> Option<&'a Predicate> {
+        let PredicateKind::Approximate {
+            marker: _,
+            paths,
+            role: helm_schema_core::ApproximationRole::OutputSelection,
+            sound_subset: Some(subset),
+        } = predicate.kind()
+        else {
+            return None;
+        };
+        paths.contains(source).then_some(subset)
+    }
+
+    let disjuncts = condition.disjuncts();
+    if disjuncts
+        .iter()
+        .flatten()
+        .any(|predicate| replacement(predicate, source).is_some())
+    {
+        return GuardDnf::from_disjunction(disjuncts.iter().map(|conjunction| {
+            conjunction
+                .iter()
+                .map(|predicate| replacement(predicate, source).unwrap_or(predicate).clone())
+        }));
+    }
+    condition.clone()
 }
 
 fn condition_predicate(condition: &GuardDnf) -> Predicate {

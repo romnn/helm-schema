@@ -222,19 +222,16 @@ impl RetainedGuardNodes {
     fn new(mut ranges: Vec<GuardNodeRange>, limit: usize) -> Result<Self, super::BoundReason> {
         // Sorted, disjoint inclusive ranges compress long shared prefixes without losing holes.
         ranges.sort_unstable();
-        let mut merged: Vec<GuardNodeRange> = Vec::new();
-        for range in ranges {
-            if let Some(previous) = merged.last_mut()
-                && previous.context == range.context
-                && range.first <= previous.last.saturating_add(1)
-            {
+        ranges.dedup_by(|range, previous| {
+            let adjacent =
+                previous.context == range.context && range.first <= previous.last.saturating_add(1);
+            if adjacent {
                 previous.last = previous.last.max(range.last);
-            } else {
-                merged.push(range);
             }
-        }
+            adjacent
+        });
         let mut count = 0_usize;
-        for range in &merged {
+        for range in &ranges {
             let length = usize::try_from(range.last - range.first + 1)
                 .map_err(|_| super::BoundReason::BudgetNodes)?;
             count = count
@@ -244,10 +241,7 @@ impl RetainedGuardNodes {
                 return Err(super::BoundReason::BudgetNodes);
             }
         }
-        Ok(Self {
-            ranges: merged,
-            count,
-        })
+        Ok(Self { ranges, count })
     }
 }
 
@@ -352,14 +346,14 @@ impl GuardWorkBudget {
             let Some(second) = guards.next() else {
                 return Ok(first.count);
             };
-            let mut union = first.clone();
+            let mut ranges = first.ranges.clone();
             for node in std::iter::once(second).chain(guards) {
-                union
-                    .ranges
-                    .extend_from_slice(&node.retained_nodes(self.remaining)?.ranges);
-                union = RetainedGuardNodes::new(union.ranges, self.remaining)?;
+                ranges.extend_from_slice(&node.retained_nodes(self.remaining)?.ranges);
+                if ranges.len() > self.remaining.saturating_mul(2) {
+                    ranges = RetainedGuardNodes::new(ranges, self.remaining)?.ranges;
+                }
             }
-            Ok(union.count)
+            Ok(RetainedGuardNodes::new(ranges, self.remaining)?.count)
         })();
         match result {
             Ok(count) => {
@@ -1628,6 +1622,18 @@ impl Arena {
             left: left_tail,
             right: right_tail,
         } = left.diverge(right);
+        if let ([left], [right]) = (left_tail.as_slice(), right_tail.as_slice())
+            && left.kind() == LinkKind::Branch
+            && right.kind() == LinkKind::Branch
+            && left.edge().taken != right.edge().taken
+            && Rc::ptr_eq(&left.edge().test, &right.edge().test)
+        {
+            return super::state::ContinuationJoin {
+                decision: Rc::clone(&left.edge().test),
+                active: common,
+                taken: left.edge().taken,
+            };
+        }
         let mut store = self.guards.borrow_mut();
         let (decision, taken) = self.join_decision(&mut store, &left_tail, &right_tail);
         let mut work = GuardWorkBudget::new(MAX_PROJECTION_WORK);
@@ -1804,7 +1810,18 @@ impl Arena {
             necessary,
             sufficient,
         } = store.project(&runtime, &self.predicate_memo);
-        let coverage = if necessary == sufficient {
+        self.intern_guard_test(store, runtime, &necessary, sufficient)
+    }
+
+    fn intern_guard_test(
+        &self,
+        store: &mut DecisionStore,
+        runtime: RuntimeGuard,
+        necessary: &Predicate,
+        sufficient: Predicate,
+    ) -> Rc<FrozenTest> {
+        let key = runtime.id();
+        let coverage = if *necessary == sufficient {
             Coverage::Exact
         } else {
             Coverage::Partial
@@ -2029,5 +2046,85 @@ impl RuntimeGuard {
             memo.insert((true, node.id), entry.clone());
         }
         Some(entry)
+    }
+}
+
+pub(super) struct MemberGuards<'a> {
+    arena: &'a super::Arena,
+    store: std::cell::RefMut<'a, DecisionStore>,
+    work: GuardWorkBudget,
+}
+
+impl super::Arena {
+    pub(super) fn member_guards(&self) -> MemberGuards<'_> {
+        MemberGuards {
+            arena: self,
+            store: self.guards.borrow_mut(),
+            work: GuardWorkBudget::new(128),
+        }
+    }
+}
+
+impl MemberGuards<'_> {
+    pub(super) fn select(
+        &mut self,
+        test: &Rc<FrozenTest>,
+        yes: [RuntimeGuard; 2],
+        no: [RuntimeGuard; 2],
+    ) -> Option<[RuntimeGuard; 2]> {
+        if yes == no {
+            return Some(yes);
+        }
+        self.work.consume(1).ok()?;
+        let selector = self.store.edge(
+            &DecisionEdge {
+                test: Rc::clone(test),
+                taken: true,
+            },
+            &self.arena.next_decision,
+            &mut self.work,
+        );
+        if !selector.is_alias_free() {
+            return None;
+        }
+        let [yes_first, yes_second] = yes;
+        let [no_first, no_second] = no;
+        Some([
+            self.store
+                .choice_with_work(&selector, &yes_first, &no_first, &mut self.work)
+                .ok()?,
+            self.store
+                .choice_with_work(&selector, &yes_second, &no_second, &mut self.work)
+                .ok()?,
+        ])
+    }
+
+    pub(super) fn test(&mut self, yes: RuntimeGuard, no: &RuntimeGuard) -> Option<Rc<FrozenTest>> {
+        let overlap = self
+            .store
+            .apply_with_work(Operation::And, &yes, no, &mut self.work)
+            .ok()?;
+        if !overlap.is_impossible() {
+            return None;
+        }
+        self.work.include([&yes, no]).ok()?;
+        let key = yes.id();
+        if let Some(test) = self.store.tests.get(&key).and_then(Weak::upgrade) {
+            test.certified_guards()?;
+            return Some(test);
+        }
+        let Projection {
+            necessary,
+            sufficient,
+        } = self.store.project_with_work(&yes, &mut self.work.remaining);
+        charged_projection(
+            Predicate::all(vec![necessary.clone(), sufficient.clone()]),
+            &mut self.work.remaining,
+        )?;
+        let test = self
+            .arena
+            .intern_guard_test(&mut self.store, yes, &necessary, sufficient);
+        test.certified_guards()?;
+        Some(test)
     }
 }

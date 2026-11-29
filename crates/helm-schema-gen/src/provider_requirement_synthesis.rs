@@ -12,8 +12,9 @@
 //! non-null chart default, or branch overlays with exact decoded guards that
 //! are dormant on a missing default. This keeps intentionally unset chart
 //! inputs valid while still rejecting a null override that deletes a
-//! provider-valid default. Dependency-owned defaults abstain because Helm
-//! refills them at the subchart coalescing stage. Ordered merge layers also
+//! provider-valid default.
+//! When raw lint is part of the contract, it can omit a member the root
+//! leaves to the dependency to supply during coalescing. Ordered merge layers also
 //! abstain: absence in one layer selects a lower layer rather than rendering
 //! null, so presence is a property of the combined result, not any individual
 //! source path. Path-wide serialization or fragment facts from a separate use
@@ -41,6 +42,8 @@ pub(crate) fn synthesized_required_source_implications(
     contract_schema_signals: &ContractSchemaSignals,
     values_yaml_doc: &YamlValue,
     runtime_defaults_doc: &YamlValue,
+    dependency_defaults_doc: &YamlValue,
+    uncoalesced_root: Option<&YamlValue>,
     provider_resolutions: &ProviderSchemaResolutions,
 ) -> BTreeMap<ValuesPath, Vec<ContractRequirementImplication>> {
     let mut implications: BTreeMap<ValuesPath, Vec<ContractRequirementImplication>> =
@@ -57,9 +60,42 @@ pub(crate) fn synthesized_required_source_implications(
         if segments.iter().any(|segment| segment == "*") {
             continue;
         }
+        if source_has_runtime_default(runtime_defaults_doc, value_path) {
+            continue;
+        }
+        let supplied_after_raw_lint = uncoalesced_root.is_some_and(|root| {
+            crate::values_yaml::yaml_value_at_values_path(root, value_path).is_none()
+                && source_has_non_null_default(dependency_defaults_doc, value_path)
+        });
+        let mut require_source =
+            |guards: Vec<ConditionalGuard>| {
+                if !supplied_after_raw_lint {
+                    push_implication(
+                        &mut implications,
+                        ValuesPath::from_segments(parent_segments.iter().map(|segment| {
+                            helm_schema_core::Segment::from_encoded_component(segment)
+                        })),
+                        ContractRequirementImplication::new(
+                            guards.clone(),
+                            ContractRequirementTarget::Value,
+                            vec![FailValueRequirement::HasMemberEvenDefaulted(
+                                leaf_segment.clone(),
+                            )],
+                        ),
+                    );
+                }
+                push_implication(
+                    &mut implications,
+                    value_path.clone(),
+                    ContractRequirementImplication::new(
+                        guards,
+                        ContractRequirementTarget::Value,
+                        vec![FailValueRequirement::NotSchemaType("null".to_string())],
+                    ),
+                );
+            };
         let base_facts = evidence.facts;
         if base_facts.has_unconditional_render_use
-            && !source_has_runtime_default(runtime_defaults_doc, value_path)
             && source_has_non_null_default(values_yaml_doc, value_path)
             && !base_facts.is_nullable
             && evidence.provider_schema_uses.iter().any(|use_| {
@@ -67,36 +103,10 @@ pub(crate) fn synthesized_required_source_implications(
                     && provider_use_requires_source(provider_resolutions, use_)
             })
         {
-            push_implication(
-                &mut implications,
-                ValuesPath::from_segments(
-                    parent_segments
-                        .iter()
-                        .map(|segment| helm_schema_core::Segment::from_encoded_component(segment)),
-                ),
-                ContractRequirementImplication::new(
-                    Vec::new(),
-                    ContractRequirementTarget::Value,
-                    vec![FailValueRequirement::HasMemberEvenDefaulted(
-                        leaf_segment.clone(),
-                    )],
-                ),
-            );
-            push_implication(
-                &mut implications,
-                value_path.clone(),
-                ContractRequirementImplication::new(
-                    Vec::new(),
-                    ContractRequirementTarget::Value,
-                    vec![FailValueRequirement::NotSchemaType("null".to_string())],
-                ),
-            );
+            require_source(Vec::new());
         }
         for overlay in &evidence.conditional_overlays {
             if overlay.guards.is_empty() {
-                continue;
-            }
-            if source_has_runtime_default(runtime_defaults_doc, value_path) {
                 continue;
             }
             if !source_has_non_null_default(values_yaml_doc, value_path)
@@ -132,30 +142,7 @@ pub(crate) fn synthesized_required_source_implications(
             {
                 continue;
             }
-            push_implication(
-                &mut implications,
-                ValuesPath::from_segments(
-                    parent_segments
-                        .iter()
-                        .map(|segment| helm_schema_core::Segment::from_encoded_component(segment)),
-                ),
-                ContractRequirementImplication::new(
-                    overlay.guards.clone(),
-                    ContractRequirementTarget::Value,
-                    vec![FailValueRequirement::HasMemberEvenDefaulted(
-                        leaf_segment.clone(),
-                    )],
-                ),
-            );
-            push_implication(
-                &mut implications,
-                value_path.clone(),
-                ContractRequirementImplication::new(
-                    overlay.guards.clone(),
-                    ContractRequirementTarget::Value,
-                    vec![FailValueRequirement::NotSchemaType("null".to_string())],
-                ),
-            );
+            require_source(overlay.guards.clone());
         }
     }
 

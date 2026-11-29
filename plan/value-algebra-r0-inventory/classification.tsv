@@ -1212,3 +1212,30 @@ field:value/yaml.rs:ManifestChunks.owned	K	immutable syntax parse result	the chu
 field:value/yaml.rs:ConstantArm.value	D	exact decoded value of a constant payload arm	serialization site rules judge it beside input-backed arms	keep		abortfa D1 placement abort export, 2026-11-19	
 field:value/yaml.rs:Judged.preserved	D	proved continuation coverage per payload arm	collected into SerializationTransfer.preserved	keep		abortfa D1 placement abort export, 2026-11-19	
 field:value/yaml.rs:Judged.invalid	D	proved serialization rejection per payload arm	collected into SerializationTransfer.invalid	keep		abortfa D1 placement abort export, 2026-11-19	
+alias:value/heap_select.rs:Regions	G	Runtime guard pair for the two distinct member outcomes.	Value heap member partition	keep		Slice 3 R3 carrier audit	
+field:analysis_db.rs:IrAnalysisDb.guard_conditions	K	Reuses lowering of identical predicates into guard DNF.	Analysis guard normalization memo	keep		Slice 3 R3 carrier audit	
+field:contract_signal_builder/conditional_overlays.rs:GuardProjectionKey.target	K	Separates guard projections by the typed source target.	Row guard projection key	keep		Slice 3 R3 carrier audit	
+field:contract_signal_builder/conditional_overlays.rs:RowGuardQueries.projections	K	Retains the lowered guard for each projection key.	Row guard projection memo	keep		Slice 3 R3 carrier audit	
+field:value/guard.rs:MemberGuards.arena	D	Scoped handle to the interpreter arena used to publish a frozen decision.	Existing interpreter Arena	keep		Slice 3 R3 carrier audit	
+field:value/guard.rs:MemberGuards.store	D	Scoped access to the existing guard store while constructing a bounded member decision.	Existing DecisionStore	keep		Slice 3 R3 carrier audit	
+field:value/heap_select.rs:MemberJoin.arena	D	Borrows the arena that owns guard decisions.	Existing interpreter Arena	keep		Slice 3 R3 carrier audit	
+field:value/heap_select.rs:MemberJoin.scratch	K	Reuses allocated scratch maps for each query.	Bounded member query workspace	keep		Slice 3 R3 carrier audit	
+field:value/heap_select.rs:MemberPartition.arms	V	The member values or absences that the partition can preserve.	Value heap member partition	keep		Slice 3 R3 carrier audit	
+field:value/heap_select.rs:MemberPartition.guards	D	Bounded guard construction for one member query.	Existing DecisionStore through the scoped guard query	keep		Slice 3 R3 carrier audit	
+field:value/heap_select.rs:MemberPartition.visits	K	Memo of computed guard pairs keyed by visited choice.	Per-member partition memo	keep		Slice 3 R3 carrier audit	
+field:value/heap_select.rs:MemberScratch.guards	K	Reuses runtime guards by decision ID within one query.	Bounded member query workspace	keep		Slice 3 R3 carrier audit	
+field:value/heap_select.rs:MemberScratch.seen	K	Tracks distinct nodes against the query budget.	Bounded member query workspace	keep		Slice 3 R3 carrier audit	
+field:value/heap_select.rs:MemberScratch.visits	K	Reuses partition results for each choice within one query.	Bounded member query workspace	keep		Slice 3 R3 carrier audit	
+field:value/heap_transfer.rs:WidenedPair.no	K	Identifies the false arm storage version for the current join.	Widened storage pair key	keep		Slice 3 R3 carrier audit	
+field:value/heap_transfer.rs:WidenedPair.yes	K	Identifies the true arm storage version for the current join.	Widened storage pair key	keep		Slice 3 R3 carrier audit	
+field:value/layers.rs:MemberRead.active	G	Runtime reach used when resolving the requested member.	Runtime reach for the current lazy member read	keep		Slice 3 R3 carrier audit	
+field:value/layers.rs:MemberRead.answers	K	Memo of selected fields for the current member and its read versions.	Versioned lazy member memo keyed by read slot mode	keep		Slice 3 R3 carrier audit	
+variant:value/heap_select.rs:MemberChoice::Field	K	Field identity key for the per-member memo.	Per-member partition memo key	keep		Slice 3 R3 carrier audit	
+variant:value/heap_select.rs:MemberChoice::Value	K	Value node identity key for the per-member memo.	Per-member partition memo key	keep		Slice 3 R3 carrier audit	
+variant:value/heap_select.rs:MemberNode::Field	D	Transient borrowed field used by the member traversal.	Bounded stored-member traversal	keep		Slice 3 R3 carrier audit	
+variant:value/heap_select.rs:MemberNode::Value	D	Transient borrowed value used by the member traversal.	Bounded stored-member traversal	keep		Slice 3 R3 carrier audit	
+variant:value/layers.rs:Base::Select	V	Guarded map remainder. Its unknown-input union is a derived K cache.	Guarded remainder in the versioned heap	keep		Slice 3 R3 carrier audit	
+variant:value/layers.rs:MemberVisit::Layers	K	Per-member memo key for layered storage at a specific object and read version.	Lazy member memo key	keep		Slice 3 R3 carrier audit	
+variant:value/layers.rs:MemberVisit::Value	K	Per-member memo key for a value choice at a specific read version.	Lazy member memo key	keep		Slice 3 R3 carrier audit	
+variant:value/mod.rs:HeapUpdate::Widen	R	Describes one scoped unknown write before the heap snapshot is installed.	Transient heap transfer	keep		Slice 3 R3 carrier audit	
+field:value/mod.rs:Arena.member_scratch	K	Shares the allocated pointer-keyed choice and guard tables across fork joins and layered reads.	Bounded member query workspace	keep		Slice 3 R3 carrier audit	

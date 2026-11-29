@@ -250,7 +250,7 @@ pub(super) fn record_contract_use(
 ) {
     let source_path = contract_use.source_expr.clone();
     if contract_use.range_key {
-        record_range_key_slot_use(paths, contract_use);
+        record_range_key_slot_use(paths, contract_use, row_guards);
         return;
     }
     let disjuncts = contract_use.condition.disjuncts();
@@ -322,7 +322,7 @@ pub(super) fn record_contract_use(
                 } if at_most_one_member_predicate(sound_subset)
                     || (contract_use.resource.is_some()
                         && !contract_use.path.0.is_empty()
-                        && predicate_to_guard(sound_subset, None).is_some()) =>
+                        && row_guards.project(sound_subset, None).is_some()) =>
                 {
                     sound_subset.clone()
                 }
@@ -359,6 +359,7 @@ pub(super) fn at_most_one_member_predicate(predicate: &Predicate) -> bool {
 pub(super) fn record_range_key_slot_use(
     paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
     contract_use: &ContractUse,
+    row_guards: &mut RowGuardQueries,
 ) {
     if contract_use.path.0.is_empty() {
         return;
@@ -384,7 +385,7 @@ pub(super) fn record_range_key_slot_use(
             .filter(|predicate| {
                 !matches!(predicate.kind(), helm_schema_core::PredicateKind::Guard(Guard::Range { path }) if path == &contract_use.source_expr)
             })
-            .map(|predicate| predicate_to_guard(predicate, None))
+            .map(|predicate| row_guards.project(predicate, None))
             .collect::<Option<Vec<_>>>()
         else {
             continue;
@@ -554,7 +555,8 @@ pub(super) fn record_contract_use_conjunction(
                                 if path == &source_path
                         )
                     })
-                && let Some(guards) = lowerable_conditional_guard_set(contract_use, predicates)
+                && let Some(guards) =
+                    lowerable_conditional_guard_set(contract_use, predicates, row_guards)
                 && !guards.is_empty()
             {
                 acc.conditional_overlay_branches.entry(guards).or_default();
@@ -588,8 +590,8 @@ pub(super) fn record_contract_use_conjunction(
         // carry range-shaped influence without proving `x` is a collection.
         return;
     }
-    let lowerable_guards =
-        lowerable_conditional_guard_set(contract_use, predicates).or_else(|| {
+    let lowerable_guards = lowerable_conditional_guard_set(contract_use, predicates, row_guards)
+        .or_else(|| {
             (contract_use.path.0.is_empty() && range_modes.mode(&source_path).member_identity)
                 .then(|| lowerable_range_outer_guards(&source_expr, predicates))
                 .flatten()
@@ -627,7 +629,9 @@ pub(super) fn record_contract_use_conjunction(
             lowerable_guards.is_some()
                 || predicates.iter().all(|predicate| {
                     let mut guards = Vec::new();
-                    if extend_lowerable_predicate(predicate, &source_expr, &mut guards).is_some() {
+                    if extend_lowerable_predicate(predicate, &source_path, &mut guards, row_guards)
+                        .is_some()
+                    {
                         return true;
                     }
                     let mut negated_paths = BTreeSet::new();
@@ -655,9 +659,9 @@ pub(super) fn record_contract_use_conjunction(
     // arm on live renders (airflow's `workers.waitForMigrations.enabled`
     // read of the celery-merged map, absent from the celery defaults).
     let merge_outer_guards = merge_layered.map(|merge| {
-        let guards = lowerable_guards
-            .clone()
-            .unwrap_or_else(|| lowerable_conditional_guard_subset(contract_use, predicates));
+        let guards = lowerable_guards.clone().unwrap_or_else(|| {
+            lowerable_conditional_guard_subset(contract_use, predicates, row_guards)
+        });
         collapse_layered_truthy_gates(guards, merge.layers().iter().map(|layer| &layer.path))
     });
     let lowerable_guards = merge_layered.map_or(lowerable_guards, |merge| {

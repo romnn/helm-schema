@@ -1289,6 +1289,20 @@ impl State {
         {
             return Value::influenced(inputs.as_ref().clone());
         }
+        if let Some(ObjectData::Map {
+            fields: _,
+            remainder: super::Remainder::Layered(layers),
+        }) = data
+            && let Some(inputs) = layers.unknown_inputs()
+        {
+            return Value::with_influences(
+                Value::leaf(Datum::Unknown(super::UnknownValue {
+                    types: super::TypeCoverage::Unresolved,
+                    aliases: layers.references(),
+                })),
+                inputs.as_ref().clone(),
+            );
+        }
         let Some(mut path) = path.cloned() else {
             // A member a map's unwritten keys supply references only what those keys may.
             let (inputs, aliases) = match data {

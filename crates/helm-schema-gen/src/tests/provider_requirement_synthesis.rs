@@ -4,9 +4,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_core::{
-    ConditionalGuard, ContractPathSchemaEvidence, ContractRequirementImplication,
-    ContractSchemaSignals, ContractValuePathFacts, MergeLayer, MergeLayerTransform, MergeLayersUse,
-    ProviderSchemaUse, ResourceRef, ValueKind, ValuesPath, YamlPath,
+    ConditionalGuard, ConditionalOverlayEvidence, ConditionalOverlayFlavor, ConditionalPathOverlay,
+    ContractPathSchemaEvidence, ContractRequirementImplication, ContractRequirementTarget,
+    ContractSchemaSignals, ContractValuePathFacts, FailValueRequirement, MergeLayer,
+    MergeLayerTransform, MergeLayersUse, ProviderSchemaUse, ResourceRef, ValueKind, ValuesPath,
+    YamlPath,
 };
 use indoc::indoc;
 use test_util::prelude::sim_assert_eq;
@@ -110,6 +112,8 @@ fn merge_layer_presence_belongs_to_the_combined_result() -> eyre::Result<()> {
         &signals,
         &values,
         &no_dependency_defaults,
+        &no_dependency_defaults,
+        None,
         &provider_resolutions,
     );
     let ranged =
@@ -168,6 +172,8 @@ fn null_tolerant_provider_use_does_not_require_source() -> eyre::Result<()> {
             &signals,
             &values,
             &no_dependency_defaults,
+            &no_dependency_defaults,
+            None,
             &provider_resolutions,
         );
 
@@ -211,6 +217,8 @@ fn range_key_provider_presence_does_not_require_collection() -> eyre::Result<()>
             &signals,
             &values,
             &no_dependency_defaults,
+            &no_dependency_defaults,
+            None,
             &provider_resolutions,
         );
 
@@ -219,5 +227,93 @@ fn range_key_provider_presence_does_not_require_collection() -> eyre::Result<()>
         want: BTreeMap::<ValuesPath, Vec<ContractRequirementImplication>>::new()
     );
 
+    Ok(())
+}
+
+#[test]
+fn guarded_provider_presence_allows_omitted_dependency_default() -> eyre::Result<()> {
+    #[derive(Debug)]
+    struct IntegerProvider;
+
+    impl helm_schema_core::ResourceSchemaOracle for IntegerProvider {
+        fn schema_fragment_for_use(
+            &self,
+            _use: &ProviderSchemaUse,
+        ) -> Option<helm_schema_core::ProviderSchemaFragment> {
+            Some(helm_schema_core::ProviderSchemaFragment::new(
+                serde_json::json!({
+                    "type": "integer",
+                }),
+            ))
+        }
+    }
+
+    let value_path = "dependency.maxReplicaCount";
+    let guards = vec![ConditionalGuard::Truthy {
+        path: ValuesPath::parse("dependency.enabled"),
+    }];
+    let mut provider_use =
+        hpa_merge_layer_use(value_path, vec![value_path.to_owned()], guards.clone())?;
+    provider_use.merge_layers = None;
+    let evidence = BTreeMap::from([(
+        ValuesPath::parse(value_path),
+        ContractPathSchemaEvidence {
+            is_referenced_value_path: true,
+            conditional_overlays: vec![ConditionalPathOverlay::new(
+                guards.clone(),
+                ConditionalOverlayEvidence {
+                    provider_schema_uses: vec![provider_use],
+                    ..ConditionalOverlayEvidence::default()
+                },
+                false,
+                ConditionalOverlayFlavor::Ordinary,
+            )],
+            ..ContractPathSchemaEvidence::default()
+        },
+    )]);
+    let signals = ContractSchemaSignals::new(evidence, Vec::new());
+    let defaults = serde_yaml::from_str(indoc! {"
+        dependency:
+          maxReplicaCount: 5
+    "})?;
+    let no_runtime_defaults = serde_yaml::Value::Null;
+    let raw_root = serde_yaml::from_str("dependency: {}\n")?;
+    let provider_resolutions =
+        crate::provider_resolution::ProviderSchemaResolutions::resolve(&signals, &IntegerProvider);
+    let omitted = BTreeMap::from([(
+        ValuesPath::parse(value_path),
+        vec![ContractRequirementImplication::new(
+            guards.clone(),
+            ContractRequirementTarget::Value,
+            vec![FailValueRequirement::NotSchemaType("null".to_owned())],
+        )],
+    )]);
+    let mut required = omitted.clone();
+    required.insert(
+        ValuesPath::parse("dependency"),
+        vec![ContractRequirementImplication::new(
+            guards,
+            ContractRequirementTarget::Value,
+            vec![FailValueRequirement::HasMemberEvenDefaulted(
+                "maxReplicaCount".to_owned(),
+            )],
+        )],
+    );
+    for (raw, expected) in [
+        (Some(&raw_root), omitted),
+        (Some(&defaults), required.clone()),
+        (None, required),
+    ] {
+        let implications =
+            crate::provider_requirement_synthesis::synthesized_required_source_implications(
+                &signals,
+                &defaults,
+                &no_runtime_defaults,
+                &defaults,
+                raw,
+                &provider_resolutions,
+            );
+        sim_assert_eq!(have: implications, want: expected, "raw root: {raw:?}");
+    }
     Ok(())
 }

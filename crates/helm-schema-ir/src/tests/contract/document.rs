@@ -87,3 +87,50 @@ fn contract_document_serializes_stable_guard_shape() -> eyre::Result<()> {
     sim_assert_eq!(have: decoded, want: document);
     Ok(())
 }
+
+#[test]
+fn contract_document_round_trips_shared_predicates() -> eyre::Result<()> {
+    use helm_schema_core::{GuardDnf, Predicate, ValuesPath};
+
+    let mut predicate = Predicate::truthy_path("seed");
+    for index in 0..15 {
+        predicate = Predicate::Or(vec![
+            Predicate::And(vec![
+                predicate.clone(),
+                Predicate::truthy_path(format!("left{index}")),
+            ]),
+            Predicate::And(vec![
+                predicate,
+                Predicate::truthy_path(format!("right{index}")),
+            ]),
+        ]);
+    }
+    let mut claim = ContractUse::new(
+        ValuesPath::parse("input"),
+        YamlPath(Vec::new()),
+        ValueKind::WidenedDependency,
+        Vec::new(),
+        None,
+    );
+    claim.condition = GuardDnf::from_conjunction([predicate]);
+    let document = ContractDocument::from_contract_uses(vec![claim]);
+    let serialized = serde_json::to_vec_pretty(&document)?;
+
+    sim_assert_eq!(have: document.version, want: ContractDocument::VERSION);
+    assert!(serialized.len() < 16_384);
+
+    let decoded: ContractDocument = serde_json::from_slice(&serialized)?;
+    sim_assert_eq!(have: decoded, want: document);
+    Ok(())
+}
+
+#[test]
+fn contract_document_rejects_forward_predicate_references() {
+    let malformed = json!({
+        "version": 4,
+        "predicates": [{"not": 0}],
+        "conditions": [],
+        "uses": []
+    });
+    assert!(serde_json::from_value::<ContractDocument>(malformed).is_err());
+}

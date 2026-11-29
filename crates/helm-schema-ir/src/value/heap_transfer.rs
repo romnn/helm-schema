@@ -3,13 +3,14 @@
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use ahash::AHashMap;
 use helm_schema_core::ValuesPath;
 
 use super::heap_store::Store;
 use super::work::WorkBudget;
 use super::{
-    Arena, FrozenTest, FrozenValue, HeapUpdate, HeapVersion, Multiplicity, ObjectData, ObjectId,
-    ObjectVersion, Reach, Remainder, SnapshotId,
+    Arena, FrozenValue, HeapUpdate, HeapVersion, Multiplicity, ObjectData, ObjectId, ObjectVersion,
+    Remainder, SnapshotId,
 };
 
 impl Store {
@@ -44,33 +45,41 @@ impl Store {
                 }
                 store
             }
-            HeapUpdate::UnknownWrite { objects, inputs } => {
+            HeapUpdate::UnknownWrite { inputs } => {
                 let mut store = parent.store.clone();
-                match objects {
-                    Reach::Top => store.invalidate(id, inputs),
-                    Reach::Bounded(objects) => {
-                        for object in objects.iter() {
-                            if let Some(previous) = store.object(object) {
-                                store.install(
-                                    object,
-                                    Rc::new(ObjectVersion {
-                                        revision: id,
-                                        multiplicity: previous.multiplicity,
-                                        data: ObjectData::Widened {
-                                            inputs: Rc::clone(inputs),
-                                            // The writer may store any reached reference.
-                                            reachable: Reach::Bounded(Rc::clone(objects)),
-                                        },
-                                    }),
-                                );
-                            }
-                        }
-                    }
+                store.invalidate(id, inputs);
+                store
+            }
+            HeapUpdate::Widen {
+                objects,
+                reachable,
+                inputs,
+            } => {
+                let mut store = parent.store.clone();
+                let storage = |multiplicity| {
+                    Rc::new(ObjectVersion {
+                        revision: id,
+                        multiplicity,
+                        data: ObjectData::Widened {
+                            inputs: Rc::clone(inputs),
+                            reachable: reachable.clone(),
+                        },
+                    })
+                };
+                let singleton = storage(Multiplicity::Singleton);
+                let summary = storage(Multiplicity::Summary);
+                for object in objects {
+                    store.widen(object, |multiplicity| match multiplicity {
+                        Multiplicity::Singleton => Rc::clone(&singleton),
+                        Multiplicity::Summary => Rc::clone(&summary),
+                    });
                 }
                 store
             }
             HeapUpdate::Join { decision, yes, no } => {
                 let paths = arena.input_paths.borrow();
+                let mut members = super::heap_select::MemberJoin::new(arena, decision);
+                let mut widened = AHashMap::new();
                 Store::join(&yes.store, &no.store, |object, left, right| {
                     let mut budget = WorkBudget::new(super::work::OBJECT_WORK);
                     join_object(
@@ -78,7 +87,6 @@ impl Store {
                             id,
                             arena,
                             paths: &paths,
-                            decision,
                             yes,
                             no,
                             object,
@@ -86,6 +94,8 @@ impl Store {
                         left,
                         right,
                         &mut budget,
+                        &mut members,
+                        &mut widened,
                     )
                 })
             }
@@ -138,10 +148,44 @@ struct JoinObject<'join> {
     id: SnapshotId,
     arena: &'join Arena,
     paths: &'join super::input_paths::InputPaths,
-    decision: &'join Rc<FrozenTest>,
     yes: &'join Rc<HeapVersion>,
     no: &'join Rc<HeapVersion>,
     object: &'join ObjectId,
+}
+
+#[derive(PartialEq, Eq, Hash)]
+struct WidenedPair {
+    yes: *const ObjectVersion,
+    no: *const ObjectVersion,
+}
+
+impl JoinObject<'_> {
+    fn shared_widening(
+        &self,
+        yes: Option<&Rc<ObjectVersion>>,
+        no: Option<&Rc<ObjectVersion>>,
+    ) -> Option<WidenedPair> {
+        let (yes, no) = yes.zip(no)?;
+        for storage in [yes, no] {
+            if !matches!(
+                storage.data,
+                ObjectData::Widened {
+                    inputs: _,
+                    reachable: _,
+                }
+            ) {
+                return None;
+            }
+        }
+        // A registered input adds its own path to the widened storage.
+        self.paths
+            .get(self.object)
+            .is_none()
+            .then_some(WidenedPair {
+                yes: Rc::as_ptr(yes),
+                no: Rc::as_ptr(no),
+            })
+    }
 }
 
 fn join_object(
@@ -149,14 +193,15 @@ fn join_object(
     yes_object: Option<Rc<ObjectVersion>>,
     no_object: Option<Rc<ObjectVersion>>,
     budget: &mut WorkBudget,
+    members: &mut super::heap_select::MemberJoin<'_>,
+    widened: &mut AHashMap<WidenedPair, Rc<ObjectVersion>>,
 ) -> Option<Rc<ObjectVersion>> {
     let JoinObject {
         id,
         arena,
         paths,
-        decision,
-        yes,
-        no,
+        yes: _,
+        no: _,
         object,
     } = *context;
     // Equality and construction share this object's allowance, before any deep comparison.
@@ -165,10 +210,13 @@ fn join_object(
     {
         return yes_object;
     }
-    let input_path = paths.get(object);
+    let pair = context.shared_widening(yes_object.as_ref(), no_object.as_ref());
+    if let Some(storage) = pair.as_ref().and_then(|pair| widened.get(pair)) {
+        return Some(Rc::clone(storage));
+    }
     let baseline = if yes_object.is_none() || no_object.is_none() {
         arena.derived.borrow().get(object).cloned().or_else(|| {
-            input_path.map(|_| {
+            paths.get(object).map(|_| {
                 Rc::new(ObjectVersion {
                     revision: id,
                     multiplicity: Multiplicity::Singleton,
@@ -188,19 +236,22 @@ fn join_object(
         (Some(yes_object), Some(no_object)) => {
             tracing::debug_span!(target: "helm_schema_ir::counters::heap_store", "heap_join_objects")
                 .in_scope(|| {});
-            let mut data = super::heap::join_data(
-                decision,
-                &yes_object.data,
-                &no_object.data,
-                Some(&arena.input_unions),
-                budget,
-            )
-            .unwrap_or_else(|_| ObjectData::Widened {
-                inputs: Rc::new(BTreeSet::from([ValuesPath::default()])),
-                reachable: super::heap::data_reach(&yes_object.data)
-                    .union(&super::heap::data_reach(&no_object.data)),
-            });
-            if budget.is_exhausted() {
+            let mut data =
+                super::heap::join_data(members, &yes_object.data, &no_object.data, budget)
+                    .unwrap_or_else(|_| ObjectData::Widened {
+                        inputs: Rc::new(BTreeSet::from([ValuesPath::default()])),
+                        reachable: super::heap::data_reach(&yes_object.data)
+                            .union(&super::heap::data_reach(&no_object.data)),
+                    });
+            if budget.is_exhausted()
+                && !matches!(
+                    data,
+                    ObjectData::Map {
+                        fields: _,
+                        remainder: _
+                    }
+                )
+            {
                 data = ObjectData::Widened {
                     inputs: Rc::new(BTreeSet::from([ValuesPath::default()])),
                     reachable: super::heap::data_reach(&yes_object.data)
@@ -212,35 +263,66 @@ fn join_object(
                 reachable: _,
             } = &mut data
             {
-                for (branch, storage) in [(yes, &yes_object), (no, &no_object)] {
-                    if !matches!(
-                        storage.data,
-                        ObjectData::Widened {
-                            inputs: _,
-                            reachable: _,
-                        }
-                    ) {
-                        let added = FrozenValue::object_inputs(branch, object, storage, budget);
-                        if !added.is_subset(inputs) {
-                            Rc::make_mut(inputs).extend(added);
-                        }
-                    }
-                }
-                if let Some(path) = input_path
-                    && !inputs.contains(path)
-                {
-                    Rc::make_mut(inputs).insert(path.clone());
-                }
+                record_widened_inputs(context, inputs, &yes_object, &no_object, budget);
                 tracing::debug_span!(target: "helm_schema_ir::counters::heap_store", "object_widened", reason = if budget.is_exhausted() { "object_work" } else { "join_shape" }).in_scope(|| {});
             }
-            Some(Rc::new(ObjectVersion {
+            if matches!(
+                data,
+                ObjectData::Map {
+                    fields: _,
+                    remainder: Remainder::Layered(_),
+                }
+            ) {
+                arena.layered.set(true);
+            }
+            let storage = Rc::new(ObjectVersion {
                 revision: id,
                 multiplicity: yes_object.multiplicity.join(no_object.multiplicity),
                 data,
-            }))
+            });
+            if let Some(pair) = pair
+                && widened.len() < 1024
+            {
+                widened.insert(pair, Rc::clone(&storage));
+            }
+            Some(storage)
         }
         (Some(storage), None) | (None, Some(storage)) => Some(storage),
         (None, None) => None,
+    }
+}
+
+fn record_widened_inputs(
+    context: &JoinObject<'_>,
+    inputs: &mut Rc<BTreeSet<ValuesPath>>,
+    yes_object: &Rc<ObjectVersion>,
+    no_object: &Rc<ObjectVersion>,
+    budget: &WorkBudget,
+) {
+    // Inventory runs only after widening. An oversized alias graph uses the document region.
+    let root = ValuesPath::default();
+    let mut inventory = WorkBudget::new(budget.remaining.min(1024));
+    for (branch, storage) in [(context.yes, yes_object), (context.no, no_object)] {
+        if inputs.contains(&root) {
+            break;
+        }
+        if !matches!(
+            storage.data,
+            ObjectData::Widened {
+                inputs: _,
+                reachable: _
+            }
+        ) {
+            let added = FrozenValue::object_inputs(branch, context.object, storage, &mut inventory);
+            if !added.is_subset(inputs) {
+                Rc::make_mut(inputs).extend(added);
+            }
+        }
+    }
+    if let Some(path) = context.paths.get(context.object)
+        && !inputs.contains(path)
+    {
+        Rc::make_mut(inputs).insert(path.clone());
     }
 }
 

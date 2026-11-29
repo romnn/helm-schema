@@ -1454,29 +1454,9 @@ impl LayoutBuilder<'_> {
                 context: Rc::clone(context),
                 serializer: None,
             };
-            let mut continuation = |builder: &mut Self| {
-                if matches!(builder.output, FileOutput::Text) {
-                    return Continuation::End;
-                }
-                let trailing = graph.parts.len() - index - 1;
-                suffixes
-                    .get_or_insert_with(|| {
-                        let mut remaining = builder.remaining;
-                        let mut next = following;
-                        let mut continuations = vec![next];
-                        for part in graph.parts.iter().rev().take(trailing) {
-                            next = builder.preceding(part, indentation, next, &mut remaining);
-                            continuations.push(next);
-                        }
-                        continuations
-                    })
-                    .get(trailing)
-                    .copied()
-                    .unwrap_or(Continuation::Opaque)
-            };
             match output.content() {
                 TextPart::Select { decision, yes, no } => {
-                    let following = continuation(self);
+                    let following = self.following(&node, following, &mut suffixes);
                     let active = self.active(&contexts, ambient);
                     let mut delta = self.choices(decision, [yes, no], &node, &active, following);
                     self.local_choices(&contexts, &mut delta, following);
@@ -1494,10 +1474,26 @@ impl LayoutBuilder<'_> {
                     if (payload.known.is_empty() || payload.unknown != Predicate::False)
                         && let Some(capture) = captured_layout(value, &mut 128)
                     {
-                        let following = continuation(self);
+                        let following = self.following(&node, following, &mut suffixes);
                         contexts = self.capture(&capture, &node, ambient, following, contexts);
                     } else if !payload.known.is_empty() {
                         let delta = self.payload_layouts(payload, &node);
+                        contexts = self.then(contexts, delta, ambient);
+                    } else if matches!(value.value.node.as_ref(), ValueNode::Select { .. })
+                        && let Some(selected) =
+                            line_start_choices(value, &output.occurrences, &mut 32)
+                    {
+                        let active = self.active(&contexts, ambient);
+                        let following = self.following(&node, following, &mut suffixes);
+                        let mut delta = self.walk(
+                            &selected,
+                            indentation,
+                            context,
+                            &active,
+                            following,
+                            LayoutContexts::empty_prefix(),
+                        );
+                        self.local_choices(&contexts, &mut delta, following);
                         contexts = self.then(contexts, delta, ambient);
                     } else {
                         let text = spelling.text;
@@ -1516,6 +1512,32 @@ impl LayoutBuilder<'_> {
             }
         }
         contexts
+    }
+
+    fn following(
+        &mut self,
+        node: &NodeRef,
+        following: Continuation,
+        suffixes: &mut Option<Vec<Continuation>>,
+    ) -> Continuation {
+        if matches!(self.output, FileOutput::Text) {
+            return Continuation::End;
+        }
+        let trailing = node.buffer.parts.len() - node.index - 1;
+        suffixes
+            .get_or_insert_with(|| {
+                let mut remaining = self.remaining;
+                let mut next = following;
+                let mut continuations = vec![next];
+                for part in node.buffer.parts.iter().rev().take(trailing) {
+                    next = self.preceding(part, node.indentation, next, &mut remaining);
+                    continuations.push(next);
+                }
+                continuations
+            })
+            .get(trailing)
+            .copied()
+            .unwrap_or(Continuation::Opaque)
     }
 
     #[tracing::instrument(skip_all)]
@@ -1659,14 +1681,10 @@ impl LayoutBuilder<'_> {
             && !when_true.contains_approximation()
             && !when_false.contains_approximation();
         // Reconverge each branch before appending the shared continuation.
-        let mut branch = |graph, guard: &Predicate| {
+        let mut branch = |graph, taken| {
             let active = self.memo.normalize(Predicate::all(vec![
                 ambient.clone(),
-                if exact {
-                    guard.clone()
-                } else {
-                    Predicate::True
-                },
+                possible_layout_guard(decision, taken),
             ]));
             self.walk(
                 graph,
@@ -1680,30 +1698,16 @@ impl LayoutBuilder<'_> {
         let LayoutContexts {
             known: yes,
             unknown: yes_unknown,
-        } = branch(yes, when_true);
+        } = branch(yes, true);
         let LayoutContexts {
             known: mut no,
             unknown: no_unknown,
-        } = branch(no, when_false);
+        } = branch(no, false);
         let mut result = LayoutContexts {
             known: Vec::new(),
             unknown: self.memo.normalize(Predicate::Or(vec![
-                Predicate::all(vec![
-                    yes_unknown,
-                    if exact {
-                        when_true.clone()
-                    } else {
-                        Predicate::True
-                    },
-                ]),
-                Predicate::all(vec![
-                    no_unknown,
-                    if exact {
-                        when_false.clone()
-                    } else {
-                        Predicate::True
-                    },
-                ]),
+                Predicate::all(vec![yes_unknown, possible_layout_guard(decision, true)]),
+                Predicate::all(vec![no_unknown, possible_layout_guard(decision, false)]),
             ])),
         };
         for candidate in yes {
@@ -1918,11 +1922,7 @@ impl LayoutBuilder<'_> {
         } = layout;
         let condition = self.memo.normalize(Predicate::all(vec![
             condition,
-            if exact {
-                guard.clone()
-            } else {
-                Predicate::True
-            },
+            possible_layout_guard(decision, taken),
         ]));
         if !self.feasible(ambient, &condition) {
             return;
@@ -1933,18 +1933,29 @@ impl LayoutBuilder<'_> {
                 .normalize(Predicate::Or(vec![result.unknown.clone(), condition]));
             return;
         }
+        let capability = decision.placement_capability(taken);
         selections.push(SelectedSpan {
             range: Span::new(0, skeleton.text.len()),
-            capability: decision
-                .placement_capability(taken)
-                .map(|guard| SelectedCapability {
-                    guard,
-                    survival: false,
-                }),
+            capability: capability.clone().map(|guard| SelectedCapability {
+                guard,
+                survival: false,
+            }),
             local: false,
             // An inexact branch still certainly renders where its decision proves this outcome.
             condition: if exact {
                 guard.clone()
+            } else if capability.is_none()
+                && *when_true == Predicate::False
+                && *when_false == Predicate::False
+            {
+                // Both outcomes refer to the same unexportable decision.
+                let choice = Predicate::Approximate(
+                    format!("executed output choice {id}"),
+                    BTreeSet::new(),
+                    helm_schema_core::ApproximationRole::OutputBranch,
+                    None,
+                );
+                if taken { choice } else { choice.negated() }
             } else {
                 Predicate::approximate_with_sound_predicate(
                     format!("executed output {id} {taken}"),
@@ -2620,6 +2631,54 @@ impl LayoutContext {
     }
 }
 
+fn possible_layout_guard(decision: &FrozenTest, taken: bool) -> Predicate {
+    if decision.certified_guards().is_some() {
+        decision.possible_predicate(taken)
+    } else {
+        Predicate::True
+    }
+}
+
+// Keep proved line starts when the selected text has no single serialization spelling.
+fn line_start_choices(
+    value: &FrozenValue,
+    occurrences: &[ObservationId],
+    remaining: &mut usize,
+) -> Option<Rc<TextBuffer>> {
+    *remaining = remaining.checked_sub(1)?;
+    let part = match value.value.node.as_ref() {
+        ValueNode::Select { decision, yes, no } => {
+            let [yes, no] =
+                [yes, no].map(|arm| FrozenValue::at(Rc::clone(&value.heap), arm.clone()));
+            TextPart::Select {
+                decision: Rc::clone(decision),
+                yes: line_start_choices(&yes, occurrences, remaining)?,
+                no: line_start_choices(&no, occurrences, remaining)?,
+            }
+        }
+        ValueNode::Leaf(Leaf { datum, origin: _ }) => {
+            let starts_line = matches!(
+                value.value.constant(),
+                Some(helm_schema_core::GuardValue::String(text)) if text.starts_with('\n')
+            ) || matches!(
+                datum,
+                Datum::Text(text) if matches!(
+                    text.0.as_ref(),
+                    super::text::TextTerm::Indent { newline: true, value: _, width: _ }
+                )
+            );
+            if !starts_line {
+                return None;
+            }
+            TextPart::Frozen(value.clone())
+        }
+    };
+    Some(Rc::new(TextBuffer::immutable_text(vec![OutputNode {
+        part,
+        occurrences: occurrences.to_vec(),
+    }])))
+}
+
 struct CapturedLayout {
     graph: Rc<TextBuffer>,
     prefix: String,
@@ -3207,6 +3266,31 @@ fn stripped_skeleton(skeleton: &Skeleton, removed: &[Span]) -> Skeleton {
 
 fn zero_width_hole(segment: &SkeletonSegment) -> bool {
     segment.placeholder && segment.range.start == segment.range.end
+}
+
+fn segments_in(skeleton: &Skeleton, span: Span) -> impl Iterator<Item = &SkeletonSegment> {
+    let first = skeleton
+        .segments
+        .partition_point(|segment| segment.range.end <= span.start);
+    skeleton
+        .segments
+        .get(first..)
+        .unwrap_or_default()
+        .iter()
+        .take_while(move |segment| segment.range.start < span.end)
+}
+
+fn has_placeholder_start(skeleton: &Skeleton, span: Span) -> bool {
+    let first = skeleton
+        .segments
+        .partition_point(|segment| segment.range.start < span.start);
+    skeleton
+        .segments
+        .get(first..)
+        .unwrap_or_default()
+        .iter()
+        .take_while(|segment| segment.range.start < span.end)
+        .any(|segment| segment.placeholder)
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -3804,24 +3888,25 @@ impl<'a> LexicalTransfers<'a> {
         mut states: States,
         memo: &PredicateMemo,
     ) -> States {
-        for segment in &owned.skeleton.segments {
+        for segment in segments_in(&owned.skeleton, range) {
+            if states.is_empty() {
+                break;
+            }
             let start = segment.range.start.max(range.start);
             let end = segment.range.end.min(range.end);
             if start >= end {
                 continue;
             }
             states = if segment.placeholder {
-                terms
-                    .get(segment.piece)
-                    .map_or_else(States::new, |term| self.apply(term, states.clone(), memo))
+                match terms.get(segment.piece) {
+                    Some(term) => self.apply(term, states, memo),
+                    None => States::new(),
+                }
             } else {
-                owned
-                    .skeleton
-                    .text
-                    .get(start..end)
-                    .map_or_else(States::new, |text| {
-                        quoted::literal(states.clone(), text, memo)
-                    })
+                match owned.skeleton.text.get(start..end) {
+                    Some(text) => quoted::literal(states, text, memo),
+                    None => States::new(),
+                }
             };
         }
         states
@@ -4046,8 +4131,9 @@ fn quoted_tokens(
             continue;
         }
         if let Some(transfer) = serializations
-            .iter()
-            .find(|site| site.node == index)
+            .binary_search_by_key(&index, |site| site.node)
+            .ok()
+            .and_then(|index| serializations.get(index))
             .and_then(|site| serialization_transfer(owned, site, terms, selections, memo, lexical))
         {
             let active = selection_guard(selections, transfer.span);
@@ -4087,11 +4173,7 @@ fn quoted_tokens(
         if !symbolic_token(owned, node, style) {
             continue;
         }
-        if owned.skeleton.segments.iter().any(|segment| {
-            segment.placeholder
-                && consumed <= segment.range.start
-                && segment.range.start < node.span.start
-        }) {
+        if has_placeholder_start(&owned.skeleton, Span::new(consumed, node.span.start)) {
             break;
         }
         let closed = match style {
@@ -4153,11 +4235,7 @@ fn symbolic_token(
     style: ScalarStyle,
 ) -> bool {
     style != ScalarStyle::Plain
-        || owned.skeleton.segments.iter().any(|segment| {
-            segment.placeholder
-                && segment.range.start < node.span.end
-                && node.span.start < segment.range.end
-        })
+        || segments_in(&owned.skeleton, node.span).any(|segment| segment.placeholder)
 }
 
 fn token_preservation(

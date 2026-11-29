@@ -80,20 +80,44 @@ impl Store {
         if current.is_some_and(|current| Rc::ptr_eq(current, &storage)) {
             return;
         }
+        let multiplicity = current.map(|current| current.multiplicity);
         let before = current
             .map(|current| ObjectRegions::from(&current.data))
             .unwrap_or_default();
+        self.install_changed(object, before, multiplicity, storage);
+    }
+
+    fn install_changed(
+        &mut self,
+        object: &ObjectId,
+        before: ObjectRegions,
+        multiplicity: Option<Multiplicity>,
+        storage: Rc<ObjectVersion>,
+    ) {
         self.projection.install(
             object,
             storage.multiplicity,
             before,
             ObjectRegions::from(&storage.data),
         );
-        if self.identities.get(object) != Some(&storage.multiplicity) {
+        if multiplicity != Some(storage.multiplicity) {
             self.identities.insert(object.clone(), storage.multiplicity);
         }
         self.contents
             .insert(object.clone(), StoredObject { version: storage });
+    }
+
+    pub(super) fn widen(
+        &mut self,
+        object: &ObjectId,
+        storage: impl FnOnce(Multiplicity) -> Rc<ObjectVersion>,
+    ) {
+        let Some(before) = self.borrowed(object) else {
+            return;
+        };
+        let multiplicity = before.multiplicity;
+        let regions = ObjectRegions::from(&before.data);
+        self.install_changed(object, regions, Some(multiplicity), storage(multiplicity));
     }
 
     pub(super) fn invalidate(&mut self, id: SnapshotId, inputs: &Rc<BTreeSet<ValuesPath>>) {
@@ -182,11 +206,43 @@ impl Store {
         ) -> Option<Rc<ObjectVersion>>,
     ) -> Self {
         let mut merged = yes.clone();
-        for object in Self::differing(yes, no) {
+        let mut merge = |object,
+                         before: Option<&Rc<ObjectVersion>>,
+                         after: Option<&Rc<ObjectVersion>>| {
             tracing::debug_span!(target: "helm_schema_ir::counters::heap_store", "heap_join_diff_objects")
                 .in_scope(|| {});
-            if let Some(storage) = join(object, yes.object(object), no.object(object)) {
-                merged.install(object, storage);
+            if let Some(storage) = join(object, before.cloned(), after.cloned())
+                && !before.is_some_and(|before| Rc::ptr_eq(before, &storage))
+            {
+                merged.install_changed(
+                    object,
+                    before
+                        .map(|before| ObjectRegions::from(&before.data))
+                        .unwrap_or_default(),
+                    before.map(|before| before.multiplicity),
+                    storage,
+                );
+            }
+        };
+        if yes.epoch.is_none() && no.epoch.is_none() {
+            // Every identity has explicit contents before the first global write.
+            for difference in yes.contents.diff(&no.contents) {
+                match difference {
+                    DiffItem::Add(object, StoredObject { version }) => {
+                        merge(object, None, Some(version));
+                    }
+                    DiffItem::Remove(object, StoredObject { version }) => {
+                        merge(object, Some(version), None);
+                    }
+                    DiffItem::Update {
+                        old: (object, StoredObject { version: before }),
+                        new: (_, StoredObject { version: after }),
+                    } => merge(object, Some(before), Some(after)),
+                }
+            }
+        } else {
+            for object in Self::differing(yes, no) {
+                merge(object, yes.lookup(object), no.lookup(object));
             }
         }
         // A future input-backed object may also overlap an unknown write on either branch.

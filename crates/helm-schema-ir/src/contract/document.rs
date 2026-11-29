@@ -1,10 +1,16 @@
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::ContractUse;
 use crate::contract_normalization::canonicalize_contract_uses;
 
+mod shared;
+use shared::SharedDocument;
+
+const FLAT_VERSION: u32 = 3;
+
 /// Versioned serialized contract document for stable inspection and tooling.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContractDocument {
     /// Serialized contract format version.
     pub version: u32,
@@ -14,7 +20,7 @@ pub struct ContractDocument {
 
 impl ContractDocument {
     /// Current serialized contract format version.
-    pub const VERSION: u32 = 3;
+    pub const VERSION: u32 = 4;
 
     /// Canonicalizes contract uses and wraps them in the current format.
     #[must_use]
@@ -33,8 +39,62 @@ impl ContractDocument {
             })
         });
         Self {
-            version: Self::VERSION,
+            version: if shared::fits_flat(&uses) {
+                FLAT_VERSION
+            } else {
+                Self::VERSION
+            },
             uses,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct FlatDocument<Uses> {
+    version: u32,
+    uses: Uses,
+}
+
+impl Serialize for ContractDocument {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.version == FLAT_VERSION && shared::fits_flat(&self.uses) {
+            return FlatDocument {
+                version: FLAT_VERSION,
+                uses: &self.uses,
+            }
+            .serialize(serializer);
+        }
+        SharedDocument::from_uses(&self.uses)
+            .ok_or_else(|| serde::ser::Error::custom("incomplete predicate graph"))?
+            .serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for ContractDocument {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum WireDocument {
+            Shared(SharedDocument),
+            Flat(FlatDocument<Vec<ContractUse>>),
+        }
+        match WireDocument::deserialize(deserializer)? {
+            WireDocument::Flat(FlatDocument {
+                version: FLAT_VERSION,
+                uses,
+            }) => Ok(Self {
+                version: FLAT_VERSION,
+                uses,
+            }),
+            WireDocument::Shared(document) if document.version == Self::VERSION => Ok(Self {
+                version: Self::VERSION,
+                uses: document
+                    .into_uses()
+                    .ok_or_else(|| D::Error::custom("invalid predicate or condition reference"))?,
+            }),
+            WireDocument::Flat(_) | WireDocument::Shared(_) => {
+                Err(D::Error::custom("unsupported contract version"))
+            }
         }
     }
 }

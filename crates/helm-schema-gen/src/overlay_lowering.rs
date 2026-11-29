@@ -9,6 +9,7 @@ use serde_yaml::Value as YamlValue;
 
 use crate::common_prefix_len;
 use crate::condition_encoding::{evaluate_guard_set_on_values, guard_encodes_fully};
+use crate::emission_plan::RootValuesDocuments;
 use crate::emission_policy::{
     ConditionalFlavor, EmissionClass, EmissionOrigin, GuardScopes, NestedGuardScope,
 };
@@ -179,18 +180,22 @@ static EMPTY_GUARD_SCOPES: std::sync::LazyLock<GuardScopes> =
 pub(crate) fn collect_conditional_schemas(
     resolved_paths: &[ResolvedPathSchema],
     contract_schema_signals: &ContractSchemaSignals,
-    values_yaml_doc: &YamlValue,
-    runtime_defaults_doc: &YamlValue,
+    documents: &RootValuesDocuments,
+    uncoalesced_root: Option<&YamlValue>,
     provider_resolutions: &ProviderSchemaResolutions,
     declared_types: crate::DeclaredTypes,
     decisions: &mut GenerationDecisions,
 ) -> (Vec<LoweredConjunct>, InsertionAbstentionCounts) {
+    let values_yaml_doc = &documents.composed;
+    let runtime_defaults = &documents.runtime_defaults;
     let mut insertion_abstentions = InsertionAbstentionCounts::default();
     let mut synthesized_implications =
         crate::provider_requirement_synthesis::synthesized_required_source_implications(
             contract_schema_signals,
             values_yaml_doc,
-            runtime_defaults_doc,
+            runtime_defaults,
+            &documents.dependency_refill,
+            uncoalesced_root,
             provider_resolutions,
         );
     for (path, split_implications) in
@@ -208,7 +213,7 @@ pub(crate) fn collect_conditional_schemas(
         .chain(
             crate::provider_requirement_synthesis::synthesized_ranged_member_required_implications(
                 contract_schema_signals,
-                runtime_defaults_doc,
+                runtime_defaults,
                 provider_resolutions,
             ),
         )

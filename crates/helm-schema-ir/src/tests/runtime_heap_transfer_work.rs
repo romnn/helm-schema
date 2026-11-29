@@ -6,6 +6,7 @@ use helm_schema_core::{Predicate, ValuesPath};
 use test_util::prelude::sim_assert_eq;
 
 use super::{JoinObject, join_object};
+use crate::value::heap_select::MemberJoin;
 use crate::value::work::WorkBudget;
 use crate::value::{
     Coverage, Field, Multiplicity, ObjectData, ObjectVersion, Remainder, SnapshotId, State, Value,
@@ -45,7 +46,6 @@ fn exhausted_join_of_widened_operands_keeps_unknown_provenance_local() -> eyre::
             id: SnapshotId { ordinal: 100 },
             arena: &state.heap.arena,
             paths: &paths,
-            decision: &decision,
             yes: &yes.version,
             no: &no.version,
             object: &object,
@@ -53,6 +53,8 @@ fn exhausted_join_of_widened_operands_keeps_unknown_provenance_local() -> eyre::
         widened(1, "left"),
         widened(2, "right"),
         &mut WorkBudget::new(0),
+        &mut MemberJoin::new(&state.heap.arena, &decision),
+        &mut ahash::AHashMap::new(),
     )
     .ok_or_eyre("bounded join dropped the object")?;
     // Both operands are already widened, so exhaustion must not erase their dependencies.
@@ -94,7 +96,6 @@ fn widened_join_reuses_union_when_original_path_is_already_present() -> eyre::Re
             id: SnapshotId { ordinal: 100 },
             arena: &state.heap.arena,
             paths: &paths,
-            decision: &decision,
             yes: &yes.version,
             no: &no.version,
             object: &object,
@@ -102,6 +103,8 @@ fn widened_join_reuses_union_when_original_path_is_already_present() -> eyre::Re
         storage(1, Rc::clone(&left)),
         storage(2, Rc::clone(&right)),
         &mut WorkBudget::new(crate::value::work::OBJECT_WORK),
+        &mut MemberJoin::new(&state.heap.arena, &decision),
+        &mut ahash::AHashMap::new(),
     )
     .ok_or_eyre("joined object missing")?;
     let ObjectData::Widened {
@@ -121,6 +124,93 @@ fn widened_join_reuses_union_when_original_path_is_already_present() -> eyre::Re
     assert!(
         Rc::ptr_eq(inputs, &cached),
         "an existing original path must preserve the union's weak memo"
+    );
+    Ok(())
+}
+
+#[test]
+fn member_join_bound_keeps_its_sibling_and_possible_aliases() -> eyre::Result<()> {
+    use crate::value::{ObjectFields, Reach};
+
+    let mut state = State::new(Value::nil());
+    let alias = state.heap.map(Remainder::Closed);
+    let alias_id = state.map_target(&alias).ok_or_eyre("alias missing")?;
+    let sibling = Field::Present(Value::input(ValuesPath::parse("sibling")));
+    let make = |choice| ObjectData::Map {
+        fields: Rc::new(ObjectFields::from_iter([
+            ("choice".to_owned(), choice),
+            ("sibling".to_owned(), sibling.clone()),
+        ])),
+        remainder: Remainder::Closed,
+    };
+    let test = |name| {
+        let truth = Predicate::truthy_path(name);
+        state
+            .heap
+            .arena
+            .decision(truth.clone(), truth.negated(), Coverage::Exact)
+    };
+    let yes = make(Field::select(
+        test("inner"),
+        Field::Present(alias),
+        Field::Present(Value::with_influences(
+            Value::string("second"),
+            BTreeSet::from([ValuesPath::parse("second")]),
+        )),
+    ));
+    let no = make(Field::Present(Value::with_influences(
+        Value::string("third"),
+        BTreeSet::from([ValuesPath::parse("third")]),
+    )));
+    let joined = crate::value::heap::join_data(
+        &mut MemberJoin::new(&state.heap.arena, &test("outer")),
+        &yes,
+        &no,
+        &mut WorkBudget::new(128),
+    )?;
+    let ObjectData::Map { fields, remainder } = joined else {
+        eyre::bail!("member bound widened its map");
+    };
+    sim_assert_eq!(have: remainder, want: Remainder::Closed);
+    sim_assert_eq!(have: fields.get("sibling"), want: Some(&sibling));
+    let choice = fields.get("choice").ok_or_eyre("choice missing")?;
+    let Field::Present(value) = choice else {
+        eyre::bail!("member lost its known presence");
+    };
+    assert!(value.identity().is_none());
+    sim_assert_eq!(have: value.inputs(), want: BTreeSet::from([ValuesPath::parse("second"), ValuesPath::parse("third")]));
+    sim_assert_eq!(have: crate::value::heap::values_reach([value]), want: Reach::Bounded(Rc::new(BTreeSet::from([alias_id]))));
+    Ok(())
+}
+
+#[test]
+fn member_join_keeps_three_stored_literals_within_the_work_budget() -> eyre::Result<()> {
+    let state = State::new(Value::nil());
+    let arena = &state.heap.arena;
+    let decision = |key| {
+        let test = Predicate::truthy_path(key);
+        arena.decision(test.clone(), test.negated(), Coverage::Exact)
+    };
+    let literal = |text| Field::Present(Value::string(text));
+    let two = crate::value::heap_select::bounded_field(
+        arena,
+        &decision("first"),
+        &literal("external"),
+        &literal("standalone"),
+    )
+    .ok_or_eyre("lost the two literal arms")?;
+    let repeated = crate::value::heap_select::bounded_field(
+        arena,
+        &decision("second"),
+        &two,
+        &literal("external"),
+    );
+    assert!(repeated.is_some(), "an equal arm used another slot");
+    let third =
+        crate::value::heap_select::bounded_field(arena, &decision("second"), &two, &literal("ha"));
+    assert!(
+        third.is_some(),
+        "three small literal arms fit the work budget"
     );
     Ok(())
 }

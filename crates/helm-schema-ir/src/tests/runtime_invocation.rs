@@ -47,6 +47,32 @@ fn required_selected_subject_keeps_each_consumed_empty_arm() {
 }
 
 #[test]
+fn filtered_validation_messages_fail_only_for_the_selected_guard() {
+    let execution = execute(
+        r#"{{ if join "\n" (without (list (ternary "bad" "" .Values.bad)) "") }}{{ fail "bad" }}{{ end }}ok"#,
+    );
+    let expected = execute(r#"{{ if ternary "bad" "" .Values.bad }}{{ fail "bad" }}{{ end }}ok"#);
+    sim_assert_eq!(have: execution.abort_predicate(), want: expected.abort_predicate());
+}
+
+#[test]
+fn filtered_captured_validation_messages_keep_the_helper_guard() {
+    let mut defines = DefineIndex::new();
+    defines.add_file_source(
+        "templates/_helpers.tpl",
+        r#"{{ define "message" }}{{ if and .Values.create (not .Values.rbac) }}bad{{ end }}{{ end }}"#,
+    );
+    let execution = execute_document(
+        r#"{{ $messages := append (list "") (include "message" .) }}{{ if join "\n" (without $messages "") }}{{ fail "bad" }}{{ end }}ok"#,
+        None,
+        &IrAnalysisDb::new(&defines),
+    );
+    let expected =
+        execute(r#"{{ if and .Values.create (not .Values.rbac) }}{{ fail "bad" }}{{ end }}ok"#);
+    sim_assert_eq!(have: execution.abort_predicate(), want: expected.abort_predicate());
+}
+
+#[test]
 fn mixed_selected_operands_retain_the_rejected_arm() {
     let boolean = Predicate::from(Guard::TypeIs {
         path: ValuesPath::parse("choose"),

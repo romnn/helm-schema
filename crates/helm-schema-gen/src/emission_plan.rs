@@ -48,7 +48,7 @@ struct ProjectionInputs {
 
 #[derive(Clone)]
 pub(crate) struct RootValuesDocuments {
-    composed: YamlValue,
+    pub(super) composed: YamlValue,
     /// The composed defaults with every subchart enabled, before
     /// render-time default merges, as JSON with null-valued keys deleted
     /// the way Helm's coalescing leaves them. Not Helm's defaults-only
@@ -60,8 +60,8 @@ pub(crate) struct RootValuesDocuments {
     /// Members of either lint document whose collision winners differ.
     lint_unknown: BTreeSet<Vec<String>>,
     input_defaults: YamlValue,
-    runtime_defaults: YamlValue,
-    dependency_refill: YamlValue,
+    pub(super) runtime_defaults: YamlValue,
+    pub(super) dependency_refill: YamlValue,
     guarded: Vec<GuardedRootValuesDocuments>,
 }
 
@@ -400,8 +400,10 @@ impl<'signals> LoweredEmissionPlan<'signals> {
         let (conditional_schemas, insertion_abstentions) = collect_conditional_schemas(
             &resolved_paths,
             contract_schema_signals,
-            &documents.composed,
-            &documents.runtime_defaults,
+            &documents,
+            input
+                .values_documents
+                .and_then(|values| values.uncoalesced_root.as_ref()),
             &provider_resolutions,
             input.authoring_policy.declared_types,
             &mut decisions,

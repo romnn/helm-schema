@@ -19,6 +19,8 @@ pub enum ApproximationRole {
     /// A sound subset identifies when one candidate supplies an expression's
     /// returned value.
     OutputSelection,
+    /// One outcome of an executed output decision whose input relation is unknown.
+    OutputBranch,
 }
 
 /// Borrowed shape of a typed Boolean formula.
@@ -37,8 +39,7 @@ pub enum PredicateKind<'a> {
         marker: &'a str,
         /// Values paths mentioned by the unlowerable expression.
         paths: &'a BTreeSet<ValuesPath>,
-        /// Whether the subset describes ordinary execution or returned-value
-        /// selection.
+        /// How later projection can use this approximation.
         role: ApproximationRole,
         /// A predicate that IMPLIES the real condition (a sound subset).
         /// Usable only in POSITIVE polarity where firing less often is safe

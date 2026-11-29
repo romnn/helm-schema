@@ -110,6 +110,19 @@ fn short_circuit_stops_the_unreachable_mutation() {
 }
 
 #[test]
+fn with_else_inherits_the_enclosing_dot() {
+    sim_assert_eq!(
+        have: texts(concat!(
+            r#"{{ with dict "name" "outer" }}"#,
+            r#"{{ with dict "name" "inner" }}{{ .name }}{{ end }}|"#,
+            r#"{{ with dict }}unreachable{{ else }}{{ .name }}{{ end }}"#,
+            r#"{{ end }}"#,
+        )),
+        want: vec![Some("inner|outer".to_owned())]
+    );
+}
+
+#[test]
 fn include_uses_caller_heap_and_has_an_isolated_binding_frame() {
     let mut defines = DefineIndex::new();
     defines.add_file_source(

@@ -389,6 +389,7 @@ struct InputBacking {
 struct Arena {
     live_versions: Rc<Cell<usize>>,
     guards: RefCell<guard::DecisionStore>,
+    member_scratch: RefCell<heap_select::MemberScratch>,
     frames: RefCell<BTreeMap<state::FrameLayout, u64>>,
     exact_decisions: RefCell<AHashMap<guard::ExactDecisionKey, std::rc::Weak<FrozenTest>>>,
     empty_snapshot: std::cell::OnceCell<Rc<HeapVersion>>,
@@ -466,7 +467,11 @@ enum HeapUpdate {
         value: Value,
     },
     UnknownWrite {
-        objects: Reach,
+        inputs: Rc<BTreeSet<ValuesPath>>,
+    },
+    Widen {
+        objects: BTreeSet<ObjectId>,
+        reachable: Reach,
         inputs: Rc<BTreeSet<ValuesPath>>,
     },
     Join {

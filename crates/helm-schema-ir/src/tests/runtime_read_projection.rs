@@ -33,11 +33,17 @@ fn document(states: impl IntoIterator<Item = State>) -> DocumentExecution {
 }
 
 fn original_reads(execution: &DocumentExecution) -> Vec<ValueRead> {
+    let mut seen = BTreeSet::new();
     execution
         .exits
         .iter()
         .flat_map(|exit| exit.state.reads.iter())
         .filter_map(|read| {
+            if read.coverage != ReadCoverage::DefaultFallback
+                && !seen.insert(std::ptr::from_ref(read))
+            {
+                return None;
+            }
             let kind = match read.coverage {
                 ReadCoverage::ExactPath => ValueKind::WidenedDependency,
                 ReadCoverage::UnknownRegion => ValueKind::WidenedRegion,
@@ -96,10 +102,10 @@ fn memoized_read_conditions_preserve_all_rows_and_coverage_lanes() {
                 },
             }),
     );
-    // Exit clones share persistent reads, but every projected observation remains present.
+    // Exit clones share immutable reads. Each distinct observation is projected once.
     let execution = document([shared.clone(), shared.clone(), shared]);
     let expected = original_reads(&execution);
-    sim_assert_eq!(have: expected.len(), want: 12);
+    sim_assert_eq!(have: expected.len(), want: 6);
     let facts = execution.observed_facts().clone();
     for _ in 0..3 {
         sim_assert_eq!(have: execution.reads(), want: expected);
@@ -184,24 +190,24 @@ fn equal_read_conditions_with_different_dag_sharing_keep_budget_abstention() {
     // Structural equality does not identify the distinct work charged by the bounded solver.
     let execution = document([shared.clone(), shared, unshared.clone(), unshared]);
     let expected = original_reads(&execution);
-    sim_assert_eq!(have: expected.len(), want: 4);
+    sim_assert_eq!(have: expected.len(), want: 2);
     assert!(
         expected
             .iter()
-            .take(2)
+            .take(1)
             .all(|read| read.condition.is_unconditional())
     );
     assert!(
         expected
             .iter()
-            .skip(2)
+            .skip(1)
             .all(|read| !read.condition.is_unconditional())
     );
     for _ in 0..2 {
         let actual = execution.reads();
         sim_assert_eq!(
             have: actual.iter().map(|read| read.condition.is_unconditional()).collect::<Vec<_>>(),
-            want: vec![true, true, false, false]
+            want: vec![true, false]
         );
         sim_assert_eq!(have: actual, want: expected);
     }

@@ -175,7 +175,7 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         "toStrings" | "sortAlpha" => return string_slice(input.function, &input.first, state),
         "index" => transfer_index(input, state),
         "first" | "last" => transfer_sequence_edge(input, state),
-        "without" | "mustWithout" => transfer_without(input, state),
+        "without" | "mustWithout" => return transfer_without(input, state),
         "append" | "mustAppend" | "push" | "prepend" | "mustPrepend" | "reverse"
         | "mustReverse" | "rest" | "mustRest" | "initial" | "mustInitial" => {
             transfer_sequence_edit(input, state)
@@ -825,7 +825,7 @@ fn sequence_with_unknown_capacity(items: Vec<Value>) -> Value {
     result
 }
 
-fn transfer_without(input: TransferInput<'_>, state: &State) -> Result<Value, AbortReason> {
+fn transfer_without(input: TransferInput<'_>, state: &State) -> Result<Value, TransferDemand> {
     let TransferInput {
         function: _,
         arguments,
@@ -836,7 +836,7 @@ fn transfer_without(input: TransferInput<'_>, state: &State) -> Result<Value, Ab
     let unknown = || super::heap::unknown_member(std::slice::from_ref(&first), influences.clone());
     let Some(items) = sequence_items(&first, state) else {
         return if known_non_sequence(&first, state) {
-            Err(AbortReason::Type)
+            Err(TransferDemand::Abort(AbortReason::Type))
         } else {
             Ok(unknown())
         };
@@ -848,13 +848,24 @@ fn transfer_without(input: TransferInput<'_>, state: &State) -> Result<Value, Ab
     let mut retained = Vec::new();
     'items: for item in items {
         for omit in omitted {
-            match super::invoke::deep_equal(state, omit, &item)
-                .as_ref()
-                .and_then(Value::constant)
-            {
+            let equality =
+                super::invoke::deep_equal(state, omit, &item).map(|value| state.consumed(&value));
+            match equality.as_ref().and_then(Value::constant) {
                 Some(GuardValue::Bool(true)) => continue 'items,
                 Some(GuardValue::Bool(false)) => {}
-                _ => return Ok(unknown()),
+                _ => {
+                    for value in equality.iter().chain(std::iter::once(&item)) {
+                        if let ValueNode::Select {
+                            decision,
+                            yes: _,
+                            no: _,
+                        } = value.node.as_ref()
+                        {
+                            return Err(TransferDemand::Choice(Rc::clone(decision)));
+                        }
+                    }
+                    return Ok(unknown());
+                }
             }
         }
         retained.push(item);
@@ -2740,7 +2751,9 @@ pub(super) fn opaque_call(argument: &Value, sources: &[Value], state: State) -> 
                 }
             }
             Some(_) | None => {
-                let owners = Vec::from_iter(executing_values_path(&state));
+                let owner = instance_values_path(argument, &state)
+                    .or_else(|| executing_values_path(&state));
+                let owners = Vec::from_iter(owner);
                 write_reached(reached, sources, &owners, &mut state);
                 done.push(state);
             }
@@ -3599,27 +3612,20 @@ fn widen_objects(
     reachable: &super::Reach,
     state: &mut State,
 ) {
-    for id in objects {
-        let Some(object) = state.heap.version.object(&id) else {
-            continue;
-        };
-        let multiplicity = object.multiplicity;
-        state.heap.install(
-            id,
-            ObjectVersion {
-                revision: state.heap.arena.snapshot(),
-                multiplicity,
-                data: ObjectData::Widened {
-                    inputs: Rc::clone(influences),
-                    reachable: reachable.clone(),
-                },
-            },
-        );
+    if !objects.is_empty() {
+        state.heap.arena.layered.set(true);
+        state
+            .heap
+            .widen(objects, reachable.clone(), Rc::clone(influences));
     }
+    if influences.is_empty() {
+        return;
+    }
+    let condition = state.path_predicate();
     for path in influences.iter() {
         state.reads.insert(super::RuntimeRead {
             path: path.clone(),
-            condition: state.path_predicate(),
+            condition: condition.clone(),
             coverage: super::ReadCoverage::UnknownRegion,
         });
     }

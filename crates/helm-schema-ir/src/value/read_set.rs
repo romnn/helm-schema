@@ -86,6 +86,23 @@ impl ReadSet {
         self.len() != before
     }
 
+    pub(super) fn insert_regions(
+        &mut self,
+        paths: &std::collections::BTreeSet<helm_schema_core::ValuesPath>,
+        condition: &helm_schema_core::Predicate,
+    ) {
+        if paths.is_empty() {
+            return;
+        }
+        self.resolved.take();
+        let mut reads = paths.iter().map(|path| RuntimeRead {
+            coverage: super::ReadCoverage::UnknownRegion,
+            path: path.clone(),
+            condition: condition.clone(),
+        });
+        self.root = union(&self.root, &from_sorted(&mut reads, paths.len()));
+    }
+
     pub(super) fn union(&self, other: &Self) -> Self {
         Self {
             root: union(&self.root, &other.root),
@@ -335,6 +352,16 @@ fn same_link(left: &Link, right: &Link) -> bool {
         (Some(left), Some(right)) => Rc::ptr_eq(left, right),
         (None, Some(_)) | (Some(_), None) => false,
     }
+}
+
+fn from_sorted(entries: &mut impl Iterator<Item = RuntimeRead>, len: usize) -> Link {
+    if len == 0 {
+        return None;
+    }
+    let left = from_sorted(entries, len / 2);
+    let entry = entries.next()?;
+    let right = from_sorted(entries, len - len / 2 - 1);
+    Some(node(Rc::new(entry), left, right))
 }
 
 fn node(entry: Rc<RuntimeRead>, left: Link, right: Link) -> Rc<Node> {

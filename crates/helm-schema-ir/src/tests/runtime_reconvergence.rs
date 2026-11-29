@@ -515,7 +515,7 @@ fn frozen_object_enumeration_is_exact_after_the_owner_drops() {
 }
 
 #[test]
-fn reconvergence_preserves_coverage_for_widened_objects_never_read_again() -> eyre::Result<()> {
+fn reconvergence_keeps_guarded_members_of_wide_maps() -> eyre::Result<()> {
     use crate::value::ReadCoverage;
     use helm_schema_core::ValuesPath;
 
@@ -549,7 +549,21 @@ fn reconvergence_preserves_coverage_for_widened_objects_never_read_again() -> ey
         .filter(|read| read.coverage == ReadCoverage::UnknownRegion)
         .map(|read| (read.path.clone(), read.condition.clone()))
         .collect();
-    sim_assert_eq!(have: regions, want: vec![(ValuesPath::parse("a"), Predicate::True), (ValuesPath::parse("b"), Predicate::True)]);
+    sim_assert_eq!(have: regions, want: Vec::<(ValuesPath, Predicate)>::new());
+    for index in 0..65 {
+        let a = Field::select(
+            Rc::clone(&decision),
+            Field::Present(Value::input(ValuesPath::parse("a"))),
+            Field::Absent,
+        );
+        let b = Field::select(
+            Rc::clone(&decision),
+            Field::Absent,
+            Field::Present(Value::input(ValuesPath::parse("b"))),
+        );
+        sim_assert_eq!(have: heap.version.field(&object, &format!("a{index}")), want: a);
+        sim_assert_eq!(have: heap.version.field(&object, &format!("b{index}")), want: b);
+    }
     Ok(())
 }
 

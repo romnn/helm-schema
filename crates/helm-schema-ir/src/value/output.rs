@@ -2100,7 +2100,7 @@ impl DocumentExecution {
     pub(crate) fn reads(&self) -> Vec<crate::fragment_eval::ValueRead> {
         // Persistent sets keep each immutable read and its predicate DAG alive for this call.
         // Identity preserves the sharing that participates in bounded normalization.
-        let mut conditions = AHashMap::new();
+        let mut seen = AHashSet::new();
         self.exits
             .iter()
             .flat_map(|exit| exit.state.reads.iter())
@@ -2126,12 +2126,10 @@ impl DocumentExecution {
                         }),
                     ])
                 } else {
-                    conditions
-                        .entry(std::ptr::from_ref(read))
-                        .or_insert_with(|| {
-                            helm_schema_core::GuardDnf::from_conjunction([read.condition.clone()])
-                        })
-                        .clone()
+                    if !seen.insert(std::ptr::from_ref(read)) {
+                        return None;
+                    }
+                    helm_schema_core::GuardDnf::from_conjunction([read.condition.clone()])
                 };
                 Some(crate::fragment_eval::ValueRead {
                     values_path: read.path.clone(),

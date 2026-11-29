@@ -5,6 +5,44 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 use test_util::prelude::sim_assert_eq;
 
+#[test]
+fn distinct_opaque_writes_leave_the_untouched_input_region_readable() -> eyre::Result<()> {
+    use crate::value::Coverage;
+
+    let mut state = State::new(Value::nil());
+    let map = state.heap.map(Remainder::Input);
+    let object = state.map_target(&map).ok_or_eyre("map missing")?;
+    state
+        .heap
+        .register_input(object, ValuesPath::parse("source"));
+    let decision = |key| {
+        let predicate = Predicate::truthy_path(key);
+        state
+            .heap
+            .arena
+            .decision(predicate.clone(), predicate.negated(), Coverage::Exact)
+    };
+    let first = decision("first");
+    let second = decision("second");
+    let unchanged = state.heap.fork();
+    let mut first_write = unchanged.fork();
+    first_write.unknown_write(Rc::new(BTreeSet::from([ValuesPath::parse("left")])));
+    let mut second_write = unchanged.fork();
+    second_write.unknown_write(Rc::new(BTreeSet::from([ValuesPath::parse("right")])));
+
+    state.heap.join(&first, &first_write, &unchanged)?;
+    let earlier = state.heap.fork();
+    state.heap.join(&second, &second_write, &earlier)?;
+    let mut skipped = state
+        .fork(Rc::clone(&first), false)
+        .fork(Rc::clone(&second), false);
+    sim_assert_eq!(have: skipped.field(&map, "member").identity(), want: Some(&ValuesPath::parse("source.member")));
+    for mut written in [state.fork(first, true), state.fork(second, true)] {
+        sim_assert_eq!(have: written.field(&map, "member").identity(), want: None);
+    }
+    Ok(())
+}
+
 /// Preserves the widened-region and later-write law from `runtime_heap_coverage`.
 #[test]
 fn widened_coverage_keeps_both_inputs_and_later_known_write_provenance() -> eyre::Result<()> {
@@ -52,8 +90,14 @@ fn widened_coverage_keeps_both_inputs_and_later_known_write_provenance() -> eyre
     let mut reads = crate::value::read_set::ReadSet::default();
     super::project(&Predicate::True, &root.input_paths, &[root], &mut reads);
     sim_assert_eq!(have: reads.iter().map(|read| read.path.clone()).collect::<BTreeSet<_>>(), want: BTreeSet::from([
-        ValuesPath::parse("retargeted"), ValuesPath::parse("left"), ValuesPath::parse("right"), ValuesPath::parse("later"),
+        ValuesPath::parse("retargeted"), ValuesPath::parse("left"), ValuesPath::parse("right"),
     ]));
+    let member = Field::select(
+        decision,
+        Field::Present(Value::input(ValuesPath::parse("later"))),
+        Field::Unknown,
+    );
+    sim_assert_eq!(have: root.field(&object, "known"), want: member);
     Ok(())
 }
 
@@ -155,8 +199,17 @@ fn full_scan(
                 }
                 ObjectData::Map {
                     fields: _,
-                    remainder: Remainder::Open | Remainder::Layered(_),
+                    remainder: Remainder::Open,
                 } => true,
+                ObjectData::Map {
+                    fields: _,
+                    remainder: Remainder::Layered(layers),
+                } => {
+                    if let Some(known) = layers.unknown_inputs() {
+                        paths.extend(known.iter().cloned());
+                    }
+                    true
+                }
                 ObjectData::Map {
                     fields: _,
                     remainder: Remainder::Closed | Remainder::Input,

@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::contract::ContractUse;
 use crate::{Guard, ResourceRef, ValueKind, YamlPath};
-use helm_schema_core::Predicate;
+use helm_schema_core::{GuardDnf, Predicate};
 
 /// Finalizes primary and dependency claims through one normalization pipeline.
 ///
@@ -107,16 +107,46 @@ fn canonicalize_expanded_contract_uses(uses: &mut Vec<ContractUse>) {
 
 fn compact_contract_uses(uses: &mut Vec<ContractUse>) {
     let mut merged_sites: Vec<ContractUse> = Vec::with_capacity(uses.len());
-    for contract_use in std::mem::take(uses) {
-        if let Some(existing) = merged_sites.last_mut()
-            && contract_use_base_cmp(existing, &contract_use).is_eq()
-        {
-            existing.condition.union_absorbing(contract_use.condition);
-            merge_contract_use_provenance(existing, contract_use.provenance);
-            continue;
+    let mut conditions = Vec::new();
+    let mut folded = ahash::AHashMap::<Vec<GuardDnf>, GuardDnf>::new();
+    let mut finish = |row: &mut ContractUse, conditions: &mut Vec<GuardDnf>| {
+        if conditions.is_empty() {
+            return;
+        }
+        if let Some(condition) = folded.get(conditions) {
+            row.condition = condition.clone();
+            conditions.clear();
+            return;
+        }
+        let mut condition = row.condition.clone();
+        for incoming in conditions.iter().skip(1) {
+            condition.union_absorbing(incoming.clone());
+        }
+        row.condition = condition.clone();
+        if folded.len() < 4096 {
+            folded.insert(std::mem::take(conditions), condition);
+        } else {
+            conditions.clear();
+        }
+    };
+    for mut contract_use in std::mem::take(uses) {
+        if let Some(existing) = merged_sites.last_mut() {
+            if contract_use_base_cmp(existing, &contract_use).is_eq() {
+                if conditions.is_empty() {
+                    conditions.push(existing.condition.clone());
+                }
+                conditions.push(contract_use.condition);
+                existing.provenance.append(&mut contract_use.provenance);
+                continue;
+            }
+            finish(existing, &mut conditions);
         }
         merged_sites.push(contract_use);
     }
+    if let Some(existing) = merged_sites.last_mut() {
+        finish(existing, &mut conditions);
+    }
+    canonicalize_contract_use_inputs(&mut merged_sites);
     *uses = merged_sites;
 }
 

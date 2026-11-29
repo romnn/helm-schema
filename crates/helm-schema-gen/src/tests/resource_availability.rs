@@ -140,3 +140,26 @@ fn unproven_resource_activation_remains_diagnostic() {
         "additionalProperties": false,
     }));
 }
+
+#[test]
+fn opaque_name_choice_keeps_unserved_resource_activation() {
+    let source = indoc! {r#"
+        {{- if .Values.enabled }}
+        apiVersion: policy/v1beta1
+        kind: PodSecurityPolicy
+        metadata:
+          name: {{ if contains .Chart.Name .Release.Name }}{{ .Release.Name | trunc 63 | trimSuffix "-" }}{{ else }}{{ printf "%s-%s" .Release.Name .Chart.Name | trunc 63 | trimSuffix "-" }}{{ end }}
+        {{- end }}
+    "#};
+    let signals = parse_ir(source).finalize().into_schema_signals();
+    let schema =
+        generate_values_schema(ValuesSchemaInput::new(&signals, &Availability(Some(false))));
+    assert!(!schema_accepts_instance(
+        &schema,
+        &serde_json::json!({"enabled": true})
+    ));
+    assert!(schema_accepts_instance(
+        &schema,
+        &serde_json::json!({"enabled": false})
+    ));
+}

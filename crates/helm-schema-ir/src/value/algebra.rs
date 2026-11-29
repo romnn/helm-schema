@@ -181,6 +181,26 @@ impl Arena {
 }
 
 impl Field {
+    pub(super) fn shares_storage(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Absent, Self::Absent) | (Self::Unknown, Self::Unknown) => true,
+            (Self::Present(left), Self::Present(right)) => Rc::ptr_eq(&left.node, &right.node),
+            (
+                Self::Select { decision, yes, no },
+                Self::Select {
+                    decision: other_decision,
+                    yes: other_yes,
+                    no: other_no,
+                },
+            ) => {
+                Rc::ptr_eq(decision, other_decision)
+                    && Rc::ptr_eq(yes, other_yes)
+                    && Rc::ptr_eq(no, other_no)
+            }
+            _ => false,
+        }
+    }
+
     pub(super) fn select(decision: Rc<FrozenTest>, yes: Self, no: Self) -> Self {
         if let Some(taken) = decision.constant_outcome() {
             return if taken { yes } else { no };

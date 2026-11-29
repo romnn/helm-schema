@@ -108,7 +108,10 @@ impl GuardDnf {
     pub fn from_disjunction(
         conjunctions: impl IntoIterator<Item = impl IntoIterator<Item = Predicate>>,
     ) -> Self {
-        let keys = normalize_disjunction(conjunctions);
+        Self::from_keys(normalize_disjunction(conjunctions))
+    }
+
+    fn from_keys(keys: Vec<Vec<Predicate>>) -> Self {
         Self(Arc::new(
             keys.into_iter()
                 .map(|key| key.into_iter().collect())
@@ -193,12 +196,29 @@ impl GuardDnf {
                 .iter()
                 .any(|existing| conjunctions_resolve_complementary(existing, &incoming))
         {
-            *self = Self::from_disjunction(
-                Arc::unwrap_or_clone(std::mem::take(&mut self.0))
-                    .into_iter()
-                    .chain(std::iter::once(incoming))
-                    .chain(other_disjuncts),
-            );
+            let keys = Arc::unwrap_or_clone(std::mem::take(&mut self.0))
+                .into_iter()
+                .chain(std::iter::once(incoming))
+                .chain(other_disjuncts)
+                .filter_map(|conjunction| {
+                    // Resolution only removes literals. A smaller conjunction can fit a
+                    // previously exhausted implication proof for an approximation.
+                    if conjunction.iter().any(|predicate| {
+                        matches!(
+                            predicate.kind(),
+                            PredicateKind::Approximate {
+                                sound_subset: Some(_),
+                                ..
+                            }
+                        )
+                    }) {
+                        normalize_conjunction(conjunction)
+                    } else {
+                        Some(conjunction.into_iter().collect())
+                    }
+                })
+                .collect::<Vec<_>>();
+            *self = Self::from_keys(minimize_disjunction_by(keys, predicates_are_complementary));
             return;
         }
         if self.0.iter().any(|existing| existing.is_subset(&incoming)) {

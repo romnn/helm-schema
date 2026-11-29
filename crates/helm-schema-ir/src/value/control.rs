@@ -660,11 +660,9 @@ impl Executor<'_> {
                             continue;
                         }
                         if taken {
-                            state.enter_scope(if kind == ControlKind::With {
-                                Some(value.value.clone())
-                            } else {
-                                None
-                            });
+                            let dot = (kind == ControlKind::With && expression.is_some())
+                                .then(|| value.value.clone());
+                            state.enter_scope(dot);
                             let mut branch = self.window(
                                 program,
                                 Window {

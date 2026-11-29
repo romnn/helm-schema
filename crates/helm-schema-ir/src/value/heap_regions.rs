@@ -306,11 +306,5 @@ pub(super) fn project(
         }
         found
     });
-    for path in found.iter().cloned() {
-        reads.insert(super::RuntimeRead {
-            path,
-            condition: condition.clone(),
-            coverage: super::ReadCoverage::UnknownRegion,
-        });
-    }
+    reads.insert_regions(&found, condition);
 }

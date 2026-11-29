@@ -33,17 +33,34 @@ struct SeenPair {
 }
 
 pub(super) fn values(yes: &Value, no: &Value, budget: &mut WorkBudget) -> Option<bool> {
-    compare(
-        vec![Pair::Value {
-            yes: &yes.node,
-            no: &no.node,
-        }],
-        budget,
-    )
+    if !budget.charge(1) {
+        return None;
+    }
+    if Rc::ptr_eq(&yes.node, &no.node) {
+        return Some(true);
+    }
+    let mut pending = Vec::new();
+    if !compare_values(&yes.node, &no.node, &mut pending, budget)? {
+        return Some(false);
+    }
+    compare(pending, budget)
 }
 
 pub(super) fn fields(yes: &Field, no: &Field, budget: &mut WorkBudget) -> Option<bool> {
-    compare(vec![Pair::Field { yes, no }], budget)
+    if !budget.charge(1) {
+        return None;
+    }
+    if std::ptr::eq(yes, no) {
+        return Some(true);
+    }
+    if let (Field::Present(yes), Field::Present(no)) = (yes, no) {
+        return values(yes, no, budget);
+    }
+    let mut pending = Vec::new();
+    if !compare_fields(yes, no, &mut pending) {
+        return Some(false);
+    }
+    compare(pending, budget)
 }
 
 pub(super) fn frozen(yes: &FrozenValue, no: &FrozenValue, budget: &mut WorkBudget) -> Option<bool> {

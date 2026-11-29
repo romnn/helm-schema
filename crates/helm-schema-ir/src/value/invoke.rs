@@ -49,19 +49,21 @@ fn transfers_values(invocation: &Invocation) -> bool {
     {
         return false;
     }
-    matches!(function.as_str(), "default" | "coalesce" | "ternary")
-        || matches!(
-            semantics.success,
-            SuccessType::Fixed(
-                GoType::Nil
-                    | GoType::Bool
-                    | GoType::String
-                    | GoType::Int
-                    | GoType::Int64
-                    | GoType::Uint64
-                    | GoType::Float64
-            )
+    matches!(
+        function.as_str(),
+        "default" | "coalesce" | "ternary" | "without" | "mustWithout"
+    ) || matches!(
+        semantics.success,
+        SuccessType::Fixed(
+            GoType::Nil
+                | GoType::Bool
+                | GoType::String
+                | GoType::Int
+                | GoType::Int64
+                | GoType::Uint64
+                | GoType::Float64
         )
+    )
 }
 
 impl Executor<'_> {

@@ -480,6 +480,8 @@ pub(crate) struct IrAnalysisDb {
     parsed_defines: ParsedDefines,
     chart_default_strings: BTreeMap<String, String>,
     predicate_memo: Rc<helm_schema_core::PredicateMemo>,
+    guard_conditions:
+        RefCell<ahash::AHashMap<helm_schema_core::Predicate, helm_schema_core::GuardDnf>>,
     static_root_strings: BTreeMap<Vec<String>, String>,
 }
 
@@ -540,6 +542,7 @@ impl IrAnalysisDb {
             parsed_defines: parsed_defines.clone(),
             chart_default_strings,
             predicate_memo: Rc::new(helm_schema_core::PredicateMemo::new()),
+            guard_conditions: RefCell::default(),
             static_root_strings,
         }
     }
@@ -554,6 +557,22 @@ impl IrAnalysisDb {
 
     pub(crate) fn predicate_memo(&self) -> &Rc<helm_schema_core::PredicateMemo> {
         &self.predicate_memo
+    }
+
+    pub(crate) fn guard_condition(
+        &self,
+        predicate: helm_schema_core::Predicate,
+    ) -> helm_schema_core::GuardDnf {
+        let mut conditions = self.guard_conditions.borrow_mut();
+        if let Some(condition) = conditions.get(&predicate) {
+            return condition.clone();
+        }
+        let condition = helm_schema_core::GuardDnf::from_conjunction([predicate.clone()]);
+        if conditions.len() >= 4096 {
+            conditions.clear();
+        }
+        conditions.insert(predicate, condition.clone());
+        condition
     }
 
     pub(crate) fn static_root_strings(&self) -> &BTreeMap<Vec<String>, String> {
