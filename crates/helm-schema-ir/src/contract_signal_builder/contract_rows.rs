@@ -250,7 +250,7 @@ pub(super) fn record_contract_use(
 ) {
     let source_path = contract_use.source_expr.clone();
     if contract_use.range_key {
-        record_range_key_slot_use(paths, contract_use, range_modes);
+        record_range_key_slot_use(paths, contract_use);
         return;
     }
     let disjuncts = contract_use.condition.disjuncts();
@@ -359,11 +359,8 @@ pub(super) fn at_most_one_member_predicate(predicate: &Predicate) -> bool {
 pub(super) fn record_range_key_slot_use(
     paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
     contract_use: &ContractUse,
-    range_modes: &crate::range_modes::RangeModes,
 ) {
-    if contract_use.path.0.is_empty()
-        || !range_modes.mode(&contract_use.source_expr).member_identity
-    {
+    if contract_use.path.0.is_empty() {
         return;
     }
     let Some(provider_use) = provider_schema_use(contract_use, false, false) else {
@@ -371,12 +368,28 @@ pub(super) fn record_range_key_slot_use(
     };
     for conjunction in contract_use.condition.disjuncts() {
         let predicates: Vec<Predicate> = conjunction.iter().cloned().collect();
-        if predicates.iter().any(Predicate::contains_approximation) {
+        if predicates.iter().any(Predicate::contains_approximation)
+            || predicates
+                .iter()
+                .flat_map(Predicate::value_paths)
+                .any(|path| {
+                    path.segments()
+                        .any(helm_schema_core::Segment::is_each_member)
+                })
+        {
             continue;
         }
-        let Some(guards) = lowerable_conditional_guard_set(contract_use, &predicates) else {
+        let Some(mut guards) = predicates
+            .iter()
+            .filter(|predicate| {
+                !matches!(predicate.kind(), helm_schema_core::PredicateKind::Guard(Guard::Range { path }) if path == &contract_use.source_expr)
+            })
+            .map(|predicate| predicate_to_guard(predicate, None))
+            .collect::<Option<Vec<_>>>()
+        else {
             continue;
         };
+        ConditionalGuard::canonicalize_conjunction(&mut guards);
         let acc = path_accumulator(paths, &contract_use.source_expr);
         acc.referenced = true;
         if guards.is_empty() {

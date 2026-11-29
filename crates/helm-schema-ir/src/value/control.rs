@@ -3,7 +3,10 @@ use super::{
     Coverage, Datum, Exit, Flow, Leaf, Normal, ObjectData, Remainder, State, Value, ValueNode,
 };
 use helm_schema_ast::TemplateExpr;
-use helm_schema_core::{GuardValue, Predicate};
+use helm_schema_core::{
+    CollectionDomain, CollectionQuantifier, Conjunction, Guard, GuardValue, Predicate,
+    PredicateKind, Segment, ValuesPath,
+};
 use helm_schema_syntax::{ActionKind, ControlKind, Span, TemplateAction, TextTrim, trim_text_span};
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -72,6 +75,98 @@ impl RangeExits {
 }
 
 impl LoopPass {
+    fn record_repeated_failures(
+        &mut self,
+        entry: &State,
+        collection: &ValuesPath,
+        enter: &Rc<super::FrozenTest>,
+    ) -> bool {
+        let condition = super::output::RuntimeCondition::at_requirement(entry);
+        let mut recorded = false;
+        let backedge = &mut self.backedge;
+        self.other.retain_mut(|exit| {
+            if !matches!(
+                exit.flow,
+                Flow::Abort(super::AbortReason::Type | super::AbortReason::Fail)
+            ) || !exit.state.active.exported_coverage_exact()
+            {
+                return true;
+            }
+            let super::path::Divergence {
+                common: _,
+                left,
+                right,
+            } = entry.active.diverge(&exit.state.active);
+            if !left.is_empty() {
+                return true;
+            }
+            // A valid two-variable range visits its first member exactly when the collection is truthy.
+            let mut guards = vec![Predicate::from(Guard::Truthy {
+                path: collection.clone(),
+            })];
+            guards.extend(right.into_iter().filter_map(|link| {
+                let edge = link.edge();
+                (link.kind().is_exported() && !Rc::ptr_eq(&edge.test, enter)).then(|| {
+                    if edge.taken {
+                        edge.test.when_true.clone()
+                    } else {
+                        edge.test.when_false.clone()
+                    }
+                })
+            }));
+            let live = Predicate::all(guards);
+            let live = if matches!(exit.flow, Flow::Abort(super::AbortReason::Fail)) {
+                let Some(lifted) = key_match_failure(collection, &live) else {
+                    return true;
+                };
+                lifted
+            } else {
+                live
+            };
+            if live.contains_approximation()
+                || live
+                    .value_paths()
+                    .iter()
+                    .any(|path| path.segments().any(Segment::is_each_member))
+            {
+                return true;
+            }
+            exit.state.record_consumption(
+                ValuesPath::default(),
+                super::ConsumptionDomain::KnownFailure,
+                &[],
+                &live,
+                &condition,
+                &entry.loops,
+            );
+            recorded = true;
+            // The exact failure already belongs to the loop's entry proof.
+            // Its observations survive without treating the failed body as a file-wide alternative.
+            for next in backedge.iter_mut() {
+                next.state.retain_loop_facts(&exit.state);
+            }
+            backedge.is_empty()
+        });
+        recorded
+    }
+
+    fn forget_member_survival(&mut self, entry: &super::path::Path) {
+        for exit in &mut self.backedge {
+            let super::path::Divergence {
+                common: _,
+                left,
+                right,
+            } = entry.diverge(&exit.state.active);
+            if left.is_empty()
+                && right
+                    .iter()
+                    .all(|link| link.kind() == super::path::LinkKind::Survival)
+            {
+                exit.state.active = entry.clone();
+            }
+        }
+    }
+
     fn covers_repetition(&self, entry: &State, scope: super::loops::CarriedScope<'_>) -> bool {
         self.repeats(|exit| super::loops::covers(entry, &exit.state, scope))
     }
@@ -160,16 +255,41 @@ impl LoopPass {
     }
 }
 
+fn key_match_failure(collection: &ValuesPath, live: &Predicate) -> Option<Predicate> {
+    let conjunction = Conjunction::new([live.clone()]);
+    let mut pattern = None;
+    let mut guards = Vec::new();
+    for test in conjunction.as_slice() {
+        if let PredicateKind::Guard(Guard::RangeKeyMatches {
+            path,
+            pattern: regex,
+        }) = test.kind()
+        {
+            if path != collection || pattern.replace(regex).is_some() {
+                return None;
+            }
+        } else {
+            guards.push(test.clone());
+        }
+    }
+    // A repeating range with a failing key rejects the whole collection.
+    guards.push(Predicate::from(Guard::CollectionPattern {
+        path: collection.clone(),
+        domain: CollectionDomain::ObjectKeys,
+        quantifier: CollectionQuantifier::Any,
+        pattern: pattern?.clone(),
+    }));
+    Some(Predicate::all(guards))
+}
+
 fn input_member_pass(
     entry: &mut State,
-    collection: helm_schema_core::ValuesPath,
+    collection: ValuesPath,
     source: &Value,
     bindings: &RangeBindings,
     enter: &Rc<super::FrozenTest>,
-    run: impl Fn(State, &Value) -> LoopPass,
+    run: impl Fn(State, &RangeEntry) -> LoopPass,
 ) -> Option<LoopPass> {
-    use helm_schema_core::Guard;
-
     let rebound = bindings.rebound();
     let scope = super::loops::CarriedScope {
         frames: entry.frames.len(),
@@ -184,12 +304,44 @@ fn input_member_pass(
     {
         return None;
     }
-    let pass = run(
-        entry.fork(Rc::clone(enter), true),
-        &Value::input(member.clone()),
-    );
+    let key = if bindings.key.is_some() {
+        let array = Predicate::from(Guard::TypeIs {
+            path: collection.clone(),
+            schema_type: "array".to_owned(),
+        });
+        Value::select(
+            entry
+                .heap
+                .arena
+                .decision(array.clone(), array.negated(), Coverage::Exact),
+            Value::scalar(super::ScalarType::Int, None),
+            Value::scalar(
+                super::ScalarType::String,
+                // A key predicate names its binder by collection path.
+                // An enclosing range can bind a different key of that collection.
+                entry
+                    .loops
+                    .is_empty()
+                    .then(|| super::scalar_value::ScalarContent::RangeKey(collection.clone())),
+            ),
+        )
+    } else {
+        Value::unknown()
+    };
+    let representative = RangeEntry {
+        key,
+        value: Value::input(member.clone()),
+    };
+    let first = entry.fork(Rc::clone(enter), true);
+    let first_path = first.active.clone();
+    let mut pass = run(first, &representative);
     let stable = pass.covers_repetition(entry, scope);
     if stable && bindings.key.is_some() {
+        if pass.record_repeated_failures(entry, &collection, enter) {
+            // The failing exits keep their guards.
+            // A repeating representative need not carry all of its successful checks past the loop.
+            pass.forget_member_survival(&first_path);
+        }
         return Some(pass);
     }
     let prior = entry.consumptions.clone();
@@ -219,7 +371,13 @@ fn input_member_pass(
                 GuardValue::Int(0),
             )),
         );
-        let first = run(entry.clone(), &index);
+        let first = run(
+            entry.clone(),
+            &RangeEntry {
+                key: Value::unknown(),
+                value: index,
+            },
+        );
         // A collection demand can constrain a positive count only when its first iteration aborts.
         if !first.always_aborts(entry, scope) {
             restrictions.push(Guard::NotTypeIs {
@@ -723,7 +881,7 @@ impl Executor<'_> {
         let iteration = |mut state: State, entry_value: &Value, entry: Option<&RangeEntry>| {
             state.enter_scope(Some(entry_value.clone()));
             if let Some(name) = &bindings.key {
-                // A key is a string or an index: it references nothing.
+                // An index or a map key carries no heap reference.
                 let key = entry.map_or_else(
                     || super::heap::unknown_member(&[], value.inputs()),
                     |entry| entry.key.clone(),
@@ -760,8 +918,13 @@ impl Executor<'_> {
                 value,
                 bindings,
                 &enter,
-                |entry, member| {
-                    self.loop_pass(program, bindings.body, iteration(entry, member, None), id)
+                |start, entry| {
+                    self.loop_pass(
+                        program,
+                        bindings.body,
+                        iteration(start, &entry.value, Some(entry)),
+                        id,
+                    )
                 },
             )?;
             exits.extend(self.range_else(program, boundaries, state.fork(enter, false)));
@@ -1058,20 +1221,19 @@ fn literal_span(program: &Program<'_>, next: usize, span: Span) -> Span {
     .unwrap_or_else(|| Span::new(span.start, span.start))
 }
 
-fn member_collection(state: &State, value: &Value) -> Option<helm_schema_core::ValuesPath> {
+fn member_collection(state: &State, value: &Value) -> Option<ValuesPath> {
     let value = state.consumed(value);
     let path = value.identity()?.clone();
     if !matches!(
         state.heap.freeze(&value).go_type(),
         super::kinds::GoType::Map | super::kinds::GoType::Slice | super::kinds::GoType::Unknown
-    ) || path.segments().any(|segment| segment.literal().is_none())
-        || state
-            .heap
-            .arena
-            .input_objects
-            .borrow()
-            .get(&path)
-            .is_some_and(|backing| state.heap.version.has_allocated_object(&backing.object))
+    ) || state
+        .heap
+        .arena
+        .input_objects
+        .borrow()
+        .get(&path)
+        .is_some_and(|backing| state.heap.version.has_allocated_object(&backing.object))
     {
         return None;
     }

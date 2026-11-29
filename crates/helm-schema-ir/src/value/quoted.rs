@@ -462,6 +462,23 @@ pub(super) fn input(states: States, path: &ValuesPath, memo: &PredicateMemo) -> 
     )
 }
 
+pub(super) fn range_key(start: LexicalState, path: &ValuesPath) -> States {
+    mapped_languages(start, &[""], &[])
+        .iter()
+        .map(|(end, pattern)| {
+            (
+                *end,
+                Predicate::from(Guard::CollectionPattern {
+                    path: path.clone(),
+                    domain: helm_schema_core::CollectionDomain::ObjectKeys,
+                    quantifier: helm_schema_core::CollectionQuantifier::All,
+                    pattern: pattern.clone(),
+                }),
+            )
+        })
+        .collect()
+}
+
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct FormatContext {
     state: LexicalState,

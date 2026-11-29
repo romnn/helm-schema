@@ -214,6 +214,16 @@ impl ConditionalGuard {
                 (path, schema_type.len())
             }
             Self::HasKey { path, key } => (path, key.len()),
+            Self::CollectionPattern {
+                path,
+                domain: crate::CollectionDomain::ObjectKeys,
+                quantifier: crate::CollectionQuantifier::Any,
+                pattern,
+            } if path.segments().all(|segment| !segment.is_each_member())
+                && crate::re2_to_ecma_pattern(pattern).is_some() =>
+            {
+                (path, pattern.len())
+            }
             Self::Eq { path, value } | Self::NotEq { path, value } => {
                 let size = match value {
                     GuardValue::String(value) => value.len(),

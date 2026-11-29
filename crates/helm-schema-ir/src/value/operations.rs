@@ -2194,7 +2194,8 @@ fn max_bytes(value: &Value, budget: &mut usize) -> Option<usize> {
                 None
                 | Some(
                     super::scalar_value::ScalarContent::Literal(_)
-                    | super::scalar_value::ScalarContent::Identity(_),
+                    | super::scalar_value::ScalarContent::Identity(_)
+                    | super::scalar_value::ScalarContent::RangeKey(_),
                 ),
         }
         | Datum::Map { view: _, target: _ }
@@ -2306,7 +2307,8 @@ fn lacks_affix(value: &Value, affix: &str, end: TextEnd, budget: &mut usize) -> 
                 None
                 | Some(
                     super::scalar_value::ScalarContent::Literal(_)
-                    | super::scalar_value::ScalarContent::Identity(_),
+                    | super::scalar_value::ScalarContent::Identity(_)
+                    | super::scalar_value::ScalarContent::RangeKey(_),
                 ),
         }
         | Datum::Map { view: _, target: _ }

@@ -1,7 +1,142 @@
-use indoc::indoc;
+use color_eyre::eyre;
+use indoc::{formatdoc, indoc};
 use test_util::prelude::sim_assert_eq;
 
 use super::*;
+
+#[test]
+fn plain_map_keys_at_a_gateway_listener_name_keep_the_provider_domain() {
+    let template = indoc! {r"
+        {{- if .Values.enabled }}
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: Gateway
+        metadata:
+          name: probe
+        spec:
+          gatewayClassName: probe
+          listeners:
+          {{- range $name, $_ := .Values.listeners }}
+          - name: {{ $name }}
+            protocol: TCP
+            port: 8000
+          {{- end }}
+        {{- end }}
+    "};
+    let signals = parse_ir(template).into_schema_signals();
+    let provider = Chain::new(vec![Box::new(
+        CrdsCatalogSchemaProvider::new()
+            .with_cache_dir(
+                test_util::workspace_testdata().join("provider-bundle/crds-catalog-cache"),
+            )
+            .with_allow_download(false),
+    )]);
+    let schema = generate_values_schema(
+        ValuesSchemaInput::new(&signals, &provider)
+            .with_values_documents(&prepared_values_documents(Some("listeners: {}"))),
+    );
+    let too_long = "a".repeat(254);
+    for (enabled, name, want) in [
+        (true, "audit", true),
+        (true, "Audit", false),
+        (true, "", false),
+        (true, too_long.as_str(), false),
+        (true, "audit # harmless", true),
+        (false, "Audit", true),
+    ] {
+        let instance = serde_json::json!({ "enabled": enabled, "listeners": { (name): {} } });
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: want,
+            "Gateway enabled={enabled}, key={name:?}: {schema}"
+        );
+    }
+}
+
+#[test]
+fn read_only_range_demands_follow_the_visited_member() -> eyre::Result<()> {
+    let cases: &[(&str, &[(&str, bool)])] = &[
+        (
+            "{{ $v.name | lower }}",
+            &[(r#"{"a":{"name":"A"},"b":{"name":7}}"#, false)],
+        ),
+        (
+            "{{ if not $v.enabled }}{{ continue }}{{ end }}{{ $v.name | lower }}",
+            &[
+                (
+                    r#"{"a":{"enabled":false,"name":7},"b":{"enabled":true,"name":"B"}}"#,
+                    true,
+                ),
+                (
+                    r#"{"a":{"enabled":false,"name":"A"},"b":{"enabled":true,"name":7}}"#,
+                    false,
+                ),
+            ],
+        ),
+        (
+            "{{ if $v.enabled }}{{ $v.name | lower }}{{ end }}",
+            &[(
+                r#"{"a":{"enabled":false,"name":7},"b":{"enabled":true,"name":"B"}}"#,
+                true,
+            )],
+        ),
+        (
+            "{{ $v.name | lower }}{{ break }}",
+            &[(r#"{"a":{"name":"A"},"b":{"name":7}}"#, true)],
+        ),
+        (
+            "{{ $k | lower }}",
+            &[
+                (r#"{"7":{"name":7}}"#, true),
+                (r#"["valid member"]"#, false),
+                ("[]", true),
+            ],
+        ),
+        (
+            "{{ range $i, $item := $v.items }}{{ $item.name | lower }}{{ end }}",
+            &[
+                (r#"{"a":{},"b":{"items":[{"name":"B"}]}}"#, true),
+                (r#"{"a":{"items":[]},"b":{"items":[{"name":"B"}]}}"#, true),
+                (
+                    r#"{"a":{"items":[]},"b":{"items":[{"name":"B"},{"name":7}]}}"#,
+                    false,
+                ),
+                (r#"{"a":{"items":"bad"}}"#, false),
+            ],
+        ),
+        (
+            "{{ if $v.enabled }}{{ range $i, $item := $v.items }}\
+               {{ $item.name | lower }}{{ end }}{{ end }}",
+            &[
+                (r#"{"a":{"enabled":true,"items":[{"name":"A"}]}}"#, true),
+                (r#"{"a":{"enabled":true,"items":[]}}"#, true),
+                (r#"{"a":{"enabled":false,"items":[{"name":7}]}}"#, true),
+                (r#"{"a":{"enabled":true,"items":[{"name":7}]}}"#, false),
+            ],
+        ),
+    ];
+    let mut failures = Vec::new();
+    for (body, samples) in cases {
+        let src = formatdoc! {"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: test
+            data:
+              result: |-
+                {{{{ range $k, $v := .Values.m }}}}{body}{{{{ end }}}}
+        "};
+        let schema = schema_for_values_yaml(parse_ir(&src), None);
+        for &(collection, want) in *samples {
+            let collection = serde_json::from_str::<Value>(collection)?;
+            let instance = serde_json::json!({ "m": collection });
+            if schema_accepts_instance(&schema, &instance) != want {
+                failures.push((body, instance, want));
+            }
+        }
+    }
+    sim_assert_eq!(have: failures, want: Vec::new());
+    Ok(())
+}
 
 /// a collection and its member contract retain the complete outer guard.
 /// Dead branches accept unrelated shapes; live branches constrain every

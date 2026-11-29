@@ -101,7 +101,8 @@ pub(crate) fn fail_requirement_schema<'a>(
                         .iter()
                         .all(|requirement| match requirement {
                             helm_schema_core::FailValueRequirement::TruthyImpliesSchemaType(_)
-                            | helm_schema_core::FailValueRequirement::NotEquals(_) => true,
+                            | helm_schema_core::FailValueRequirement::NotEquals(_)
+                            | helm_schema_core::FailValueRequirement::Iterable { .. } => true,
                             helm_schema_core::FailValueRequirement::MemberHost {
                                 handled_kinds,
                                 complete_domain: _,
@@ -132,13 +133,14 @@ pub(crate) fn fail_requirement_schema<'a>(
                         "if": required_object_path_schema(
                             guard_path,
                             crate::condition_encoding::helm_truthy_condition_schema().into_value(),
+                            false,
                         ),
-                        "then": optional_leaf_object_path_schema(target_path, requirement),
+                        "then": optional_leaf_object_path_schema(target_path, requirement, *allow_integer),
                     }),
                     _ if tolerant_leaf => {
-                        optional_leaf_object_path_schema(target_path, requirement)
+                        optional_leaf_object_path_schema(target_path, requirement, *allow_integer)
                     }
-                    _ => required_object_path_schema(target_path, requirement),
+                    _ => required_object_path_schema(target_path, requirement, *allow_integer),
                 };
                 let mut arms = vec![
                     serde_json::json!({ "type": "array", "items": member }),
@@ -163,8 +165,11 @@ pub(crate) fn fail_requirement_schema<'a>(
                 let Some(value) = serde_json::to_value(value).ok() else {
                     continue;
                 };
-                let guard =
-                    required_object_path_schema(guard_path, serde_json::json!({ "const": value }));
+                let guard = required_object_path_schema(
+                    guard_path,
+                    serde_json::json!({ "const": value }),
+                    false,
+                );
                 let (target, abstentions) = crate::schema_tree::insert_path_schema_value(
                     empty_schema(),
                     target_path,
@@ -436,20 +441,14 @@ fn fail_value_requirement_schema(
                 }
                 parts.push(node);
             }
-            // Presence rides along both field forms: an absent field is
-            // null-rendered (not-null fails) and falsy (truthy fails), so
-            // every wrapping level requires its segment.
             FailValueRequirement::FieldPresentNotNull { path } => {
-                let mut node = serde_json::json!({ "not": { "type": "null" } });
-                for segment in path.iter().rev() {
-                    node = serde_json::json!({
-                        "type": "object",
-                        "required": [segment],
-                        "properties": { segment: node },
-                    });
-                }
-                parts.push(node);
+                parts.push(required_object_path_schema(
+                    path,
+                    serde_json::json!({ "not": { "type": "null" } }),
+                    true,
+                ));
             }
+            // An absent field is falsy, so every wrapping level requires its segment.
             FailValueRequirement::FieldHelmTruthy { path } => {
                 let mut node =
                     crate::condition_encoding::helm_truthy_condition_schema().into_value();

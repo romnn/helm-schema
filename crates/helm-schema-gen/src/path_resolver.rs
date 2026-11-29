@@ -552,40 +552,58 @@ pub(crate) use fail_requirement::fail_requirement_schema;
 /// field only when it is present. Intermediate segments stay required
 /// because field access through an absent parent aborts rendering with a
 /// nil-pointer error before the tolerant leaf comparison runs.
-fn optional_leaf_object_path_schema(path: &[String], leaf: Value) -> Value {
+fn optional_leaf_object_path_schema(path: &[String], leaf: Value, allow_integer: bool) -> Value {
     let Some((last, parents)) = path.split_last() else {
         return leaf;
     };
     if last == "*" {
         // A ranged member exists by construction; only named fields can be
         // absent and therefore receive the nil-tolerant optional-leaf rule.
-        return required_object_path_schema(path, leaf);
+        return required_object_path_schema(path, leaf, allow_integer);
     }
     let leaf_host = serde_json::json!({
         "type": "object",
         "properties": { (last.clone()): leaf },
     });
-    required_object_path_schema(parents, leaf_host)
+    required_object_path_schema(parents, leaf_host, allow_integer)
 }
 
-fn required_object_path_schema(path: &[String], leaf: Value) -> Value {
-    path.iter().rev().fold(leaf, |schema, segment| {
-        if segment == "*" {
-            serde_json::json!({
-                "anyOf": [
-                    { "type": "array", "items": schema },
-                    { "type": "object", "additionalProperties": schema },
-                    { "type": "null" },
-                ],
-            })
-        } else {
-            serde_json::json!({
-                "type": "object",
-                "properties": { (segment.clone()): schema },
-                "required": [segment],
-            })
-        }
-    })
+fn required_object_path_schema(path: &[String], leaf: Value, allow_integer: bool) -> Value {
+    let (schema, _) = path
+        .iter()
+        .rfold((leaf, false), |(schema, optional), segment| {
+            if segment == "*" {
+                // An absent collection visits no members.
+                // The range operation itself owns the admissible integer lane.
+                let mut arms = vec![
+                    serde_json::json!({ "type": "array", "items": schema }),
+                    serde_json::json!({ "type": "object", "additionalProperties": schema }),
+                    serde_json::json!({ "type": "null" }),
+                ];
+                if allow_integer {
+                    arms.push(serde_json::json!({ "type": "integer" }));
+                }
+                (serde_json::json!({ "anyOf": arms }), true)
+            } else if optional {
+                (
+                    serde_json::json!({
+                        "type": "object",
+                        "properties": { (segment.clone()): schema },
+                    }),
+                    false,
+                )
+            } else {
+                (
+                    serde_json::json!({
+                        "type": "object",
+                        "properties": { (segment.clone()): schema },
+                        "required": [segment],
+                    }),
+                    false,
+                )
+            }
+        });
+    schema
 }
 
 fn type_hint_schema(schema_types: &BTreeSet<String>) -> Value {

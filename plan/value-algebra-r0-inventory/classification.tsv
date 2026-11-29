@@ -1091,6 +1091,7 @@ field:value/text_actions.rs:TextShape.brace	D	derived text brace query	ephemeral
 field:value/text_actions.rs:TextShape.starts	D	derived text starts query	ephemeral bounded query over canonical frozen values; never retained by execution	keep		template action query ownership audit, 2026-11-01	""
 field:value/text_actions.rs:TextShape.ends	D	derived text ends query	ephemeral bounded query over canonical frozen values; never retained by execution	keep		template action query ownership audit, 2026-11-01	""
 field:value/text_actions.rs:TextShape.empty	D	derived text empty query	ephemeral bounded query over canonical frozen values; never retained by execution	keep		template action query ownership audit, 2026-11-01	""
+variant:value/scalar_value.rs:ScalarContent::RangeKey	R	bound map key origin	canonical scalar leaf owns the input collection path of the current map key	keep		r3 read-only range ownership audit	""
 variant:value/scalar_value.rs:ScalarContent::StringDomain	R	string content domain	canonical scalar leaf owns the string language and byte-length bounds	keep		template action host ownership audit, 2026-11-01	""
 field:value/relationship.rs:Derivation.operation	V	executed operation preimage	canonical value origin owns operation and frozen source	keep		text transfer ownership audit, 2026-11-02	""
 field:value/text_actions.rs:Query.inputs	K	borrowed canonical input-object index	bounded text query borrows the authoritative arena index	keep		text transfer ownership audit, 2026-11-02	""

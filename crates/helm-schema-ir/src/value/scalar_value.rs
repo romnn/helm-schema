@@ -19,6 +19,8 @@ pub(crate) enum ScalarContent {
     },
     /// A raw values-path identity before template rendering.
     Identity(helm_schema_core::ValuesPath),
+    /// The string key of the current map entry.
+    RangeKey(helm_schema_core::ValuesPath),
 }
 
 pub(crate) fn any_predicates_with_memo(

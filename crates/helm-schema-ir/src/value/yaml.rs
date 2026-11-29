@@ -3263,6 +3263,16 @@ impl<'a> LexicalTransfers<'a> {
             initial
         } else if let Some(helm_schema_core::GuardValue::String(text)) = value.literal() {
             quoted::literal(initial, text, memo)
+        } else if let ValueNode::Leaf(Leaf {
+            datum:
+                Datum::Scalar {
+                    go_type: _,
+                    content: Some(super::scalar_value::ScalarContent::RangeKey(path)),
+                },
+            origin: _,
+        }) = node.as_ref()
+        {
+            quoted::range_key(state, path)
         } else if let Some(states) = domain_states(value, state, &[]) {
             states
         } else if let Some(derivation) = value.value.operation_preimage() {

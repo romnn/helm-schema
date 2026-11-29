@@ -279,6 +279,11 @@ fn traefik_listener_keys_carry_the_provider_section_name_domain() -> eyre::Resul
             "a lowercase listener key renders and validates",
         ),
         (
+            live_listeners(serde_json::json!({ "audit # harmless": listener() })),
+            true,
+            "a raw comment leaves the listener name audit",
+        ),
+        (
             live_listeners(serde_json::json!({ "a".repeat(254): listener() })),
             false,
             "a 254-char listener key exceeds the SectionName maxLength",

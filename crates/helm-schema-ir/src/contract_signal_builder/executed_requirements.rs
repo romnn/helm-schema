@@ -293,14 +293,11 @@ fn emit_requirement(
                 kind: target,
             } = requirement_target(&key.path);
             let member = !matches!(target, ContractRequirementTarget::Value);
-            let optional_map_field =
-                !requires_presence && optional_member_map_field(&target, &preimage);
+            let optional_field = !requires_presence && optional_member_field(&target, &preimage);
             let guards = if member && guards.iter().any(needs_member_lowering) {
-                let Some(MemberConditions { outer, selector }) = member_conditions(
-                    &guards,
-                    &target_path,
-                    optional_map_field.then_some(&key.path),
-                ) else {
+                let Some(MemberConditions { outer, selector }) =
+                    member_conditions(&guards, &target_path, optional_field.then_some(&key.path))
+                else {
                     return;
                 };
                 if let Some(selector) = selector {
@@ -322,7 +319,7 @@ fn emit_requirement(
             };
             if matches!(target, ContractRequirementTarget::MembersAt { .. })
                 && !requires_presence
-                && !optional_map_field
+                && !optional_field
             {
                 return;
             }
@@ -356,19 +353,20 @@ fn emit_requirement(
     }
 }
 
-fn optional_member_map_field(
+fn optional_member_field(
     target: &ContractRequirementTarget,
     preimage: &super::FailValueRequirement,
 ) -> bool {
-    matches!(
-        target,
-        ContractRequirementTarget::MembersAt { target_path, allow_integer: _ }
-            if target_path.len() == 1
-    ) && matches!(
-        preimage,
-        super::FailValueRequirement::MemberHost { handled_kinds, complete_domain: _ }
-            if handled_kinds.iter().any(|kind| kind == "null")
-    )
+    matches!(preimage, super::FailValueRequirement::Iterable { .. })
+        || matches!(
+            target,
+            ContractRequirementTarget::MembersAt { target_path, allow_integer: _ }
+                if target_path.len() == 1
+        ) && matches!(
+            preimage,
+            super::FailValueRequirement::MemberHost { handled_kinds, complete_domain: _ }
+                if handled_kinds.iter().any(|kind| kind == "null")
+        )
 }
 
 fn tests_member(guard: &ConditionalGuard) -> bool {
@@ -441,6 +439,7 @@ fn member_conditions(
     let mut member = collection.clone();
     member.push_each_member();
     let mut selector = None;
+    let mut present = Vec::new();
     let mut outer = Vec::new();
     for guard in guards {
         if !needs_member_lowering(guard) {
@@ -480,8 +479,10 @@ fn member_conditions(
             // The optional leaf schema already admits absence and null.
             if let ConditionalGuard::Not(test) = &literal
                 && let ConditionalGuard::Absent { path } = test.as_ref()
-                && optional_field == Some(path)
             {
+                if optional_field != Some(path) {
+                    present.push(path.clone());
+                }
                 continue;
             }
             let (ConditionalGuard::Truthy { path } | ConditionalGuard::With { path }) = literal
@@ -491,14 +492,27 @@ fn member_conditions(
             if !(path == member || path.is_descendant_of(&member)) || selector.is_some() {
                 return None;
             }
-            selector = Some(
-                path.segments()
-                    .skip(member.segments().len())
-                    .map(helm_schema_core::Segment::encode_component)
-                    .collect(),
-            );
+            selector = Some(path);
         }
     }
+    // A truthy selection already proves the presence of its input and its ancestors.
+    if !present.iter().all(|path| {
+        selector
+            .as_ref()
+            .is_some_and(|selector| selector == path || selector.is_descendant_of(path))
+    }) {
+        return None;
+    }
+    let selector = if let Some(path) = selector {
+        Some(
+            path.segments()
+                .skip(member.segments().len())
+                .map(|segment| segment.literal().map(|_| segment.encode_component()))
+                .collect::<Option<_>>()?,
+        )
+    } else {
+        None
+    };
     Some(MemberConditions {
         outer: outer.into(),
         selector,
@@ -549,15 +563,6 @@ fn group_consumptions(consumptions: &[FrozenConsumption]) -> Grouped<'_> {
     let mut opaque = Vec::new();
     for consumption in consumptions {
         let mut allowance = MAX_ITEM_WORK;
-        if consumption
-            .path
-            .segments()
-            .filter(|segment| segment.is_each_member())
-            .count()
-            > 1
-        {
-            continue;
-        }
         let key = consumption
             .charge_grouping(&mut allowance, ITEM_COMPARISONS)
             .map(|()| consumption.fold_key());
@@ -973,10 +978,10 @@ fn requirement_target(path: &ValuesPath) -> RequirementTarget {
     let mut suffix = Vec::new();
     let mut member = false;
     for segment in path.segments() {
-        if segment.is_each_member() {
-            member = true;
-        } else if member {
+        if member {
             suffix.push(segment.encode_component());
+        } else if segment.is_each_member() {
+            member = true;
         } else {
             parent = ValuesPath::from_segments(parent.segments().cloned().chain([segment.clone()]));
         }

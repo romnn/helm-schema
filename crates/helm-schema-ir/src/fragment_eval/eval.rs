@@ -572,6 +572,9 @@ impl<'a> Projection<'a, '_> {
                 && !suppressed
                 && self.document.block_value(node);
             let (kind, path) = scalar_placement(whole, suppressed, path);
+            if whole {
+                contract.extend(self.range_key_rows(term, node, &path, ambient));
+            }
             let mut occurrences = BTreeSet::new();
             for id in term.occurrences().filter(|id| !context.contains(id)) {
                 if !occurrences.insert(id) {
@@ -655,6 +658,53 @@ impl<'a> Projection<'a, '_> {
                 }
             }
         }
+    }
+
+    fn range_key_rows(
+        &self,
+        term: &PlacedTerm<'_>,
+        node: NodeIx,
+        path: &YamlPath,
+        ambient: &Predicate,
+    ) -> Vec<ContractUse> {
+        let Some(alternatives) = term.frozen_alternatives() else {
+            return Vec::new();
+        };
+        let memo = self.db.predicate_memo();
+        let mut rows = Vec::new();
+        for (guard, value) in alternatives {
+            let Some((selected, collection)) = value.range_key() else {
+                continue;
+            };
+            // Unquoted plain words retain their spelling if decoded as strings.
+            // Empty words decode as null.
+            // Quoting and comment syntax need their own pullback.
+            let plain_keys = Predicate::from(helm_schema_core::Guard::CollectionPattern {
+                path: collection.clone(),
+                domain: helm_schema_core::CollectionDomain::ObjectKeys,
+                quantifier: helm_schema_core::CollectionQuantifier::All,
+                pattern: r"^(?:[A-Za-z0-9_./][A-Za-z0-9_./-]*)?$".to_owned(),
+            });
+            let mut row = ContractUse::with_condition_and_provenances(
+                collection.clone(),
+                path.clone(),
+                ValueKind::Scalar,
+                GuardDnf::from_conjunction([
+                    ambient.clone(),
+                    guard,
+                    selected,
+                    plain_keys,
+                    self.document.placement_guard(node),
+                    term.execution_guard(self.execution, memo, &mut { PLACEMENT_ALLOWANCE }),
+                ]),
+                None,
+                std::iter::empty(),
+            );
+            row.range_key = true;
+            row.plain_scalar_placement = helm_schema_core::PlainScalarPlacement::BlockValue;
+            rows.extend(self.stamp(row, term, node, None));
+        }
+        rows
     }
 
     fn stamp_scalar(

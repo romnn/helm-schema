@@ -1353,7 +1353,6 @@ fn ranged_member_name_equality_fail_forbids_the_literal_names() {
 /// domain through `propertyNames`: traefik aborts on uppercase
 /// `ingressRoute` keys.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): range key regex fail lowers to property names; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn range_key_regex_fail_lowers_to_property_names() {
     let src = indoc! {r#"
         {{- range $name, $config := .Values.ingressRoute }}

@@ -499,8 +499,14 @@ impl FrozenConsumption {
 
     /// Whether this values test retains its ordinary meaning when imported at this member.
     pub(crate) fn can_split_on(&self, atom: &Guard) -> bool {
-        let bound = bound_collection(&self.path);
-        !matches!(atom, Guard::Range { path } | Guard::Not { path } if Some(path) == bound.as_ref())
+        bound_guard_constant(atom, self.bound_member_path()).is_none()
+    }
+
+    fn bound_member_path(&self) -> Option<&ValuesPath> {
+        self.path
+            .segments()
+            .any(helm_schema_core::Segment::is_each_member)
+            .then_some(&self.path)
     }
 
     /// Shannon cofactor on one exact values atom; unresolved choices remain shared.
@@ -522,7 +528,7 @@ impl FrozenConsumption {
         result.guard = self.guard.cofactor(
             atom,
             taken,
-            bound_collection(&self.path).as_ref(),
+            self.bound_member_path(),
             &mut remaining,
             &mut ahash::AHashMap::new(),
         )?;
@@ -656,10 +662,9 @@ impl FrozenConsumption {
         shared: &mut GuardImports,
         identities: &RequirementIdentities,
     ) -> Option<RequirementNode> {
-        let bound = bound_collection(&self.path);
-        let mut root = self
-            .guard
-            .import(bdd, &mut shared.0, bound.as_ref(), identities)?;
+        let mut root =
+            self.guard
+                .import(bdd, &mut shared.0, self.bound_member_path(), identities)?;
         for guard in &self.activation {
             let activation = bdd.atom(&RequirementAtom::Value(guard.clone()))?;
             root = bdd.and(root, activation)?;
@@ -1045,26 +1050,18 @@ fn import_predicate(
 }
 
 fn bound_guard_constant(guard: &Guard, bound: Option<&ValuesPath>) -> Option<bool> {
-    match guard {
-        Guard::Range { path } if Some(path) == bound => Some(true),
-        Guard::Not { path } if Some(path) == bound => Some(false),
-        _ => None,
-    }
-}
-
-fn bound_collection(path: &ValuesPath) -> Option<ValuesPath> {
-    let members = path
-        .segments()
-        .filter(|segment| segment.is_each_member())
-        .count();
-    if members != 1 {
-        return None;
-    }
-    Some(ValuesPath::from_segments(
-        path.segments()
-            .take_while(|segment| !segment.is_each_member())
-            .cloned(),
-    ))
+    let (collection, value) = match guard {
+        Guard::Range { path } => (path, true),
+        Guard::Not { path } => (path, false),
+        _ => return None,
+    };
+    let bound = bound?;
+    (bound.is_descendant_of(collection)
+        && bound
+            .segments()
+            .nth(collection.segments().len())
+            .is_some_and(helm_schema_core::Segment::is_each_member))
+    .then_some(value)
 }
 
 #[tracing::instrument(skip_all)]

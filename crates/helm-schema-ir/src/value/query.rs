@@ -124,6 +124,7 @@ impl Value {
                 Some(ScalarContent::Literal(value)) => Some(value),
                 Some(
                     ScalarContent::Identity(_)
+                    | ScalarContent::RangeKey(_)
                     | ScalarContent::StringDomain {
                         pattern: _,
                         min_bytes: _,
@@ -795,13 +796,7 @@ impl State {
                     };
                     let path = &source_path;
                     let member = path.item_parent().is_some();
-                    if path.segments().next().is_none()
-                        || path
-                            .segments()
-                            .filter(|segment| segment.is_each_member())
-                            .count()
-                            > 1
-                    {
+                    if path.segments().next().is_none() {
                         continue;
                     }
                     if matches!(operation, RequirementKind::Selector | RequirementKind::StringIndex | RequirementKind::MapArgument { .. }) && !known_nonmap_receiver(datum)

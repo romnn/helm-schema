@@ -416,6 +416,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 content:
                     Some(
                         ScalarContent::Literal(_)
+                        | ScalarContent::RangeKey(_)
                         | ScalarContent::StringDomain {
                             pattern: _,
                             min_bytes: _,
@@ -2232,6 +2233,24 @@ struct LexicalQuery {
     complementary: bool,
 }
 
+fn range_key_preimage(path: &ValuesPath, query: &LexicalQuery) -> Option<LexicalPreimage> {
+    let helm_schema_core::ValuePattern::String { pattern } = &query.matched else {
+        return None;
+    };
+    if !query.complementary {
+        return None;
+    }
+    let matched = Predicate::from(Guard::RangeKeyMatches {
+        path: path.clone(),
+        pattern: pattern.clone(),
+    });
+    Some(LexicalPreimage {
+        unmatched: matched.clone().negated(),
+        matched,
+        exact: true,
+    })
+}
+
 impl<'a> RelationshipQuery<'a, '_> {
     /// Lifts membership in `pattern` through selections, executed text transforms and printing.
     pub(super) fn lexical_preimage(
@@ -2277,6 +2296,14 @@ impl<'a> RelationshipQuery<'a, '_> {
         } = datum
         {
             return lexical_domain(pattern, query);
+        }
+        if let Datum::Scalar {
+            go_type: _,
+            content: Some(ScalarContent::RangeKey(path)),
+        } = datum
+            && let Some(preimage) = range_key_preimage(path, query)
+        {
+            return preimage;
         }
         if let Some(path) = self.direct_input_path(datum, origin) {
             let mut alternatives = Vec::new();

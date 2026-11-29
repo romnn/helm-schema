@@ -2218,6 +2218,35 @@ pub(super) fn flow_may_continue(flow: &Flow, active: &super::path::Path) -> bool
 }
 
 impl FrozenValue {
+    pub(crate) fn range_key(&self) -> Option<(Predicate, &helm_schema_core::ValuesPath)> {
+        fn key(value: &Value) -> Option<&helm_schema_core::ValuesPath> {
+            if let ValueNode::Leaf(Leaf {
+                datum:
+                    Datum::Scalar {
+                        go_type: _,
+                        content: Some(ScalarContent::RangeKey(path)),
+                    },
+                origin: _,
+            }) = value.node.as_ref()
+            {
+                Some(path)
+            } else {
+                None
+            }
+        }
+        if let ValueNode::Select {
+            decision,
+            yes: _,
+            no,
+        } = self.value.node.as_ref()
+        {
+            let [_, map] = decision.certified_guards()?;
+            Some((map.clone(), key(no)?))
+        } else {
+            Some((Predicate::True, key(&self.value)?))
+        }
+    }
+
     pub(crate) fn exact_text(&self) -> Option<String> {
         match self.value.node.as_ref() {
             ValueNode::Leaf(Leaf {

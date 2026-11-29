@@ -26,7 +26,8 @@ pub(crate) enum ScalarRenderPart {
 impl ScalarContent {
     fn rendered_parts(&self) -> Option<Vec<ScalarRenderPart>> {
         let parts = match self {
-            Self::StringDomain {
+            Self::RangeKey(_)
+            | Self::StringDomain {
                 pattern: _,
                 min_bytes: _,
                 max_bytes: _,

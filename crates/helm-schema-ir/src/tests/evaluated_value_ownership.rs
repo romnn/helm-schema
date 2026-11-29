@@ -47,6 +47,7 @@ fn default_retains_an_explicit_unknown_primary() -> eyre::Result<()> {
         .filter_map(|(_, content)| match content {
             crate::value::scalar_value::ScalarContent::Literal(value) => Some(value.clone()),
             crate::value::scalar_value::ScalarContent::Identity(_)
+            | crate::value::scalar_value::ScalarContent::RangeKey(_)
             | crate::value::scalar_value::ScalarContent::StringDomain {
                 pattern: _,
                 min_bytes: _,
