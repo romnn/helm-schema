@@ -222,7 +222,7 @@ impl<'a> GroupObservations<'a> {
         };
         drop(input);
         copy_execution_evidence(&evidence, directory)?;
-        classified(&HelmExecution::read(&evidence, "lint-schema-free")?)
+        classify_lint_execution(&HelmExecution::read(&evidence, "lint-schema-free")?)
     }
 }
 
@@ -330,7 +330,12 @@ fn adjudicate_lint_observation_in_namespace(
         })
 }
 
-fn classified(execution: &HelmExecution) -> eyre::Result<LintClassification> {
+/// Classifies a completed lint execution and rejects unresolved diagnostics.
+///
+/// # Errors
+///
+/// Returns an error when the pinned lint classifier cannot classify the result.
+pub fn classify_lint_execution(execution: &HelmExecution) -> eyre::Result<LintClassification> {
     let mut log = execution.stdout.clone();
     log.extend_from_slice(&execution.stderr);
     let class = classify_lint(execution.exit_code, &log);
@@ -356,7 +361,12 @@ fn schema_accepts(class: &LintClassification, kind: AcceptanceDocument) -> bool 
     })
 }
 
-fn semantic_rejection(class: &LintClassification) -> eyre::Result<bool> {
+/// Whether schema-free lint reported a semantic rejection.
+///
+/// # Errors
+///
+/// Returns an error when lint reported a schema error or an unresolved outcome.
+pub fn schema_free_lint_rejects(class: &LintClassification) -> eyre::Result<bool> {
     match class {
         LintClassification::Pass => Ok(false),
         LintClassification::Reject { errors } => {
@@ -382,9 +392,9 @@ fn judge(
     evidence_dir: &std::path::Path,
 ) -> eyre::Result<HelmFlipVerdict> {
     let lint = Arc::clone(&observations.lint);
-    let baseline_lint = classified(&lint.baseline)?;
-    let candidate_lint = classified(&lint.candidate)?;
-    let plain_lint = classified(&lint.schema_free)?;
+    let baseline_lint = classify_lint_execution(&lint.baseline)?;
+    let candidate_lint = classify_lint_execution(&lint.candidate)?;
+    let plain_lint = classify_lint_execution(&lint.schema_free)?;
     let rendered = observations.rendered(&document.values_file, evidence_dir)?;
     let values = match document.kind {
         AcceptanceDocument::Template => rendered
@@ -482,7 +492,7 @@ fn controls(
         let lint_evidence = directory.join("lint");
         let render_evidence = directory.join("render");
         let class = observations.schema_free_lint(&bytes, &evidence_dir.join(&lint_evidence))?;
-        semantic_rejection(&class)?;
+        schema_free_lint_rejects(&class)?;
         let rendered = observations.rendered(&bytes, &evidence_dir.join(&render_evidence))?;
         evidence["controls"]
             .as_array_mut()
@@ -552,32 +562,14 @@ fn judge_independent(
         });
     }
     let checked = kubernetes.check_controls(chart, &controls.defaults, &applicable)?;
-    let lint_rejects = semantic_rejection(plain_lint)?;
-    let inherited_lint = !controls.lint_errors.is_empty();
     evidence["inherited_lint_errors"] = json!(controls.lint_errors);
-    if lint_rejects && !inherited_lint {
+    let lint = relative_lint_verdict(plain_lint, &controls.lint_errors)?;
+    if lint == LintDelta::Rejected {
         return Ok(rejection_verdict(
             after,
             uninformative,
             Rejection::LintRejects,
         ));
-    }
-    if inherited_lint {
-        let LintClassification::Reject { errors } = plain_lint else {
-            return Err(finding(
-                FailureKind::Undecided,
-                "unusable schema-free lint control: it rejects while the tested input passes",
-            ));
-        };
-        if !errors
-            .iter()
-            .all(|error| controls.lint_errors.contains(&error.diagnostic))
-        {
-            return Err(finding(
-                FailureKind::Undecided,
-                "unusable schema-free lint control: inherited failures prevent attributing a changed diagnostic",
-            ));
-        }
     }
     if !rendered.rendered.success() {
         return Ok(rejection_verdict(
@@ -591,9 +583,84 @@ fn judge_independent(
         document,
         after,
         uninformative,
-        inherited_lint,
+        lint == LintDelta::InheritedFailure,
         evidence,
     )
+}
+
+/// Schema-free lint compared with its usable controls.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LintDelta {
+    /// The tested lint and its controls pass.
+    Passed,
+    /// The tested lint rejects with passing controls.
+    Rejected,
+    /// The tested lint repeats only known control diagnostics.
+    InheritedFailure,
+}
+
+/// Attributes schema-free lint errors relative to the defaults or context controls.
+///
+/// # Errors
+///
+/// Returns an error when lint is unresolved or failing controls cannot explain the diagnostics.
+pub fn relative_lint_verdict(
+    plain_lint: &LintClassification,
+    control_errors: &BTreeSet<String>,
+) -> eyre::Result<LintDelta> {
+    let rejects = schema_free_lint_rejects(plain_lint)?;
+    if control_errors.is_empty() {
+        return Ok(if rejects {
+            LintDelta::Rejected
+        } else {
+            LintDelta::Passed
+        });
+    }
+    let LintClassification::Reject { errors } = plain_lint else {
+        return Err(finding(
+            FailureKind::Undecided,
+            "unusable schema-free lint control: it rejects while the tested input passes",
+        ));
+    };
+    if !errors
+        .iter()
+        .all(|error| control_errors.contains(&error.diagnostic))
+    {
+        return Err(finding(
+            FailureKind::Undecided,
+            "unusable schema-free lint control: inherited failures prevent attributing a changed diagnostic",
+        ));
+    }
+    Ok(LintDelta::InheritedFailure)
+}
+
+/// Kubernetes evidence relative to the applicable control.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KubernetesDelta {
+    /// Every resource validates.
+    Valid,
+    /// The render repeats only violations seen in the control.
+    InheritedViolations,
+    /// The render proves a new violation.
+    NewViolations,
+    /// The comparison could not decide every resource and proves no new violation.
+    Uncertain,
+}
+
+/// A new violation is decisive even when another resource is unresolved.
+#[must_use]
+pub const fn kubernetes_delta(comparison: &DefaultsComparison) -> KubernetesDelta {
+    if !comparison.new_violations.is_empty() {
+        KubernetesDelta::NewViolations
+    } else if !comparison.uncertain.is_empty() {
+        KubernetesDelta::Uncertain
+    } else if comparison.inherited_violations.is_empty() {
+        KubernetesDelta::Valid
+    } else {
+        KubernetesDelta::InheritedViolations
+    }
 }
 
 fn judge_kubernetes_contexts(
@@ -781,23 +848,24 @@ fn judge_kubernetes(
         FALLBACK_EVIDENCE.into(),
         json!(fallback_evidence(&comparison)),
     );
-    if !comparison.new_violations.is_empty() {
+    let delta = kubernetes_delta(&comparison);
+    if delta == KubernetesDelta::NewViolations {
         Ok(rejection_verdict(
             after,
             uninformative,
             Rejection::KubernetesRejects,
         ))
     } else if !after {
-        let kind = if comparison.uncertain.is_empty() {
-            FailureKind::UnattributedRejection
-        } else {
+        let kind = if delta == KubernetesDelta::Uncertain {
             FailureKind::Undecided
+        } else {
+            FailureKind::UnattributedRejection
         };
         Err(finding(
             kind,
             "tightening rejects a lint document whose schema-free lint succeeds and render adds no proved Kubernetes violation",
         ))
-    } else if !comparison.uncertain.is_empty() {
+    } else if delta == KubernetesDelta::Uncertain {
         Ok(HelmFlipVerdict::LooseningWithUncertainKubernetes(
             comparison.uncertain,
         ))
@@ -1361,8 +1429,8 @@ fn adjudicate_flip_in_namespace(
             DECISIVE_FALLBACK_EVIDENCE.into(),
             json!(decisive_fallback_evidence(&comparison, after)),
         );
-        // A new violation is decisive; otherwise every resource must be decided.
-        if !comparison.new_violations.is_empty() {
+        let delta = kubernetes_delta(&comparison);
+        if delta == KubernetesDelta::NewViolations {
             if after && uninformative {
                 Ok(HelmFlipVerdict::UninformativeBaselineFalseAcceptance(
                     Rejection::KubernetesRejects,
@@ -1379,7 +1447,7 @@ fn adjudicate_flip_in_namespace(
                 "declared_types_attribution".to_string(),
                 json!(attribution.as_ref().err()),
             );
-            match (attribution, comparison.uncertain.is_empty()) {
+            match (attribution, delta != KubernetesDelta::Uncertain) {
                 (Ok(()), _) => Ok(HelmFlipVerdict::TighteningMatchedDeclaredTypesPolicy),
                 (Err(_), true) => Err((
                     FailureKind::UnattributedRejection,
@@ -1390,11 +1458,11 @@ fn adjudicate_flip_in_namespace(
                     "tightening rejects a document Helm renders without a proved Kubernetes violation",
                 )),
             }
-        } else if !comparison.uncertain.is_empty() {
+        } else if delta == KubernetesDelta::Uncertain {
             Ok(HelmFlipVerdict::LooseningWithUncertainKubernetes(
                 comparison.uncertain.clone(),
             ))
-        } else if comparison.inherited_violations.is_empty() {
+        } else if delta == KubernetesDelta::Valid {
             Ok(HelmFlipVerdict::LooseningMatchedKubernetesValidation)
         } else {
             Ok(HelmFlipVerdict::LooseningMatchedDefaultsViolations)
