@@ -4,6 +4,304 @@
   "allOf": [
     {
       "if": {
+        "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t~1else~1any"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "security": {
+                "additionalProperties": {},
+                "description": "Security configuration",
+                "properties": {
+                  "ssl": {
+                    "description": "SSL configuration",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "security": {
+                "description": "Security configuration",
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "security": {
+                        "properties": {
+                          "ssl": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "ssl"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "security"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "security": {
+                          "properties": {
+                            "ssl": {}
+                          },
+                          "required": [
+                            "ssl"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "security"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t~1else~1any"
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "ingress": {}
+              },
+              "required": [
+                "ingress"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "ingress": {
+                        "properties": {
+                          "hostname": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "hostname"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "ingress"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "ingress": {
+                          "properties": {
+                            "hostname": {}
+                          },
+                          "required": [
+                            "hostname"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "ingress"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "master": {}
+                      },
+                      "required": [
+                        "master"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "master": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "master"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t+security+4more~1else~1any"
+              }
+            ]
+          },
+          {
+            "properties": {
+              "ingress": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "ingress"
+            ],
+            "type": "object"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t~1else~1any"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "security": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "security"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "security": {}
+                      },
+                      "required": [
+                        "security"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/when~1master.enabled:t~1then~1nameOverride:t+tags.bitnami-common=false+tags.bitnami-common=true~1else~1security+security.certificatesSecretName:t+security.ssl+2more"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1ingress.enabled:t"
+        },
+        "then": {
+          "allOf": [
+            {
+              "else": {
+                "$ref": "#/definitions/when~1master.enabled:t~1then~1nameOverride:t+tags.bitnami-common=false+tags.bitnami-common=true~1else~1security+security.certificatesSecretName:t+security.ssl+2more"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1ingress.selfSigned:t"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/when~1master.enabled:t~1then~1nameOverride:t+tags.bitnami-common=false+tags.bitnami-common=true~1else~1security+security.certificatesSecretName:t+security.ssl+2more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1ingress.tls:t"
+                },
+                "then": {
+                  "else": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/when~1security.certificatesSecretName:t~1then~1ingress+tags.bitnami-common=false+tags.bitnami-common=true~1else~1security+security.ssl+security.ssl.autoGenerated:t+security.ssl.enabled:t+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      }
+                    ]
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1master.enabled:t"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1nameOverride:t+tags.bitnami-common=false+tags.bitnami-common=true"
+                  }
+                }
+              }
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1ingress.secrets:t"
+              }
+            }
+          ]
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "description": "String to partially override common.names.fullname template (will maintain the release name)",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "anyOf": [
@@ -94,118 +392,219 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1ingress.enabled:t"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1ingress.secrets:t"
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1ingress.secrets:t"
-                    }
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "anyOf": [
-                    {
-                      "properties": {
-                        "tags": {
-                          "properties": {
-                            "bitnami-common": {
-                              "not": {
-                                "enum": [
-                                  false
-                                ]
-                              }
-                            }
-                          },
-                          "required": [
-                            "bitnami-common"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "tags"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "not": {
-                        "properties": {
-                          "tags": {
-                            "properties": {
-                              "bitnami-common": {}
-                            },
-                            "required": [
-                              "bitnami-common"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "tags"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    {
-                      "properties": {
-                        "tags": {
-                          "$ref": "#/definitions/constrains~1bitnami-common=true"
-                        }
-                      },
-                      "required": [
-                        "tags"
-                      ],
-                      "type": "object"
-                    }
-                  ]
-                }
+        "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t+security+4more~1else~1any"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "master": {
+            "description": "Spark master specific configuration",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "additionalProperties": {},
+            "description": "Configure the ingress resource that allows you to access the\nSpark installation. Set up the URL\nref: https://kubernetes.io/docs/concepts/services-networking/ingress/",
+            "properties": {
+              "hostname": {
+                "description": "Default host for the ingress resource",
+                "type": "string"
               }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "ingress": {}
-              },
-              "required": [
-                "ingress"
-              ],
-              "type": "object"
             }
-          },
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
           {
             "properties": {
-              "ingress": {
-                "enum": [
-                  null
-                ]
+              "fullnameOverride": {
+                "$ref": "#/definitions/t"
               }
             },
             "required": [
-              "ingress"
+              "fullnameOverride"
             ],
             "type": "object"
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/when~1master.enabled:t~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1security+security.certificatesSecretName:t+security.ssl+2more"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1ingress.enabled:t"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "else": {
+                    "$ref": "#/definitions/when~1master.enabled:t~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1security+security.certificatesSecretName:t+security.ssl+2more"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1ingress.selfSigned:t"
+                  },
+                  "then": {
+                    "else": {
+                      "$ref": "#/definitions/when~1master.enabled:t~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1security+security.certificatesSecretName:t+security.ssl+2more"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1ingress.tls:t"
+                    },
+                    "then": {
+                      "else": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1security.ssl.enabled:t"
+                          },
+                          {
+                            "else": {
+                              "$ref": "#/definitions/constrains~1ingress+security+security.ssl"
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                            },
+                            "then": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1ingress+security+security.ssl"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1security.ssl.existingSecret:t"
+                            }
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1security.ssl.autoGenerated:t"
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1security.certificatesSecretName:t"
+                            }
+                          }
+                        ]
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1master.enabled:t"
+                      },
+                      "then": {
+                        "else": {
+                          "$ref": "#/definitions/constrains~1ingress@2"
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                        },
+                        "then": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1ingress@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1ingress.secrets:t"
+                  }
+                }
+              ]
+            }
           }
         ]
       },
-      "then": false
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "description": "String to fully override common.names.fullname template",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/when~1master.enabled:t~1then~1namespaceOverride:t+tags.bitnami-common=false+tags.bitnami-common=true~1else~1security+security.certificatesSecretName:t+security.ssl+2more"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1ingress.enabled:t"
+        },
+        "then": {
+          "allOf": [
+            {
+              "else": {
+                "$ref": "#/definitions/when~1master.enabled:t~1then~1namespaceOverride:t+tags.bitnami-common=false+tags.bitnami-common=true~1else~1security+security.certificatesSecretName:t+security.ssl+2more"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1ingress.selfSigned:t"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/when~1master.enabled:t~1then~1namespaceOverride:t+tags.bitnami-common=false+tags.bitnami-common=true~1else~1security+security.certificatesSecretName:t+security.ssl+2more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1ingress.tls:t"
+                },
+                "then": {
+                  "else": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/when~1security.certificatesSecretName:t~1then~1ingress+tags.bitnami-common=false+tags.bitnami-common=true~1else~1security+security.ssl+security.ssl.autoGenerated:t+security.ssl.enabled:t+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                      }
+                    ]
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1master.enabled:t"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1namespaceOverride:t+tags.bitnami-common=false+tags.bitnami-common=true"
+                  }
+                }
+              }
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1ingress.secrets:t"
+              }
+            }
+          ]
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "namespaceOverride": {
+            "description": "String to fully override common.names.namespace",
+            "type": "string"
+          }
+        }
+      }
     },
     {
       "if": {
@@ -241,6 +640,19 @@
     }
   ],
   "definitions": {
+    "constrains/bitnami-common=false": {
+      "properties": {
+        "bitnami-common": {
+          "enum": [
+            false
+          ]
+        }
+      },
+      "required": [
+        "bitnami-common"
+      ],
+      "type": "object"
+    },
     "constrains/bitnami-common=true": {
       "properties": {
         "bitnami-common": {
@@ -254,18 +666,57 @@
       ],
       "type": "object"
     },
+    "constrains/enabled:t": {
+      "properties": {
+        "enabled": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "constrains/ingress": {
+      "$ref": "#/definitions/constrains~1ingress@3"
+    },
+    "constrains/ingress+ingress.enabled:t+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1ingress.enabled:t"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1ingress.secrets:t"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.selfSigned:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.tls:t"
+        }
+      ]
+    },
+    "constrains/ingress+security+security.ssl": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1security+security.ssl"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1ingress@3"
+          }
+        }
+      ]
+    },
     "constrains/ingress.enabled:t": {
       "properties": {
         "ingress": {
-          "properties": {
-            "enabled": {
-              "$ref": "#/definitions/t"
-            }
-          },
-          "required": [
-            "enabled"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1enabled:t"
         }
       },
       "required": [
@@ -289,6 +740,305 @@
       },
       "required": [
         "ingress"
+      ],
+      "type": "object"
+    },
+    "constrains/ingress.selfSigned:t": {
+      "properties": {
+        "ingress": {
+          "properties": {
+            "selfSigned": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "selfSigned"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "ingress"
+      ],
+      "type": "object"
+    },
+    "constrains/ingress.tls:t": {
+      "properties": {
+        "ingress": {
+          "properties": {
+            "tls": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "tls"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "ingress"
+      ],
+      "type": "object"
+    },
+    "constrains/ingress@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1ingress@3"
+      }
+    },
+    "constrains/ingress@3": {
+      "properties": {
+        "ingress": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "ingress"
+      ],
+      "type": "object"
+    },
+    "constrains/master.enabled:t": {
+      "properties": {
+        "master": {
+          "$ref": "#/definitions/constrains~1enabled:t"
+        }
+      },
+      "required": [
+        "master"
+      ],
+      "type": "object"
+    },
+    "constrains/nameOverride:t": {
+      "properties": {
+        "nameOverride": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "nameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/nameOverride:t+tags.bitnami-common=false+tags.bitnami-common=true": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t"
+        }
+      ]
+    },
+    "constrains/namespaceOverride:t": {
+      "properties": {
+        "namespaceOverride": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "namespaceOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/namespaceOverride:t+tags.bitnami-common=false+tags.bitnami-common=true": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+        },
+        {
+          "$ref": "#/definitions/constrains~1namespaceOverride:t"
+        }
+      ]
+    },
+    "constrains/security": {
+      "properties": {
+        "security": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "security"
+      ],
+      "type": "object"
+    },
+    "constrains/security+security.certificatesSecretName:t+security.ssl+5more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1security.ssl.enabled:t"
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/constrains~1security+security.ssl"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1security+security.ssl"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              }
+            ]
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1security.ssl.existingSecret:t"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1security.ssl.autoGenerated:t"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1security.certificatesSecretName:t"
+          }
+        }
+      ]
+    },
+    "constrains/security+security.ssl": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1security.ssl"
+        },
+        {
+          "$ref": "#/definitions/constrains~1security"
+        }
+      ]
+    },
+    "constrains/security.certificatesSecretName:t": {
+      "properties": {
+        "security": {
+          "properties": {
+            "certificatesSecretName": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "certificatesSecretName"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "security"
+      ],
+      "type": "object"
+    },
+    "constrains/security.ssl": {
+      "properties": {
+        "security": {
+          "properties": {
+            "ssl": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "ssl"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "security"
+      ],
+      "type": "object"
+    },
+    "constrains/security.ssl.autoGenerated:t": {
+      "properties": {
+        "security": {
+          "properties": {
+            "ssl": {
+              "properties": {
+                "autoGenerated": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "autoGenerated"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ssl"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "security"
+      ],
+      "type": "object"
+    },
+    "constrains/security.ssl.enabled:t": {
+      "properties": {
+        "security": {
+          "properties": {
+            "ssl": {
+              "$ref": "#/definitions/constrains~1enabled:t"
+            }
+          },
+          "required": [
+            "ssl"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "security"
+      ],
+      "type": "object"
+    },
+    "constrains/security.ssl.existingSecret:t": {
+      "properties": {
+        "security": {
+          "properties": {
+            "ssl": {
+              "properties": {
+                "existingSecret": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "existingSecret"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ssl"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "security"
+      ],
+      "type": "object"
+    },
+    "constrains/tags.bitnami-common=false": {
+      "properties": {
+        "tags": {
+          "$ref": "#/definitions/constrains~1bitnami-common=false"
+        }
+      },
+      "required": [
+        "tags"
+      ],
+      "type": "object"
+    },
+    "constrains/tags.bitnami-common=true": {
+      "properties": {
+        "tags": {
+          "$ref": "#/definitions/constrains~1bitnami-common=true"
+        }
+      },
+      "required": [
+        "tags"
       ],
       "type": "object"
     },
@@ -316,6 +1066,284 @@
           "const": true
         }
       ]
+    },
+    "when/ingress.enabled:t/then/ingress+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t+security+4more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1security.certificatesSecretName:t~1then~1any~1else~1security+security.ssl+security.ssl.autoGenerated:t+security.ssl.enabled:t+1more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress.enabled:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1ingress.secrets:t"
+            }
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/when~1security.certificatesSecretName:t~1then~1any~1else~1security+security.ssl+security.ssl.autoGenerated:t+security.ssl.enabled:t+1more"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1ingress.selfSigned:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/when~1security.certificatesSecretName:t~1then~1any~1else~1security+security.ssl+security.ssl.autoGenerated:t+security.ssl.enabled:t+1more"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1ingress.tls:t"
+              },
+              "then": {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/constrains~1ingress@2"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1security.ssl.autoGenerated:t"
+                  },
+                  "then": {
+                    "else": {
+                      "$ref": "#/definitions/constrains~1ingress@2"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1security.ssl.enabled:t"
+                    },
+                    "then": {
+                      "else": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/when~1security~1then~1security.ssl~1else~1any"
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1ingress@3"
+                            }
+                          }
+                        ]
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1security.ssl.existingSecret:t"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/constrains~1ingress@2"
+                      }
+                    }
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1security.certificatesSecretName:t"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1ingress@2"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "when/ingress.enabled:t/then/ingress+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress.enabled:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "else": true,
+            "if": {
+              "$ref": "#/definitions/constrains~1ingress.selfSigned:t"
+            },
+            "then": {
+              "else": true,
+              "if": {
+                "$ref": "#/definitions/constrains~1ingress.tls:t"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1ingress@2"
+              }
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1ingress.secrets:t"
+            }
+          }
+        ]
+      }
+    },
+    "when/ingress/then/any/else/security+security.ssl": {
+      "else": {
+        "$ref": "#/definitions/constrains~1security+security.ssl"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress@3"
+      },
+      "then": true
+    },
+    "when/master.enabled:t/then/nameOverride:t+tags.bitnami-common=false+tags.bitnami-common=true/else/security+security.certificatesSecretName:t+security.ssl+2more": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1security+security.certificatesSecretName:t+security.ssl+5more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride:t"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1master.enabled:t"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1nameOverride:t+tags.bitnami-common=false+tags.bitnami-common=true"
+      }
+    },
+    "when/master.enabled:t/then/namespaceOverride:t+tags.bitnami-common=false+tags.bitnami-common=true/else/security+security.certificatesSecretName:t+security.ssl+2more": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1security+security.certificatesSecretName:t+security.ssl+5more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1namespaceOverride:t"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1master.enabled:t"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1namespaceOverride:t+tags.bitnami-common=false+tags.bitnami-common=true"
+      }
+    },
+    "when/master.enabled:t/then/tags.bitnami-common=false+tags.bitnami-common=true/else/security+security.certificatesSecretName:t+security.ssl+2more": {
+      "else": {
+        "$ref": "#/definitions/constrains~1security+security.certificatesSecretName:t+security.ssl+5more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1master.enabled:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+      }
+    },
+    "when/security.certificatesSecretName:t/then/any/else/security+security.ssl+security.ssl.autoGenerated:t+security.ssl.enabled:t+1more": {
+      "else": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1security.ssl.autoGenerated:t"
+        },
+        "then": {
+          "else": true,
+          "if": {
+            "$ref": "#/definitions/constrains~1security.ssl.enabled:t"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/when~1security~1then~1security.ssl~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1security.ssl.existingSecret:t"
+            },
+            "then": true
+          }
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1security.certificatesSecretName:t"
+      },
+      "then": true
+    },
+    "when/security.certificatesSecretName:t/then/ingress+tags.bitnami-common=false+tags.bitnami-common=true/else/security+security.ssl+security.ssl.autoGenerated:t+security.ssl.enabled:t+1more": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1ingress+tags.bitnami-common=true~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1security.ssl.autoGenerated:t"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1ingress+tags.bitnami-common=true~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1security.ssl.enabled:t"
+          },
+          "then": {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/when~1ingress~1then~1any~1else~1security+security.ssl"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/when~1ingress~1then~1any~1else~1security+security.ssl"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+                  }
+                ]
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1security.ssl.existingSecret:t"
+            },
+            "then": {
+              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1ingress+tags.bitnami-common=true~1else~1any"
+            }
+          }
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1security.certificatesSecretName:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1ingress+tags.bitnami-common=true~1else~1any"
+      }
+    },
+    "when/security/then/security.ssl/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1security"
+      },
+      "then": {
+        "not": {
+          "$ref": "#/definitions/constrains~1security.ssl"
+        }
+      }
+    },
+    "when/tags.bitnami-common=false/then/ingress+tags.bitnami-common=true/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1ingress"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress"
+          }
+        ]
+      }
+    },
+    "when/tags.bitnami-common=false/then/tags.bitnami-common=true/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+      }
     }
   },
   "properties": {
@@ -351,14 +1379,6 @@
     "ingress": {
       "additionalProperties": {},
       "description": "Configure the ingress resource that allows you to access the\nSpark installation. Set up the URL\nref: https://kubernetes.io/docs/concepts/services-networking/ingress/",
-      "properties": {
-        "enabled": {
-          "description": "Enable ingress controller resource"
-        },
-        "secrets": {
-          "description": "If you're providing your own certificates, please use this to add the certificates as secrets\nkey and certificate should start with -----BEGIN CERTIFICATE----- or\nname should line up with a tlsSecret set further up\nIf you're using cert-manager, this is unneeded, as it will create the secret for you if it is not set\nIt is also possible to create and manage the certificates outside of this helm chart\nPlease see README.md for more information\ne.g:\n- name: spark.local-tls\nkey:\ncertificate:"
-        }
-      },
       "type": "object"
     },
     "initScripts": {
@@ -374,6 +1394,7 @@
       "description": "Force target Kubernetes version (using Helm capabilities if not set)"
     },
     "master": {
+      "additionalProperties": {},
       "description": "Spark master specific configuration"
     },
     "metrics": {
@@ -386,6 +1407,7 @@
       "description": "String to fully override common.names.namespace"
     },
     "security": {
+      "additionalProperties": {},
       "description": "Security configuration"
     },
     "service": {
@@ -401,22 +1423,12 @@
           "if": {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1bitnami-common=false"
+              },
+              {
                 "not": {
                   "$ref": "#/definitions/constrains~1bitnami-common=true"
                 }
-              },
-              {
-                "properties": {
-                  "bitnami-common": {
-                    "enum": [
-                      false
-                    ]
-                  }
-                },
-                "required": [
-                  "bitnami-common"
-                ],
-                "type": "object"
               }
             ]
           },

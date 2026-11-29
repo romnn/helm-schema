@@ -874,6 +874,78 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1frrk8s.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1frr-k8s.prometheus.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1frr-k8s.fullnameOverride:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1frrk8s.enabled+frrk8s.enabled!=false+frrk8s.enabled!=true+frrk8s.enabled=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1frrk8s.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1frr-k8s.prometheus.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1frr-k8s.fullnameOverride:t"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "frr-k8s": {
+            "additionalProperties": {},
+            "description": "Values passed to the frr-k8s subchart (note the hyphen in \"frr-k8s\").\nFor all available options, see:\nhttps://github.com/metallb/frr-k8s/blob/main/charts/frr-k8s/values.yaml",
+            "properties": {
+              "prometheus": {
+                "additionalProperties": {},
+                "description": "scrape annotations specifies whether to add Prometheus metric\nauto-collection annotations to pods. See\nhttps://github.com/prometheus/prometheus/blob/release-2.1/documentation/examples/prometheus-kubernetes.yml\nfor a corresponding Prometheus configuration. Alternatively, you\nmay want to use the Prometheus Operator\n(https://github.com/coreos/prometheus-operator) for more powerful\nmonitoring configuration. If you use the Prometheus operator, this\ncan be left at false.",
+                "properties": {
+                  "serviceMonitor": {
+                    "additionalProperties": {},
+                    "description": "Prometheus Operator ServiceMonitors.",
+                    "properties": {
+                      "annotations": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1action=replace,Replace,keep,+19more+modulus+regex+replacement+separator+2more~1not~1:helm-marker-free"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1annotations:helm-marker-free+annotations:t~1object,null;annotations-is-an-unstructured"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1annotations:helm-marker-free+annotations:t~1not~1:t"
+                          }
+                        ],
+                        "description": "Optional additional annotations for the controller serviceMonitor."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
                 "anyOf": [
                   {
                     "not": {
@@ -2895,58 +2967,6 @@
                     "properties": {
                       "interval": {
                         "$ref": "#/definitions/values~1anyOf~1not~1:t+not~1array"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1frrk8s.enabled=false"
-          },
-          {
-            "$ref": "#/definitions/constrains~1frr-k8s.prometheus.serviceMonitor.enabled:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1frr-k8s.fullnameOverride:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "frr-k8s": {
-            "additionalProperties": {},
-            "description": "Values passed to the frr-k8s subchart (note the hyphen in \"frr-k8s\").\nFor all available options, see:\nhttps://github.com/metallb/frr-k8s/blob/main/charts/frr-k8s/values.yaml",
-            "properties": {
-              "prometheus": {
-                "additionalProperties": {},
-                "description": "scrape annotations specifies whether to add Prometheus metric\nauto-collection annotations to pods. See\nhttps://github.com/prometheus/prometheus/blob/release-2.1/documentation/examples/prometheus-kubernetes.yml\nfor a corresponding Prometheus configuration. Alternatively, you\nmay want to use the Prometheus Operator\n(https://github.com/coreos/prometheus-operator) for more powerful\nmonitoring configuration. If you use the Prometheus operator, this\ncan be left at false.",
-                "properties": {
-                  "serviceMonitor": {
-                    "additionalProperties": {},
-                    "description": "Prometheus Operator ServiceMonitors.",
-                    "properties": {
-                      "annotations": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1action=replace,Replace,keep,+19more+modulus+regex+replacement+separator+2more~1not~1:helm-marker-free"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1annotations:helm-marker-free+annotations:t~1object,null;annotations-is-an-unstructured"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1annotations:helm-marker-free+annotations:t~1not~1:t"
-                          }
-                        ],
-                        "description": "Optional additional annotations for the controller serviceMonitor."
                       }
                     }
                   }

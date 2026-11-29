@@ -1,9 +1,799 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1reloader+reloader.serviceMonitor.annotations:t+reloader.serviceMonitor.enabled:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "reloader": {
+            "additionalProperties": {},
+            "properties": {
+              "serviceAccount": {
+                "description": "Service account config for the agent pods",
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceAccount"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceAccount.annotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceAccount"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceMonitor.annotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceAccount"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceAccount.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceAccount.annotations:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceMonitor.annotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceAccount.annotations:t"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1fullnameOverride"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceAccount.create:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceMonitor.annotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceAccount"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceAccount.create:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceAccount"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceAccount.annotations:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader.serviceAccount"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1reloader@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "reloader": {}
+                      },
+                      "required": [
+                        "reloader"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "reloader": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "reloader"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1reloader+reloader.serviceMonitor.annotations:t+reloader.serviceMonitor.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "reloader": {
+                          "properties": {
+                            "serviceAccount": {}
+                          },
+                          "required": [
+                            "serviceAccount"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "reloader"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "reloader": {
+                        "properties": {
+                          "serviceAccount": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "serviceAccount"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "reloader"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "global": {}
+                      },
+                      "required": [
+                        "global"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "global": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "global"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1reloader+reloader.serviceAccount.create:t+reloader.serviceMonitor.annotations:t+1more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1reloader.serviceMonitor.annotations:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1reloader"
+          },
+          {
+            "properties": {
+              "global": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "global"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1reloader.serviceMonitor.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1reloader.serviceAccount.create:t"
+          },
+          {
+            "properties": {
+              "global": {
+                "properties": {
+                  "imagePullSecrets": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "imagePullSecrets"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "global"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "additionalProperties": {},
+            "description": "Generated from deployments/kubernetes/templates/chart/values.yaml.tmpl",
+            "properties": {
+              "imagePullSecrets": {
+                "description": "imagePullSecrets:\n- name: my-pull-secret\nimagePullSecrets:\n- my-pull-secret",
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1reloader@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "reloader": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1reloader+reloader.serviceAccount+reloader.serviceAccount.create:t+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1reloader+reloader.serviceAccount.create:t+reloader.serviceMonitor.annotations:t+1more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "description": "Generated from deployments/kubernetes/templates/chart/values.yaml.tmpl",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1reloader+reloader.serviceAccount+reloader.serviceAccount.create:t+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "constrains/annotations:t": {
+      "properties": {
+        "annotations": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "annotations"
+      ],
+      "type": "object"
+    },
+    "constrains/fullnameOverride": {
+      "properties": {
+        "fullnameOverride": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fullnameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/fullnameOverride:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+      }
+    },
+    "constrains/fullnameOverride:t@2": {
+      "properties": {
+        "fullnameOverride": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "fullnameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/group-0": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1reloader.serviceAccount.annotations:t"
+        }
+      ]
+    },
+    "constrains/group-1": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1reloader.serviceAccount.create:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1reloader.serviceMonitor.annotations:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1reloader.serviceMonitor.enabled:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1reloader@3"
+        }
+      ]
+    },
+    "constrains/nameOverride": {
+      "not": {
+        "$ref": "#/definitions/constrains~1nameOverride@2"
+      }
+    },
+    "constrains/nameOverride:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+      }
+    },
+    "constrains/nameOverride:t@2": {
+      "properties": {
+        "nameOverride": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "nameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/nameOverride@2": {
+      "properties": {
+        "nameOverride": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "nameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/reloader": {
+      "$ref": "#/definitions/constrains~1reloader@3"
+    },
+    "constrains/reloader+reloader.serviceAccount+reloader.serviceAccount.create:t+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1reloader"
+        },
+        {
+          "$ref": "#/definitions/constrains~1reloader.serviceMonitor.annotations:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1reloader.serviceAccount.create:t"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1reloader.serviceAccount.annotations:t@2"
+          }
+        }
+      ]
+    },
+    "constrains/reloader+reloader.serviceAccount.create:t+reloader.serviceMonitor.annotations:t+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1reloader+reloader.serviceMonitor.annotations:t+reloader.serviceMonitor.enabled:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1reloader.serviceAccount.create:t"
+        }
+      ]
+    },
+    "constrains/reloader+reloader.serviceMonitor.annotations:t+reloader.serviceMonitor.enabled:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1reloader.serviceMonitor.annotations:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1reloader"
+        },
+        {
+          "$ref": "#/definitions/constrains~1reloader.serviceMonitor.enabled:t@2"
+        }
+      ]
+    },
+    "constrains/reloader.serviceAccount": {
+      "not": {
+        "properties": {
+          "reloader": {
+            "properties": {
+              "serviceAccount": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "serviceAccount"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "reloader"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/reloader.serviceAccount.annotations:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1reloader.serviceAccount.annotations:t@2"
+      }
+    },
+    "constrains/reloader.serviceAccount.annotations:t@2": {
+      "properties": {
+        "reloader": {
+          "properties": {
+            "serviceAccount": {
+              "$ref": "#/definitions/constrains~1annotations:t"
+            }
+          },
+          "required": [
+            "serviceAccount"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "reloader"
+      ],
+      "type": "object"
+    },
+    "constrains/reloader.serviceAccount.create:t": {
+      "properties": {
+        "reloader": {
+          "properties": {
+            "serviceAccount": {
+              "properties": {
+                "create": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "create"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "serviceAccount"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "reloader"
+      ],
+      "type": "object"
+    },
+    "constrains/reloader.serviceMonitor.annotations:t": {
+      "$ref": "#/definitions/constrains~1reloader.serviceMonitor.annotations:t@2"
+    },
+    "constrains/reloader.serviceMonitor.annotations:t@2": {
+      "not": {
+        "properties": {
+          "reloader": {
+            "properties": {
+              "serviceMonitor": {
+                "$ref": "#/definitions/constrains~1annotations:t"
+              }
+            },
+            "required": [
+              "serviceMonitor"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "reloader"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/reloader.serviceMonitor.enabled:t": {
+      "$ref": "#/definitions/constrains~1reloader.serviceMonitor.enabled:t@2"
+    },
+    "constrains/reloader.serviceMonitor.enabled:t@2": {
+      "not": {
+        "properties": {
+          "reloader": {
+            "properties": {
+              "serviceMonitor": {
+                "properties": {
+                  "enabled": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "serviceMonitor"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "reloader"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/reloader@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1reloader@3"
+      }
+    },
+    "constrains/reloader@3": {
+      "properties": {
+        "reloader": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "reloader"
+      ],
+      "type": "object"
+    },
+    "t": {
+      "anyOf": [
+        {
+          "minProperties": 1,
+          "type": "object"
+        },
+        {
+          "not": {
+            "const": 0
+          },
+          "type": "number"
+        },
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "const": true
+        }
+      ]
+    }
+  },
   "properties": {
     "fullnameOverride": {},
     "global": {
+      "additionalProperties": {},
       "description": "Generated from deployments/kubernetes/templates/chart/values.yaml.tmpl"
     },
     "image": {},
@@ -11,39 +801,7 @@
     "nameOverride": {},
     "namespace": {},
     "reloader": {
-      "additionalProperties": {},
-      "properties": {
-        "serviceMonitor": {
-          "additionalProperties": {},
-          "properties": {
-            "annotations": {
-              "description": "Used to pass annotations that are used by the Prometheus installed in your cluster to select Service Monitors to work with\nref: https://github.com/coreos/prometheus-operator/blob/master/Documentation/api.md#prometheusspec"
-            },
-            "enabled": {
-              "description": "Deprecated: Service monitor will be removed in future releases of reloader in favour of Pod monitor\nEnabling this requires service to be enabled as well, or no endpoints will be found\nSet the namespace the ServiceMonitor should be deployed\nnamespace: monitoring"
-            }
-          }
-        },
-        "verticalPodAutoscaler": {
-          "additionalProperties": {},
-          "description": "Enable vertical pod autoscaler",
-          "properties": {
-            "controlledResources": {
-              "description": "List of resources that the vertical pod autoscaler can control. Defaults to cpu and memory\nSpecifies which resource values should be controlled: RequestsOnly or RequestsAndLimits.\ncontrolledValues: RequestsAndLimits"
-            },
-            "controlledValues": {},
-            "enabled": {},
-            "maxAllowed": {
-              "description": "Define the max allowed resources for the pod"
-            },
-            "minAllowed": {
-              "description": "cpu: 200m\nmemory: 100Mi\nDefine the min allowed resources for the pod\ncpu: 200m\nmemory: 100Mi"
-            },
-            "recommenders": {},
-            "updatePolicy": {}
-          }
-        }
-      }
+      "additionalProperties": {}
     }
   },
   "type": "object"

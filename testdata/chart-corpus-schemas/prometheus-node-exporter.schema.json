@@ -1,6 +1,512 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1commonLabels:t+prometheus.monitor.enabled:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "description": "Service configuration",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1prometheus.monitor.enabled:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "description": "- name: \"image-pull-secret\"",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride"
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1nameOverride:t"
+                          }
+                        ]
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1nameOverride"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1commonLabels:t"
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1verticalPodAutoscaler.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonLabels:t"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1prometheus.monitor.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:t+prometheus.monitor.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "service": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "service"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {}
+                      },
+                      "required": [
+                        "service"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1commonLabels:t~1then~1verticalPodAutoscaler.enabled:t~1else~1any"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "prometheus": {}
+                      },
+                      "required": [
+                        "prometheus"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "prometheus": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "prometheus"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1commonLabels:t~1then~1verticalPodAutoscaler.enabled:t~1else~1any"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "prometheus": {
+                          "properties": {
+                            "monitor": {}
+                          },
+                          "required": [
+                            "monitor"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "prometheus"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "prometheus": {
+                        "properties": {
+                          "monitor": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "monitor"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "prometheus"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "rbac": {}
+                      },
+                      "required": [
+                        "rbac"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "rbac": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "rbac"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/when~1commonLabels:t~1then~1prometheus.monitor+verticalPodAutoscaler.enabled:t~1else~1any"
+              }
+            ]
+          }
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1commonLabels:t~1then~1verticalPodAutoscaler.enabled:t~1else~1any"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "prometheus": {
+                "additionalProperties": {},
+                "properties": {
+                  "monitor": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "prometheus": {
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1prometheus.monitor.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1commonLabels:t~1then~1prometheus.monitor+verticalPodAutoscaler.enabled:t~1else~1any"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "rbac": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "constrains/commonLabels:t": {
+      "properties": {
+        "commonLabels": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "commonLabels"
+      ],
+      "type": "object"
+    },
+    "constrains/commonLabels:t+prometheus.monitor.enabled:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1prometheus.monitor.enabled:t"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1commonLabels:t"
+          }
+        }
+      ]
+    },
+    "constrains/enabled:t": {
+      "properties": {
+        "enabled": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "constrains/fullnameOverride": {
+      "not": {
+        "properties": {
+          "fullnameOverride": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fullnameOverride"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/fullnameOverride:t": {
+      "properties": {
+        "fullnameOverride": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "fullnameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/nameOverride": {
+      "properties": {
+        "nameOverride": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "nameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/nameOverride:t": {
+      "properties": {
+        "nameOverride": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "nameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/prometheus.monitor.enabled:t": {
+      "$ref": "#/definitions/constrains~1prometheus.monitor.enabled:t@2"
+    },
+    "constrains/prometheus.monitor.enabled:t@2": {
+      "properties": {
+        "prometheus": {
+          "properties": {
+            "monitor": {
+              "$ref": "#/definitions/constrains~1enabled:t"
+            }
+          },
+          "required": [
+            "monitor"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "prometheus"
+      ],
+      "type": "object"
+    },
+    "constrains/verticalPodAutoscaler.enabled:t": {
+      "not": {
+        "properties": {
+          "verticalPodAutoscaler": {
+            "$ref": "#/definitions/constrains~1enabled:t"
+          }
+        },
+        "required": [
+          "verticalPodAutoscaler"
+        ],
+        "type": "object"
+      }
+    },
+    "t": {
+      "anyOf": [
+        {
+          "minProperties": 1,
+          "type": "object"
+        },
+        {
+          "not": {
+            "const": 0
+          },
+          "type": "number"
+        },
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "const": true
+        }
+      ]
+    },
+    "when/commonLabels:t/then/prometheus.monitor+verticalPodAutoscaler.enabled:t/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1commonLabels:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1verticalPodAutoscaler.enabled:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1prometheus.monitor.enabled:t@2"
+            }
+          }
+        ]
+      }
+    },
+    "when/commonLabels:t/then/verticalPodAutoscaler.enabled:t/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1commonLabels:t"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1verticalPodAutoscaler.enabled:t"
+      }
+    }
+  },
   "properties": {
     "affinity": {
       "description": "Assign a group of affinity scheduling rules\nThe default nodeAffinity excludes Fargate nodes and virtual kubelets from scheduling\nunless overridden by hard node affinity set in the field.\nnodeAffinity:\nrequiredDuringSchedulingIgnoredDuringExecution:\nnodeSelectorTerms:\n- matchFields:\n- key: metadata.name\noperator: In\nvalues:\n- target-host-name"
@@ -99,7 +605,9 @@
     "podLabels": {
       "description": "Extra labels to add to node exporter pods (can be templated)"
     },
-    "prometheus": {},
+    "prometheus": {
+      "additionalProperties": {}
+    },
     "rbac": {},
     "readinessProbe": {
       "description": "Readiness probe"
@@ -121,6 +629,7 @@
     },
     "securityContext": {},
     "service": {
+      "additionalProperties": {},
       "description": "Service configuration"
     },
     "serviceAccount": {},
@@ -151,10 +660,7 @@
     },
     "verticalPodAutoscaler": {
       "additionalProperties": {},
-      "description": "Enable vertical pod autoscaler support for prometheus-node-exporter",
-      "properties": {
-        "enabled": {}
-      }
+      "description": "Enable vertical pod autoscaler support for prometheus-node-exporter"
     }
   },
   "type": "object"

@@ -4,57 +4,52 @@
   "allOf": [
     {
       "if": {
-        "$ref": "#/definitions/constrains~1mode=distributed@2"
+        "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+2more~1else~1customCommands:t+policies+policies:t+svcaccts:t+users:t"
       },
       "then": {
-        "allOf": [
-          {
+        "additionalProperties": {},
+        "properties": {
+          "postJob": {
             "additionalProperties": {},
+            "description": "Merge jobs",
             "properties": {
-              "service": {
-                "description": "Expose the MinIO service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "tls": {
-                "description": "TLS Settings for MinIO",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "persistence": {
-                "description": "Enable persistence using Persistent Volume Claims\nref: http://kubernetes.io/docs/user-guide/persistent-volumes/",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "statefulSetUpdate": {
-                "description": "Update strategy for StatefulSets",
+              "securityContext": {
                 "type": "object"
               }
             }
           }
-        ]
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1buckets:t~1then~1mode=distributed~1else~1tls"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tls": {
+            "additionalProperties": {},
+            "description": "TLS Settings for MinIO",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
       }
     },
     {
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1mode=distributed"
+            "$ref": "#/definitions/constrains~1mode=distributed@2"
           },
           {
-            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+            "not": {
+              "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+            }
           },
           {
             "$ref": "#/definitions/constrains~1buckets:t"
@@ -78,21 +73,104 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+metrics+mode=distributed"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "metrics": {
+            "additionalProperties": {},
+            "properties": {
+              "serviceMonitor": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global:t"
+              },
+              {
+                "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+policies+policies:t+3more~1else~1any"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1customCommands:t"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global:t"
+              },
+              {
+                "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+policies+securityContext+1more~1else~1any"
+              }
+            ]
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1buckets:t"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1global:t"
+            },
+            {
+              "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+securityContext~1else~1any"
+            }
+          ]
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+            "$ref": "#/definitions/constrains~1mode=distributed@2"
           },
           {
-            "$ref": "#/definitions/constrains~1mode=distributed"
+            "$ref": "#/definitions/constrains~1users:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1buckets:t"
+            }
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "fullnameOverride": {
-            "description": "Provide a name to substitute for the full names of resources",
-            "type": "string"
+          "users": {
+            "description": "List of users to be created after minio install",
+            "type": [
+              "array",
+              "integer",
+              "null",
+              "object"
+            ]
           }
         }
       }
@@ -118,7 +196,7 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1mode=distributed@2"
+            "$ref": "#/definitions/constrains~1mode=distributed@4"
           }
         ]
       },
@@ -203,27 +281,21 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1mode=distributed"
+        "$ref": "#/definitions/constrains~1mode=distributed@4"
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "tls": {
-            "$ref": "#/definitions/values~1tls"
+          "statefulSetUpdate": {
+            "description": "Update strategy for StatefulSets",
+            "type": "object"
           }
         }
       }
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1mode=distributed"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride:t@2"
-          }
-        ]
+        "$ref": "#/definitions/constrains~1nameOverride:t@2"
       },
       "then": {
         "additionalProperties": {},
@@ -237,222 +309,56 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "properties": {
+              "service": {
+                "properties": {
+                  "externalIPs": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "externalIPs"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "additionalProperties": {},
+            "description": "Expose the MinIO service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
+            "properties": {
+              "externalIPs": {
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "anyOf": [
-          {
-            "allOf": [
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1tls.enabled"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mode=distributed@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1tls.enabled"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mode=distributed@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1tls.enabled"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mode=distributed@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1tls.enabled"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mode=distributed@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                            }
-                          ]
-                        },
-                        {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1mode=distributed@2"
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1mode+mode=null"
-                    }
-                  ]
-                }
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1fullnameOverride"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mode=distributed@2"
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1mode+mode=null"
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mode=distributed@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mode=distributed@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1tls.enabled"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mode=distributed@2"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "properties": {
-                    "mode": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "mode"
-                  ],
-                  "type": "object"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1mode+mode=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mode+mode=null@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1mode=distributed@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "tls": {}
-                      },
-                      "required": [
-                        "tls"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "tls": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "tls"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              }
-            ]
-          },
           {
             "allOf": [
               {
@@ -462,147 +368,75 @@
                 "$ref": "#/definitions/constrains~1ignoreChartChecksums:t"
               },
               {
-                "$ref": "#/definitions/constrains~1mode=distributed@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "etcd": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "etcd"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "etcd": {}
-                      },
-                      "required": [
-                        "etcd"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1mode=distributed@4"
               }
             ]
           },
           {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "service": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "service"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {}
-                      },
-                      "required": [
-                        "service"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1mode=distributed@2"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1existingSecret:t+ignoreChartChecksums:t+mode=distributed+persistence+2more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "etcd": {
+            "description": "ETCD settings: https://github.com/minio/minio/blob/master/docs/sts/etcd.md\nDefine endpoints to enable this section.",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed@2"
           },
+          {
+            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "environment": {
+                "description": "Use this field to add environment variables relevant to MinIO server. These fields will be passed on to MinIO container(s)\nwhen Chart is deployed\nPlease refer for comprehensive list https://min.io/docs/minio/linux/reference/minio-server/minio-server.html\nMINIO_SUBNET_LICENSE: \"License key obtained from https://subnet.min.io\"\nMINIO_BROWSER: \"off\"",
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraArgs": {
+                "description": "Additional arguments to pass to minio binary\nexample for enabling FTP:\n- --ftp=\\\"address=:8021\\\"\n- --ftp=\\\"passive-port-range=10000-10010\\\"",
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1mode=distributed@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "statefulSetUpdate": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "statefulSetUpdate"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "statefulSetUpdate": {}
-                      },
-                      "required": [
-                        "statefulSetUpdate"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1mode=distributed@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "persistence": {}
-                      },
-                      "required": [
-                        "persistence"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "persistence": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "persistence"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1mode=distributed"
+                "$ref": "#/definitions/when~1buckets:t~1then~1mode=distributed~1else~1tls"
               },
               {
                 "anyOf": [
@@ -649,6 +483,800 @@
                 ]
               }
             ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "serviceAccount": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "serviceAccount"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceAccount": {}
+                      },
+                      "required": [
+                        "serviceAccount"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+mode=distributed@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "postJob": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "postJob"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "postJob": {}
+                      },
+                      "required": [
+                        "postJob"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+1more~1else~1customCommands:t+policies+policies:t+svcaccts:t+users:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "postJob": {
+                        "$ref": "#/definitions/constrains~1securityContext=null"
+                      }
+                    },
+                    "required": [
+                      "postJob"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "postJob": {
+                          "$ref": "#/definitions/constrains~1securityContext@3"
+                        }
+                      },
+                      "required": [
+                        "postJob"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+2more~1else~1customCommands:t+policies+policies:t+svcaccts:t+users:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1securityContext@3"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1securityContext=null"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+mode=distributed@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1existingSecret:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mode=distributed@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1etcd+etcd=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "podDisruptionBudget": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "podDisruptionBudget"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podDisruptionBudget": {}
+                      },
+                      "required": [
+                        "podDisruptionBudget"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1buckets:t+customCommands:t+ignoreChartChecksums:t+mode=distributed+persistence+6more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1mode=distributed@4"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "statefulSetUpdate": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "statefulSetUpdate"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "statefulSetUpdate": {}
+                      },
+                      "required": [
+                        "statefulSetUpdate"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1mode+mode=null@2"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1mode"
+              }
+            ]
+          },
+          {
+            "properties": {
+              "service": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "metrics": {
+                        "properties": {
+                          "serviceMonitor": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "serviceMonitor"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "metrics"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "metrics": {
+                          "properties": {
+                            "serviceMonitor": {}
+                          },
+                          "required": [
+                            "serviceMonitor"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "metrics"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+metrics+mode=distributed"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+mode=standalone+persistence+securityContext+1more~1else~1any"
+              },
+              {
+                "$ref": "#/definitions/constrains~1persistence+persistence=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "users": {}
+                      },
+                      "required": [
+                        "users"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "users": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "users"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+1more~1else~1customCommands:t+policies+policies:t+svcaccts:t+users:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1mode=distributed@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1persistence+persistence=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "image": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "image"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "image": {}
+                      },
+                      "required": [
+                        "image"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1mode=distributed@4"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1mode=distributed"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tls"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+tls.enabled"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1nameOverride:t"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1nameOverride"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1nameOverride@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+tls.enabled"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1buckets:t"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1buckets:t"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1nameOverride@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1nameOverride"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1fullnameOverride"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1nameOverride:t"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1tls"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1mode=distributed+service+service.type+service.type=null"
+              }
+            ]
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1mode=distributed+service+service.type+service.type=null"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mode=distributed"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mode=distributed"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mode=distributed"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/when~1mode=distributed~1then~1mode+mode=null~1else~1service+service.type+service.type=null"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+              },
+              "then": {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1mode+mode=null~1then~1service+service.type+service.type=null~1else~1mode"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1mode=distributed@4"
+                  },
+                  "then": {
+                    "else": {
+                      "else": {
+                        "else": {
+                          "else": {
+                            "else": true,
+                            "if": {
+                              "$ref": "#/definitions/constrains~1mode@2"
+                            },
+                            "then": {
+                              "$ref": "#/definitions/constrains~1trustedCertsSecret"
+                            }
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1trustedCertsSecret+trustedCertsSecret=null@2"
+                          },
+                          "then": {
+                            "$ref": "#/definitions/constrains~1mode"
+                          }
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1mode+mode=null@2"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/constrains~1trustedCertsSecret+trustedCertsSecret=null"
+                        }
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1trustedCertsSecret+trustedCertsSecret=null@2"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/constrains~1mode+mode=null"
+                      }
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1mode+mode=null@2"
+                    },
+                    "then": {
+                      "allOf": [
+                        {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1trustedCertsSecret+trustedCertsSecret=null@2"
+                          }
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1trustedCertsSecret+trustedCertsSecret=null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "tls": {
+                      "$ref": "#/definitions/constrains~1enabled:t"
+                    }
+                  },
+                  "required": [
+                    "tls"
+                  ],
+                  "type": "object"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1mode=distributed~1then~1mode+mode=null+tls+trustedCertsSecret+trustedCertsSecret=null~1else~1service+service.type+service.type=null"
+                }
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1buckets:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/when~1mode=distributed~1then~1mode+mode=null~1else~1service+service.type+service.type=null"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+              },
+              "then": {
+                "$ref": "#/definitions/when~1mode=distributed~1then~1mode+mode=null+tls+trustedCertsSecret+trustedCertsSecret=null~1else~1service+service.type+service.type=null"
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1etcd+etcd=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1existingSecret:t+ignoreChartChecksums:t+mode=distributed+persistence+2more"
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "tls": {}
+              },
+              "required": [
+                "tls"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "metrics": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "metrics"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "metrics": {}
+                      },
+                      "required": [
+                        "metrics"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+mode=distributed@2"
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "service": {}
+              },
+              "required": [
+                "service"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "oidc": {}
+                      },
+                      "required": [
+                        "oidc"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "oidc": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "oidc"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mode=distributed@4"
+              }
+            ]
+          },
+          {
+            "properties": {
+              "tls": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "tls"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -656,24 +1284,409 @@
     },
     {
       "if": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.imagePullSecrets:t"
+              },
+              {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1svcaccts:t~1then~1global+mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1policies:t"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed+persistence+securityContext~1else~1policies"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+                },
+                "then": {
+                  "else": {
+                    "else": {
+                      "$ref": "#/definitions/when~1svcaccts:t~1then~1global+mode=distributed+policies+users:t~1else~1any"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1policies:t"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed~1else~1policies"
+                    }
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1persistence.enabled:t"
+                  },
+                  "then": {
+                    "else": {
+                      "else": {
+                        "$ref": "#/definitions/when~1svcaccts:t~1then~1global+mode=distributed+policies+users:t~1else~1any"
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/when~1svcaccts:t~1then~1global+mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
+                      }
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1policies:t"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1global+mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1customCommands:t"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.imagePullSecrets:t"
+              },
+              {
+                "else": {
+                  "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed+persistence+securityContext~1else~1policies"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+                },
+                "then": {
+                  "else": {
+                    "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed~1else~1policies"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1persistence.enabled:t"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1global+mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1buckets:t"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1global:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global.imagePullSecrets:t"
+            },
+            {
+              "else": {
+                "$ref": "#/definitions/constrains~1global+mode=distributed+persistence+securityContext"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1global+mode=distributed"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1persistence.enabled:t"
+                },
+                "then": {
+                  "else": {
+                    "$ref": "#/definitions/constrains~1global+mode=distributed"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1global+mode=distributed+persistence+securityContext"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "additionalProperties": {},
+            "properties": {
+              "imagePullSecrets": {
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1existingSecret:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t"
-          },
-          {
             "$ref": "#/definitions/constrains~1mode=distributed@2"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1users:t"
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1buckets:t"
+            }
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "etcd": {
-            "description": "ETCD settings: https://github.com/minio/minio/blob/master/docs/sts/etcd.md\nDefine endpoints to enable this section.",
+          "policies": {
+            "description": "List of policies to be created after minio install\nIn addition to default policies [readonly|readwrite|writeonly|consoleAdmin|diagnostics]\nyou can define additional policies with custom supported actions and resources",
+            "type": [
+              "array",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+1more~1else~1customCommands:t+policies+policies:t+svcaccts:t+users:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "users": {
+                "description": "List of users to be created after minio install",
+                "type": "array"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "postJob": {
+                "description": "Merge jobs",
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1buckets:t+customCommands:t+ignoreChartChecksums:t+mode=distributed+persistence+6more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "podDisruptionBudget": {
+            "description": "PodDisruptionBudget settings\nref: https://kubernetes.io/docs/concepts/workloads/pods/disruptions/",
             "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies+securityContext+svcaccts:t+users:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1mode=distributed+policies+svcaccts:t+users:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1persistence.enabled:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1mode=distributed+policies+svcaccts:t+users:t"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies+securityContext+svcaccts:t+users:t"
+              }
+            }
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1buckets:t"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext+svcaccts:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1mode=distributed+svcaccts:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1persistence.enabled:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1mode=distributed+svcaccts:t"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext+svcaccts:t"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "svcaccts": {
+            "description": "List of service accounts to be created after minio install\naccessKey, secretKey and parent user to be assigned to the service accounts\nAdd new service accounts as explained here https://min.io/docs/minio/kubernetes/upstream/administration/identity-access-management/minio-user-management.html#service-accounts\n- accessKey: console-svcacct\nsecretKey: console123\nuser: console\nOr you can refer to specific secret\n- accessKey: externalSecret\nexistingSecret: my-secret\nexistingSecretKey: password\nuser: console\nYou also can pass custom policy\n- accessKey: console-svcacct\nsecretKey: console123\nuser: console\npolicy:\nstatements:\n- resources:\n- 'arn:aws:s3:::example*/*'\nactions:\n- \"s3:AbortMultipartUpload\"\n- \"s3:GetObject\"\n- \"s3:DeleteObject\"\n- \"s3:PutObject\"\n- \"s3:ListMultipartUploadParts\"",
+            "type": "array"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+mode=standalone+persistence+securityContext+1more~1else~1any"
+          },
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed@4"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "persistence": {
+            "description": "Enable persistence using Persistent Volume Claims\nref: http://kubernetes.io/docs/user-guide/persistent-volumes/",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+mode=distributed@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "serviceAccount": {
+                "description": "Specify the service account to use for the MinIO pods. If 'create' is set to 'false'\nand 'name' is left unspecified, the account 'default' will be used.",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "securityContext": {
+                "description": "Add stateful containers to have security context, if enabled MinIO will run as this\nuser and group NOTE: securityContext is only enabled if persistence.enabled=true",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "metrics": {
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed@4"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "oidc": {
+                "description": "OpenID Identity Management\nThe following section documents environment variables for enabling external identity management using an OpenID Connect (OIDC)-compatible provider.\nSee https://min.io/docs/minio/linux/operations/external-iam/configure-openid-external-identity-management.html for a tutorial on using these variables.",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "image": {
+                "description": "Set default image, imageTag, and imagePullPolicy. mode is used to indicate the",
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "description": "Provide a name to substitute for the full names of resources",
+            "type": "string"
           }
         }
       }
@@ -691,7 +1704,152 @@
       ],
       "type": "object"
     },
+    "constrains/buckets:t+customCommands:t+ignoreChartChecksums:t+mode=distributed+persistence+6more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1buckets:t"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1customCommands:t"
+          }
+        },
+        {
+          "else": {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1policies:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies+securityContext+svcaccts:t+users:t@2"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+          },
+          "then": {
+            "else": {
+              "allOf": [
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1policies:t"
+                  }
+                },
+                {
+                  "$ref": "#/definitions/constrains~1mode=distributed+policies+svcaccts:t+users:t@2"
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1persistence.enabled:t"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1policies:t"
+                  }
+                },
+                {
+                  "else": {
+                    "$ref": "#/definitions/constrains~1mode=distributed+policies+svcaccts:t+users:t@2"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies+securityContext+svcaccts:t+users:t@2"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "constrains/customCommands:t": {
+      "properties": {
+        "customCommands": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "customCommands"
+      ],
+      "type": "object"
+    },
+    "constrains/enabled:t": {
+      "properties": {
+        "enabled": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "constrains/etcd+etcd=null": {
+      "anyOf": [
+        {
+          "properties": {
+            "etcd": {
+              "enum": [
+                null
+              ]
+            }
+          },
+          "required": [
+            "etcd"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "properties": {
+              "etcd": {}
+            },
+            "required": [
+              "etcd"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
     "constrains/existingSecret:t": {
+      "$ref": "#/definitions/constrains~1existingSecret:t@2"
+    },
+    "constrains/existingSecret:t+ignoreChartChecksums:t+mode=distributed+persistence+2more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1existingSecret:t@2"
+        },
+        {
+          "else": {
+            "else": {
+              "$ref": "#/definitions/when~1persistence~1then~1securityContext~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1mode=distributed@4"
+            },
+            "then": true
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1persistence.enabled:t~1then~1mode=distributed+persistence+securityContext~1else~1any"
+          }
+        }
+      ]
+    },
+    "constrains/existingSecret:t@2": {
       "not": {
         "properties": {
           "existingSecret": {
@@ -705,15 +1863,47 @@
       }
     },
     "constrains/fullnameOverride": {
-      "properties": {
-        "fullnameOverride": {
-          "type": "string"
+      "not": {
+        "$ref": "#/definitions/constrains~1fullnameOverride@2"
+      }
+    },
+    "constrains/fullnameOverride+fullnameOverride:t+tls.enabled": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1tls.enabled"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1tls.enabled"
+            }
+          ]
         }
-      },
-      "required": [
-        "fullnameOverride"
-      ],
-      "type": "object"
+      ]
     },
     "constrains/fullnameOverride:t": {
       "not": {
@@ -731,35 +1921,221 @@
       ],
       "type": "object"
     },
-    "constrains/ignoreChartChecksums:t": {
-      "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+    "constrains/fullnameOverride@2": {
+      "properties": {
+        "fullnameOverride": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fullnameOverride"
+      ],
+      "type": "object"
     },
-    "constrains/ignoreChartChecksums:t@2": {
-      "not": {
-        "properties": {
-          "ignoreChartChecksums": {
-            "$ref": "#/definitions/t"
-          }
-        },
-        "required": [
-          "ignoreChartChecksums"
-        ],
-        "type": "object"
-      }
+    "constrains/global": {
+      "properties": {
+        "global": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "global"
+      ],
+      "type": "object"
     },
-    "constrains/mode+mode=null": {
-      "anyOf": [
+    "constrains/global+mode=distributed": {
+      "allOf": [
         {
+          "$ref": "#/definitions/constrains~1mode=distributed@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global"
+        }
+      ]
+    },
+    "constrains/global+mode=distributed+persistence+securityContext": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed@3"
+        },
+        {
+          "$ref": "#/definitions/when~1persistence~1then~1securityContext~1else~1any"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global"
+        }
+      ]
+    },
+    "constrains/global.imagePullSecrets:t": {
+      "properties": {
+        "global": {
           "properties": {
-            "mode": {
-              "type": "string"
+            "imagePullSecrets": {
+              "$ref": "#/definitions/t"
             }
           },
           "required": [
-            "mode"
+            "imagePullSecrets"
           ],
           "type": "object"
+        }
+      },
+      "required": [
+        "global"
+      ],
+      "type": "object"
+    },
+    "constrains/global:t": {
+      "properties": {
+        "global": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "global"
+      ],
+      "type": "object"
+    },
+    "constrains/group-0": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
         },
+        {
+          "$ref": "#/definitions/constrains~1metrics"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+        }
+      ]
+    },
+    "constrains/ignoreChartChecksums:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+      }
+    },
+    "constrains/ignoreChartChecksums:t+metrics+mode=distributed": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+mode=distributed"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1mode=distributed"
+            },
+            {
+              "$ref": "#/definitions/constrains~1metrics"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/ignoreChartChecksums:t+mode=distributed": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed@4"
+        }
+      ]
+    },
+    "constrains/ignoreChartChecksums:t+mode=distributed@2": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+mode=distributed"
+        }
+      ]
+    },
+    "constrains/ignoreChartChecksums:t@2": {
+      "properties": {
+        "ignoreChartChecksums": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "ignoreChartChecksums"
+      ],
+      "type": "object"
+    },
+    "constrains/metrics": {
+      "properties": {
+        "metrics": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "metrics"
+      ],
+      "type": "object"
+    },
+    "constrains/metrics.serviceMonitor": {
+      "properties": {
+        "metrics": {
+          "properties": {
+            "serviceMonitor": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "serviceMonitor"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "metrics"
+      ],
+      "type": "object"
+    },
+    "constrains/metrics.serviceMonitor.enabled:t": {
+      "properties": {
+        "metrics": {
+          "properties": {
+            "serviceMonitor": {
+              "$ref": "#/definitions/constrains~1enabled:t"
+            }
+          },
+          "required": [
+            "serviceMonitor"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "metrics"
+      ],
+      "type": "object"
+    },
+    "constrains/mode": {
+      "not": {
+        "$ref": "#/definitions/constrains~1mode@2"
+      }
+    },
+    "constrains/mode+mode=null": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1mode+mode=null@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode"
+        }
+      ]
+    },
+    "constrains/mode+mode=null@2": {
+      "anyOf": [
         {
           "properties": {
             "mode": {
@@ -786,40 +2162,171 @@
         }
       ]
     },
-    "constrains/mode+mode=null@2": {
-      "not": {
-        "anyOf": [
-          {
-            "properties": {
-              "mode": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "mode"
-            ],
-            "type": "object"
-          },
-          {
-            "not": {
-              "properties": {
-                "mode": {}
-              },
-              "required": [
-                "mode"
-              ],
-              "type": "object"
-            }
-          }
-        ]
-      }
-    },
     "constrains/mode=distributed": {
-      "$ref": "#/definitions/constrains~1mode=distributed@2"
+      "$ref": "#/definitions/constrains~1mode=distributed@3"
+    },
+    "constrains/mode=distributed+persistence+policies+securityContext": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/when~1persistence~1then~1policies+securityContext~1else~1any"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed@3"
+        }
+      ]
+    },
+    "constrains/mode=distributed+persistence+policies+securityContext+svcaccts:t+users:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1svcaccts:t"
+        },
+        {
+          "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+securityContext~1else~1policies"
+        }
+      ]
+    },
+    "constrains/mode=distributed+persistence+policies+securityContext+svcaccts:t+users:t@2": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1svcaccts:t"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies+securityContext"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1users:t"
+          }
+        }
+      ]
+    },
+    "constrains/mode=distributed+persistence+postJob+securityContext": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed@3"
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/constrains~1postJob"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1persistence@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1postJob+securityContext"
+          }
+        }
+      ]
+    },
+    "constrains/mode=distributed+persistence+securityContext": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/when~1persistence~1then~1securityContext~1else~1any"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed@3"
+        }
+      ]
+    },
+    "constrains/mode=distributed+persistence+securityContext+svcaccts:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1svcaccts:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext"
+        }
+      ]
+    },
+    "constrains/mode=distributed+policies": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1policies"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed@3"
+        }
+      ]
+    },
+    "constrains/mode=distributed+policies+svcaccts:t+users:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1svcaccts:t"
+        },
+        {
+          "$ref": "#/definitions/when~1users:t~1then~1mode=distributed~1else~1policies"
+        }
+      ]
+    },
+    "constrains/mode=distributed+policies+svcaccts:t+users:t@2": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1svcaccts:t"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed+policies"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1users:t"
+          }
+        }
+      ]
+    },
+    "constrains/mode=distributed+postJob": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1postJob"
+        }
+      ]
+    },
+    "constrains/mode=distributed+service+service.type+service.type=null": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1service.type"
+        },
+        {
+          "$ref": "#/definitions/constrains~1service.type=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed@4"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1service"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1service.type@2"
+        }
+      ]
+    },
+    "constrains/mode=distributed+svcaccts:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1svcaccts:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed"
+        }
+      ]
     },
     "constrains/mode=distributed@2": {
+      "$ref": "#/definitions/constrains~1mode=distributed@4"
+    },
+    "constrains/mode=distributed@3": {
+      "not": {
+        "$ref": "#/definitions/constrains~1mode=distributed@4"
+      }
+    },
+    "constrains/mode=distributed@4": {
       "properties": {
         "mode": {
           "enum": [
@@ -832,27 +2339,33 @@
       ],
       "type": "object"
     },
-    "constrains/nameOverride": {
+    "constrains/mode=standalone": {
       "properties": {
-        "nameOverride": {
+        "mode": {
+          "enum": [
+            "standalone"
+          ]
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "constrains/mode@2": {
+      "properties": {
+        "mode": {
           "type": "string"
         }
       },
       "required": [
-        "nameOverride"
+        "mode"
       ],
       "type": "object"
     },
-    "constrains/nameOverride+nameOverride:t": {
+    "constrains/nameOverride": {
       "not": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1nameOverride"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride:t"
-          }
-        ]
+        "$ref": "#/definitions/constrains~1nameOverride@2"
       }
     },
     "constrains/nameOverride:t": {
@@ -871,22 +2384,414 @@
       ],
       "type": "object"
     },
-    "constrains/tls.enabled": {
+    "constrains/nameOverride@2": {
       "properties": {
-        "tls": {
+        "nameOverride": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "nameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/persistence": {
+      "not": {
+        "$ref": "#/definitions/constrains~1persistence@2"
+      }
+    },
+    "constrains/persistence+persistence=null": {
+      "anyOf": [
+        {
+          "not": {
+            "properties": {
+              "persistence": {}
+            },
+            "required": [
+              "persistence"
+            ],
+            "type": "object"
+          }
+        },
+        {
           "properties": {
-            "enabled": {
-              "type": "boolean"
+            "persistence": {
+              "enum": [
+                null
+              ]
             }
           },
           "required": [
-            "enabled"
+            "persistence"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "constrains/persistence.enabled:t": {
+      "properties": {
+        "persistence": {
+          "$ref": "#/definitions/constrains~1enabled:t"
+        }
+      },
+      "required": [
+        "persistence"
+      ],
+      "type": "object"
+    },
+    "constrains/persistence@2": {
+      "properties": {
+        "persistence": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "persistence"
+      ],
+      "type": "object"
+    },
+    "constrains/policies": {
+      "$ref": "#/definitions/constrains~1policies@2"
+    },
+    "constrains/policies+postJob": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1policies@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1postJob"
+        }
+      ]
+    },
+    "constrains/policies:t": {
+      "properties": {
+        "policies": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "policies"
+      ],
+      "type": "object"
+    },
+    "constrains/policies@2": {
+      "not": {
+        "properties": {
+          "policies": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "policies"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/postJob": {
+      "$ref": "#/definitions/constrains~1postJob@2"
+    },
+    "constrains/postJob+securityContext": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1securityContext"
+        },
+        {
+          "$ref": "#/definitions/constrains~1postJob@2"
+        }
+      ]
+    },
+    "constrains/postJob@2": {
+      "properties": {
+        "postJob": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "postJob"
+      ],
+      "type": "object"
+    },
+    "constrains/securityContext": {
+      "not": {
+        "$ref": "#/definitions/constrains~1securityContext@2"
+      }
+    },
+    "constrains/securityContext.enabled:t": {
+      "properties": {
+        "securityContext": {
+          "$ref": "#/definitions/constrains~1enabled:t"
+        }
+      },
+      "required": [
+        "securityContext"
+      ],
+      "type": "object"
+    },
+    "constrains/securityContext=null": {
+      "properties": {
+        "securityContext": {
+          "enum": [
+            null
+          ]
+        }
+      },
+      "required": [
+        "securityContext"
+      ],
+      "type": "object"
+    },
+    "constrains/securityContext@2": {
+      "properties": {
+        "securityContext": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "securityContext"
+      ],
+      "type": "object"
+    },
+    "constrains/securityContext@3": {
+      "properties": {
+        "securityContext": {}
+      },
+      "required": [
+        "securityContext"
+      ],
+      "type": "object"
+    },
+    "constrains/service": {
+      "properties": {
+        "service": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "service"
+      ],
+      "type": "object"
+    },
+    "constrains/service+service.type": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1service"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1service.type@2"
+          }
+        }
+      ]
+    },
+    "constrains/service+service.type+service.type=null": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1service.type+service.type=null"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1service+service.type"
+        }
+      ]
+    },
+    "constrains/service.type": {
+      "not": {
+        "properties": {
+          "service": {
+            "properties": {
+              "type": {}
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "service"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/service.type+service.type=null": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1service.type"
+        },
+        {
+          "$ref": "#/definitions/constrains~1service.type=null"
+        }
+      ]
+    },
+    "constrains/service.type=null": {
+      "properties": {
+        "service": {
+          "properties": {
+            "type": {
+              "enum": [
+                null
+              ]
+            }
+          },
+          "required": [
+            "type"
           ],
           "type": "object"
         }
       },
       "required": [
+        "service"
+      ],
+      "type": "object"
+    },
+    "constrains/service.type@2": {
+      "properties": {
+        "service": {
+          "properties": {
+            "type": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "service"
+      ],
+      "type": "object"
+    },
+    "constrains/svcaccts:t": {
+      "properties": {
+        "svcaccts": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "svcaccts"
+      ],
+      "type": "object"
+    },
+    "constrains/tls": {
+      "properties": {
+        "tls": {
+          "type": "object"
+        }
+      },
+      "required": [
         "tls"
+      ],
+      "type": "object"
+    },
+    "constrains/tls+trustedCertsSecret": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1tls"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1trustedCertsSecret"
+        }
+      ]
+    },
+    "constrains/tls+trustedCertsSecret+trustedCertsSecret=null": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1trustedCertsSecret+trustedCertsSecret=null@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1tls+trustedCertsSecret"
+        }
+      ]
+    },
+    "constrains/tls.enabled": {
+      "not": {
+        "properties": {
+          "tls": {
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "tls"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/trustedCertsSecret": {
+      "not": {
+        "properties": {
+          "trustedCertsSecret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "trustedCertsSecret"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/trustedCertsSecret+trustedCertsSecret=null": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1trustedCertsSecret+trustedCertsSecret=null@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1trustedCertsSecret"
+        }
+      ]
+    },
+    "constrains/trustedCertsSecret+trustedCertsSecret=null@2": {
+      "anyOf": [
+        {
+          "properties": {
+            "trustedCertsSecret": {
+              "enum": [
+                null
+              ]
+            }
+          },
+          "required": [
+            "trustedCertsSecret"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "properties": {
+              "trustedCertsSecret": {}
+            },
+            "required": [
+              "trustedCertsSecret"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "constrains/users:t": {
+      "properties": {
+        "users": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "users"
       ],
       "type": "object"
     },
@@ -949,13 +2854,716 @@
         }
       ]
     },
-    "values/tls": {
-      "additionalProperties": {},
-      "description": "TLS Settings for MinIO",
-      "properties": {
-        "enabled": {
-          "type": "boolean"
+    "when/buckets:t/then/ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+1more/else/customCommands:t+policies+policies:t+svcaccts:t+users:t": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+policies+policies:t+3more~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1customCommands:t"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+policies+securityContext+1more~1else~1any"
         }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1buckets:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+securityContext~1else~1any"
+      }
+    },
+    "when/buckets:t/then/ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+2more/else/customCommands:t+policies+policies:t+svcaccts:t+users:t": {
+      "else": {
+        "else": {
+          "else": {
+            "else": {
+              "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+persistence+policies+postJob+securityContext+users:t~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1policies:t"
+            },
+            "then": {
+              "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+postJob+securityContext~1else~1policies"
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+          },
+          "then": {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+policies+postJob+users:t~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1policies:t"
+              },
+              "then": {
+                "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+postJob~1else~1policies"
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1persistence.enabled:t"
+            },
+            "then": {
+              "else": {
+                "else": {
+                  "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+policies+postJob+users:t~1else~1any"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+persistence+policies+postJob+securityContext+users:t~1else~1any"
+                }
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1policies:t"
+              },
+              "then": {
+                "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1mode=distributed+persistence+policies+postJob+securityContext+users:t~1else~1any"
+              }
+            }
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1customCommands:t"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+postJob+securityContext~1else~1policies"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+postJob~1else~1policies"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1persistence.enabled:t"
+            },
+            "then": {
+              "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1mode=distributed+persistence+policies+postJob+securityContext+users:t~1else~1any"
+            }
+          }
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1buckets:t"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/constrains~1mode=distributed+persistence+postJob+securityContext"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1mode=distributed+postJob"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1persistence.enabled:t"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1mode=distributed+postJob"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1mode=distributed+persistence+postJob+securityContext"
+            }
+          }
+        }
+      }
+    },
+    "when/buckets:t/then/mode=distributed/else/tls": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/constrains~1tls"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1mode=distributed@4"
+        },
+        "then": true
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1buckets:t"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1mode=distributed@2"
+      }
+    },
+    "when/ignoreChartChecksums:t/then/mode=distributed+mode=standalone+persistence+securityContext+1more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1mode=distributed~1then~1any~1else~1mode=standalone+persistence"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/when~1mode=distributed~1then~1any~1else~1mode=standalone+persistence"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+        },
+        "then": {
+          "else": {
+            "else": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1securityContext@2"
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1persistence@2"
+                  }
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1mode=standalone"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1persistence"
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1mode=distributed@4"
+          },
+          "then": true
+        }
+      }
+    },
+    "when/ignoreChartChecksums:t/then/mode=distributed+persistence+persistence.enabled:t+policies+policies:t+3more/else/any": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1policies:t"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+securityContext~1else~1policies"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+      },
+      "then": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+policies+users:t~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1policies:t"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1users:t~1then~1mode=distributed~1else~1policies"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1persistence.enabled:t"
+        },
+        "then": {
+          "else": {
+            "else": {
+              "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+policies+users:t~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+            },
+            "then": {
+              "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1policies:t"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
+          }
+        }
+      }
+    },
+    "when/ignoreChartChecksums:t/then/mode=distributed+persistence+persistence.enabled:t+policies+securityContext+1more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+securityContext~1else~1policies"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/when~1users:t~1then~1mode=distributed~1else~1policies"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1persistence.enabled:t"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
+        }
+      }
+    },
+    "when/ignoreChartChecksums:t/then/mode=distributed+persistence+persistence.enabled:t+securityContext/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1persistence.enabled:t~1then~1mode=distributed+persistence+securityContext~1else~1any"
+      }
+    },
+    "when/mode+mode=null/then/service+service.type+service.type=null/else/mode": {
+      "else": {
+        "else": {
+          "else": {
+            "else": {
+              "else": true,
+              "if": {
+                "$ref": "#/definitions/constrains~1mode@2"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1service+service.type"
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1service.type+service.type=null"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1mode"
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1mode+mode=null@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1service+service.type+service.type=null"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1service.type+service.type=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1mode+mode=null"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1mode+mode=null@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1service.type+service.type=null"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.type+service.type=null"
+          }
+        ]
+      }
+    },
+    "when/mode=distributed/then/any/else/mode=standalone+persistence": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mode=standalone"
+          },
+          {
+            "$ref": "#/definitions/constrains~1persistence"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1mode=distributed@4"
+      },
+      "then": true
+    },
+    "when/mode=distributed/then/mode+mode=null+tls+trustedCertsSecret+trustedCertsSecret=null/else/service+service.type+service.type=null": {
+      "else": {
+        "$ref": "#/definitions/when~1mode+mode=null~1then~1service+service.type+service.type=null~1else~1mode"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1mode=distributed@4"
+      },
+      "then": {
+        "else": {
+          "else": {
+            "else": {
+              "else": {
+                "else": true,
+                "if": {
+                  "$ref": "#/definitions/constrains~1mode@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1tls+trustedCertsSecret"
+                }
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1trustedCertsSecret+trustedCertsSecret=null@2"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1mode"
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1mode+mode=null@2"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1tls+trustedCertsSecret+trustedCertsSecret=null"
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1trustedCertsSecret+trustedCertsSecret=null@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1mode+mode=null"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1mode+mode=null@2"
+        },
+        "then": {
+          "allOf": [
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1trustedCertsSecret+trustedCertsSecret=null@2"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1tls+trustedCertsSecret+trustedCertsSecret=null"
+            }
+          ]
+        }
+      }
+    },
+    "when/mode=distributed/then/mode+mode=null/else/service+service.type+service.type=null": {
+      "else": {
+        "$ref": "#/definitions/when~1mode+mode=null~1then~1service+service.type+service.type=null~1else~1mode"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1mode=distributed@4"
+      },
+      "then": {
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1mode+mode=null@2"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1mode+mode=null"
+          }
+        ]
+      }
+    },
+    "when/persistence.enabled:t/then/mode=distributed+persistence+securityContext/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1mode=distributed"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1persistence.enabled:t"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/constrains~1mode=distributed"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext"
+        }
+      }
+    },
+    "when/persistence/then/policies+securityContext/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1policies"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1persistence@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1securityContext"
+          },
+          {
+            "$ref": "#/definitions/constrains~1policies@2"
+          }
+        ]
+      }
+    },
+    "when/persistence/then/securityContext/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1persistence@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1securityContext"
+      }
+    },
+    "when/securityContext.enabled:t/then/global+mode=distributed+persistence+policies+securityContext+users:t/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed~1else~1policies"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed+persistence+securityContext~1else~1policies"
+      }
+    },
+    "when/securityContext.enabled:t/then/mode=distributed+persistence+policies+postJob+securityContext+users:t/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+postJob~1else~1policies"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+postJob+securityContext~1else~1policies"
+      }
+    },
+    "when/securityContext.enabled:t/then/mode=distributed+persistence+policies+securityContext+users:t/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed~1else~1policies"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+securityContext~1else~1policies"
+      }
+    },
+    "when/svcaccts:t/then/global+mode=distributed+persistence+policies+securityContext+users:t/else/any": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1users:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+mode=distributed+persistence+securityContext"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1svcaccts:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed+persistence+securityContext~1else~1policies"
+      }
+    },
+    "when/svcaccts:t/then/global+mode=distributed+policies+users:t/else/any": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1users:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+mode=distributed"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1svcaccts:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed~1else~1policies"
+      }
+    },
+    "when/svcaccts:t/then/mode=distributed+persistence+policies+postJob+securityContext+users:t/else/any": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1users:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed+persistence+postJob+securityContext"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1svcaccts:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+postJob+securityContext~1else~1policies"
+      }
+    },
+    "when/svcaccts:t/then/mode=distributed+persistence+policies+securityContext+users:t/else/any": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext"
+          },
+          {
+            "$ref": "#/definitions/constrains~1users:t"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1svcaccts:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+securityContext~1else~1policies"
+      }
+    },
+    "when/svcaccts:t/then/mode=distributed+policies+postJob+users:t/else/any": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1users:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed+postJob"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1svcaccts:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+postJob~1else~1policies"
+      }
+    },
+    "when/svcaccts:t/then/mode=distributed+policies+users:t/else/any": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed"
+          },
+          {
+            "$ref": "#/definitions/constrains~1users:t"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1svcaccts:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed~1else~1policies"
+      }
+    },
+    "when/users:t/then/global+mode=distributed+persistence+securityContext/else/policies": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed@3"
+          },
+          {
+            "$ref": "#/definitions/when~1persistence~1then~1policies+securityContext~1else~1any"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1users:t"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1global+mode=distributed+persistence+securityContext"
+      }
+    },
+    "when/users:t/then/global+mode=distributed/else/policies": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1policies"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1users:t"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1global+mode=distributed"
+      }
+    },
+    "when/users:t/then/mode=distributed+persistence+postJob+securityContext/else/policies": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed@3"
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1policies+postJob"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1persistence@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1policies@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1postJob+securityContext"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1users:t"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1mode=distributed+persistence+postJob+securityContext"
+      }
+    },
+    "when/users:t/then/mode=distributed+persistence+securityContext/else/policies": {
+      "else": {
+        "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies+securityContext"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1users:t"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext"
+      }
+    },
+    "when/users:t/then/mode=distributed+postJob/else/policies": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1policies+postJob"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1users:t"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1mode=distributed+postJob"
+      }
+    },
+    "when/users:t/then/mode=distributed/else/policies": {
+      "else": {
+        "$ref": "#/definitions/constrains~1mode=distributed+policies"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1users:t"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1mode=distributed"
       }
     }
   },
@@ -1000,11 +3608,7 @@
     },
     "etcd": {
       "additionalProperties": {},
-      "description": "ETCD settings: https://github.com/minio/minio/blob/master/docs/sts/etcd.md\nDefine endpoints to enable this section.",
-      "properties": {
-        "clientCert": {},
-        "clientCertKey": {}
-      }
+      "description": "ETCD settings: https://github.com/minio/minio/blob/master/docs/sts/etcd.md\nDefine endpoints to enable this section."
     },
     "existingSecret": {
       "description": "Use existing Secret that store following variables:\n| Chart var             | .data.<key> in Secret    |\n|:----------------------|:-------------------------|\n| rootUser              | rootUser                 |\n| rootPassword          | rootPassword             |\nAll mentioned variables will be ignored in values file.\n.data.rootUser and .data.rootPassword are mandatory,\nothers depend on enabled status of corresponding sections."
@@ -1027,11 +3631,14 @@
     "fullnameOverride": {
       "description": "Provide a name to substitute for the full names of resources"
     },
-    "global": {},
+    "global": {
+      "additionalProperties": {}
+    },
     "ignoreChartChecksums": {
       "description": "Typically the deployment/statefulset includes checksums of secrets/config,\nSo that when these change on a subsequent helm install, the deployment/statefulset\nis restarted. This can result in unnecessary restarts under GitOps tooling such as\nflux, so set to \"true\" to disable this behaviour."
     },
     "image": {
+      "additionalProperties": {},
       "description": "Set default image, imageTag, and imagePullPolicy. mode is used to indicate the"
     },
     "imagePullSecrets": {
@@ -1051,7 +3658,9 @@
     "mcImage": {
       "description": "Set default image, imageTag, and imagePullPolicy for the `mc` (the minio\nclient used to create a default bucket)."
     },
-    "metrics": {},
+    "metrics": {
+      "additionalProperties": {}
+    },
     "minioAPIPort": {
       "description": "Internal port number for MinIO S3 API container\nChange service.port to change external port number"
     },
@@ -1085,27 +3694,18 @@
       "description": "Node labels for pod assignment\nRef: https://kubernetes.io/docs/user-guide/node-selection/"
     },
     "oidc": {
+      "additionalProperties": {},
       "description": "OpenID Identity Management\nThe following section documents environment variables for enabling external identity management using an OpenID Connect (OIDC)-compatible provider.\nSee https://min.io/docs/minio/linux/operations/external-iam/configure-openid-external-identity-management.html for a tutorial on using these variables."
     },
     "persistence": {
       "additionalProperties": {},
-      "description": "Enable persistence using Persistent Volume Claims\nref: http://kubernetes.io/docs/user-guide/persistent-volumes/",
-      "properties": {
-        "accessMode": {},
-        "enabled": {},
-        "size": {},
-        "storageClass": {
-          "description": "minio data Persistent Volume Storage Class\nIf defined, storageClassName: <storageClass>\nIf set to \"-\", storageClassName: \"\", which disables dynamic provisioning\nIf undefined (the default) or set to null, no storageClassName spec is\nset, choosing the default provisioner.  (gp2 on AWS, standard on\nGKE, AWS & OpenStack)\nStorage class of PV to bind. By default it looks for standard storage class.\nIf the PV uses a different storage class, specify that here."
-        },
-        "subPath": {
-          "description": "If subPath is set mount a sub folder of a volume instead of the root of the volume.\nThis is especially handy for volume plugins that don't natively support sub mounting (like glusterfs)."
-        }
-      }
+      "description": "Enable persistence using Persistent Volume Claims\nref: http://kubernetes.io/docs/user-guide/persistent-volumes/"
     },
     "podAnnotations": {
       "description": "Additational pod annotations"
     },
     "podDisruptionBudget": {
+      "additionalProperties": {},
       "description": "PodDisruptionBudget settings\nref: https://kubernetes.io/docs/concepts/workloads/pods/disruptions/"
     },
     "podLabels": {
@@ -1118,6 +3718,7 @@
       "description": "Number of expanded MinIO clusters"
     },
     "postJob": {
+      "additionalProperties": {},
       "description": "Merge jobs"
     },
     "priorityClassName": {
@@ -1137,16 +3738,16 @@
       "description": "Pod runtime class name\nref https://kubernetes.io/docs/concepts/containers/runtime-class/"
     },
     "securityContext": {
+      "additionalProperties": {},
       "description": "Add stateful containers to have security context, if enabled MinIO will run as this\nuser and group NOTE: securityContext is only enabled if persistence.enabled=true"
     },
     "service": {
       "additionalProperties": {},
       "description": "Expose the MinIO service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
-      "properties": {
-        "port": {}
-      }
+      "type": "object"
     },
     "serviceAccount": {
+      "additionalProperties": {},
       "description": "Specify the service account to use for the MinIO pods. If 'create' is set to 'false'\nand 'name' is left unspecified, the account 'default' will be used."
     },
     "statefulSetUpdate": {
@@ -1160,7 +3761,9 @@
       "description": "List of service accounts to be created after minio install\naccessKey, secretKey and parent user to be assigned to the service accounts\nAdd new service accounts as explained here https://min.io/docs/minio/kubernetes/upstream/administration/identity-access-management/minio-user-management.html#service-accounts\n- accessKey: console-svcacct\nsecretKey: console123\nuser: console\nOr you can refer to specific secret\n- accessKey: externalSecret\nexistingSecret: my-secret\nexistingSecretKey: password\nuser: console\nYou also can pass custom policy\n- accessKey: console-svcacct\nsecretKey: console123\nuser: console\npolicy:\nstatements:\n- resources:\n- 'arn:aws:s3:::example*/*'\nactions:\n- \"s3:AbortMultipartUpload\"\n- \"s3:GetObject\"\n- \"s3:DeleteObject\"\n- \"s3:PutObject\"\n- \"s3:ListMultipartUploadParts\""
     },
     "tls": {
-      "$ref": "#/definitions/values~1tls"
+      "additionalProperties": {},
+      "description": "TLS Settings for MinIO",
+      "type": "object"
     },
     "tolerations": {},
     "topologySpreadConstraints": {},

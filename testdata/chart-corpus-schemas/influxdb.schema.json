@@ -4,6 +4,161 @@
   "allOf": [
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "autoscaling": {
+                          "properties": {
+                            "vpa": {}
+                          },
+                          "required": [
+                            "vpa"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "autoscaling"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "autoscaling": {
+                        "properties": {
+                          "vpa": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "vpa"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "autoscaling"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/when~1global.apiVersions:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+2more~1else~1any"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1global.apiVersions:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+2more~1else~1any"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "autoscaling": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "autoscaling"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "autoscaling": {}
+                      },
+                      "required": [
+                        "autoscaling"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "autoscaling": {
+                    "properties": {
+                      "vpa": {
+                        "properties": {
+                          "annotations": {
+                            "$ref": "#/definitions/t"
+                          }
+                        },
+                        "required": [
+                          "annotations"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "vpa"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "autoscaling"
+                ],
+                "type": "object"
+              },
+              {
+                "else": {
+                  "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false+1more~1else~1any"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1kubeVersion:t"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false+1more~1else~1any"
+                }
+              },
+              {
+                "properties": {
+                  "global": {
+                    "$ref": "#/definitions/constrains~1kubeVersion:t"
+                  }
+                },
+                "required": [
+                  "global"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.apiVersions:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1apiVersions:t"
+              }
+            ]
+          }
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
         "allOf": [
           {
             "else": {
@@ -25,7 +180,7 @@
                   "$ref": "#/definitions/constrains~1namespaceOverride:t"
                 },
                 {
-                  "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false+1more~1else~1any"
+                  "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false+1more~1else~1any@2"
                 }
               ]
             }
@@ -185,7 +340,7 @@
                   "$ref": "#/definitions/constrains~1nameOverride:t"
                 },
                 {
-                  "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false+1more~1else~1any"
+                  "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false+1more~1else~1any@2"
                 }
               ]
             }
@@ -204,99 +359,6 @@
           }
         }
       }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "autoscaling": {
-                          "properties": {
-                            "vpa": {}
-                          },
-                          "required": [
-                            "vpa"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "autoscaling"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "autoscaling": {
-                        "properties": {
-                          "vpa": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "vpa"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "autoscaling"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/when~1global.apiVersions:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+2more~1else~1any"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/when~1global.apiVersions:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+2more~1else~1any"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "autoscaling": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "autoscaling"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "autoscaling": {}
-                      },
-                      "required": [
-                        "autoscaling"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      "then": false
     }
   ],
   "definitions": {
@@ -361,6 +423,17 @@
           }
         }
       ]
+    },
+    "constrains/apiVersions:t": {
+      "properties": {
+        "apiVersions": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "apiVersions"
+      ],
+      "type": "object"
     },
     "constrains/apiVersions=null": {
       "properties": {
@@ -543,19 +616,22 @@
     "constrains/global.apiVersions:t": {
       "properties": {
         "global": {
-          "properties": {
-            "apiVersions": {
-              "$ref": "#/definitions/t"
-            }
-          },
-          "required": [
-            "apiVersions"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1apiVersions:t"
         }
       },
       "required": [
         "global"
+      ],
+      "type": "object"
+    },
+    "constrains/kubeVersion:t": {
+      "properties": {
+        "kubeVersion": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "kubeVersion"
       ],
       "type": "object"
     },
@@ -591,6 +667,18 @@
         "tags"
       ],
       "type": "object"
+    },
+    "constrains/tags.bitnami-common=false+tags.bitnami-common=true": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+          }
+        }
+      ]
     },
     "constrains/tags.bitnami-common=true": {
       "properties": {
@@ -629,6 +717,17 @@
       ]
     },
     "when/apiVersions+apiVersions=null/then/global+global.apiVersions+global=null+tags.bitnami-common=false+1more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1global+global=null~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1global.apiVersions+global.apiVersions=null"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1global+global=null~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1global.apiVersions+global.apiVersions=null"
+      }
+    },
+    "when/apiVersions+apiVersions=null/then/global+global.apiVersions+global=null+tags.bitnami-common=false+1more/else/any@2": {
       "else": {
         "else": {
           "else": {
@@ -733,6 +832,25 @@
         "$ref": "#/definitions/constrains~1global+global.apiVersions+global.apiVersions=null+global=null"
       }
     },
+    "when/global+global=null/then/tags.bitnami-common=false+tags.bitnami-common=true/else/global.apiVersions+global.apiVersions=null": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1global+global=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true"
+      }
+    },
     "when/global.apiVersions:t/then/apiVersions+apiVersions=null+global+global.apiVersions+global=null+2more/else/any": {
       "else": {
         "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+tags.bitnami-common=false+tags.bitnami-common=true"
@@ -741,7 +859,7 @@
         "$ref": "#/definitions/constrains~1global.apiVersions:t"
       },
       "then": {
-        "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false+1more~1else~1any"
+        "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false+1more~1else~1any@2"
       }
     },
     "when/tags.bitnami-common=false/then/apiVersions+apiVersions=null+tags.bitnami-common=true/else/any": {
@@ -781,17 +899,7 @@
     },
     "autoscaling": {
       "additionalProperties": {},
-      "description": "Autoscaling configuration\nref: https://kubernetes.io/docs/concepts/workloads/autoscaling/",
-      "properties": {
-        "vpa": {
-          "additionalProperties": {},
-          "properties": {
-            "enabled": {
-              "description": "Enable VPA for InfluxDB(TM) Core"
-            }
-          }
-        }
-      }
+      "description": "Autoscaling configuration\nref: https://kubernetes.io/docs/concepts/workloads/autoscaling/"
     },
     "azure": {
       "description": "Microsoft Azure configuration (ignored unless `objectStore` is set to `azure`)\nMicrosoft Azure credentials"

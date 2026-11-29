@@ -4,48 +4,125 @@
   "allOf": [
     {
       "if": {
-        "allOf": [
-          {
-            "properties": {
-              "admissionWebhooks": {
-                "properties": {
-                  "secretName": {
-                    "$ref": "#/definitions/t"
-                  }
-                },
-                "required": [
-                  "secretName"
-                ],
-                "type": "object"
-              }
+        "else": {
+          "else": {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.create:t+nameOverride:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1crds.create:t+fullnameOverride:t+nameOverride:t"
             },
-            "required": [
-              "admissionWebhooks"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1admissionWebhooks.create:t"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+            "if": {
+              "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1admissionWebhooks+nameOverride:t"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1crds.create:t@2"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1admissionWebhooks+nameOverride:t"
+                }
+              }
             }
-          },
-          {
-            "$ref": "#/definitions/constrains~1admissionWebhooks.autoGenerateCert.enabled:t"
           }
-        ]
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1additionalLabels:t@2"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.create:t+nameOverride:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1crds.create:t+fullnameOverride:t+nameOverride:t"
+          }
+        }
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "admissionWebhooks": {
+          "nameOverride": {
+            "description": "Provide a name in place of opentelemetry-operator (includes the chart's release name).",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.create:t+manager.image.tag:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1manager.image.tag:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1manager.image"
+              },
+              {
+                "$ref": "#/definitions/constrains~1manager"
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+              }
+            ]
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1additionalLabels:t@2"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1admissionWebhooks.create:t+manager.image.tag:t"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+              }
+            }
+          ]
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "manager": {
             "additionalProperties": {},
-            "description": "Admission webhooks make sure only requests with correctly formatted rules will get into the Operator.\nThey also enable the sidecar injection for OpenTelemetryCollector and Instrumentation CR's",
+            "description": "Provide OpenTelemetry Operator manager container image and resources.",
             "properties": {
-              "secretName": {
-                "type": "string"
+              "image": {
+                "additionalProperties": {},
+                "properties": {
+                  "tag": {
+                    "type": "string"
+                  }
+                }
               }
             }
           }
@@ -54,14 +131,314 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1admissionWebhooks.create:t"
+            "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds@3"
+          },
+          {
+            "$ref": "#/definitions/when~1additionalLabels:t~1then~1admissionWebhooks+admissionWebhooks.certManager.enabled:t+crds.create:t~1else~1admissionWebhooks+manager"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "manager": {
+            "description": "Provide OpenTelemetry Operator manager container image and resources.",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1manager.image+manager.image=null"
+              },
+              {
+                "$ref": "#/definitions/when~1additionalLabels:t~1then~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t~1else~1admissionWebhooks+manager+manager.image"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t@4"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "manager": {
+                        "properties": {
+                          "featureGatesMap": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "featureGatesMap"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "manager"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "manager": {
+                          "properties": {
+                            "featureGatesMap": {}
+                          },
+                          "required": [
+                            "featureGatesMap"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "manager"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1crds.create:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "admissionWebhooks": {
+                        "properties": {
+                          "certManager": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "certManager"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "admissionWebhooks"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "admissionWebhooks": {
+                          "properties": {
+                            "certManager": {}
+                          },
+                          "required": [
+                            "certManager"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "admissionWebhooks"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "crds": {}
+                      },
+                      "required": [
+                        "crds"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "crds": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "crds"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds@4"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.pods+admissionWebhooks.pods=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+              }
+            ]
           },
           {
             "not": {
-              "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+              "properties": {
+                "admissionWebhooks": {}
+              },
+              "required": [
+                "admissionWebhooks"
+              ],
+              "type": "object"
             }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1manager+manager=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds@3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1manager+manager=null"
+              },
+              {
+                "$ref": "#/definitions/when~1additionalLabels:t~1then~1admissionWebhooks+admissionWebhooks.certManager.enabled:t+crds.create:t~1else~1admissionWebhooks+manager"
+              }
+            ]
+          },
+          {
+            "properties": {
+              "admissionWebhooks": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "admissionWebhooks"
+            ],
+            "type": "object"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1manager.image+manager.image=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.pods+admissionWebhooks.pods=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels:t+admissionWebhooks+admissionWebhooks.certManager.enabled:t+2more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t@4"
+          },
+          {
+            "$ref": "#/definitions/constrains~1crds.create:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "manager": {
+            "additionalProperties": {},
+            "description": "Provide OpenTelemetry Operator manager container image and resources.",
+            "properties": {
+              "featureGatesMap": {
+                "description": "The featureGatesMap will enable or disable specific feature gates in the operator as well as deploy any prerequisites for the feature gate.\nA full list of valid identifiers can be found here: https://github.com/open-telemetry/opentelemetry-operator/blob/main/pkg/featuregate/featuregate.go",
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds@4"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "crds": {
+            "description": "Install CRDS with the right webhook settings\nThese are installed as templates, so they will clash with existing OpenTelemetry Operator CRDs in your cluster that are not already managed by the helm chart.\nSee https://github.com/open-telemetry/opentelemetry-helm-charts/blob/main/charts/opentelemetry-operator/UPGRADING.md#0560-to-0570 for more details.",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t@3"
           },
           {
             "not": {
@@ -122,12 +499,82 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "admissionWebhooks": {
+            "additionalProperties": {},
+            "description": "Admission webhooks make sure only requests with correctly formatted rules will get into the Operator.\nThey also enable the sidecar injection for OpenTelemetryCollector and Instrumentation CR's",
+            "properties": {
+              "autoGenerateCert": {
+                "description": "TLS Certificate Option 2: Use Helm to automatically generate self-signed certificate.\ncertManager must be disabled and autoGenerateCert must be enabled.\nIf true and certManager.enabled is false, Helm will automatically create a self-signed cert and secret for you.",
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
+          {
+            "properties": {
+              "admissionWebhooks": {
+                "properties": {
+                  "secretName": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "secretName"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "admissionWebhooks"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.autoGenerateCert.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "admissionWebhooks": {
+            "additionalProperties": {},
+            "description": "Admission webhooks make sure only requests with correctly formatted rules will get into the Operator.\nThey also enable the sidecar injection for OpenTelemetryCollector and Instrumentation CR's",
+            "properties": {
+              "secretName": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
           {
             "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1crds.create:t"
+            "$ref": "#/definitions/when~1additionalLabels:t~1then~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t~1else~1admissionWebhooks+manager+manager.image"
           }
         ]
       },
@@ -138,8 +585,7 @@
             "additionalProperties": {},
             "description": "Provide OpenTelemetry Operator manager container image and resources.",
             "properties": {
-              "featureGatesMap": {
-                "description": "The featureGatesMap will enable or disable specific feature gates in the operator as well as deploy any prerequisites for the feature gate.\nA full list of valid identifiers can be found here: https://github.com/open-telemetry/opentelemetry-operator/blob/main/pkg/featuregate/featuregate.go",
+              "image": {
                 "type": "object"
               }
             }
@@ -150,34 +596,66 @@
     {
       "if": {
         "else": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1crds.create:t+namespaceOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
-            }
-          ]
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1admissionWebhooks.autoGenerateCert.enabled:t"
-        },
-        "then": {
           "else": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1admissionWebhooks.create:t"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1admissionWebhooks.create:t+namespaceOverride:t"
           },
           "if": {
             "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
           },
           "then": {
-            "$ref": "#/definitions/constrains~1crds.create:t+namespaceOverride:t"
+            "else": {
+              "$ref": "#/definitions/constrains~1crds.create:t+namespaceOverride:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+            },
+            "then": {
+              "else": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1admissionWebhooks"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+                  }
+                ]
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1crds.create:t@2"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t"
+              }
+            }
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1additionalLabels:t@2"
+        },
+        "then": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1crds.create:t+namespaceOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.autoGenerateCert.enabled:t"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1admissionWebhooks.create:t+namespaceOverride:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1crds.create:t+namespaceOverride:t"
+            }
           }
         }
       },
@@ -194,89 +672,66 @@
     {
       "if": {
         "else": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1admissionWebhooks.create:t"
-            }
-          ]
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
-        },
-        "then": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t"
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1crds.create:t"
-            }
-          ]
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "description": "Provide a name in place of opentelemetry-operator (includes the chart's release name).",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds@3"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "manager": {
-            "description": "Provide OpenTelemetry Operator manager container image and resources.",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1crds.create:t+fullnameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
-            }
-          ]
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1admissionWebhooks.autoGenerateCert.enabled:t"
-        },
-        "then": {
           "else": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1admissionWebhooks.create:t"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1admissionWebhooks.create:t+fullnameOverride:t"
           },
           "if": {
             "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
           },
           "then": {
-            "$ref": "#/definitions/constrains~1crds.create:t+fullnameOverride:t"
+            "else": {
+              "$ref": "#/definitions/constrains~1crds.create:t+fullnameOverride:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+            },
+            "then": {
+              "else": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1admissionWebhooks"
+                  }
+                ]
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1crds.create:t@2"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            }
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1additionalLabels:t@2"
+        },
+        "then": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1crds.create:t+fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.autoGenerateCert.enabled:t"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1admissionWebhooks.create:t+fullnameOverride:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1crds.create:t+fullnameOverride:t"
+            }
           }
         }
       },
@@ -292,58 +747,38 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "properties": {
-              "manager": {
-                "properties": {
-                  "image": {
-                    "properties": {
-                      "tag": {
-                        "$ref": "#/definitions/t"
-                      }
-                    },
-                    "required": [
-                      "tag"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "image"
-                ],
-                "type": "object"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
               }
-            },
-            "required": [
-              "manager"
-            ],
-            "type": "object"
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1admissionWebhooks.create:t"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
-            }
+            "$ref": "#/definitions/constrains~1additionalLabels:t+admissionWebhooks+admissionWebhooks.certManager.enabled:t+2more"
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "manager": {
+          "admissionWebhooks": {
             "additionalProperties": {},
-            "description": "Provide OpenTelemetry Operator manager container image and resources.",
+            "description": "Admission webhooks make sure only requests with correctly formatted rules will get into the Operator.\nThey also enable the sidecar injection for OpenTelemetryCollector and Instrumentation CR's",
             "properties": {
-              "image": {
-                "additionalProperties": {},
-                "properties": {
-                  "tag": {
-                    "type": "string"
-                  }
-                }
+              "pods": {
+                "description": "Defines the sidecar injection logic in Pods.\n- Ignore, the injection is fail-open. The pod will be created, but the sidecar won't be injected.\n- Fail, the injection is fail-close. If the webhook pod is not ready, pods cannot be created.",
+                "type": "object"
               }
             }
           }
@@ -369,328 +804,93 @@
           }
         }
       }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "admissionWebhooks": {
-                        "properties": {
-                          "certManager": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "certManager"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "admissionWebhooks"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "admissionWebhooks": {
-                          "properties": {
-                            "certManager": {}
-                          },
-                          "required": [
-                            "certManager"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "admissionWebhooks"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1admissionWebhooks.create:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "manager": {
-                          "properties": {
-                            "image": {}
-                          },
-                          "required": [
-                            "image"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "manager"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "manager": {
-                        "properties": {
-                          "image": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "image"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "manager"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "crds": {}
-                      },
-                      "required": [
-                        "crds"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "crds": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "crds"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds@4"
-              }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "admissionWebhooks": {}
-              },
-              "required": [
-                "admissionWebhooks"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "manager": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "manager"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "manager": {}
-                      },
-                      "required": [
-                        "manager"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "manager": {
-                        "properties": {
-                          "featureGatesMap": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "featureGatesMap"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "manager"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "manager": {
-                          "properties": {
-                            "featureGatesMap": {}
-                          },
-                          "required": [
-                            "featureGatesMap"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "manager"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1crds.create:t"
-              }
-            ]
-          },
-          {
-            "properties": {
-              "admissionWebhooks": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "admissionWebhooks"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": false
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds@4"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "crds": {
-            "description": "Install CRDS with the right webhook settings\nThese are installed as templates, so they will clash with existing OpenTelemetry Operator CRDs in your cluster that are not already managed by the helm chart.\nSee https://github.com/open-telemetry/opentelemetry-helm-charts/blob/main/charts/opentelemetry-operator/UPGRADING.md#0560-to-0570 for more details.",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1admissionWebhooks.create:t"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "admissionWebhooks": {
-                "additionalProperties": {},
-                "description": "Admission webhooks make sure only requests with correctly formatted rules will get into the Operator.\nThey also enable the sidecar injection for OpenTelemetryCollector and Instrumentation CR's",
-                "properties": {
-                  "autoGenerateCert": {
-                    "description": "TLS Certificate Option 2: Use Helm to automatically generate self-signed certificate.\ncertManager must be disabled and autoGenerateCert must be enabled.\nIf true and certManager.enabled is false, Helm will automatically create a self-signed cert and secret for you.",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "manager": {
-                "additionalProperties": {},
-                "description": "Provide OpenTelemetry Operator manager container image and resources.",
-                "properties": {
-                  "image": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
     }
   ],
   "definitions": {
+    "constrains/additionalLabels:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1additionalLabels:t@2"
+      }
+    },
+    "constrains/additionalLabels:t+admissionWebhooks+admissionWebhooks.certManager.enabled:t+2more": {
+      "allOf": [
+        {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks"
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+          },
+          "then": {
+            "allOf": [
+              {
+                "not": {
+                  "properties": {
+                    "admissionWebhooks": {
+                      "properties": {
+                        "pods": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "pods"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "admissionWebhooks"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+              }
+            ]
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1additionalLabels:t@2"
+          }
+        }
+      ]
+    },
+    "constrains/additionalLabels:t@2": {
+      "properties": {
+        "additionalLabels": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "additionalLabels"
+      ],
+      "type": "object"
+    },
+    "constrains/admissionWebhooks": {
+      "$ref": "#/definitions/constrains~1admissionWebhooks@2"
+    },
+    "constrains/admissionWebhooks+nameOverride:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1admissionWebhooks"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+        }
+      ]
+    },
     "constrains/admissionWebhooks.autoGenerateCert.enabled:t": {
       "properties": {
         "admissionWebhooks": {
@@ -708,22 +908,15 @@
       }
     },
     "constrains/admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1admissionWebhooks.create:t"
-        }
-      ]
+      "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t@2"
     },
     "constrains/admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t@2"
+          "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t@4"
         },
         {
-          "$ref": "#/definitions/constrains~1crds.create:t"
+          "$ref": "#/definitions/constrains~1crds.create:t@2"
         }
       ]
     },
@@ -733,7 +926,7 @@
           "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds"
         },
         {
-          "$ref": "#/definitions/constrains~1admissionWebhooks.create:t"
+          "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
         }
       ]
     },
@@ -750,12 +943,12 @@
     "constrains/admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds@4": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds"
+          "not": {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+          }
         },
         {
-          "not": {
-            "$ref": "#/definitions/constrains~1admissionWebhooks.create:t"
-          }
+          "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t+crds"
         },
         {
           "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
@@ -763,6 +956,28 @@
       ]
     },
     "constrains/admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+        }
+      ]
+    },
+    "constrains/admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t@3": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1admissionWebhooks.create:t"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+          }
+        }
+      ]
+    },
+    "constrains/admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t@4": {
       "not": {
         "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t"
       }
@@ -779,9 +994,107 @@
       "type": "object"
     },
     "constrains/admissionWebhooks.create:t": {
+      "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+    },
+    "constrains/admissionWebhooks.create:t+fullnameOverride:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+        }
+      ]
+    },
+    "constrains/admissionWebhooks.create:t+manager.image.tag:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1manager.image.tag:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+        }
+      ]
+    },
+    "constrains/admissionWebhooks.create:t+nameOverride:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+        }
+      ]
+    },
+    "constrains/admissionWebhooks.create:t+namespaceOverride:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1namespaceOverride:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+        }
+      ]
+    },
+    "constrains/admissionWebhooks.create:t@2": {
       "properties": {
         "admissionWebhooks": {
           "$ref": "#/definitions/constrains~1create:t"
+        }
+      },
+      "required": [
+        "admissionWebhooks"
+      ],
+      "type": "object"
+    },
+    "constrains/admissionWebhooks.pods+admissionWebhooks.pods=null": {
+      "anyOf": [
+        {
+          "not": {
+            "properties": {
+              "admissionWebhooks": {
+                "properties": {
+                  "pods": {}
+                },
+                "required": [
+                  "pods"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "admissionWebhooks"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "properties": {
+            "admissionWebhooks": {
+              "properties": {
+                "pods": {
+                  "enum": [
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "pods"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "admissionWebhooks"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "constrains/admissionWebhooks@2": {
+      "properties": {
+        "admissionWebhooks": {
+          "type": "object"
         }
       },
       "required": [
@@ -829,15 +1142,7 @@
       "type": "object"
     },
     "constrains/crds.create:t": {
-      "properties": {
-        "crds": {
-          "$ref": "#/definitions/constrains~1create:t"
-        }
-      },
-      "required": [
-        "crds"
-      ],
-      "type": "object"
+      "$ref": "#/definitions/constrains~1crds.create:t@2"
     },
     "constrains/crds.create:t+fullnameOverride:t": {
       "allOf": [
@@ -845,7 +1150,22 @@
           "$ref": "#/definitions/constrains~1fullnameOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1crds.create:t"
+          "$ref": "#/definitions/constrains~1crds.create:t@2"
+        }
+      ]
+    },
+    "constrains/crds.create:t+fullnameOverride:t+nameOverride:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1crds.create:t@2"
         }
       ]
     },
@@ -855,9 +1175,20 @@
           "$ref": "#/definitions/constrains~1namespaceOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1crds.create:t"
+          "$ref": "#/definitions/constrains~1crds.create:t@2"
         }
       ]
+    },
+    "constrains/crds.create:t@2": {
+      "properties": {
+        "crds": {
+          "$ref": "#/definitions/constrains~1create:t"
+        }
+      },
+      "required": [
+        "crds"
+      ],
+      "type": "object"
     },
     "constrains/create:t": {
       "properties": {
@@ -895,7 +1226,139 @@
       ],
       "type": "object"
     },
+    "constrains/manager": {
+      "properties": {
+        "manager": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "manager"
+      ],
+      "type": "object"
+    },
+    "constrains/manager+manager=null": {
+      "anyOf": [
+        {
+          "properties": {
+            "manager": {
+              "enum": [
+                null
+              ]
+            }
+          },
+          "required": [
+            "manager"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "properties": {
+              "manager": {}
+            },
+            "required": [
+              "manager"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "constrains/manager.image": {
+      "properties": {
+        "manager": {
+          "properties": {
+            "image": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "image"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "manager"
+      ],
+      "type": "object"
+    },
+    "constrains/manager.image+manager.image=null": {
+      "anyOf": [
+        {
+          "not": {
+            "properties": {
+              "manager": {
+                "properties": {
+                  "image": {}
+                },
+                "required": [
+                  "image"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "manager"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "properties": {
+            "manager": {
+              "properties": {
+                "image": {
+                  "enum": [
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "image"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "manager"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "constrains/manager.image.tag:t": {
+      "properties": {
+        "manager": {
+          "properties": {
+            "image": {
+              "properties": {
+                "tag": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "tag"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "image"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "manager"
+      ],
+      "type": "object"
+    },
     "constrains/nameOverride:t": {
+      "$ref": "#/definitions/constrains~1nameOverride:t@2"
+    },
+    "constrains/nameOverride:t@2": {
       "properties": {
         "nameOverride": {
           "$ref": "#/definitions/t"
@@ -907,6 +1370,9 @@
       "type": "object"
     },
     "constrains/namespaceOverride:t": {
+      "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+    },
+    "constrains/namespaceOverride:t@2": {
       "properties": {
         "namespaceOverride": {
           "$ref": "#/definitions/t"
@@ -941,6 +1407,99 @@
           "const": true
         }
       ]
+    },
+    "when/additionalLabels:t/then/admissionWebhooks+admissionWebhooks.certManager.enabled:t+crds.create:t/else/admissionWebhooks+manager": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/when~1admissionWebhooks.create:t~1then~1any~1else~1crds"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1crds.create:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+          },
+          "then": {
+            "else": {
+              "allOf": [
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1manager"
+                  }
+                },
+                {
+                  "$ref": "#/definitions/constrains~1admissionWebhooks@2"
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1crds.create:t@2"
+            },
+            "then": true
+          }
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1additionalLabels:t@2"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/when~1admissionWebhooks.create:t~1then~1any~1else~1crds"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1crds.create:t"
+        }
+      }
+    },
+    "when/additionalLabels:t/then/admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t/else/admissionWebhooks+manager+manager.image": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/constrains~1admissionWebhooks.create:t"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t@2"
+        },
+        "then": {
+          "allOf": [
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1manager.image"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1manager"
+            },
+            {
+              "$ref": "#/definitions/constrains~1admissionWebhooks@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+            }
+          ]
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1additionalLabels:t@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1admissionWebhooks.certManager.enabled:t+admissionWebhooks.create:t@3"
+      }
+    },
+    "when/admissionWebhooks.create:t/then/any/else/crds": {
+      "else": {
+        "$ref": "#/definitions/constrains~1crds.create:t"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1admissionWebhooks.create:t@2"
+      },
+      "then": true
     }
   },
   "properties": {
@@ -991,41 +1550,6 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1autoGenerateCert+certManager.enabled:t+create:t"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "not": {
-                          "properties": {
-                            "caFile": {}
-                          },
-                          "required": [
-                            "caFile"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      {
-                        "properties": {
-                          "caFile": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "caFile"
-                        ],
-                        "type": "object"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
                     "$ref": "#/definitions/constrains~1create:t"
                   },
                   {
@@ -1066,8 +1590,40 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1autoGenerateCert+certManager.enabled:t+create:t"
+                    "anyOf": [
+                      {
+                        "not": {
+                          "properties": {
+                            "caFile": {}
+                          },
+                          "required": [
+                            "caFile"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      {
+                        "properties": {
+                          "caFile": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "caFile"
+                        ],
+                        "type": "object"
+                      }
+                    ]
                   },
+                  {
+                    "$ref": "#/definitions/constrains~1autoGenerateCert+certManager.enabled:t+create:t"
+                  }
+                ]
+              },
+              {
+                "allOf": [
                   {
                     "anyOf": [
                       {
@@ -1095,6 +1651,9 @@
                         }
                       }
                     ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1autoGenerateCert+certManager.enabled:t+create:t"
                   }
                 ]
               }
@@ -1104,46 +1663,6 @@
         }
       ],
       "description": "Admission webhooks make sure only requests with correctly formatted rules will get into the Operator.\nThey also enable the sidecar injection for OpenTelemetryCollector and Instrumentation CR's",
-      "properties": {
-        "autoGenerateCert": {
-          "additionalProperties": {},
-          "description": "TLS Certificate Option 2: Use Helm to automatically generate self-signed certificate.\ncertManager must be disabled and autoGenerateCert must be enabled.\nIf true and certManager.enabled is false, Helm will automatically create a self-signed cert and secret for you.",
-          "properties": {
-            "certPeriodDays": {
-              "description": "Cert period time in days. The default is 365 days."
-            },
-            "enabled": {},
-            "recreate": {
-              "description": "If set to true, new webhook key/certificate is generated on helm upgrade."
-            }
-          }
-        },
-        "caFile": {
-          "description": "Path to the CA cert."
-        },
-        "certFile": {
-          "description": "TLS Certificate Option 3: Use your own self-signed certificate.\ncertManager and autoGenerateCert must be disabled and certFile, keyFile, and caFile must be set.\nThe chart reads the contents of the file paths with the helm .Files.Get function.\nRefer to this doc https://helm.sh/docs/chart_template_guide/accessing_files/ to understand\nlimitations of file paths accessible to the chart.\nPath to your own PEM-encoded certificate."
-        },
-        "certManager": {
-          "additionalProperties": {},
-          "description": "https://github.com/open-telemetry/opentelemetry-helm-charts/blob/main/charts/opentelemetry-operator/README.md#tls-certificate-requirement\nTLS Certificate Option 1: Use certManager to generate self-signed certificate.\ncertManager must be enabled. If enabled, always takes precedence over options 2 and 3.",
-          "properties": {
-            "enabled": {}
-          }
-        },
-        "create": {},
-        "keyFile": {
-          "description": "Path to your own PEM-encoded private key."
-        },
-        "namePrefix": {
-          "description": "Adds a prefix to the mutating webhook name.\nThis can be used to order this mutating webhook with all your cluster's mutating webhooks."
-        },
-        "secretAnnotations": {
-          "description": "Secret annotations"
-        },
-        "secretName": {},
-        "servicePort": {}
-      },
       "type": "object"
     },
     "affinity": {},
@@ -1179,22 +1698,7 @@
     },
     "manager": {
       "additionalProperties": {},
-      "description": "Provide OpenTelemetry Operator manager container image and resources.",
-      "properties": {
-        "featureGatesMap": {
-          "additionalProperties": {},
-          "description": "The featureGatesMap will enable or disable specific feature gates in the operator as well as deploy any prerequisites for the feature gate.\nA full list of valid identifiers can be found here: https://github.com/open-telemetry/opentelemetry-operator/blob/main/pkg/featuregate/featuregate.go",
-          "properties": {
-            "operator.clusterobservability": {}
-          }
-        },
-        "image": {
-          "additionalProperties": {},
-          "properties": {
-            "tag": {}
-          }
-        }
-      }
+      "description": "Provide OpenTelemetry Operator manager container image and resources."
     },
     "minReadySeconds": {
       "description": "Minimum number of seconds for which a newly created pod should be ready\nwithout any of its container crashing, for it to be considered available."

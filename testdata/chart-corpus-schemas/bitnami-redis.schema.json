@@ -6,73 +6,112 @@
       "if": {
         "anyOf": [
           {
-            "else": {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1sentinel.enabled:t"
-            },
-            "then": {
-              "else": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-                  },
-                  {
-                    "not": {
+            "allOf": [
+              {
+                "else": {
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1sentinel.enabled:t"
+                },
+                "then": {
+                  "else": {
+                    "else": {
+                      "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                    },
+                    "if": {
                       "$ref": "#/definitions/constrains~1architecture=replication"
+                    },
+                    "then": {
+                      "else": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1sentinel.service.type=NodePort"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1sentinel.service.type+sentinel.service.type=null"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                          }
+                        ]
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1architecture+architecture=null"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/when~1sentinel.service.type=NodePort~1then~1sentinel.service.type+sentinel.service.type=null+tags.bitnami-common=false~1else~1any"
+                      }
                     }
-                  }
-                ]
-              },
-              "if": {
-                "properties": {
-                  "sentinel": {
+                  },
+                  "if": {
                     "properties": {
-                      "service": {
+                      "sentinel": {
                         "properties": {
-                          "nodePorts": {
+                          "service": {
                             "properties": {
-                              "redis": {
-                                "$ref": "#/definitions/t"
+                              "nodePorts": {
+                                "properties": {
+                                  "redis": {
+                                    "$ref": "#/definitions/t"
+                                  }
+                                },
+                                "required": [
+                                  "redis"
+                                ],
+                                "type": "object"
                               }
                             },
                             "required": [
-                              "redis"
+                              "nodePorts"
                             ],
                             "type": "object"
                           }
                         },
                         "required": [
-                          "nodePorts"
+                          "service"
                         ],
                         "type": "object"
                       }
                     },
                     "required": [
-                      "service"
+                      "sentinel"
                     ],
                     "type": "object"
+                  },
+                  "then": {
+                    "else": {
+                      "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1architecture=replication"
+                    },
+                    "then": {
+                      "else": {
+                        "$ref": "#/definitions/when~1sentinel.service.type=NodePort~1then~1sentinel.service.type+sentinel.service.type=null+tags.bitnami-common=false~1else~1any"
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1architecture+architecture=null"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/when~1sentinel.service.type=NodePort~1then~1sentinel.service.type+sentinel.service.type=null+tags.bitnami-common=false~1else~1any"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "commonAnnotations": {
+                    "$ref": "#/definitions/t"
                   }
                 },
                 "required": [
-                  "sentinel"
+                  "commonAnnotations"
                 ],
                 "type": "object"
-              },
-              "then": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1architecture=replication"
-                    }
-                  }
-                ]
               }
-            }
+            ]
           },
           {
             "allOf": [
@@ -156,7 +195,7 @@
                     "allOf": [
                       {
                         "not": {
-                          "$ref": "#/definitions/constrains~1architecture=replication"
+                          "$ref": "#/definitions/constrains~1architecture=replication@2"
                         }
                       },
                       {
@@ -174,7 +213,38 @@
     }
   ],
   "definitions": {
+    "constrains/architecture+architecture=null": {
+      "anyOf": [
+        {
+          "properties": {
+            "architecture": {
+              "enum": [
+                null
+              ]
+            }
+          },
+          "required": [
+            "architecture"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "properties": {
+              "architecture": {}
+            },
+            "required": [
+              "architecture"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
     "constrains/architecture=replication": {
+      "$ref": "#/definitions/constrains~1architecture=replication@2"
+    },
+    "constrains/architecture=replication@2": {
       "properties": {
         "architecture": {
           "enum": [
@@ -197,6 +267,95 @@
           },
           "required": [
             "enabled"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "sentinel"
+      ],
+      "type": "object"
+    },
+    "constrains/sentinel.service.type+sentinel.service.type=null": {
+      "anyOf": [
+        {
+          "properties": {
+            "sentinel": {
+              "properties": {
+                "service": {
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        null
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "service"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "sentinel"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "properties": {
+              "sentinel": {
+                "properties": {
+                  "service": {
+                    "properties": {
+                      "type": {}
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "service"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "sentinel"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "constrains/sentinel.service.type=NodePort": {
+      "properties": {
+        "sentinel": {
+          "properties": {
+            "service": {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "NodePort"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "service"
           ],
           "type": "object"
         }
@@ -251,6 +410,28 @@
           "const": true
         }
       ]
+    },
+    "when/sentinel.service.type+sentinel.service.type=null/then/tags.bitnami-common=false/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1sentinel.service.type+sentinel.service.type=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+      }
+    },
+    "when/sentinel.service.type=NodePort/then/sentinel.service.type+sentinel.service.type=null+tags.bitnami-common=false/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1sentinel.service.type+sentinel.service.type=null~1then~1tags.bitnami-common=false~1else~1any"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1sentinel.service.type=NodePort"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1sentinel.service.type+sentinel.service.type=null~1then~1tags.bitnami-common=false~1else~1any"
+      }
     }
   },
   "properties": {
@@ -340,7 +521,9 @@
     "rbac": {
       "description": "RBAC configuration"
     },
-    "replica": {},
+    "replica": {
+      "additionalProperties": {}
+    },
     "secretAnnotations": {
       "description": "Annotations to add to secret"
     },
@@ -348,30 +531,7 @@
       "description": "Enable checksum annotations used to trigger rolling updates when Secret(s) change"
     },
     "sentinel": {
-      "additionalProperties": {},
-      "properties": {
-        "enabled": {
-          "description": "Use Redis(R) Sentinel on Redis(R) pods.\nIMPORTANT: this will disable the master and replicas services and\ncreate a single Redis(R) service exposing both the Redis and Sentinel ports\nBitnami Redis(R) Sentinel image version\nref: https://hub.docker.com/r/bitnami/redis-sentinel/tags/"
-        },
-        "service": {
-          "additionalProperties": {},
-          "description": "Redis(R) Sentinel service parameters\nNote: values passed in this section also configure the master service, unless the sentinel.masterService is explicitly overridden.",
-          "properties": {
-            "nodePorts": {
-              "additionalProperties": {},
-              "description": "ref: https://kubernetes.io/docs/concepts/services-networking/service/#type-nodeport\nNOTE: choose port between <30000-32767>\nNOTE: By leaving these values blank, they will be generated by ports-configmap\nIf setting manually, please leave at least replica.replicaCount + 1 in between sentinel.service.nodePorts.redis and sentinel.service.nodePorts.sentinel to take into account the ports that will be created while incrementing that base port",
-              "properties": {
-                "redis": {
-                  "description": "Node port for Redis(R)"
-                }
-              }
-            },
-            "type": {
-              "description": "Redis(R) Sentinel service type"
-            }
-          }
-        }
-      }
+      "additionalProperties": {}
     },
     "serviceAccount": {
       "description": "ServiceAccount configuration"

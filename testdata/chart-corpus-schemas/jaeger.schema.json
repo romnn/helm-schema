@@ -6,26 +6,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1spark.enabled:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1global+global=null"
           },
           {
@@ -84,35 +64,28 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1spark.image+spark.image=null"
+            "$ref": "#/definitions/constrains~1spark.enabled:t"
           },
           {
-            "$ref": "#/definitions/constrains~1spark.image+spark.image=null@2"
+            "$ref": "#/definitions/constrains~1jaeger@2"
           },
           {
-            "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+            "$ref": "#/definitions/constrains~1jaeger.service.annotations:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1jaeger.service"
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "spark": {
+          "jaeger": {
             "additionalProperties": {},
-            "description": "https://github.com/jaegertracing/spark-dependencies",
+            "description": "Jaeger Deployment Settings\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/Dockerfile\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/config.yaml",
             "properties": {
-              "image": {
-                "additionalProperties": {},
-                "properties": {
-                  "pullSecrets": {
-                    "type": [
-                      "array",
-                      "integer",
-                      "null",
-                      "object"
-                    ]
-                  }
-                }
+              "service": {
+                "$ref": "#/definitions/constrains~1annotations"
               }
             }
           }
@@ -141,35 +114,54 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1global+global=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+global=null@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-          }
-        ]
+        "$ref": "#/definitions/constrains~1jaeger+spark.enabled:t"
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
+        "allOf": [
+          {
             "additionalProperties": {},
             "properties": {
-              "imagePullSecrets": {
-                "type": [
-                  "array",
-                  "integer",
-                  "null",
-                  "object"
-                ]
+              "jaeger": {
+                "additionalProperties": {},
+                "description": "Jaeger Deployment Settings\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/Dockerfile\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/config.yaml",
+                "properties": {
+                  "serviceAccount": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "jaeger": {
+                "additionalProperties": {},
+                "description": "Jaeger Deployment Settings\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/Dockerfile\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/config.yaml",
+                "properties": {
+                  "httproute": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "jaeger": {
+                "additionalProperties": {},
+                "description": "Jaeger Deployment Settings\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/Dockerfile\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/config.yaml",
+                "properties": {
+                  "ingress": {
+                    "description": "- name: name\nport:\ntargetPort:\nprotocol: (optional)",
+                    "type": "object"
+                  }
+                }
               }
             }
           }
-        }
+        ]
       }
     },
     {
@@ -224,141 +216,19 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-12"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-11"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-12"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations@3"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@3"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-9"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@6"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-9"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-13"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-8"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
                         "$ref": "#/definitions/constrains~1spark.annotations:t"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
                         "$ref": "#/definitions/constrains~1spark.enabled:t@2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
                       },
                       {
                         "$ref": "#/definitions/constrains~1spark.annotations+spark.annotations=null@2"
@@ -371,10 +241,78 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                        "$ref": "#/definitions/constrains~1group-12"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-11"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-10"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-11"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-10"
                       },
                       {
                         "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations@3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-8"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@6"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1spark.enabled:t@2"
@@ -384,23 +322,258 @@
                       },
                       {
                         "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
                       }
                     ]
                   },
                   {
                     "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-8"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-13"
+                      },
                       {
                         "$ref": "#/definitions/constrains~1group-7"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-5"
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
                       }
                     ]
                   },
                   {
                     "allOf": [
                       {
+                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations@3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-10"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-7"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations@3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-10"
+                      },
+                      {
                         "$ref": "#/definitions/constrains~1group-3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-12"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@2"
@@ -413,39 +586,23 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-3"
+                        "$ref": "#/definitions/constrains~1group-5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations@3"
                       }
                     ]
                   },
                   {
                     "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@6"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations@3"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-3"
-                      },
                       {
                         "$ref": "#/definitions/constrains~1group-5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-1"
                       }
                     ]
                   },
@@ -453,6 +610,29 @@
                     "allOf": [
                       {
                         "$ref": "#/definitions/constrains~1group-2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-1"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-0"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-0"
                       },
                       {
                         "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -468,13 +648,16 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-7"
+                        "$ref": "#/definitions/constrains~1group-5"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@2"
+                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                        "$ref": "#/definitions/constrains~1nameOverride@6"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations@3"
                       }
                     ]
                   },
@@ -502,87 +685,173 @@
                         "$ref": "#/definitions/constrains~1nameOverride"
                       }
                     ]
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1spark.annotations:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1spark.annotations"
+                        },
+                        {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1spark.annotations+spark.annotations=null"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1commonAnnotations"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@5"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "else": {
+                  "$ref": "#/definitions/constrains~1jaeger+spark.enabled:t@2"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1jaeger.httproute.parentRefs:t"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1jaeger@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1jaeger.httproute"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.httproute.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+17more"
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-2"
+                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-6"
+                        "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1nameOverride"
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1commonAnnotations=null"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1commonAnnotations@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1commonAnnotations@2"
+                            }
+                          ]
+                        }
                       }
                     ]
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-12"
+                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-8"
+                        "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1commonAnnotations@3"
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations=null"
+                            }
+                          ]
+                        }
                       }
                     ]
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-12"
+                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-1"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                        "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
                       },
                       {
                         "$ref": "#/definitions/constrains~1fullnameOverride:t"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@3"
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
                       }
                     ]
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
                         "$ref": "#/definitions/constrains~1spark.enabled:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                        "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1nameOverride"
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
                       }
                     ]
                   },
@@ -592,105 +861,13 @@
                         "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@2"
+                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                        "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
                       },
                       {
                         "$ref": "#/definitions/constrains~1fullnameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@3"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-0"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-1"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@3"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-0"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-11"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@3"
                       }
                     ]
                   }
@@ -702,44 +879,55 @@
                     {
                       "allOf": [
                         {
-                          "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                          "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations:t@2"
                         },
                         {
                           "$ref": "#/definitions/constrains~1spark.enabled:t@2"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@4"
+                          "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1commonAnnotations"
+                          "not": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations=null"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations@2"
+                          }
                         }
                       ]
                     },
                     {
                       "allOf": [
                         {
-                          "$ref": "#/definitions/constrains~1spark.annotations:t"
+                          "$ref": "#/definitions/constrains~1commonAnnotations"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@5"
                         },
                         {
                           "$ref": "#/definitions/constrains~1spark.enabled:t@2"
                         },
                         {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1spark.annotations+spark.annotations=null"
-                          }
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1spark.annotations"
+                          "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
                         }
                       ]
                     }
                   ]
                 }
-              }
-            ]
-          },
-          {
-            "allOf": [
+              },
               {
                 "not": {
                   "allOf": [
@@ -753,19 +941,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+spark.enabled:t+5more"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "not": {
-                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null"
-                              }
+                              "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@4"
                             },
                             {
                               "anyOf": [
@@ -792,11 +968,257 @@
                               ]
                             }
                           ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+spark.enabled:t+5more"
+                            }
+                          ]
                         }
                       ]
                     }
                   ]
                 }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1jaeger+spark.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "jaeger": {
+                        "$ref": "#/definitions/constrains~1serviceAccount=null"
+                      }
+                    },
+                    "required": [
+                      "jaeger"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "jaeger": {
+                          "properties": {
+                            "serviceAccount": {}
+                          },
+                          "required": [
+                            "serviceAccount"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "jaeger"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "jaeger": {
+                          "properties": {
+                            "service": {}
+                          },
+                          "required": [
+                            "service"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "jaeger"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "jaeger": {
+                        "properties": {
+                          "service": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "service"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "jaeger"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1jaeger+spark.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "jaeger": {
+                          "properties": {
+                            "ingress": {}
+                          },
+                          "required": [
+                            "ingress"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "jaeger"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "jaeger": {
+                        "properties": {
+                          "ingress": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "ingress"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "jaeger"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1jaeger+spark.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "jaeger": {
+                          "properties": {
+                            "httproute": {}
+                          },
+                          "required": [
+                            "httproute"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "jaeger"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "jaeger": {
+                        "properties": {
+                          "httproute": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "httproute"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "jaeger"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "jaeger": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "jaeger"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "jaeger": {}
+                      },
+                      "required": [
+                        "jaeger"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
               },
               {
                 "not": {
@@ -804,49 +1226,49 @@
                     {
                       "allOf": [
                         {
+                          "$ref": "#/definitions/constrains~1commonAnnotations"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1spark.enabled:t"
+                        },
+                        {
                           "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@4"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1commonAnnotations"
+                          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@5"
                         }
                       ]
                     },
                     {
                       "allOf": [
                         {
-                          "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
+                          "$ref": "#/definitions/constrains~1spark.enabled:t"
                         },
                         {
                           "not": {
-                            "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations@2"
+                            "$ref": "#/definitions/constrains~1jaeger.service.annotations@2"
                           }
                         },
                         {
                           "not": {
                             "anyOf": [
                               {
-                                "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations"
+                                "$ref": "#/definitions/constrains~1jaeger.service.annotations=null"
                               },
                               {
-                                "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations=null"
+                                "$ref": "#/definitions/constrains~1jaeger.service.annotations"
                               }
                             ]
                           }
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1jaeger@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1jaeger.service.annotations:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1jaeger.service"
                         }
                       ]
                     }
@@ -856,106 +1278,84 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+17more"
-                  },
-                  {
                     "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
-                      },
                       {
                         "not": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1spark.serviceAccount.annotations=null"
-                            }
-                          ]
+                          "$ref": "#/definitions/constrains~1jaeger.service+jaeger.service.annotations+jaeger.service.annotations=null"
                         }
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1jaeger.service.annotations:t"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1jaeger.service"
+                                        }
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+commonAnnotations=null+fullnameOverride+3more"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1jaeger@2"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1jaeger"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+commonAnnotations=null+fullnameOverride+3more"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1jaeger.service"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+commonAnnotations=null+fullnameOverride+3more"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1jaeger.service.annotations:t"
+                                }
+                              }
+                            ]
+                          }
+                        ]
                       }
                     ]
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                        "$ref": "#/definitions/constrains~1jaeger.service+jaeger.service.annotations+jaeger.service.annotations=null"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
-                      },
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1commonAnnotations:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1commonAnnotations=null"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1commonAnnotations@3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1commonAnnotations@2"
-                            }
-                          ]
-                        }
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+commonAnnotations=null+fullnameOverride+3more"
                       }
                     ]
                   }
@@ -973,6 +1373,399 @@
               ],
               "type": "object"
             }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "jaeger": {
+                          "properties": {
+                            "ingress": {
+                              "$ref": "#/definitions/constrains~1annotations@2"
+                            }
+                          },
+                          "required": [
+                            "ingress"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "jaeger"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "jaeger": {
+                          "properties": {
+                            "ingress": {
+                              "$ref": "#/definitions/constrains~1annotations=null"
+                            }
+                          },
+                          "required": [
+                            "ingress"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "jaeger"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "not": {
+                        "properties": {
+                          "jaeger": {
+                            "properties": {
+                              "ingress": {
+                                "$ref": "#/definitions/constrains~1annotations@3"
+                              }
+                            },
+                            "required": [
+                              "ingress"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "jaeger"
+                        ],
+                        "type": "object"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.ingress.annotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.ingress.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.ingress"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "jaeger": {
+                          "$ref": "#/definitions/constrains~1serviceAccount.annotations@2"
+                        }
+                      },
+                      "required": [
+                        "jaeger"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "not": {
+                        "properties": {
+                          "jaeger": {
+                            "$ref": "#/definitions/constrains~1serviceAccount.annotations"
+                          }
+                        },
+                        "required": [
+                          "jaeger"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "properties": {
+                        "jaeger": {
+                          "$ref": "#/definitions/constrains~1serviceAccount.annotations=null"
+                        }
+                      },
+                      "required": [
+                        "jaeger"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.serviceAccount.annotations:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1userconfig:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1userconfig:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations"
+              },
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1userconfig:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1uiconfig:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations"
+              },
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1uiconfig:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1uiconfig:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.httproute.parentRefs:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.httproute.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.httproute"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.httproute.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.enabled:t"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1jaeger.httproute.parentRefs:t"
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.httproute@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.httproute.parentRefs:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.httproute.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.httproute.annotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1jaeger.enabled:t"
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "jaeger": {
+                          "properties": {
+                            "httproute": {
+                              "$ref": "#/definitions/constrains~1annotations=null"
+                            }
+                          },
+                          "required": [
+                            "httproute"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "jaeger"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "not": {
+                        "properties": {
+                          "jaeger": {
+                            "properties": {
+                              "httproute": {
+                                "$ref": "#/definitions/constrains~1annotations@3"
+                              }
+                            },
+                            "required": [
+                              "httproute"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "jaeger"
+                        ],
+                        "type": "object"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "properties": {
+                    "jaeger": {
+                      "properties": {
+                        "httproute": {
+                          "$ref": "#/definitions/constrains~1annotations@2"
+                        }
+                      },
+                      "required": [
+                        "httproute"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "jaeger"
+                  ],
+                  "type": "object"
+                }
+              }
+            ]
           }
         ]
       },
@@ -982,18 +1775,27 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+            "$ref": "#/definitions/constrains~1jaeger+spark.enabled:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1spark.enabled:t"
+            "$ref": "#/definitions/constrains~1jaeger.serviceAccount.annotations:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1jaeger.enabled:t"
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "fullnameOverride": {
-            "type": "string"
+          "jaeger": {
+            "additionalProperties": {},
+            "description": "Jaeger Deployment Settings\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/Dockerfile\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/config.yaml",
+            "properties": {
+              "serviceAccount": {
+                "$ref": "#/definitions/constrains~1annotations"
+              }
+            }
           }
         }
       }
@@ -1001,23 +1803,56 @@
     {
       "if": {
         "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
-          },
           {
             "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more"
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "commonAnnotations": {
-            "description": "Annotations to add to all resources",
-            "type": [
-              "null",
-              "object"
-            ]
+          "commonLabels": {
+            "anyOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/helm-marker-free"
+                }
+              },
+              {
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "Map of string keys and values that can be used to organize and categorize (scope and select) objects. May match selectors of replication controllers and services. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels",
+                "properties": {
+                  "app.kubernetes.io/component": {}
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/t"
+                }
+              }
+            ],
+            "description": "Labels to add to all deployed resources"
           }
         }
       }
@@ -1026,7 +1861,50 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1spark.image+spark.image=null"
+            "not": {
+              "anyOf": [
+                {
+                  "not": {
+                    "properties": {
+                      "spark": {
+                        "properties": {
+                          "image": {}
+                        },
+                        "required": [
+                          "image"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "spark"
+                    ],
+                    "type": "object"
+                  }
+                },
+                {
+                  "properties": {
+                    "spark": {
+                      "properties": {
+                        "image": {
+                          "enum": [
+                            null
+                          ]
+                        }
+                      },
+                      "required": [
+                        "image"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "spark"
+                  ],
+                  "type": "object"
+                }
+              ]
+            }
           },
           {
             "$ref": "#/definitions/constrains~1spark.enabled:t@2"
@@ -1047,19 +1925,434 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/constrains~1spark.enabled:t"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1jaeger.enabled:t"
+        },
+        "then": {
+          "else": {
+            "else": {
+              "$ref": "#/definitions/constrains~1spark.enabled:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1jaeger.httproute.enabled:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              "if": {
+                "properties": {
+                  "jaeger": {
+                    "properties": {
+                      "httproute": {
+                        "properties": {
+                          "hostnames": {
+                            "$ref": "#/definitions/t"
+                          }
+                        },
+                        "required": [
+                          "hostnames"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "httproute"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "jaeger"
+                ],
+                "type": "object"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1jaeger+spark.enabled:t@3"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "jaeger": {
+                "properties": {
+                  "httproute": {
+                    "properties": {
+                      "additionalRules": {
+                        "$ref": "#/definitions/t"
+                      }
+                    },
+                    "required": [
+                      "additionalRules"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "httproute"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "jaeger"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1spark.enabled:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1jaeger.httproute.enabled:t"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1jaeger+spark.enabled:t@3"
+            }
+          }
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "extraObjects": {
+            "description": "Array with extra yaml objects to install alongside the chart. Values are evaluated as a template.",
+            "type": [
+              "array",
+              "integer",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1jaeger+spark.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1jaeger.httproute.enabled:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1jaeger.httproute.annotations:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1jaeger.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "jaeger": {
+            "additionalProperties": {},
+            "description": "Jaeger Deployment Settings\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/Dockerfile\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/config.yaml",
+            "properties": {
+              "httproute": {
+                "$ref": "#/definitions/constrains~1annotations"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1global+global=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+global=null@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "additionalProperties": {},
+            "properties": {
+              "imagePullSecrets": {
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations"
+              },
+              {
+                "$ref": "#/definitions/constrains~1spark.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "commonAnnotations": {
+            "description": "Annotations to add to all resources",
+            "type": [
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1jaeger+jaeger.ingress+spark.enabled:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1jaeger.ingress.annotations:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1jaeger.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "jaeger": {
+            "additionalProperties": {},
+            "description": "Jaeger Deployment Settings\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/Dockerfile\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/config.yaml",
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "description": "- name: name\nport:\ntargetPort:\nprotocol: (optional)",
+                "properties": {
+                  "annotations": {
+                    "description": "For Kubernetes >= 1.18 you should specify the ingress-controller via the field ingressClassName\nSee https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#specifying-the-class-of-an-ingress\ningressClassName: nginx",
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1spark.enabled:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "jaeger": {
+                "additionalProperties": {},
+                "description": "Jaeger Deployment Settings\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/Dockerfile\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/config.yaml",
+                "properties": {
+                  "service": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "jaeger": {
+                "description": "Jaeger Deployment Settings\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/Dockerfile\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/config.yaml",
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1jaeger.service"
+          },
+          {
+            "$ref": "#/definitions/constrains~1jaeger@2"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+            }
+          },
+          {
+            "properties": {
+              "jaeger": {
+                "properties": {
+                  "service": {
+                    "properties": {
+                      "extraPorts": {
+                        "$ref": "#/definitions/t"
+                      }
+                    },
+                    "required": [
+                      "extraPorts"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "service"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "jaeger"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "jaeger": {
+            "additionalProperties": {},
+            "description": "Jaeger Deployment Settings\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/Dockerfile\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/config.yaml",
+            "properties": {
+              "service": {
+                "additionalProperties": {},
+                "properties": {
+                  "extraPorts": {
+                    "type": [
+                      "array",
+                      "integer",
+                      "null",
+                      "object"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1jaeger+jaeger.ingress+spark.enabled:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1jaeger.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "jaeger": {
+            "additionalProperties": {},
+            "description": "Jaeger Deployment Settings\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/Dockerfile\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/config.yaml",
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "description": "- name: name\nport:\ntargetPort:\nprotocol: (optional)",
+                "properties": {
+                  "hosts": {
+                    "type": [
+                      "array",
+                      "integer",
+                      "null",
+                      "object"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "definitions": {
     "constrains/annotations": {
+      "additionalProperties": {},
       "properties": {
         "annotations": {
-          "type": "object"
+          "type": [
+            "null",
+            "object"
+          ]
         }
-      },
-      "required": [
-        "annotations"
-      ],
-      "type": "object"
+      }
     },
     "constrains/annotations:t": {
       "properties": {
@@ -1085,10 +2378,89 @@
       ],
       "type": "object"
     },
+    "constrains/annotations@2": {
+      "properties": {
+        "annotations": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "annotations"
+      ],
+      "type": "object"
+    },
+    "constrains/annotations@3": {
+      "properties": {
+        "annotations": {}
+      },
+      "required": [
+        "annotations"
+      ],
+      "type": "object"
+    },
     "constrains/commonAnnotations": {
       "not": {
         "$ref": "#/definitions/constrains~1commonAnnotations@3"
       }
+    },
+    "constrains/commonAnnotations+commonAnnotations:t+commonAnnotations=null+fullnameOverride+3more": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1commonAnnotations@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1commonAnnotations"
+            },
+            {
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@4"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     "constrains/commonAnnotations+commonAnnotations=null": {
       "anyOf": [
@@ -1119,6 +2491,11 @@
       }
     },
     "constrains/commonAnnotations+commonAnnotations=null@4": {
+      "not": {
+        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null"
+      }
+    },
+    "constrains/commonAnnotations+commonAnnotations=null@5": {
       "not": {
         "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@2"
       }
@@ -1190,10 +2567,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null"
+              "$ref": "#/definitions/constrains~1commonLabels@3"
             },
             {
-              "$ref": "#/definitions/constrains~1commonLabels@3"
+              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null"
             },
             {
               "$ref": "#/definitions/constrains~1commonLabels@2"
@@ -1210,6 +2587,9 @@
     "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+14more": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1commonLabels:t"
+        },
+        {
           "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
         },
         {
@@ -1219,6 +2599,9 @@
           "anyOf": [
             {
               "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null"
+                },
                 {
                   "not": {
                     "allOf": [
@@ -1230,9 +2613,6 @@
                       }
                     ]
                   }
-                },
-                {
-                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels=null"
                 }
               ]
             },
@@ -1287,35 +2667,35 @@
               ]
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1commonLabels:t"
         }
       ]
     },
     "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+14more@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t@4"
-        },
-        {
-          "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t@2"
+          "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t"
         },
         {
           "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t@3"
         },
         {
+          "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t@2"
+        },
+        {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+14more"
         },
         {
-          "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t"
+          "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t@4"
         }
       ]
     },
     "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t@4"
+          "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t@3"
         },
         {
           "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t@2"
@@ -1323,7 +2703,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null"
             },
             {
               "anyOf": [
@@ -1386,7 +2766,7 @@
               ]
             },
             {
-              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null"
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
             },
             {
               "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more"
@@ -1396,7 +2776,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null"
             },
             {
               "anyOf": [
@@ -1426,74 +2806,6 @@
                     "spark"
                   ],
                   "type": "object"
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1spark.serviceAccount+spark.serviceAccount.automountServiceAccountToken"
-                    },
-                    {
-                      "properties": {
-                        "spark": {
-                          "properties": {
-                            "serviceAccount": {
-                              "properties": {
-                                "automountServiceAccountToken": {
-                                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more~1allOf~1not~1object+object"
-                                }
-                              },
-                              "required": [
-                                "automountServiceAccountToken"
-                              ],
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "serviceAccount"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "spark"
-                      ],
-                      "type": "object"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "properties": {
-                        "spark": {
-                          "properties": {
-                            "serviceAccount": {
-                              "properties": {
-                                "automountServiceAccountToken": {
-                                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more~1allOf~1not~1object+object@5"
-                                }
-                              },
-                              "required": [
-                                "automountServiceAccountToken"
-                              ],
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "serviceAccount"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "spark"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1spark.serviceAccount+spark.serviceAccount.automountServiceAccountToken"
-                    }
-                  ]
                 },
                 {
                   "properties": {
@@ -1604,6 +2916,74 @@
                   "type": "object"
                 },
                 {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1spark.serviceAccount+spark.serviceAccount.automountServiceAccountToken"
+                    },
+                    {
+                      "properties": {
+                        "spark": {
+                          "properties": {
+                            "serviceAccount": {
+                              "properties": {
+                                "automountServiceAccountToken": {
+                                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more~1allOf~1not~1object+object"
+                                }
+                              },
+                              "required": [
+                                "automountServiceAccountToken"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "serviceAccount"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "spark"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "properties": {
+                        "spark": {
+                          "properties": {
+                            "serviceAccount": {
+                              "properties": {
+                                "automountServiceAccountToken": {
+                                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more~1allOf~1not~1object+object@5"
+                                }
+                              },
+                              "required": [
+                                "automountServiceAccountToken"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "serviceAccount"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "spark"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1spark.serviceAccount+spark.serviceAccount.automountServiceAccountToken"
+                    }
+                  ]
+                },
+                {
                   "properties": {
                     "spark": {
                       "properties": {
@@ -1687,7 +3067,7 @@
               ]
             },
             {
-              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null"
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
             },
             {
               "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more"
@@ -1695,13 +3075,10 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t@3"
-        },
-        {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+14more"
         },
         {
-          "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t"
+          "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t@4"
         }
       ]
     },
@@ -2728,38 +4105,38 @@
     "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+17more": {
       "allOf": [
         {
-          "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+14more@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
-                }
-              ]
-            }
-          ]
-        },
-        {
           "not": {
             "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+14more@2"
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more"
+                    }
+                  }
+                ]
+              },
               {
                 "not": {
                   "allOf": [
@@ -2771,39 +4148,39 @@
                     }
                   ]
                 }
-              },
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+14more@2"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
-                  }
-                ]
               }
             ]
           }
+        },
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+14more@2"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -2891,46 +4268,192 @@
         "$ref": "#/definitions/constrains~1fullnameOverride@2"
       }
     },
+    "constrains/fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1nameOverride"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride:t"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride@6"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride"
+            }
+          ]
+        }
+      ]
+    },
     "constrains/fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more": {
       "anyOf": [
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1spark.serviceAccount.name:t"
+            },
+            {
               "anyOf": [
                 {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1spark.serviceAccount+spark.serviceAccount.name"
-                    },
-                    {
+                  "properties": {
+                    "spark": {
                       "properties": {
-                        "spark": {
+                        "serviceAccount": {
                           "properties": {
-                            "serviceAccount": {
-                              "properties": {
-                                "name": {
-                                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more~1object@4"
-                                }
-                              },
-                              "required": [
-                                "name"
-                              ],
-                              "type": "object"
+                            "name": {
+                              "enum": [
+                                null
+                              ]
                             }
                           },
                           "required": [
-                            "serviceAccount"
+                            "name"
                           ],
                           "type": "object"
                         }
                       },
                       "required": [
-                        "spark"
+                        "serviceAccount"
                       ],
                       "type": "object"
                     }
-                  ]
+                  },
+                  "required": [
+                    "spark"
+                  ],
+                  "type": "object"
                 },
+                {
+                  "$ref": "#/definitions/constrains~1spark.serviceAccount.name"
+                },
+                {
+                  "properties": {
+                    "spark": {
+                      "properties": {
+                        "serviceAccount": {
+                          "properties": {
+                            "name": {
+                              "pattern": "^(?:(?:[\\x20])*)$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "serviceAccount"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "spark"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "spark": {
+                      "properties": {
+                        "serviceAccount": {
+                          "properties": {
+                            "name": {
+                              "type": "null"
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "serviceAccount"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "spark"
+                  ],
+                  "type": "object"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1spark.serviceAccount.name:t"
+            },
+            {
+              "properties": {
+                "spark": {
+                  "properties": {
+                    "serviceAccount": {
+                      "properties": {
+                        "name": {
+                          "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*)$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "serviceAccount"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "spark"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1spark.serviceAccount.name:t"
+            },
+            {
+              "anyOf": [
                 {
                   "properties": {
                     "spark": {
@@ -3045,6 +4568,40 @@
                   "type": "object"
                 },
                 {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1spark.serviceAccount+spark.serviceAccount.name"
+                    },
+                    {
+                      "properties": {
+                        "spark": {
+                          "properties": {
+                            "serviceAccount": {
+                              "properties": {
+                                "name": {
+                                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more~1object@4"
+                                }
+                              },
+                              "required": [
+                                "name"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "serviceAccount"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "spark"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                {
                   "properties": {
                     "spark": {
                       "properties": {
@@ -3072,142 +4629,6 @@
                   "type": "object"
                 }
               ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1spark.serviceAccount.name:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "properties": {
-                    "spark": {
-                      "properties": {
-                        "serviceAccount": {
-                          "properties": {
-                            "name": {
-                              "enum": [
-                                null
-                              ]
-                            }
-                          },
-                          "required": [
-                            "name"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "serviceAccount"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "spark"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1spark.serviceAccount.name"
-                },
-                {
-                  "properties": {
-                    "spark": {
-                      "properties": {
-                        "serviceAccount": {
-                          "properties": {
-                            "name": {
-                              "pattern": "^(?:(?:[\\x20])*)$",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "name"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "serviceAccount"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "spark"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "properties": {
-                    "spark": {
-                      "properties": {
-                        "serviceAccount": {
-                          "properties": {
-                            "name": {
-                              "type": "null"
-                            }
-                          },
-                          "required": [
-                            "name"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "serviceAccount"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "spark"
-                  ],
-                  "type": "object"
-                }
-              ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1spark.serviceAccount.name:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1spark.serviceAccount.name:t"
-            },
-            {
-              "properties": {
-                "spark": {
-                  "properties": {
-                    "serviceAccount": {
-                      "properties": {
-                        "name": {
-                          "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*)$",
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "name"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "serviceAccount"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "spark"
-              ],
-              "type": "object"
             }
           ]
         },
@@ -3246,7 +4667,13 @@
                     {
                       "anyOf": [
                         {
+                          "$ref": "#/definitions/constrains~1nameOverride:t"
+                        },
+                        {
                           "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            },
                             {
                               "anyOf": [
                                 {
@@ -3262,63 +4689,15 @@
                                 {
                                   "allOf": [
                                     {
-                                      "not": {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1nameOverride@2"
-                                          },
-                                          {
-                                            "properties": {
-                                              "nameOverride": {
-                                                "type": "number"
-                                              }
-                                            },
-                                            "required": [
-                                              "nameOverride"
-                                            ],
-                                            "type": "object"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1nameOverride=null"
-                                          },
-                                          {
-                                            "properties": {
-                                              "nameOverride": {
-                                                "type": "boolean"
-                                              }
-                                            },
-                                            "required": [
-                                              "nameOverride"
-                                            ],
-                                            "type": "object"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1nameOverride@5"
-                                          }
-                                        ]
-                                      }
+                                      "$ref": "#/definitions/constrains~1nameOverride"
                                     },
                                     {
                                       "anyOf": [
                                         {
+                                          "$ref": "#/definitions/constrains~1nameOverride@3"
+                                        },
+                                        {
                                           "allOf": [
-                                            {
-                                              "not": {
-                                                "anyOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1nameOverride@2"
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1nameOverride=null"
-                                                  }
-                                                ]
-                                              }
-                                            },
-                                            {
-                                              "not": {
-                                                "$ref": "#/definitions/constrains~1nameOverride@3"
-                                              }
-                                            },
                                             {
                                               "anyOf": [
                                                 {
@@ -3363,28 +4742,70 @@
                                                   "$ref": "#/definitions/constrains~1nameOverride@3"
                                                 }
                                               ]
+                                            },
+                                            {
+                                              "not": {
+                                                "anyOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1nameOverride@2"
+                                                  },
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1nameOverride=null"
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "not": {
+                                                "$ref": "#/definitions/constrains~1nameOverride@3"
+                                              }
                                             }
                                           ]
-                                        },
-                                        {
-                                          "$ref": "#/definitions/constrains~1nameOverride@3"
                                         }
                                       ]
                                     },
                                     {
-                                      "$ref": "#/definitions/constrains~1nameOverride"
+                                      "not": {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1nameOverride@2"
+                                          },
+                                          {
+                                            "properties": {
+                                              "nameOverride": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "nameOverride"
+                                            ],
+                                            "type": "object"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1nameOverride=null"
+                                          },
+                                          {
+                                            "properties": {
+                                              "nameOverride": {
+                                                "type": "boolean"
+                                              }
+                                            },
+                                            "required": [
+                                              "nameOverride"
+                                            ],
+                                            "type": "object"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1nameOverride@5"
+                                          }
+                                        ]
+                                      }
                                     }
                                   ]
                                 }
                               ]
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
                             }
                           ]
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride:t"
                         }
                       ]
                     }
@@ -3415,31 +4836,31 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1nameOverride"
+            },
+            {
               "anyOf": [
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+spark.enabled:t+1more"
+                      "$ref": "#/definitions/constrains~1nameOverride:t@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1nameOverride:t"
+                      "$ref": "#/definitions/constrains~1spark.enabled:t+spark.serviceAccount.create:t"
                     }
                   ]
                 },
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1spark.enabled:t+spark.serviceAccount.create:t"
+                      "$ref": "#/definitions/constrains~1nameOverride:t"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+spark.enabled:t+1more"
                     }
                   ]
                 }
               ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride"
             }
           ]
         }
@@ -3586,33 +5007,33 @@
     "constrains/group-0": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-13"
+          "$ref": "#/definitions/constrains~1spark.enabled:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+          "$ref": "#/definitions/constrains~1group-6"
         }
       ]
     },
     "constrains/group-1": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-6"
+          "$ref": "#/definitions/constrains~1group-4"
         },
         {
           "$ref": "#/definitions/constrains~1nameOverride@6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t"
         }
       ]
     },
     "constrains/group-10": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          "$ref": "#/definitions/constrains~1group-13"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@3"
         }
       ]
     },
@@ -3636,9 +5057,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@3"
         }
       ]
     },
@@ -3661,47 +5079,30 @@
     "constrains/group-2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+          "$ref": "#/definitions/constrains~1group-13"
         },
         {
-          "$ref": "#/definitions/constrains~1group-4"
+          "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-9"
         }
       ]
     },
     "constrains/group-3": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-13"
+          "$ref": "#/definitions/constrains~1group-4"
         },
         {
-          "$ref": "#/definitions/constrains~1group-4"
+          "$ref": "#/definitions/constrains~1nameOverride@6"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t"
         }
       ]
     },
     "constrains/group-4": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-10"
-        }
-      ]
-    },
-    "constrains/group-5": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride@6"
-        }
-      ]
-    },
-    "constrains/group-6": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -3711,20 +5112,30 @@
         }
       ]
     },
-    "constrains/group-7": {
+    "constrains/group-5": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1group-13"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-10"
+          "$ref": "#/definitions/constrains~1group-6"
         }
       ]
     },
-    "constrains/group-8": {
+    "constrains/group-6": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-9"
+        }
+      ]
+    },
+    "constrains/group-7": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -3737,15 +5148,371 @@
         }
       ]
     },
-    "constrains/group-9": {
+    "constrains/group-8": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1group-13"
         },
         {
-          "$ref": "#/definitions/constrains~1group-10"
+          "$ref": "#/definitions/constrains~1group-9"
         }
       ]
+    },
+    "constrains/group-9": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride@2"
+        }
+      ]
+    },
+    "constrains/jaeger": {
+      "not": {
+        "$ref": "#/definitions/constrains~1jaeger@2"
+      }
+    },
+    "constrains/jaeger+jaeger.ingress+spark.enabled:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1jaeger.ingress"
+        },
+        {
+          "$ref": "#/definitions/constrains~1jaeger@2"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1jaeger.ingress.enabled:t"
+        }
+      ]
+    },
+    "constrains/jaeger+spark.enabled:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1jaeger+spark.enabled:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1jaeger.enabled:t"
+        }
+      ]
+    },
+    "constrains/jaeger+spark.enabled:t@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1jaeger@2"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+          }
+        }
+      ]
+    },
+    "constrains/jaeger+spark.enabled:t@3": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1jaeger"
+        }
+      ]
+    },
+    "constrains/jaeger.enabled:t": {
+      "properties": {
+        "jaeger": {
+          "$ref": "#/definitions/constrains~1enabled:t"
+        }
+      },
+      "required": [
+        "jaeger"
+      ],
+      "type": "object"
+    },
+    "constrains/jaeger.httproute": {
+      "not": {
+        "$ref": "#/definitions/constrains~1jaeger.httproute@2"
+      }
+    },
+    "constrains/jaeger.httproute.annotations:t": {
+      "properties": {
+        "jaeger": {
+          "properties": {
+            "httproute": {
+              "$ref": "#/definitions/constrains~1annotations:t"
+            }
+          },
+          "required": [
+            "httproute"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "jaeger"
+      ],
+      "type": "object"
+    },
+    "constrains/jaeger.httproute.enabled:t": {
+      "properties": {
+        "jaeger": {
+          "properties": {
+            "httproute": {
+              "$ref": "#/definitions/constrains~1enabled:t"
+            }
+          },
+          "required": [
+            "httproute"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "jaeger"
+      ],
+      "type": "object"
+    },
+    "constrains/jaeger.httproute.parentRefs:t": {
+      "properties": {
+        "jaeger": {
+          "properties": {
+            "httproute": {
+              "properties": {
+                "parentRefs": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "parentRefs"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "httproute"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "jaeger"
+      ],
+      "type": "object"
+    },
+    "constrains/jaeger.httproute@2": {
+      "properties": {
+        "jaeger": {
+          "properties": {
+            "httproute": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "httproute"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "jaeger"
+      ],
+      "type": "object"
+    },
+    "constrains/jaeger.ingress": {
+      "properties": {
+        "jaeger": {
+          "properties": {
+            "ingress": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "ingress"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "jaeger"
+      ],
+      "type": "object"
+    },
+    "constrains/jaeger.ingress.annotations:t": {
+      "properties": {
+        "jaeger": {
+          "properties": {
+            "ingress": {
+              "$ref": "#/definitions/constrains~1annotations:t"
+            }
+          },
+          "required": [
+            "ingress"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "jaeger"
+      ],
+      "type": "object"
+    },
+    "constrains/jaeger.ingress.enabled:t": {
+      "properties": {
+        "jaeger": {
+          "properties": {
+            "ingress": {
+              "$ref": "#/definitions/constrains~1enabled:t"
+            }
+          },
+          "required": [
+            "ingress"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "jaeger"
+      ],
+      "type": "object"
+    },
+    "constrains/jaeger.service": {
+      "properties": {
+        "jaeger": {
+          "properties": {
+            "service": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "service"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "jaeger"
+      ],
+      "type": "object"
+    },
+    "constrains/jaeger.service+jaeger.service.annotations+jaeger.service.annotations=null": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1jaeger.service.annotations=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1jaeger.service.annotations@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1jaeger.service.annotations"
+        }
+      ]
+    },
+    "constrains/jaeger.service.annotations": {
+      "not": {
+        "properties": {
+          "jaeger": {
+            "properties": {
+              "service": {
+                "$ref": "#/definitions/constrains~1annotations@3"
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "jaeger"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/jaeger.service.annotations:t": {
+      "properties": {
+        "jaeger": {
+          "properties": {
+            "service": {
+              "$ref": "#/definitions/constrains~1annotations:t"
+            }
+          },
+          "required": [
+            "service"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "jaeger"
+      ],
+      "type": "object"
+    },
+    "constrains/jaeger.service.annotations=null": {
+      "properties": {
+        "jaeger": {
+          "properties": {
+            "service": {
+              "$ref": "#/definitions/constrains~1annotations=null"
+            }
+          },
+          "required": [
+            "service"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "jaeger"
+      ],
+      "type": "object"
+    },
+    "constrains/jaeger.service.annotations@2": {
+      "properties": {
+        "jaeger": {
+          "properties": {
+            "service": {
+              "$ref": "#/definitions/constrains~1annotations@2"
+            }
+          },
+          "required": [
+            "service"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "jaeger"
+      ],
+      "type": "object"
+    },
+    "constrains/jaeger.serviceAccount.annotations:t": {
+      "properties": {
+        "jaeger": {
+          "$ref": "#/definitions/constrains~1serviceAccount.annotations:t"
+        }
+      },
+      "required": [
+        "jaeger"
+      ],
+      "type": "object"
+    },
+    "constrains/jaeger@2": {
+      "properties": {
+        "jaeger": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "jaeger"
+      ],
+      "type": "object"
     },
     "constrains/nameOverride": {
       "not": {
@@ -3868,6 +5635,82 @@
       ],
       "type": "object"
     },
+    "constrains/serviceAccount.annotations": {
+      "properties": {
+        "serviceAccount": {
+          "$ref": "#/definitions/constrains~1annotations@3"
+        }
+      },
+      "required": [
+        "serviceAccount"
+      ],
+      "type": "object"
+    },
+    "constrains/serviceAccount.annotations:t": {
+      "properties": {
+        "serviceAccount": {
+          "$ref": "#/definitions/constrains~1annotations:t"
+        }
+      },
+      "required": [
+        "serviceAccount"
+      ],
+      "type": "object"
+    },
+    "constrains/serviceAccount.annotations=null": {
+      "properties": {
+        "serviceAccount": {
+          "$ref": "#/definitions/constrains~1annotations=null"
+        }
+      },
+      "required": [
+        "serviceAccount"
+      ],
+      "type": "object"
+    },
+    "constrains/serviceAccount.annotations@2": {
+      "properties": {
+        "serviceAccount": {
+          "$ref": "#/definitions/constrains~1annotations@2"
+        }
+      },
+      "required": [
+        "serviceAccount"
+      ],
+      "type": "object"
+    },
+    "constrains/serviceAccount.create:t": {
+      "properties": {
+        "serviceAccount": {
+          "properties": {
+            "create": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "create"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "serviceAccount"
+      ],
+      "type": "object"
+    },
+    "constrains/serviceAccount=null": {
+      "properties": {
+        "serviceAccount": {
+          "enum": [
+            null
+          ]
+        }
+      },
+      "required": [
+        "serviceAccount"
+      ],
+      "type": "object"
+    },
     "constrains/spark+spark.serviceAccount+spark.serviceAccount.name": {
       "allOf": [
         {
@@ -3905,10 +5748,10 @@
     "constrains/spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1spark.serviceAccount.name:t"
+        },
+        {
           "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name"
-            },
             {
               "$ref": "#/definitions/constrains~1spark.serviceAccount.name@2"
             },
@@ -3938,21 +5781,21 @@
                 "spark"
               ],
               "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name"
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1spark.serviceAccount.name:t"
         }
       ]
     },
     "constrains/spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t@2": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1spark.serviceAccount.name:t"
+        },
+        {
           "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name"
-            },
             {
               "properties": {
                 "spark": {
@@ -4009,115 +5852,19 @@
                 "spark"
               ],
               "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name"
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1spark.serviceAccount.name:t"
         }
       ]
     },
     "constrains/spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t@3": {
       "allOf": [
         {
-          "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1spark.serviceAccount+spark.serviceAccount.name"
-                },
-                {
-                  "properties": {
-                    "spark": {
-                      "properties": {
-                        "serviceAccount": {
-                          "properties": {
-                            "name": {
-                              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more~1allOf~1not~1object+object@5"
-                            }
-                          },
-                          "required": [
-                            "name"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "serviceAccount"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "spark"
-                  ],
-                  "type": "object"
-                }
-              ]
-            },
-            {
-              "properties": {
-                "spark": {
-                  "properties": {
-                    "serviceAccount": {
-                      "properties": {
-                        "name": {
-                          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more~1string;pattern-x20"
-                        }
-                      },
-                      "required": [
-                        "name"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "serviceAccount"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "spark"
-              ],
-              "type": "object"
-            },
-            {
-              "properties": {
-                "spark": {
-                  "properties": {
-                    "serviceAccount": {
-                      "properties": {
-                        "name": {
-                          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more~1allOf~1not~1object+object@6"
-                        }
-                      },
-                      "required": [
-                        "name"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "serviceAccount"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "spark"
-              ],
-              "type": "object"
-            }
-          ]
-        },
-        {
           "$ref": "#/definitions/constrains~1spark.serviceAccount.name:t"
-        }
-      ]
-    },
-    "constrains/spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t@4": {
-      "allOf": [
+        },
         {
           "anyOf": [
             {
@@ -4175,15 +5922,111 @@
               "type": "object"
             },
             {
-              "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name"
+              "$ref": "#/definitions/constrains~1spark.serviceAccount.name@2"
             },
             {
-              "$ref": "#/definitions/constrains~1spark.serviceAccount.name@2"
+              "$ref": "#/definitions/constrains~1spark+spark.serviceAccount+spark.serviceAccount.name"
             }
           ]
-        },
+        }
+      ]
+    },
+    "constrains/spark+spark.serviceAccount+spark.serviceAccount.name+spark.serviceAccount.name:t@4": {
+      "allOf": [
         {
           "$ref": "#/definitions/constrains~1spark.serviceAccount.name:t"
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "spark": {
+                  "properties": {
+                    "serviceAccount": {
+                      "properties": {
+                        "name": {
+                          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more~1string;pattern-x20"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "serviceAccount"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "spark"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "spark": {
+                  "properties": {
+                    "serviceAccount": {
+                      "properties": {
+                        "name": {
+                          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more~1allOf~1not~1object+object@6"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "serviceAccount"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "spark"
+              ],
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1spark.serviceAccount+spark.serviceAccount.name"
+                },
+                {
+                  "properties": {
+                    "spark": {
+                      "properties": {
+                        "serviceAccount": {
+                          "properties": {
+                            "name": {
+                              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more~1allOf~1not~1object+object@5"
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "serviceAccount"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "spark"
+                  ],
+                  "type": "object"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -4191,7 +6034,7 @@
       "not": {
         "properties": {
           "spark": {
-            "$ref": "#/definitions/constrains~1annotations"
+            "$ref": "#/definitions/constrains~1annotations@2"
           }
         },
         "required": [
@@ -4206,13 +6049,7 @@
           "not": {
             "properties": {
               "spark": {
-                "properties": {
-                  "annotations": {}
-                },
-                "required": [
-                  "annotations"
-                ],
-                "type": "object"
+                "$ref": "#/definitions/constrains~1annotations@3"
               }
             },
             "required": [
@@ -4251,26 +6088,26 @@
       "type": "object"
     },
     "constrains/spark.enabled:t": {
-      "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+      "not": {
+        "$ref": "#/definitions/constrains~1spark.enabled:t@2"
+      }
     },
     "constrains/spark.enabled:t+spark.serviceAccount.create:t": {
       "anyOf": [
         {
-          "not": {
-            "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
-          }
-        },
-        {
           "allOf": [
             {
-              "not": {
-                "$ref": "#/definitions/constrains~1spark.enabled:t@2"
-              }
+              "$ref": "#/definitions/constrains~1spark.enabled:t"
             },
             {
               "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
             }
           ]
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1spark.serviceAccount.create:t"
+          }
         }
       ]
     },
@@ -4284,55 +6121,6 @@
         "spark"
       ],
       "type": "object"
-    },
-    "constrains/spark.image+spark.image=null": {
-      "$ref": "#/definitions/constrains~1spark.image+spark.image=null@2"
-    },
-    "constrains/spark.image+spark.image=null@2": {
-      "not": {
-        "anyOf": [
-          {
-            "not": {
-              "properties": {
-                "spark": {
-                  "properties": {
-                    "image": {}
-                  },
-                  "required": [
-                    "image"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "spark"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "properties": {
-              "spark": {
-                "properties": {
-                  "image": {
-                    "enum": [
-                      null
-                    ]
-                  }
-                },
-                "required": [
-                  "image"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "spark"
-            ],
-            "type": "object"
-          }
-        ]
-      }
     },
     "constrains/spark.serviceAccount+spark.serviceAccount.annotations+1more": {
       "anyOf": [
@@ -4445,21 +6233,7 @@
       "not": {
         "properties": {
           "spark": {
-            "properties": {
-              "serviceAccount": {
-                "properties": {
-                  "annotations": {}
-                },
-                "required": [
-                  "annotations"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "serviceAccount"
-            ],
-            "type": "object"
+            "$ref": "#/definitions/constrains~1serviceAccount.annotations"
           }
         },
         "required": [
@@ -4476,15 +6250,7 @@
     "constrains/spark.serviceAccount.annotations:t@2": {
       "properties": {
         "spark": {
-          "properties": {
-            "serviceAccount": {
-              "$ref": "#/definitions/constrains~1annotations:t"
-            }
-          },
-          "required": [
-            "serviceAccount"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1serviceAccount.annotations:t"
         }
       },
       "required": [
@@ -4495,15 +6261,7 @@
     "constrains/spark.serviceAccount.annotations=null": {
       "properties": {
         "spark": {
-          "properties": {
-            "serviceAccount": {
-              "$ref": "#/definitions/constrains~1annotations=null"
-            }
-          },
-          "required": [
-            "serviceAccount"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1serviceAccount.annotations=null"
         }
       },
       "required": [
@@ -4514,15 +6272,7 @@
     "constrains/spark.serviceAccount.annotations@2": {
       "properties": {
         "spark": {
-          "properties": {
-            "serviceAccount": {
-              "$ref": "#/definitions/constrains~1annotations"
-            }
-          },
-          "required": [
-            "serviceAccount"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1serviceAccount.annotations@2"
         }
       },
       "required": [
@@ -4533,23 +6283,7 @@
     "constrains/spark.serviceAccount.create:t": {
       "properties": {
         "spark": {
-          "properties": {
-            "serviceAccount": {
-              "properties": {
-                "create": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "create"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "serviceAccount"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
         }
       },
       "required": [
@@ -4638,6 +6372,28 @@
       ],
       "type": "object"
     },
+    "constrains/uiconfig:t": {
+      "properties": {
+        "uiconfig": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "uiconfig"
+      ],
+      "type": "object"
+    },
+    "constrains/userconfig:t": {
+      "properties": {
+        "userconfig": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "userconfig"
+      ],
+      "type": "object"
+    },
     "helm-marker-free": {
       "anyOf": [
         {
@@ -4692,6 +6448,39 @@
           "const": true
         }
       ]
+    },
+    "values/spark/anyOf/null,boolean,number+string": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more~1null,boolean,number"
+        },
+        {
+          "not": {
+            "pattern": "[^A-Za-z0-9_./+-]"
+          },
+          "type": "string"
+        }
+      ]
+    },
+    "values/spark/string": {
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[ \\t]#"
+          }
+        },
+        {
+          "not": {
+            "pattern": ":[ \\t]|:$"
+          }
+        },
+        {
+          "not": {
+            "pattern": "[\\r\\n]"
+          }
+        }
+      ],
+      "type": "string"
     }
   },
   "properties": {
@@ -4721,6 +6510,7 @@
       }
     },
     "jaeger": {
+      "additionalProperties": {},
       "description": "Jaeger Deployment Settings\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/Dockerfile\nhttps://github.com/jaegertracing/jaeger/blob/main/cmd/jaeger/config.yaml"
     },
     "nameOverride": {},
@@ -4732,19 +6522,168 @@
           "if": {
             "allOf": [
               {
-                "anyOf": [
-                  {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
+                "properties": {
+                  "serviceAccount": {
                     "properties": {
-                      "serviceAccount": {
-                        "enum": [
-                          null
-                        ]
+                      "name": {
+                        "type": "object"
                       }
                     },
                     "required": [
-                      "serviceAccount"
+                      "name"
                     ],
                     "type": "object"
+                  }
+                },
+                "required": [
+                  "serviceAccount"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled:t"
+              }
+            ]
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "serviceAccount": {
+                "additionalProperties": {},
+                "description": "limits:\ncpu: 500m\nmemory: 512Mi\nrequests:\ncpu: 256m\nmemory: 128Mi",
+                "properties": {
+                  "name": {
+                    "anyOf": [
+                      {
+                        "not": {
+                          "additionalProperties": {
+                            "not": {
+                              "pattern": "[^A-Za-z0-9_.$/+: \t-]"
+                            },
+                            "pattern": "^[A-Za-z0-9_.$/+-]+:[ \t]+[A-Za-z0-9_.$/+-]+$",
+                            "type": "string"
+                          },
+                          "maxProperties": 1,
+                          "minProperties": 1,
+                          "propertyNames": {
+                            "minLength": 1,
+                            "not": {
+                              "pattern": "[^A-Za-z0-9_.$/+-]"
+                            },
+                            "type": "string"
+                          },
+                          "type": "object"
+                        }
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/t"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "properties": {
+                  "serviceAccount": {
+                    "properties": {
+                      "name": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "serviceAccount"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled:t"
+              }
+            ]
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "serviceAccount": {
+                "additionalProperties": {},
+                "description": "limits:\ncpu: 500m\nmemory: 512Mi\nrequests:\ncpu: 256m\nmemory: 128Mi",
+                "properties": {
+                  "name": {
+                    "anyOf": [
+                      {
+                        "not": {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": {
+                                  "$ref": "#/definitions/values~1spark~1anyOf~1null,boolean,number+string"
+                                },
+                                "propertyNames": {
+                                  "not": {
+                                    "pattern": "[^A-Za-z0-9_./+-]"
+                                  },
+                                  "type": "string"
+                                },
+                                "type": "object"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+15more~1null,boolean,number"
+                              },
+                              {
+                                "items": {
+                                  "$ref": "#/definitions/values~1spark~1anyOf~1null,boolean,number+string"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "not": {
+                                  "pattern": "[^A-Za-z0-9_./+-]"
+                                },
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "type": "array"
+                        }
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/t"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount=null"
                   },
                   {
                     "not": {
@@ -4765,43 +6704,171 @@
             ]
           },
           "then": false
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled:t"
+              }
+            ]
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "serviceAccount": {
+                "additionalProperties": {},
+                "description": "limits:\ncpu: 500m\nmemory: 512Mi\nrequests:\ncpu: 256m\nmemory: 128Mi",
+                "properties": {
+                  "name": {
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "not": {
+                              "pattern": "^[-?:]([ \\t]|$)"
+                            }
+                          },
+                          {
+                            "not": {
+                              "pattern": "^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[+-]_*0[0-7]{0,8}[89][0-9]{0,8})$"
+                            }
+                          },
+                          {
+                            "not": {
+                              "pattern": "^[!&*#{}\\[\\],|>@`%]"
+                            }
+                          },
+                          {
+                            "not": {
+                              "pattern": "[ \\t]#"
+                            }
+                          },
+                          {
+                            "not": {
+                              "pattern": "^([+-]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN))$"
+                            }
+                          },
+                          {
+                            "not": {
+                              "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$"
+                            }
+                          },
+                          {
+                            "not": {
+                              "pattern": "^(|~|null|Null|NULL)$"
+                            }
+                          },
+                          {
+                            "not": {
+                              "pattern": ":[ \\t]|:$"
+                            }
+                          },
+                          {
+                            "not": {
+                              "pattern": "[\\r\\n]"
+                            }
+                          },
+                          {
+                            "not": {
+                              "pattern": "^([0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*[0-9][0-9_]{0,50}(\\.[0-9_]{0,50})?([eE][+-]?[0-9]{1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}([eE][+-]?[0-9]{1,2})?|\\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)$"
+                            }
+                          }
+                        ],
+                        "description": "Name must be unique within a namespace. Is required when creating resources, although some resources may allow a client to request the generation of an appropriate name automatically. Name is primarily intended for creation idempotence and configuration definition. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names#names",
+                        "type": "string"
+                      },
+                      {
+                        "not": {
+                          "pattern": "^[A-Za-z]+\\n[A-Za-z]+$"
+                        },
+                        "pattern": "[\\r\\n]",
+                        "type": "string"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "not": {
+                              "pattern": "^(null|Null|NULL)[ \\t]+#"
+                            }
+                          },
+                          {
+                            "pattern": "^[A-Za-z_][A-Za-z0-9_.+/\\-]*[ \\t]+#"
+                          },
+                          {
+                            "not": {
+                              "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)[ \\t]+#"
+                            }
+                          }
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "pattern": "^&[A-Za-z0-9_-]+[ \\t]*(#.*)?$",
+                        "type": "string"
+                      },
+                      {
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "maxItems": 0,
+                              "type": "array"
+                            },
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "$ref": "#/definitions/values~1spark~1string"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "maxProperties": 0,
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "propertyNames": {
+                          "$ref": "#/definitions/values~1spark~1string"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "pattern": "^[ \\t]*(#.*)?$",
+                        "type": "string"
+                      },
+                      {
+                        "description": "Name must be unique within a namespace. Is required when creating resources, although some resources may allow a client to request the generation of an appropriate name automatically. Name is primarily intended for creation idempotence and configuration definition. Cannot be updated. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names#names",
+                        "type": "null"
+                      },
+                      {
+                        "pattern": "^(~|null|Null|NULL)([ \\t]+#.*)?$",
+                        "type": "string"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/t"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
         }
       ],
       "description": "https://github.com/jaegertracing/spark-dependencies",
-      "properties": {
-        "activeDeadlineSeconds": {},
-        "annotations": {},
-        "concurrencyPolicy": {},
-        "enabled": {},
-        "failedJobsHistoryLimit": {},
-        "image": {
-          "additionalProperties": {},
-          "properties": {
-            "pullSecrets": {}
-          }
-        },
-        "podAnnotations": {},
-        "podLabels": {
-          "description": "Additional pod labels\nref: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/\nttlSecondsAfterFinished: 120"
-        },
-        "schedule": {
-          "description": "- name: ES_NODES_WAN_ONLY\nvalue: 'true'\n- name: ES_CLIENT_NODE_ONLY\nvalue: 'false'\n- name: ES_INDEX_PREFIX\nvalue: 'jaeger'\n- name: ES_INDEX_DATE_SEPARATOR\nvalue: '-'\n- name: ES_TIME_RANGE\nvalue: '24h'\n- name: ES_USE_ALIASES\nvalue: 'false'"
-        },
-        "serviceAccount": {
-          "additionalProperties": {},
-          "description": "limits:\ncpu: 500m\nmemory: 512Mi\nrequests:\ncpu: 256m\nmemory: 128Mi",
-          "properties": {
-            "annotations": {},
-            "automountServiceAccountToken": {
-              "description": "Explicitly mounts the API credentials for the Service Account"
-            },
-            "create": {},
-            "name": {}
-          }
-        },
-        "successfulJobsHistoryLimit": {},
-        "ttlSecondsAfterFinished": {}
-      },
       "type": "object"
     },
     "storage": {

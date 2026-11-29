@@ -6,15 +6,146 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1env+env.IMGPROXY_PROMETHEUS_BIND:t+env:t+env=null+resources.service:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1resources"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
+            "additionalProperties": {},
+            "description": "Configure K8s resources",
+            "properties": {
+              "deployment": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1env:t~1then~1env+env.IMGPROXY_PROMETHEUS_BIND+env.IMGPROXY_PROMETHEUS_BIND:t+env=null+1more~1else~1any"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
+            "additionalProperties": {},
+            "description": "Configure K8s resources",
+            "properties": {
+              "serviceMonitor": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1env:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1env+env=null@4"
+          },
+          {
             "not": {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1resources.service=null"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1resources.service"
+              "$ref": "#/definitions/constrains~1env+env=null@2"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1resources.service:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "env": {
+            "additionalProperties": {},
+            "description": "Configure environment variables for the image proxy server\nsee https://docs.imgproxy.net/configuration",
+            "properties": {
+              "IMGPROXY_PROMETHEUS_BIND": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1env:t~1then~1env+env.IMGPROXY_PROMETHEUS_BIND:t+env=null+resources+resources.service:t+2more~1else~1any"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
+            "additionalProperties": {},
+            "description": "Configure K8s resources",
+            "properties": {
+              "serviceAccount": {
+                "additionalProperties": {},
+                "properties": {
+                  "aws": {
+                    "description": "Settings for authentication via AWS IAM role\n(both values should be present or absent at the same time)",
+                    "type": "object"
+                  }
                 }
-              ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1env+env.IMGPROXY_PROMETHEUS_BIND:t+env:t+env=null+resources.service:t"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1env+env=null@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1env:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.service:t@3"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "env": {
+            "description": "Configure environment variables for the image proxy server\nsee https://docs.imgproxy.net/configuration",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
             }
           },
           {
@@ -38,36 +169,88 @@
       }
     },
     {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1env:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1env+env=null@3"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1env+env=null@2"
+      "additionalProperties": {},
+      "properties": {
+        "resources": {
+          "additionalProperties": {},
+          "description": "Configure K8s resources",
+          "properties": {
+            "common": {
+              "description": "Settings applied to every single resource of the chart.",
+              "type": "object"
             }
-          },
-          {
-            "$ref": "#/definitions/constrains~1resources.service:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
           }
-        ]
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/constrains~1resources+resources.deployment+resources.deployment.priority+2more"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1env:t"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1resources+resources.deployment+resources.deployment.priority+2more"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.deployment.priority:t"
+              },
+              {
+                "else": {
+                  "$ref": "#/definitions/constrains~1resources+resources.deployment+resources.deployment.priority+1more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1resources.service:t@2"
+                },
+                "then": {
+                  "else": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1resources+resources.deployment+resources.deployment.priority+1more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1env+env=null@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1resources.deployment.priority+resources.deployment.priority=null"
+                      }
+                    ]
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1env+env=null@2"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1resources+resources.deployment+resources.deployment.priority+1more"
+                  }
+                }
+              }
+            ]
+          }
+        }
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "env": {
+          "resources": {
             "additionalProperties": {},
-            "description": "Configure environment variables for the image proxy server\nsee https://docs.imgproxy.net/configuration",
+            "description": "Configure K8s resources",
             "properties": {
-              "IMGPROXY_PROMETHEUS_BIND": {
-                "type": "string"
+              "deployment": {
+                "additionalProperties": {},
+                "properties": {
+                  "priority": {
+                    "description": "https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/#pod-priority",
+                    "type": "object"
+                  }
+                }
               }
             }
           }
@@ -78,127 +261,134 @@
       "if": {
         "anyOf": [
           {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1env+env.IMGPROXY_PROMETHEUS_BIND:t+env:t+env=null+resources.service:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1env+env=null@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1env:t~1then~1env+env.IMGPROXY_PROMETHEUS_BIND:t+env=null+resources+resources.service:t+2more~1else~1any"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "resources": {
+                        "properties": {
+                          "serviceAccount": {
+                            "properties": {
+                              "aws": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            },
+                            "required": [
+                              "aws"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "serviceAccount"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "resources"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "resources": {
+                          "properties": {
+                            "serviceAccount": {
+                              "properties": {
+                                "aws": {}
+                              },
+                              "required": [
+                                "aws"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "serviceAccount"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "resources"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
             "$ref": "#/definitions/constrains~1resources=null"
           },
           {
             "allOf": [
               {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND@3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1env+env.IMGPROXY_PROMETHEUS_BIND:t+env:t+env=null+resources+resources.service+4more"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1env+env.IMGPROXY_PROMETHEUS_BIND:t+env:t+env=null+resources+resources.service+4more"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND@2"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+2more"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND@4"
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
+                "$ref": "#/definitions/constrains~1env+env.IMGPROXY_PROMETHEUS_BIND:t+env:t+env=null+resources.service:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources"
               },
               {
                 "anyOf": [
                   {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                    }
+                    "properties": {
+                      "resources": {
+                        "properties": {
+                          "deployment": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "deployment"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "resources"
+                    ],
+                    "type": "object"
                   },
                   {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1env:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1env+env=null@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
-                      },
-                      {
-                        "not": {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND@4"
-                            }
-                          ]
+                    "not": {
+                      "properties": {
+                        "resources": {
+                          "properties": {
+                            "deployment": {}
+                          },
+                          "required": [
+                            "deployment"
+                          ],
+                          "type": "object"
                         }
                       },
-                      {
-                        "$ref": "#/definitions/constrains~1resources.service:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1env:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1env+env=null@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1resources.service:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1resources.service:t@2"
-                      }
-                    ]
+                      "required": [
+                        "resources"
+                      ],
+                      "type": "object"
+                    }
                   }
                 ]
               }
@@ -280,6 +470,296 @@
                 ]
               }
             ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1env+env.IMGPROXY_PROMETHEUS_BIND:t+env:t+env=null+resources+resources.service+4more"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND@4"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+2more"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1env+env.IMGPROXY_PROMETHEUS_BIND:t+env:t+env=null+resources+resources.service+4more"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND@2"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1env:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1env+env=null@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1resources.service:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND@2"
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1env:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1env+env=null@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1resources.service:t@2"
+                      },
+                      {
+                        "not": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND@4"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1resources.service:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more@3"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/when~1resources.service:t~1then~1resources+resources.service+resources.service.type+resources.service.type=null+9more~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1env:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/when~1resources.service:t~1then~1resources+resources.service+resources.service.type+resources.service.type=null+9more~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount.annotations:t+6more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1resources.service:t@2"
+                },
+                "then": {
+                  "else": {
+                    "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1resources.serviceAccount:t"
+                  },
+                  "then": {
+                    "else": {
+                      "else": {
+                        "else": {
+                          "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more"
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1resources.serviceAccount.aws.iamRoleName:t"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/when~1resources.serviceAccount.existingName:t~1then~1env+env=null+resources+resources.service+resources.service.type+4more~1else~1any"
+                        }
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1resources.serviceAccount.aws.accountId:t"
+                      },
+                      "then": {
+                        "else": {
+                          "else": {
+                            "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more"
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1resources.serviceAccount.existingName:t"
+                          },
+                          "then": {
+                            "else": {
+                              "else": {
+                                "else": {
+                                  "else": {
+                                    "else": {
+                                      "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more@2"
+                                    },
+                                    "if": {
+                                      "$ref": "#/definitions/constrains~1env+env=null@2"
+                                    },
+                                    "then": {
+                                      "$ref": "#/definitions/when~1resources.service+resources.service=null~1then~1resources+resources.serviceAccount+resources.serviceAccount.aws+1more~1else~1resources.service+resources.service.type+resources.service.type=null@2"
+                                    }
+                                  },
+                                  "if": {
+                                    "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null"
+                                  },
+                                  "then": {
+                                    "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more@2"
+                                  }
+                                },
+                                "if": {
+                                  "$ref": "#/definitions/constrains~1resources.service.type+resources.service.type=null"
+                                },
+                                "then": {
+                                  "$ref": "#/definitions/constrains~1env+env=null+resources+resources.serviceAccount+resources.serviceAccount.aws+1more"
+                                }
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1env+env=null+resources+resources.serviceAccount+resources.serviceAccount.aws+1more"
+                              }
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1env+env=null@2"
+                            },
+                            "then": {
+                              "$ref": "#/definitions/when~1resources.service+resources.service=null~1then~1resources+resources.serviceAccount+resources.serviceAccount.aws+1more~1else~1resources.service+resources.service.type+resources.service.type=null"
+                            }
+                          }
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1resources.serviceAccount.aws.iamRoleName:t"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/when~1resources.serviceAccount.existingName:t~1then~1env+env=null+resources+resources.service+resources.service.type+4more~1else~1any"
+                        }
+                      }
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1resources.serviceAccount.annotations:t"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/when~1resources.serviceAccount.existingName:t~1then~1env+env=null+resources+resources.service+resources.service.type+4more~1else~1any"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1env:t~1then~1env+env.IMGPROXY_PROMETHEUS_BIND+env.IMGPROXY_PROMETHEUS_BIND:t+env=null+1more~1else~1any"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "resources": {
+                          "properties": {
+                            "serviceMonitor": {}
+                          },
+                          "required": [
+                            "serviceMonitor"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "resources"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "resources": {
+                        "properties": {
+                          "serviceMonitor": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "serviceMonitor"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "resources"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
           }
         ]
       },
@@ -287,24 +767,68 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1env+env=null@3"
+        "else": {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount:t+1more"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1env:t"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount:t+1more"
           },
-          {
-            "$ref": "#/definitions/constrains~1env:t@2"
+          "if": {
+            "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
           },
-          {
-            "$ref": "#/definitions/constrains~1resources.service:t@3"
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount:t+1more"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1resources.service:t@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1resources.serviceAccount:t"
+                },
+                {
+                  "else": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount=null"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1env+env=null@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@2"
+                      }
+                    ]
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1env+env=null@2"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount=null@2"
+                  }
+                }
+              ]
+            }
           }
-        ]
+        }
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "env": {
-            "description": "Configure environment variables for the image proxy server\nsee https://docs.imgproxy.net/configuration",
-            "type": "object"
+          "resources": {
+            "additionalProperties": {},
+            "description": "Configure K8s resources",
+            "properties": {
+              "serviceAccount": {
+                "type": "object"
+              }
+            }
           }
         }
       }
@@ -382,18 +906,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+2more"
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
-              }
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
             },
             {
@@ -401,17 +913,30 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+2more"
+                      "$ref": "#/definitions/constrains~1env+env=null"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1env+env=null"
+                      "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+2more"
                     }
                   ]
                 },
                 {
                   "allOf": [
                     {
+                      "$ref": "#/definitions/constrains~1env+env=null@3"
+                    },
+                    {
                       "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1env:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1resources.service:t"
+                            }
+                          ]
+                        },
                         {
                           "allOf": [
                             {
@@ -423,34 +948,93 @@
                               "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+2more"
                             }
                           ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1resources.service:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1env:t@2"
-                            }
-                          ]
                         }
                       ]
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1env+env=null"
-                      }
                     }
                   ]
                 }
               ]
             }
           ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+2more"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+              }
+            }
+          ]
         }
       ]
     },
+    "constrains/env+env.IMGPROXY_PROMETHEUS_BIND:t+env:t+env=null+resources.service:t": {
+      "not": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1env:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1env+env=null@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1resources.service:t@2"
+          }
+        ]
+      }
+    },
+    "constrains/env+env.IMGPROXY_PROMETHEUS_BIND:t+env:t+env=null+resources.service:t@2": {
+      "not": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1env+env=null@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1env:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1resources.service:t@3"
+          }
+        ]
+      }
+    },
     "constrains/env+env=null": {
       "$ref": "#/definitions/constrains~1env+env=null@2"
+    },
+    "constrains/env+env=null+resources+resources.serviceAccount+resources.serviceAccount.aws+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount.aws+1more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1env+env=null@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@2"
+        }
+      ]
+    },
+    "constrains/env+env=null+resources+resources.serviceAccount+resources.serviceAccount=null": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount=null@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1env+env=null@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@2"
+        }
+      ]
     },
     "constrains/env+env=null@2": {
       "anyOf": [
@@ -481,6 +1065,11 @@
       ]
     },
     "constrains/env+env=null@3": {
+      "not": {
+        "$ref": "#/definitions/constrains~1env+env=null"
+      }
+    },
+    "constrains/env+env=null@4": {
       "not": {
         "$ref": "#/definitions/constrains~1env+env=null@2"
       }
@@ -612,7 +1201,111 @@
       ],
       "type": "object"
     },
+    "constrains/resources": {
+      "properties": {
+        "resources": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "resources"
+      ],
+      "type": "object"
+    },
+    "constrains/resources+resources.deployment+resources.deployment.priority+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources+resources.deployment+resources.deployment.priority+1more@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.deployment.priority+resources.deployment.priority=null"
+        }
+      ]
+    },
+    "constrains/resources+resources.deployment+resources.deployment.priority+1more@2": {
+      "allOf": [
+        {
+          "not": {
+            "properties": {
+              "resources": {
+                "properties": {
+                  "deployment": {
+                    "properties": {
+                      "priority": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "priority"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "deployment"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "resources"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.deployment.priority+resources.deployment.priority=null"
+        }
+      ]
+    },
+    "constrains/resources+resources.deployment+resources.deployment.priority+2more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources.deployment.priority:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources+resources.deployment+resources.deployment.priority+1more"
+        }
+      ]
+    },
     "constrains/resources+resources.service+resources.service.type+resources.service.type=null+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more@2"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1resources.service.type+resources.service.type=null"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
+          }
+        }
+      ]
+    },
+    "constrains/resources+resources.service+resources.service.type+resources.service.type=null+1more@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources.service.type"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1resources.service.type+resources.service.type=null"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
+          }
+        }
+      ]
+    },
+    "constrains/resources+resources.service+resources.service.type+resources.service.type=null+1more@3": {
       "not": {
         "anyOf": [
           {
@@ -625,10 +1318,10 @@
             "$ref": "#/definitions/constrains~1resources.service"
           },
           {
-            "$ref": "#/definitions/constrains~1resources.service.type@2"
+            "$ref": "#/definitions/constrains~1resources.service.type@3"
           },
           {
-            "$ref": "#/definitions/constrains~1resources.service.type"
+            "$ref": "#/definitions/constrains~1resources.service.type@2"
           }
         ]
       }
@@ -642,25 +1335,265 @@
           "$ref": "#/definitions/constrains~1resources.service=null"
         },
         {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1resources.service:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more"
-            }
-          ]
+          "$ref": "#/definitions/constrains~1resources.service"
         },
         {
-          "$ref": "#/definitions/constrains~1resources.service"
+          "$ref": "#/definitions/constrains~1resources.service.type@3"
         },
         {
           "$ref": "#/definitions/constrains~1resources.service.type@2"
         },
         {
-          "$ref": "#/definitions/constrains~1resources.service.type"
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1resources.service:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more@3"
+            }
+          ]
         }
       ]
+    },
+    "constrains/resources+resources.serviceAccount": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources"
+        }
+      ]
+    },
+    "constrains/resources+resources.serviceAccount+resources.serviceAccount.annotations:t+6more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount:t"
+        },
+        {
+          "else": {
+            "else": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1resources.serviceAccount.aws.iamRoleName:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount.existingName:t+1more"
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1resources.serviceAccount.aws.accountId:t"
+            },
+            "then": {
+              "else": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount.aws+1more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1resources.serviceAccount.existingName:t"
+                  }
+                ]
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1resources.serviceAccount.aws.iamRoleName:t"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount.existingName:t+1more"
+              }
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1resources.serviceAccount.annotations:t"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount.existingName:t+1more"
+          }
+        }
+      ]
+    },
+    "constrains/resources+resources.serviceAccount+resources.serviceAccount.aws+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount.aws"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@2"
+        }
+      ]
+    },
+    "constrains/resources+resources.serviceAccount+resources.serviceAccount.aws+1more@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount.aws+1more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@2"
+        }
+      ]
+    },
+    "constrains/resources+resources.serviceAccount+resources.serviceAccount.existingName:t+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount=null@4"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount.existingName:t"
+        }
+      ]
+    },
+    "constrains/resources+resources.serviceAccount+resources.serviceAccount:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount"
+        }
+      ]
+    },
+    "constrains/resources+resources.serviceAccount+resources.serviceAccount:t+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount=null@2"
+        }
+      ]
+    },
+    "constrains/resources+resources.serviceAccount+resources.serviceAccount=null": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@2"
+        }
+      ]
+    },
+    "constrains/resources+resources.serviceAccount+resources.serviceAccount=null@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@2"
+        }
+      ]
+    },
+    "constrains/resources+resources.serviceAccount+resources.serviceAccount=null@3": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@2"
+        }
+      ]
+    },
+    "constrains/resources+resources.serviceAccount+resources.serviceAccount=null@4": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount=null@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null@2"
+        }
+      ]
+    },
+    "constrains/resources.deployment.priority+resources.deployment.priority=null": {
+      "not": {
+        "anyOf": [
+          {
+            "properties": {
+              "resources": {
+                "properties": {
+                  "deployment": {
+                    "properties": {
+                      "priority": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "priority"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "deployment"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "resources"
+            ],
+            "type": "object"
+          },
+          {
+            "not": {
+              "properties": {
+                "resources": {
+                  "properties": {
+                    "deployment": {
+                      "properties": {
+                        "priority": {}
+                      },
+                      "required": [
+                        "priority"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "deployment"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "resources"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      }
+    },
+    "constrains/resources.deployment.priority:t": {
+      "properties": {
+        "resources": {
+          "properties": {
+            "deployment": {
+              "properties": {
+                "priority": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "priority"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "deployment"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "resources"
+      ],
+      "type": "object"
     },
     "constrains/resources.service": {
       "not": {
@@ -681,23 +1614,53 @@
         "type": "object"
       }
     },
+    "constrains/resources.service+resources.service=null": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources.service=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.service"
+        }
+      ]
+    },
     "constrains/resources.service.type": {
       "not": {
-        "properties": {
-          "resources": {
-            "$ref": "#/definitions/constrains~1service.type@2"
-          }
-        },
-        "required": [
-          "resources"
-        ],
-        "type": "object"
+        "$ref": "#/definitions/constrains~1resources.service.type@3"
       }
+    },
+    "constrains/resources.service.type+resources.service.type=null": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources.service.type=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.service.type@2"
+        }
+      ]
     },
     "constrains/resources.service.type=null": {
       "properties": {
         "resources": {
-          "$ref": "#/definitions/constrains~1service.type=null"
+          "properties": {
+            "service": {
+              "properties": {
+                "type": {
+                  "enum": [
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "service"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -706,9 +1669,52 @@
       "type": "object"
     },
     "constrains/resources.service.type@2": {
+      "not": {
+        "properties": {
+          "resources": {
+            "properties": {
+              "service": {
+                "properties": {
+                  "type": {}
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "resources"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/resources.service.type@3": {
       "properties": {
         "resources": {
-          "$ref": "#/definitions/constrains~1service.type"
+          "properties": {
+            "service": {
+              "properties": {
+                "type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "service"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -724,7 +1730,15 @@
     "constrains/resources.service:t@2": {
       "properties": {
         "resources": {
-          "$ref": "#/definitions/constrains~1service:t"
+          "properties": {
+            "service": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "service"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -761,7 +1775,265 @@
     "constrains/resources.service=null": {
       "properties": {
         "resources": {
-          "$ref": "#/definitions/constrains~1service=null"
+          "properties": {
+            "service": {
+              "enum": [
+                null
+              ]
+            }
+          },
+          "required": [
+            "service"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "resources"
+      ],
+      "type": "object"
+    },
+    "constrains/resources.serviceAccount": {
+      "$ref": "#/definitions/constrains~1resources.serviceAccount@2"
+    },
+    "constrains/resources.serviceAccount+resources.serviceAccount.aws": {
+      "allOf": [
+        {
+          "properties": {
+            "resources": {
+              "properties": {
+                "serviceAccount": {
+                  "properties": {
+                    "aws": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "aws"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "serviceAccount"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "resources"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount@2"
+        }
+      ]
+    },
+    "constrains/resources.serviceAccount+resources.serviceAccount=null": {
+      "anyOf": [
+        {
+          "not": {
+            "properties": {
+              "resources": {
+                "properties": {
+                  "serviceAccount": {}
+                },
+                "required": [
+                  "serviceAccount"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "resources"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "properties": {
+            "resources": {
+              "properties": {
+                "serviceAccount": {
+                  "enum": [
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "serviceAccount"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "resources"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "constrains/resources.serviceAccount+resources.serviceAccount=null@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null"
+      }
+    },
+    "constrains/resources.serviceAccount.annotations:t": {
+      "properties": {
+        "resources": {
+          "properties": {
+            "serviceAccount": {
+              "properties": {
+                "annotations": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "annotations"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "serviceAccount"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "resources"
+      ],
+      "type": "object"
+    },
+    "constrains/resources.serviceAccount.aws.accountId:t": {
+      "properties": {
+        "resources": {
+          "properties": {
+            "serviceAccount": {
+              "properties": {
+                "aws": {
+                  "properties": {
+                    "accountId": {
+                      "$ref": "#/definitions/t"
+                    }
+                  },
+                  "required": [
+                    "accountId"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "aws"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "serviceAccount"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "resources"
+      ],
+      "type": "object"
+    },
+    "constrains/resources.serviceAccount.aws.iamRoleName:t": {
+      "properties": {
+        "resources": {
+          "properties": {
+            "serviceAccount": {
+              "properties": {
+                "aws": {
+                  "properties": {
+                    "iamRoleName": {
+                      "$ref": "#/definitions/t"
+                    }
+                  },
+                  "required": [
+                    "iamRoleName"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "aws"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "serviceAccount"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "resources"
+      ],
+      "type": "object"
+    },
+    "constrains/resources.serviceAccount.existingName:t": {
+      "properties": {
+        "resources": {
+          "properties": {
+            "serviceAccount": {
+              "properties": {
+                "existingName": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "existingName"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "serviceAccount"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "resources"
+      ],
+      "type": "object"
+    },
+    "constrains/resources.serviceAccount:t": {
+      "properties": {
+        "resources": {
+          "properties": {
+            "serviceAccount": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "serviceAccount"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "resources"
+      ],
+      "type": "object"
+    },
+    "constrains/resources.serviceAccount@2": {
+      "properties": {
+        "resources": {
+          "properties": {
+            "serviceAccount": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "serviceAccount"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -779,121 +2051,6 @@
       },
       "required": [
         "resources"
-      ],
-      "type": "object"
-    },
-    "constrains/service+service=null": {
-      "not": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1service=null"
-          },
-          {
-            "not": {
-              "properties": {
-                "service": {}
-              },
-              "required": [
-                "service"
-              ],
-              "type": "object"
-            }
-          }
-        ]
-      }
-    },
-    "constrains/service.type": {
-      "properties": {
-        "service": {
-          "properties": {
-            "type": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "type"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "service"
-      ],
-      "type": "object"
-    },
-    "constrains/service.type+service.type=null": {
-      "not": {
-        "anyOf": [
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1service.type@2"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1service.type=null"
-          }
-        ]
-      }
-    },
-    "constrains/service.type=null": {
-      "properties": {
-        "service": {
-          "properties": {
-            "type": {
-              "enum": [
-                null
-              ]
-            }
-          },
-          "required": [
-            "type"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "service"
-      ],
-      "type": "object"
-    },
-    "constrains/service.type@2": {
-      "properties": {
-        "service": {
-          "properties": {
-            "type": {}
-          },
-          "required": [
-            "type"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "service"
-      ],
-      "type": "object"
-    },
-    "constrains/service:t": {
-      "properties": {
-        "service": {
-          "$ref": "#/definitions/t"
-        }
-      },
-      "required": [
-        "service"
-      ],
-      "type": "object"
-    },
-    "constrains/service=null": {
-      "properties": {
-        "service": {
-          "enum": [
-            null
-          ]
-        }
-      },
-      "required": [
-        "service"
       ],
       "type": "object"
     },
@@ -921,15 +2078,366 @@
           "const": true
         }
       ]
+    },
+    "when/env:t/then/env+env.IMGPROXY_PROMETHEUS_BIND+env.IMGPROXY_PROMETHEUS_BIND:t+env=null+1more/else/any": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1env:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1resources.service:t@2"
+            },
+            "then": {
+              "else": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1env+env=null@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND"
+                  }
+                ]
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1env+env=null@2"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "when/env:t/then/env+env.IMGPROXY_PROMETHEUS_BIND:t+env=null+resources+resources.service:t+2more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount:t"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1env:t"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount:t"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1env.IMGPROXY_PROMETHEUS_BIND:t"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1resources.service:t@2"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1resources.serviceAccount:t"
+              },
+              {
+                "else": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1resources+resources.serviceAccount"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1env+env=null@2"
+                    }
+                  ]
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1env+env=null@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1resources+resources.serviceAccount"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "when/resources.service+resources.service=null/then/resources+resources.serviceAccount+resources.serviceAccount.aws+1more/else/resources.service+resources.service.type+resources.service.type=null": {
+      "else": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/when~1resources.service+resources.service=null~1then~1resources+resources.serviceAccount+resources.serviceAccount.aws+1more~1else~1resources.service+resources.service.type+resources.service.type=null@2"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more@2"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1resources.service.type+resources.service.type=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount.aws+1more@2"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount.aws+1more@2"
+      }
+    },
+    "when/resources.service+resources.service=null/then/resources+resources.serviceAccount+resources.serviceAccount.aws+1more/else/resources.service+resources.service.type+resources.service.type=null@2": {
+      "else": {
+        "else": {
+          "else": {
+            "else": {
+              "$ref": "#/definitions/constrains~1resources.service.type"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1resources"
+            },
+            "then": {
+              "else": true,
+              "if": {
+                "$ref": "#/definitions/constrains~1resources.service.type@3"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount.aws"
+              }
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1resources.service.type"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1resources.service.type+resources.service.type=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount.aws+1more"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount.aws+1more"
+      }
+    },
+    "when/resources.service+resources.service=null/then/resources+resources.serviceAccount+resources.serviceAccount=null/else/resources.service+resources.service.type+resources.service.type=null": {
+      "else": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/when~1resources.service+resources.service=null~1then~1resources+resources.serviceAccount+resources.serviceAccount=null~1else~1resources.service+resources.service.type+resources.service.type=null@2"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more@2"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1resources.service.type+resources.service.type=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount=null@4"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount=null@4"
+      }
+    },
+    "when/resources.service+resources.service=null/then/resources+resources.serviceAccount+resources.serviceAccount=null/else/resources.service+resources.service.type+resources.service.type=null@2": {
+      "else": {
+        "else": {
+          "else": {
+            "else": {
+              "$ref": "#/definitions/constrains~1resources.service.type"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1resources"
+            },
+            "then": {
+              "else": true,
+              "if": {
+                "$ref": "#/definitions/constrains~1resources.service.type@3"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1resources.serviceAccount"
+              }
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1resources.service.type"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1resources.service.type+resources.service.type=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount=null@3"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount=null@3"
+      }
+    },
+    "when/resources.service:t/then/resources+resources.service+resources.service.type+resources.service.type=null+9more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1resources+resources.serviceAccount+resources.serviceAccount.annotations:t+6more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1resources.service:t@2"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1resources.serviceAccount:t"
+        },
+        "then": {
+          "else": {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1resources.serviceAccount.aws.iamRoleName:t"
+              },
+              "then": {
+                "$ref": "#/definitions/when~1resources.serviceAccount.existingName:t~1then~1resources+resources.service+resources.service.type+resources.service.type=null+3more~1else~1any"
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1resources.serviceAccount.aws.accountId:t"
+            },
+            "then": {
+              "else": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1resources.serviceAccount.existingName:t"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1resources.service+resources.service=null~1then~1resources+resources.serviceAccount+resources.serviceAccount.aws+1more~1else~1resources.service+resources.service.type+resources.service.type=null"
+                }
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1resources.serviceAccount.aws.iamRoleName:t"
+              },
+              "then": {
+                "$ref": "#/definitions/when~1resources.serviceAccount.existingName:t~1then~1resources+resources.service+resources.service.type+resources.service.type=null+3more~1else~1any"
+              }
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1resources.serviceAccount.annotations:t"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1resources.serviceAccount.existingName:t~1then~1resources+resources.service+resources.service.type+resources.service.type=null+3more~1else~1any"
+          }
+        }
+      }
+    },
+    "when/resources.serviceAccount.existingName:t/then/env+env=null+resources+resources.service+resources.service.type+4more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1resources.serviceAccount.existingName:t"
+      },
+      "then": {
+        "else": {
+          "else": {
+            "else": {
+              "else": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more@2"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1env+env=null@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1resources.service+resources.service=null~1then~1resources+resources.serviceAccount+resources.serviceAccount=null~1else~1resources.service+resources.service.type+resources.service.type=null@2"
+                }
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1resources.serviceAccount+resources.serviceAccount=null"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more@2"
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1resources.service.type+resources.service.type=null"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1env+env=null+resources+resources.serviceAccount+resources.serviceAccount=null"
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1resources.service+resources.service=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1env+env=null+resources+resources.serviceAccount+resources.serviceAccount=null"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1env+env=null@2"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1resources.service+resources.service=null~1then~1resources+resources.serviceAccount+resources.serviceAccount=null~1else~1resources.service+resources.service.type+resources.service.type=null"
+        }
+      }
+    },
+    "when/resources.serviceAccount.existingName:t/then/resources+resources.service+resources.service.type+resources.service.type=null+3more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1resources+resources.service+resources.service.type+resources.service.type=null+1more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1resources.serviceAccount.existingName:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1resources.service+resources.service=null~1then~1resources+resources.serviceAccount+resources.serviceAccount=null~1else~1resources.service+resources.service.type+resources.service.type=null"
+      }
     }
   },
   "properties": {
     "env": {
       "additionalProperties": {},
-      "description": "Configure environment variables for the image proxy server\nsee https://docs.imgproxy.net/configuration",
-      "properties": {
-        "IMGPROXY_PROMETHEUS_BIND": {}
-      }
+      "description": "Configure environment variables for the image proxy server\nsee https://docs.imgproxy.net/configuration"
     },
     "fullnameOverride": {},
     "global": {},
@@ -946,30 +2454,6 @@
         {
           "if": {
             "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1service.type"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service.type+service.type=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service+service=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service.type+service.type=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service+service=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service:t"
-                  }
-                ]
-              },
               {
                 "not": {
                   "properties": {
@@ -1000,30 +2484,6 @@
         }
       ],
       "description": "Configure K8s resources",
-      "properties": {
-        "common": {
-          "additionalProperties": {},
-          "description": "Settings applied to every single resource of the chart.",
-          "properties": {
-            "labels": {}
-          },
-          "type": "object"
-        },
-        "service": {
-          "additionalProperties": {},
-          "properties": {
-            "annotations": {},
-            "externalTrafficPolicy": {},
-            "loadBalancerIP": {},
-            "loadBalancerSourceRanges": {
-              "description": "- 192.168.1.1/24\n- 10.0.0.1/20"
-            },
-            "nodePort": {},
-            "port": {},
-            "type": {}
-          }
-        }
-      },
       "type": "object"
     }
   },

@@ -4,9 +4,91 @@
   "allOf": [
     {
       "if": {
+        "allOf": [
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                }
+              ]
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "description": "String to partially override common.names.fullname",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled!=0+msgTopologyOperator.enabled=true+2more"
+            "properties": {
+              "msgTopologyOperator": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "msgTopologyOperator"
+            ],
+            "type": "object"
+          },
+          {
+            "else": {
+              "else": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1msgTopologyOperator+msgTopologyOperator.enabled+msgTopologyOperator.enabled=null"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+                },
+                "then": {
+                  "else": true,
+                  "if": {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1msgTopologyOperator+msgTopologyOperator.enabled+msgTopologyOperator.enabled=null"
+                  }
+                }
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled+msgTopologyOperator.enabled=null"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true"
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t@2"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true"
+            }
           },
           {
             "allOf": [
@@ -14,7 +96,315 @@
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
               },
               {
-                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled!=0+msgTopologyOperator.enabled=true"
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1commonLabels@3"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.skipCreateAdmissionWebhookConfig:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled=true@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled+msgTopologyOperator.enabled=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.skipCreateAdmissionWebhookConfig:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled=true@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled+msgTopologyOperator.enabled=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1msgTopologyOperator.skipCreateAdmissionWebhookConfig:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled=true@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled+msgTopologyOperator.enabled=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled=true@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled+msgTopologyOperator.enabled=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1msgTopologyOperator@2"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.skipCreateAdmissionWebhookConfig:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled=true@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled+msgTopologyOperator.enabled=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled=true"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.image+msgTopologyOperator.image=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "msgTopologyOperator": {}
+              },
+              "required": [
+                "msgTopologyOperator"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1msgTopologyOperator.enabled:t~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1msgTopologyOperator+msgTopologyOperator.enabled=true+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.image+msgTopologyOperator.image=null"
+              }
+            ]
+          }
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/when~1msgTopologyOperator.enabled:t~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1msgTopologyOperator+msgTopologyOperator.enabled=true+1more"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t@2"
               }
             ]
           }
@@ -33,119 +423,180 @@
           }
         }
       }
+    }
+  ],
+  "definitions": {
+    "constrains/commonLabels": {
+      "not": {
+        "$ref": "#/definitions/constrains~1commonLabels@2"
+      }
     },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled!=0+msgTopologyOperator.enabled=true"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              }
-            ]
+    "constrains/commonLabels+commonLabels=null": {
+      "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@2"
+    },
+    "constrains/commonLabels+commonLabels=null@2": {
+      "anyOf": [
+        {
+          "not": {
+            "properties": {
+              "commonLabels": {}
+            },
+            "required": [
+              "commonLabels"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "properties": {
+            "commonLabels": {
+              "enum": [
+                null
+              ]
+            }
           },
-          {
+          "required": [
+            "commonLabels"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "constrains/commonLabels+commonLabels=null@3": {
+      "not": {
+        "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@2"
+      }
+    },
+    "constrains/commonLabels:helm-no-template-actions": {
+      "properties": {
+        "commonLabels": {
+          "$ref": "#/definitions/helm-no-template-actions"
+        }
+      },
+      "required": [
+        "commonLabels"
+      ],
+      "type": "object"
+    },
+    "constrains/commonLabels@2": {
+      "properties": {
+        "commonLabels": {
+          "pattern": "\\{\\{",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commonLabels"
+      ],
+      "type": "object"
+    },
+    "constrains/commonLabels@3": {
+      "properties": {
+        "commonLabels": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "commonLabels"
+      ],
+      "type": "object"
+    },
+    "constrains/msgTopologyOperator": {
+      "$ref": "#/definitions/constrains~1msgTopologyOperator@2"
+    },
+    "constrains/msgTopologyOperator+msgTopologyOperator.enabled+msgTopologyOperator.enabled=null": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled+msgTopologyOperator.enabled=null"
+          }
+        }
+      ]
+    },
+    "constrains/msgTopologyOperator.enabled": {
+      "not": {
+        "properties": {
+          "msgTopologyOperator": {
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "msgTopologyOperator"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/msgTopologyOperator.enabled+msgTopologyOperator.enabled=null": {
+      "anyOf": [
+        {
+          "not": {
             "properties": {
               "msgTopologyOperator": {
-                "enum": [
-                  null
-                ]
+                "properties": {
+                  "enabled": {}
+                },
+                "required": [
+                  "enabled"
+                ],
+                "type": "object"
               }
             },
             "required": [
               "msgTopologyOperator"
             ],
             "type": "object"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1msgTopologyOperator.image+msgTopologyOperator.image=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled!=0+msgTopologyOperator.enabled=true"
-              }
-            ]
-          },
-          {
-            "not": {
+          }
+        },
+        {
+          "properties": {
+            "msgTopologyOperator": {
               "properties": {
-                "msgTopologyOperator": {}
+                "enabled": {
+                  "enum": [
+                    null
+                  ]
+                }
               },
               "required": [
-                "msgTopologyOperator"
+                "enabled"
               ],
               "type": "object"
             }
           },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled!=0+msgTopologyOperator.enabled=true+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1msgTopologyOperator.image+msgTopologyOperator.image=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled!=0+msgTopologyOperator.enabled=true"
-              }
-            ]
-          }
-        ]
-      },
-      "then": false
-    }
-  ],
-  "definitions": {
-    "constrains/msgTopologyOperator.enabled!=0+msgTopologyOperator.enabled=true": {
+          "required": [
+            "msgTopologyOperator"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "constrains/msgTopologyOperator.enabled+msgTopologyOperator.enabled=null@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled+msgTopologyOperator.enabled=null"
+      }
+    },
+    "constrains/msgTopologyOperator.enabled:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t@2"
+      }
+    },
+    "constrains/msgTopologyOperator.enabled:t@2": {
       "properties": {
         "msgTopologyOperator": {
           "properties": {
             "enabled": {
-              "anyOf": [
-                {
-                  "minProperties": 1,
-                  "type": "object"
-                },
-                {
-                  "not": {
-                    "const": 0
-                  },
-                  "type": "number"
-                },
-                {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                {
-                  "minItems": 1,
-                  "type": "array"
-                },
-                {
-                  "const": true
-                }
-              ]
+              "$ref": "#/definitions/t"
             }
           },
           "required": [
@@ -159,21 +610,31 @@
       ],
       "type": "object"
     },
-    "constrains/msgTopologyOperator.enabled!=0+msgTopologyOperator.enabled=true+2more": {
-      "allOf": [
-        {
-          "else": true,
-          "if": {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+    "constrains/msgTopologyOperator.enabled=true": {
+      "not": {
+        "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled=true@2"
+      }
+    },
+    "constrains/msgTopologyOperator.enabled=true@2": {
+      "properties": {
+        "msgTopologyOperator": {
+          "properties": {
+            "enabled": {
+              "enum": [
+                true
+              ]
+            }
           },
-          "then": {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
-          }
-        },
-        {
-          "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled!=0+msgTopologyOperator.enabled=true"
+          "required": [
+            "enabled"
+          ],
+          "type": "object"
         }
-      ]
+      },
+      "required": [
+        "msgTopologyOperator"
+      ],
+      "type": "object"
     },
     "constrains/msgTopologyOperator.image+msgTopologyOperator.image=null": {
       "anyOf": [
@@ -219,10 +680,74 @@
         }
       ]
     },
+    "constrains/msgTopologyOperator.skipCreateAdmissionWebhookConfig:t": {
+      "properties": {
+        "msgTopologyOperator": {
+          "properties": {
+            "skipCreateAdmissionWebhookConfig": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "skipCreateAdmissionWebhookConfig"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "msgTopologyOperator"
+      ],
+      "type": "object"
+    },
+    "constrains/msgTopologyOperator@2": {
+      "properties": {
+        "msgTopologyOperator": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "msgTopologyOperator"
+      ],
+      "type": "object"
+    },
+    "constrains/nameOverride": {
+      "not": {
+        "properties": {
+          "nameOverride": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nameOverride"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/nameOverride:t": {
+      "properties": {
+        "nameOverride": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "nameOverride"
+      ],
+      "type": "object"
+    },
     "constrains/tags.bitnami-common=false": {
       "not": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
       }
+    },
+    "constrains/tags.bitnami-common=false+tags.bitnami-common=true": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+        },
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+        }
+      ]
     },
     "constrains/tags.bitnami-common=false@2": {
       "properties": {
@@ -270,6 +795,109 @@
         "tags"
       ],
       "type": "object"
+    },
+    "helm-no-template-actions": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          },
+          "propertyNames": {
+            "not": {
+              "pattern": "\\{\\{"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "not": {
+            "pattern": "\\{\\{"
+          },
+          "type": "string"
+        },
+        {
+          "type": [
+            "null",
+            "boolean",
+            "number"
+          ]
+        },
+        {
+          "items": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          },
+          "type": "array"
+        }
+      ]
+    },
+    "t": {
+      "anyOf": [
+        {
+          "minProperties": 1,
+          "type": "object"
+        },
+        {
+          "not": {
+            "const": 0
+          },
+          "type": "number"
+        },
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "const": true
+        }
+      ]
+    },
+    "when/msgTopologyOperator.enabled:t/then/tags.bitnami-common=false+tags.bitnami-common=true/else/msgTopologyOperator+msgTopologyOperator.enabled=true+1more": {
+      "else": {
+        "allOf": [
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1msgTopologyOperator"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1msgTopologyOperator"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                }
+              ]
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled=true@2"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1msgTopologyOperator.skipCreateAdmissionWebhookConfig:t"
+            }
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1msgTopologyOperator.enabled:t@2"
+      },
+      "then": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+        }
+      }
     }
   },
   "properties": {
@@ -307,17 +935,6 @@
     },
     "msgTopologyOperator": {
       "additionalProperties": {},
-      "properties": {
-        "enabled": {
-          "description": "Deploy RabbitMQ Messaging Topology Operator as part of the installation\nBitnami RabbitMQ Messaging Topology Operator image\nref: https://hub.docker.com/r/bitnami/rmq-messaging-topology-operator/tags/"
-        },
-        "image": {
-          "additionalProperties": {},
-          "properties": {
-            "tag": {}
-          }
-        }
-      },
       "type": "object"
     },
     "nameOverride": {

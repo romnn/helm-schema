@@ -39,72 +39,16 @@
       }
     },
     {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1auth.token.type=jwt@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1auth.token.enabled=true@3"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "auth": {
-            "additionalProperties": {},
-            "description": "Authentication parameters",
-            "properties": {
-              "token": {
-                "additionalProperties": {},
-                "description": "Authentication token\nref: https://etcd.io/docs/latest/learning/design-auth-v3/#two-types-of-tokens-simple-and-jwt",
-                "properties": {
-                  "privateKey": {
-                    "description": "NOTE: Ignored if auth.token.type=simple\nNOTE: A secret containing a private key will be auto-generated if an existing one is not provided.",
-                    "type": "object"
-                  }
-                }
-              }
+      "additionalProperties": {},
+      "properties": {
+        "auth": {
+          "additionalProperties": {},
+          "description": "Authentication parameters",
+          "properties": {
+            "token": {
+              "description": "Authentication token\nref: https://etcd.io/docs/latest/learning/design-auth-v3/#two-types-of-tokens-simple-and-jwt",
+              "type": "object"
             }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "else": true,
-            "if": {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1auth.token.type=jwt@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1auth.token.enabled=true@3"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t@2"
-            }
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "description": "String to fully override common.names.fullname template",
-            "type": "string"
           }
         }
       }
@@ -128,13 +72,13 @@
                         "$ref": "#/definitions/constrains~1auth.token.enabled=true@3"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
-                      },
-                      {
                         "$ref": "#/definitions/constrains~1auth.token+auth.token.privateKey.existingSecret:t+auth.token.type+1more"
                       },
                       {
                         "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
                       },
                       {
                         "not": {
@@ -152,9 +96,6 @@
                         "$ref": "#/definitions/constrains~1auth.token.enabled=true@3"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
-                      },
-                      {
                         "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
                       },
                       {
@@ -165,6 +106,9 @@
                       },
                       {
                         "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
                       }
                     ]
                   },
@@ -228,13 +172,13 @@
                         "$ref": "#/definitions/constrains~1auth.token.enabled=true@3"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
-                      },
-                      {
                         "$ref": "#/definitions/constrains~1auth.token+auth.token.privateKey.existingSecret:t+auth.token.type+1more"
                       },
                       {
                         "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
                       }
                     ]
                   },
@@ -263,10 +207,10 @@
                           "$ref": "#/definitions/constrains~1auth.token.type=null"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1auth.token.type@2"
+                          "$ref": "#/definitions/constrains~1auth.token.type@4"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1auth.token.type@3"
+                          "$ref": "#/definitions/constrains~1auth.token.type@5"
                         }
                       ]
                     },
@@ -289,26 +233,26 @@
                     {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/constrains~1auth.token.type@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1auth.token.enabled=true@2"
+                          "$ref": "#/definitions/constrains~1auth.token.type@4"
                         },
                         {
                           "$ref": "#/definitions/constrains~1auth.token.type=jwt@2"
                         },
                         {
+                          "$ref": "#/definitions/constrains~1auth.token.enabled=true@2"
+                        },
+                        {
                           "$ref": "#/definitions/constrains~1auth.token.type=null"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1auth.token.type@3"
+                          "$ref": "#/definitions/constrains~1auth.token.type@5"
                         }
                       ]
                     },
                     {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/constrains~1auth.token.type@2"
+                          "$ref": "#/definitions/constrains~1auth.token.type@4"
                         },
                         {
                           "$ref": "#/definitions/constrains~1auth.token.enabled=true@2"
@@ -317,7 +261,7 @@
                           "$ref": "#/definitions/constrains~1auth.token.type=null"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1auth.token.type@3"
+                          "$ref": "#/definitions/constrains~1auth.token.type@5"
                         }
                       ]
                     },
@@ -335,10 +279,10 @@
                               "$ref": "#/definitions/constrains~1auth.token.enabled=true@3"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@2"
+                              "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@3"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+                              "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t@2"
@@ -354,10 +298,10 @@
                               "$ref": "#/definitions/constrains~1auth.token.enabled=true@3"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@2"
+                              "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@3"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1auth.token.type@3"
+                              "$ref": "#/definitions/constrains~1auth.token.type@5"
                             },
                             {
                               "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t@2"
@@ -442,9 +386,6 @@
                               "$ref": "#/definitions/constrains~1auth.token.enabled=true@3"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
-                            },
-                            {
                               "$ref": "#/definitions/constrains~1namespaceOverride:t"
                             },
                             {
@@ -455,6 +396,9 @@
                             },
                             {
                               "$ref": "#/definitions/constrains~1nameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
                             }
                           ]
                         },
@@ -502,87 +446,22 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true@2"
+              },
+              {
                 "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1commonLabels"
+                  },
                   {
                     "allOf": [
                       {
+                        "$ref": "#/definitions/constrains~1commonLabels@4"
+                      },
+                      {
                         "anyOf": [
                           {
-                            "allOf": [
-                              {
-                                "not": {
-                                  "anyOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1commonLabels@3"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1commonLabels=null"
-                                    }
-                                  ]
-                                }
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "allOf": [
-                                              {
-                                                "anyOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1auth.token.type@2"
-                                                  },
-                                                  {
-                                                    "allOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1auth.token.enabled=true+auth.token.type=jwt@2"
-                                                      },
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1auth.token+auth.token.type+auth.token.type=null@2"
-                                                      }
-                                                    ]
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1auth.token.type=null"
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1auth.token.type@3"
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t@2"
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1auth.token.enabled=true+auth.token.type=jwt@2"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1commonLabels@5"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1commonLabels"
-                                  }
-                                ]
-                              }
-                            ]
+                            "$ref": "#/definitions/constrains~1auth.token+auth.token.enabled=true+auth.token.privateKey.existingSecret:t+6more"
                           },
                           {
                             "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
@@ -594,19 +473,75 @@
                             "$ref": "#/definitions/constrains~1commonLabels=null"
                           }
                         ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonLabels@4"
                       }
                     ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels@2"
                   }
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true@2"
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1commonAnnotations"
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1commonAnnotations@2"
+                            }
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1commonAnnotations@2"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "not": {
+                                      "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                                    }
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1auth.token+auth.token.enabled=true+auth.token.privateKey.existingSecret:t+6more"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1auth.token+auth.token.enabled=true+auth.token.privateKey.existingSecret:t+3more"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
               }
             ]
           },
@@ -702,20 +637,103 @@
           {
             "else": {
               "else": {
-                "$ref": "#/definitions/when~1auth.token.enabled+auth.token.enabled=null~1then~1tags.bitnami-common=false~1else~1auth.token.enabled"
+                "$ref": "#/definitions/when~1auth.token.enabled=true~1then~1auth+auth.token+auth.token.enabled+auth.token.enabled=null+auth.token.type+2more~1else~1any"
               },
               "if": {
-                "$ref": "#/definitions/constrains~1auth.token.enabled=true"
+                "$ref": "#/definitions/constrains~1commonAnnotations:t"
               },
               "then": {
                 "else": {
-                  "$ref": "#/definitions/when~1auth.token.type+auth.token.type=null~1then~1auth.token+auth.token.enabled+auth.token.enabled=null+tags.bitnami-common=false~1else~1auth.token.type"
+                  "$ref": "#/definitions/when~1auth.token.enabled+auth.token.enabled=null~1then~1tags.bitnami-common=false~1else~1auth.token.enabled"
                 },
                 "if": {
-                  "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null"
+                  "$ref": "#/definitions/constrains~1auth.token.enabled=true"
                 },
                 "then": {
-                  "$ref": "#/definitions/when~1auth.token.type+auth.token.type=null~1then~1tags.bitnami-common=false~1else~1auth.token.type"
+                  "else": {
+                    "else": {
+                      "$ref": "#/definitions/when~1auth.token.type+auth.token.type=null~1then~1auth.token+auth.token.enabled+auth.token.enabled=null+tags.bitnami-common=false~1else~1auth.token.type"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1auth.token.type=jwt"
+                    },
+                    "then": {
+                      "else": {
+                        "else": {
+                          "else": {
+                            "else": {
+                              "$ref": "#/definitions/when~1commonLabels+commonLabels=null~1then~1auth.token.enabled+auth.token.type~1else~1any"
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+                            },
+                            "then": {
+                              "$ref": "#/definitions/when~1commonLabels+commonLabels=null~1then~1auth.token.enabled~1else~1any"
+                            }
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null"
+                          },
+                          "then": {
+                            "$ref": "#/definitions/constrains~1auth.token+auth.token.type+auth.token.type=null+commonLabels+commonLabels=null"
+                          }
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                        },
+                        "then": true
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+                      },
+                      "then": {
+                        "else": {
+                          "allOf": [
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null"
+                              }
+                            },
+                            {
+                              "$ref": "#/definitions/when~1commonLabels+commonLabels=null~1then~1auth.token.enabled~1else~1any"
+                            }
+                          ]
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                        },
+                        "then": true
+                      }
+                    }
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null"
+                  },
+                  "then": {
+                    "else": {
+                      "$ref": "#/definitions/when~1auth.token.type+auth.token.type=null~1then~1tags.bitnami-common=false~1else~1auth.token.type"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1auth.token.type=jwt"
+                    },
+                    "then": {
+                      "else": {
+                        "else": {
+                          "$ref": "#/definitions/constrains~1auth.token+auth.token.type+auth.token.type=null+commonLabels+commonLabels=null"
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                        },
+                        "then": true
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                      }
+                    }
+                  }
                 }
               }
             },
@@ -724,35 +742,117 @@
             },
             "then": {
               "else": {
-                "$ref": "#/definitions/when~1auth.token.enabled+auth.token.enabled=null~1then~1tags.bitnami-common=false~1else~1auth.token.enabled"
+                "$ref": "#/definitions/when~1auth.token.enabled=true~1then~1auth+auth.token+auth.token.enabled+auth.token.enabled=null+auth.token.type+2more~1else~1any"
               },
               "if": {
-                "$ref": "#/definitions/constrains~1auth.token.enabled=true"
+                "$ref": "#/definitions/constrains~1commonAnnotations:t"
               },
               "then": {
                 "else": {
-                  "else": {
-                    "$ref": "#/definitions/when~1auth.token.type+auth.token.type=null~1then~1auth.token+auth.token.enabled+auth.token.enabled=null+tags.bitnami-common=false~1else~1auth.token.type"
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1auth.token.type=jwt"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/when~1auth.token.type+auth.token.type=null~1then~1auth.token+auth.token.enabled+auth.token.enabled=null+tags.bitnami-common=false~1else~1auth.token.type"
-                  }
+                  "$ref": "#/definitions/when~1auth.token.enabled+auth.token.enabled=null~1then~1tags.bitnami-common=false~1else~1auth.token.enabled"
                 },
                 "if": {
-                  "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null"
+                  "$ref": "#/definitions/constrains~1auth.token.enabled=true"
                 },
                 "then": {
                   "else": {
-                    "$ref": "#/definitions/when~1auth.token.type+auth.token.type=null~1then~1tags.bitnami-common=false~1else~1auth.token.type"
+                    "else": {
+                      "$ref": "#/definitions/when~1auth.token.type+auth.token.type=null~1then~1auth.token+auth.token.enabled+auth.token.enabled=null+tags.bitnami-common=false~1else~1auth.token.type"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1auth.token.type=jwt"
+                    },
+                    "then": {
+                      "else": {
+                        "else": {
+                          "else": {
+                            "else": {
+                              "$ref": "#/definitions/when~1commonLabels+commonLabels=null~1then~1auth.token.enabled+auth.token.type~1else~1any"
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+                            },
+                            "then": {
+                              "$ref": "#/definitions/constrains~1auth.token.enabled@2"
+                            }
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null"
+                          },
+                          "then": {
+                            "$ref": "#/definitions/constrains~1auth.token+auth.token.type+auth.token.type=null+commonLabels+commonLabels=null"
+                          }
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                        },
+                        "then": {
+                          "else": {
+                            "else": {
+                              "else": {
+                                "else": true,
+                                "if": {
+                                  "$ref": "#/definitions/constrains~1auth.token.enabled"
+                                },
+                                "then": {
+                                  "$ref": "#/definitions/when~1auth.token.type~1then~1any~1else~1any"
+                                }
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+                              },
+                              "then": true
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+                            },
+                            "then": true
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null"
+                          },
+                          "then": {
+                            "$ref": "#/definitions/when~1auth.token.type+auth.token.type=null~1then~1any~1else~1auth.token.type+commonLabels+commonLabels=null"
+                          }
+                        }
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1auth.token+auth.token.enabled+auth.token.enabled=null"
+                      }
+                    }
                   },
                   "if": {
-                    "$ref": "#/definitions/constrains~1auth.token.type=jwt"
+                    "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null"
                   },
                   "then": {
-                    "$ref": "#/definitions/when~1auth.token.type+auth.token.type=null~1then~1tags.bitnami-common=false~1else~1auth.token.type"
+                    "else": {
+                      "$ref": "#/definitions/when~1auth.token.type+auth.token.type=null~1then~1tags.bitnami-common=false~1else~1auth.token.type"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1auth.token.type=jwt"
+                    },
+                    "then": {
+                      "else": {
+                        "else": {
+                          "$ref": "#/definitions/constrains~1auth.token+auth.token.type+auth.token.type=null+commonLabels+commonLabels=null"
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/when~1auth.token.type+auth.token.type=null~1then~1any~1else~1auth.token.type+commonLabels+commonLabels=null"
+                        }
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                      }
+                    }
                   }
                 }
               }
@@ -761,6 +861,77 @@
         ]
       },
       "then": false
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1auth.token.type=jwt@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1auth.token.enabled=true@3"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "auth": {
+            "additionalProperties": {},
+            "description": "Authentication parameters",
+            "properties": {
+              "token": {
+                "additionalProperties": {},
+                "description": "Authentication token\nref: https://etcd.io/docs/latest/learning/design-auth-v3/#two-types-of-tokens-simple-and-jwt",
+                "properties": {
+                  "privateKey": {
+                    "description": "NOTE: Ignored if auth.token.type=simple\nNOTE: A secret containing a private key will be auto-generated if an existing one is not provided.",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "else": true,
+            "if": {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1auth.token.type=jwt@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1auth.token.enabled=true@3"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t@2"
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "description": "String to fully override common.names.fullname template",
+            "type": "string"
+          }
+        }
+      }
     },
     {
       "if": {
@@ -803,13 +974,83 @@
     "constrains/auth.token+auth.token.enabled+auth.token.enabled=null": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1auth.token.enabled@2"
+          "$ref": "#/definitions/constrains~1auth.token.enabled@3"
         },
         {
           "$ref": "#/definitions/constrains~1auth.token.enabled=null"
         },
         {
-          "$ref": "#/definitions/constrains~1auth.token.enabled@3"
+          "$ref": "#/definitions/constrains~1auth.token.enabled@4"
+        }
+      ]
+    },
+    "constrains/auth.token+auth.token.enabled=true+auth.token.privateKey.existingSecret:t+3more": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1auth.token.enabled=true+auth.token.type=jwt@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1auth.token.type@4"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1auth.token.enabled=true+auth.token.type=jwt@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.token+auth.token.type+auth.token.type=null@2"
+                    }
+                  ]
+                },
+                {
+                  "$ref": "#/definitions/constrains~1auth.token.type=null"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1auth.token.type@5"
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t@2"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/auth.token+auth.token.enabled=true+auth.token.privateKey.existingSecret:t+6more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
+          }
+        },
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1commonLabels@2"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1auth.token+auth.token.enabled=true+auth.token.privateKey.existingSecret:t+3more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1commonLabels@5"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -820,7 +1061,7 @@
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+            "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@2"
           }
         },
         {
@@ -834,9 +1075,6 @@
     "constrains/auth.token+auth.token.privateKey.existingSecret:t+auth.token.type+1more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
-        },
-        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1auth.token+auth.token.type+auth.token.type=null@2"
@@ -845,17 +1083,40 @@
               "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t@2"
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
         }
       ]
     },
     "constrains/auth.token+auth.token.type+auth.token.type=null": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1auth.token.type"
+          "$ref": "#/definitions/constrains~1auth.token.type@3"
         },
         {
           "not": {
+            "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@2"
+          }
+        }
+      ]
+    },
+    "constrains/auth.token+auth.token.type+auth.token.type=null+commonLabels+commonLabels=null": {
+      "allOf": [
+        {
+          "not": {
             "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+          }
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/constrains~1auth.token.type@2"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1auth.token.type@3"
           }
         }
       ]
@@ -864,26 +1125,27 @@
       "not": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1auth.token.type@2"
+            "$ref": "#/definitions/constrains~1auth.token.type@4"
           },
           {
             "$ref": "#/definitions/constrains~1auth.token.type=null"
           },
           {
-            "$ref": "#/definitions/constrains~1auth.token.type@3"
+            "$ref": "#/definitions/constrains~1auth.token.type@5"
           }
         ]
       }
     },
     "constrains/auth.token.enabled": {
-      "not": {
-        "$ref": "#/definitions/constrains~1auth.token.enabled@3"
-      }
+      "$ref": "#/definitions/constrains~1auth.token.enabled@4"
     },
     "constrains/auth.token.enabled+auth.token.enabled=null": {
+      "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null@2"
+    },
+    "constrains/auth.token.enabled+auth.token.enabled=null@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1auth.token.enabled@2"
+          "$ref": "#/definitions/constrains~1auth.token.enabled@3"
         },
         {
           "$ref": "#/definitions/constrains~1auth.token.enabled=null"
@@ -975,6 +1237,11 @@
     },
     "constrains/auth.token.enabled@2": {
       "not": {
+        "$ref": "#/definitions/constrains~1auth.token.enabled@4"
+      }
+    },
+    "constrains/auth.token.enabled@3": {
+      "not": {
         "properties": {
           "auth": {
             "properties": {
@@ -1000,7 +1267,7 @@
         "type": "object"
       }
     },
-    "constrains/auth.token.enabled@3": {
+    "constrains/auth.token.enabled@4": {
       "properties": {
         "auth": {
           "properties": {
@@ -1068,23 +1335,24 @@
       "type": "object"
     },
     "constrains/auth.token.type": {
-      "not": {
-        "$ref": "#/definitions/constrains~1auth.token.type@3"
-      }
+      "$ref": "#/definitions/constrains~1auth.token.type@5"
     },
     "constrains/auth.token.type+auth.token.type=null": {
+      "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@2"
+    },
+    "constrains/auth.token.type+auth.token.type=null@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1auth.token.type@2"
+          "$ref": "#/definitions/constrains~1auth.token.type@4"
         },
         {
           "$ref": "#/definitions/constrains~1auth.token.type=null"
         }
       ]
     },
-    "constrains/auth.token.type+auth.token.type=null@2": {
+    "constrains/auth.token.type+auth.token.type=null@3": {
       "not": {
-        "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+        "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@2"
       }
     },
     "constrains/auth.token.type=jwt": {
@@ -1155,6 +1423,16 @@
     },
     "constrains/auth.token.type@2": {
       "not": {
+        "$ref": "#/definitions/constrains~1auth.token.type"
+      }
+    },
+    "constrains/auth.token.type@3": {
+      "not": {
+        "$ref": "#/definitions/constrains~1auth.token.type@5"
+      }
+    },
+    "constrains/auth.token.type@4": {
+      "not": {
         "properties": {
           "auth": {
             "properties": {
@@ -1180,7 +1458,7 @@
         "type": "object"
       }
     },
-    "constrains/auth.token.type@3": {
+    "constrains/auth.token.type@5": {
       "properties": {
         "auth": {
           "properties": {
@@ -1207,10 +1485,70 @@
       ],
       "type": "object"
     },
+    "constrains/commonAnnotations": {
+      "properties": {
+        "commonAnnotations": {
+          "pattern": "\\{\\{",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commonAnnotations"
+      ],
+      "type": "object"
+    },
+    "constrains/commonAnnotations:t": {
+      "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+    },
+    "constrains/commonAnnotations:t@2": {
+      "properties": {
+        "commonAnnotations": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "commonAnnotations"
+      ],
+      "type": "object"
+    },
+    "constrains/commonAnnotations@2": {
+      "properties": {
+        "commonAnnotations": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "commonAnnotations"
+      ],
+      "type": "object"
+    },
     "constrains/commonLabels": {
       "not": {
-        "$ref": "#/definitions/constrains~1commonLabels@5"
+        "$ref": "#/definitions/constrains~1commonLabels@4"
       }
+    },
+    "constrains/commonLabels+commonLabels:helm-no-template-actions+commonLabels=null": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels=null"
+        }
+      ]
+    },
+    "constrains/commonLabels+commonLabels=null": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonLabels@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels=null"
+        }
+      ]
     },
     "constrains/commonLabels:helm-no-template-actions": {
       "properties": {
@@ -1238,7 +1576,7 @@
     },
     "constrains/commonLabels@2": {
       "not": {
-        "$ref": "#/definitions/constrains~1commonLabels@4"
+        "$ref": "#/definitions/constrains~1commonLabels@5"
       }
     },
     "constrains/commonLabels@3": {
@@ -1659,34 +1997,71 @@
         "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1auth.token+auth.token.enabled+auth.token.enabled=null"
       },
       "if": {
-        "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null"
+        "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null@2"
       },
       "then": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
       }
+    },
+    "when/auth.token.enabled/then/auth.token.type/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1auth.token.enabled@4"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1auth.token.type@3"
+      }
+    },
+    "when/auth.token.enabled=true/then/auth+auth.token+auth.token.enabled+auth.token.enabled=null+auth.token.type+2more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1auth.token.enabled+auth.token.enabled=null~1then~1tags.bitnami-common=false~1else~1auth.token.enabled"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1auth.token.enabled=true@3"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/when~1auth.token.type+auth.token.type=null~1then~1auth.token+auth.token.enabled+auth.token.enabled=null+tags.bitnami-common=false~1else~1auth.token.type"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null@2"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1auth.token.type+auth.token.type=null~1then~1tags.bitnami-common=false~1else~1auth.token.type"
+        }
+      }
+    },
+    "when/auth.token.type+auth.token.type=null/then/any/else/auth.token.type+commonLabels+commonLabels=null": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/when~1auth.token.type~1then~1any~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+        },
+        "then": true
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+      },
+      "then": true
     },
     "when/auth.token.type+auth.token.type=null/then/auth.token+auth.token.enabled+auth.token.enabled=null+tags.bitnami-common=false/else/auth.token.type": {
       "else": {
         "else": {
           "else": {
             "else": {
-              "else": true,
-              "if": {
-                "$ref": "#/definitions/constrains~1auth.token.enabled@3"
-              },
-              "then": {
-                "$ref": "#/definitions/constrains~1auth.token.type"
-              }
+              "$ref": "#/definitions/when~1auth.token.enabled~1then~1auth.token.type~1else~1any"
             },
             "if": {
-              "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+              "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@2"
             },
             "then": {
-              "$ref": "#/definitions/constrains~1auth.token.enabled"
+              "$ref": "#/definitions/constrains~1auth.token.enabled@2"
             }
           },
           "if": {
-            "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null"
+            "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null@2"
           },
           "then": {
             "$ref": "#/definitions/constrains~1auth.token+auth.token.type+auth.token.type=null"
@@ -1698,7 +2073,7 @@
         "then": true
       },
       "if": {
-        "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+        "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@2"
       },
       "then": {
         "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1auth.token+auth.token.enabled+auth.token.enabled=null"
@@ -1715,10 +2090,47 @@
         "then": true
       },
       "if": {
-        "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+        "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@2"
       },
       "then": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+      }
+    },
+    "when/auth.token.type/then/any/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1auth.token.type"
+      },
+      "then": true
+    },
+    "when/commonLabels+commonLabels=null/then/auth.token.enabled+auth.token.type/else/any": {
+      "else": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1auth.token.enabled"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1auth.token.type@2"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1auth.token.enabled~1then~1auth.token.type~1else~1any"
+      }
+    },
+    "when/commonLabels+commonLabels=null/then/auth.token.enabled/else/any": {
+      "else": {
+        "not": {
+          "$ref": "#/definitions/constrains~1auth.token.enabled"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1auth.token.enabled@2"
       }
     },
     "when/tags.bitnami-common=false/then/any/else/auth.token+auth.token.enabled+auth.token.enabled=null": {
@@ -1726,11 +2138,11 @@
         "allOf": [
           {
             "not": {
-              "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null"
+              "$ref": "#/definitions/constrains~1auth.token.enabled+auth.token.enabled=null@2"
             }
           },
           {
-            "$ref": "#/definitions/constrains~1auth.token.enabled"
+            "$ref": "#/definitions/constrains~1auth.token.enabled@2"
           }
         ]
       },
@@ -1750,6 +2162,67 @@
     "auth": {
       "additionalProperties": {},
       "allOf": [
+        {
+          "additionalProperties": {},
+          "properties": {
+            "token": {
+              "allOf": [
+                {
+                  "if": {
+                    "allOf": [
+                      {
+                        "properties": {
+                          "type": {
+                            "enum": [
+                              "jwt"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1enabled=true"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "properties": {
+                              "privateKey": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            },
+                            "required": [
+                              "privateKey"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "not": {
+                              "properties": {
+                                "privateKey": {}
+                              },
+                              "required": [
+                                "privateKey"
+                              ],
+                              "type": "object"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "then": false
+                }
+              ],
+              "description": "Authentication token\nref: https://etcd.io/docs/latest/learning/design-auth-v3/#two-types-of-tokens-simple-and-jwt"
+            }
+          }
+        },
         {
           "if": {
             "anyOf": [
@@ -1783,109 +2256,6 @@
         }
       ],
       "description": "Authentication parameters",
-      "properties": {
-        "token": {
-          "additionalProperties": {},
-          "allOf": [
-            {
-              "if": {
-                "allOf": [
-                  {
-                    "properties": {
-                      "type": {
-                        "enum": [
-                          "jwt"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "type"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled=true"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "properties": {
-                          "privateKey": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "privateKey"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "not": {
-                          "properties": {
-                            "privateKey": {}
-                          },
-                          "required": [
-                            "privateKey"
-                          ],
-                          "type": "object"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              },
-              "then": false
-            }
-          ],
-          "description": "Authentication token\nref: https://etcd.io/docs/latest/learning/design-auth-v3/#two-types-of-tokens-simple-and-jwt",
-          "properties": {
-            "enabled": {
-              "anyOf": [
-                {
-                  "enum": [
-                    true
-                  ]
-                },
-                {
-                  "type": "null"
-                },
-                {
-                  "type": "boolean"
-                }
-              ],
-              "description": "Enables token authentication"
-            },
-            "privateKey": {
-              "additionalProperties": {},
-              "description": "NOTE: Ignored if auth.token.type=simple\nNOTE: A secret containing a private key will be auto-generated if an existing one is not provided.",
-              "properties": {
-                "existingSecret": {
-                  "description": "Name of the existing secret containing the private key for signing the JWT token"
-                }
-              }
-            },
-            "type": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "jwt"
-                  ]
-                },
-                {
-                  "type": "null"
-                },
-                {
-                  "type": "string"
-                }
-              ],
-              "description": "Authentication token type. Allowed values: 'simple' or 'jwt'\nref: https://etcd.io/docs/latest/op-guide/configuration/#--auth-token"
-            }
-          },
-          "type": "object"
-        }
-      },
       "type": "object"
     },
     "autoCompactionMode": {

@@ -6,7 +6,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
           },
           {
             "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
@@ -33,7 +33,7 @@
             "$ref": "#/definitions/constrains~1resources@2"
           },
           {
-            "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
           },
           {
             "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
@@ -65,12 +65,10 @@
             "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
           },
           {
-            "not": {
-              "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
-            }
+            "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1auth.tls.enabled:t@2"
+            "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
           }
         ]
       },
@@ -118,9 +116,7 @@
       "if": {
         "allOf": [
           {
-            "not": {
-              "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
-            }
+            "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
           },
           {
             "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
@@ -129,7 +125,7 @@
             "$ref": "#/definitions/constrains~1nameOverride:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1auth.tls.enabled:t@2"
+            "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
           }
         ]
       },
@@ -138,6 +134,47 @@
         "properties": {
           "nameOverride": {
             "description": "String to partially override rabbitmq.fullname template (will maintain the release name)",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "auth": {
+          "additionalProperties": {},
+          "description": "RabbitMQ Authentication parameters",
+          "properties": {
+            "tls": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+          },
+          {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+          },
+          {
+            "$ref": "#/definitions/constrains~1namespaceOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "namespaceOverride": {
+            "description": "String to fully override common.names.namespace",
             "type": "string"
           }
         }
@@ -227,11 +264,11 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+                        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
                       },
                       {
                         "not": {
-                          "$ref": "#/definitions/constrains~1auth.tls.enabled:t@2"
+                          "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
                         }
                       }
                     ]
@@ -255,7 +292,7 @@
                 "$ref": "#/definitions/constrains~1resources@2"
               },
               {
-                "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+                "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
@@ -309,7 +346,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+                "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
@@ -362,13 +399,13 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative"
+                        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative@2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1resources"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+                        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
@@ -390,7 +427,7 @@
                   },
                   {
                     "not": {
-                      "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null"
+                      "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null@3"
                     }
                   },
                   {
@@ -412,7 +449,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1resources:t"
+                        "$ref": "#/definitions/constrains~1resources:t@2"
                       },
                       {
                         "anyOf": [
@@ -434,7 +471,7 @@
                               "$ref": "#/definitions/constrains~1resources.limits.memory?"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1resources.limits.memory:t"
+                              "$ref": "#/definitions/constrains~1resources.limits.memory:t@2"
                             }
                           ]
                         }
@@ -455,13 +492,13 @@
                         }
                       },
                       {
-                        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative"
+                        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative@2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1resources@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+                        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
@@ -474,7 +511,7 @@
                         "$ref": "#/definitions/constrains~1resources.limits?@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative"
+                        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative@2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1resources.limits"
@@ -483,7 +520,7 @@
                         "$ref": "#/definitions/constrains~1resources@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+                        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
@@ -496,7 +533,7 @@
                 "not": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null"
+                      "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null@3"
                     },
                     {
                       "anyOf": [
@@ -543,7 +580,7 @@
                               "$ref": "#/definitions/constrains~1resources@2"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+                              "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
@@ -552,19 +589,19 @@
                               "$ref": "#/definitions/constrains~1resources.limits@2"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1resources:t@2"
+                              "$ref": "#/definitions/constrains~1resources:t@3"
                             }
                           ]
                         },
                         {
                           "not": {
-                            "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+                            "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
                           }
                         },
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-1"
+                              "$ref": "#/definitions/constrains~1group-2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1resourcesPreset+resourcesPreset=null"
@@ -574,19 +611,19 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1resources:t"
+                              "$ref": "#/definitions/constrains~1resources:t@2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1resources@2"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+                              "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1resources.limits.memory:t@2"
+                              "$ref": "#/definitions/constrains~1resources.limits.memory:t@3"
                             },
                             {
                               "$ref": "#/definitions/constrains~1resourcesPreset+resourcesPreset=null"
@@ -599,7 +636,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-1"
+                              "$ref": "#/definitions/constrains~1group-2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1resourcesPreset@3"
@@ -612,14 +649,14 @@
                               "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+                              "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
                             }
                           ]
                         },
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-1"
+                              "$ref": "#/definitions/constrains~1group-2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1resourcesPreset"
@@ -632,7 +669,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-1"
+                              "$ref": "#/definitions/constrains~1group-2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1resourcesPreset"
@@ -657,7 +694,7 @@
                               "$ref": "#/definitions/constrains~1resources@2"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+                              "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
@@ -667,16 +704,16 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1resources:t"
+                              "$ref": "#/definitions/constrains~1resources:t@2"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1resources.limits.memory:t"
+                              "$ref": "#/definitions/constrains~1resources.limits.memory:t@2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1resources@2"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+                              "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
@@ -706,7 +743,7 @@
                           "$ref": "#/definitions/constrains~1resources@2"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+                          "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
                         },
                         {
                           "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
@@ -735,7 +772,7 @@
                           "$ref": "#/definitions/constrains~1resources"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+                          "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
                         },
                         {
                           "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
@@ -763,16 +800,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1auth.tls.enabled:t@2"
-              },
-              {
                 "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -794,13 +822,13 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride"
               },
               {
-                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride"
               },
               {
-                "$ref": "#/definitions/constrains~1auth.tls.enabled:t@2"
+                "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -810,16 +838,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1auth.tls.enabled:t@2"
-              },
-              {
                 "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t"
@@ -835,7 +854,7 @@
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
               },
               {
-                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
               },
               {
                 "not": {
@@ -843,7 +862,7 @@
                 }
               },
               {
-                "$ref": "#/definitions/constrains~1auth.tls.enabled:t@2"
+                "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
               }
             ]
           },
@@ -853,7 +872,7 @@
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
               },
               {
-                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride"
@@ -862,7 +881,7 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1auth.tls.enabled:t@2"
+                "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -872,10 +891,10 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1auth.tls.enabled:t@2"
+                "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1group-0"
+                "$ref": "#/definitions/constrains~1group-1"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -897,7 +916,7 @@
                 "$ref": "#/definitions/constrains~1namespaceOverride"
               },
               {
-                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t"
@@ -909,22 +928,20 @@
                 "$ref": "#/definitions/constrains~1namespaceOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1auth.tls.enabled:t@2"
+                "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
               },
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-                }
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
               },
               {
-                "$ref": "#/definitions/constrains~1auth.tls.enabled:t@2"
+                "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
               },
               {
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
@@ -933,143 +950,316 @@
           },
           {
             "else": {
-              "else": {
-                "else": {
-                  "$ref": "#/definitions/when~1ldap.basedn:t~1then~1ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark+11more~1else~1ldap.userDnPattern:t+ldap.user_dn_pattern:t"
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+3more"
                 },
-                "if": {
-                  "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                {
+                  "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null"
                 },
-                "then": {
+                {
+                  "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+1more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t+memoryHighWatermark.type=relative+resources+5more"
+                },
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
+                      }
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1ingress+ingress.annotations+13more"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
+                      }
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
+                      }
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
+                      }
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1ingress+ingress.annotations+18more"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true"
+                    }
+                  ]
+                },
+                {
                   "else": {
                     "else": {
+                      "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    "then": {
                       "else": {
                         "else": {
-                          "$ref": "#/definitions/when~1ldap.basedn:t~1then~1ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark+11more~1else~1ldap.userDnPattern:t+ldap.user_dn_pattern:t@2"
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
+                            },
+                            {
+                              "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
+                            }
+                          ]
                         },
                         "if": {
-                          "$ref": "#/definitions/constrains~1ingress.enabled:t"
+                          "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
                         },
                         "then": {
-                          "else": {
-                            "else": {
-                              "$ref": "#/definitions/when~1ldap.basedn:t~1then~1ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark+11more~1else~1ldap.userDnPattern:t+ldap.user_dn_pattern:t"
-                            },
-                            "if": {
-                              "$ref": "#/definitions/constrains~1ingress.extraTls:t"
-                            },
-                            "then": {
-                              "$ref": "#/definitions/when~1ingress.tls:t~1then~1ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+ldap.userDnPattern:t+13more~1else~1any"
-                            }
-                          },
-                          "if": {
-                            "$ref": "#/definitions/constrains~1ingress.existingSecret:t"
-                          },
-                          "then": {
-                            "$ref": "#/definitions/when~1ingress.tls:t~1then~1ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+ldap.userDnPattern:t+13more~1else~1any"
-                          }
+                          "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
                         }
                       },
                       "if": {
-                        "properties": {
-                          "auth": {
-                            "properties": {
-                              "tls": {
-                                "properties": {
-                                  "serverKey": {
-                                    "$ref": "#/definitions/t"
-                                  }
-                                },
-                                "required": [
-                                  "serverKey"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "tls"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "auth"
-                        ],
-                        "type": "object"
+                        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
                       },
                       "then": {
-                        "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+27more~1else~1any"
+                        "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
                       }
-                    },
-                    "if": {
-                      "properties": {
-                        "auth": {
-                          "properties": {
-                            "tls": {
-                              "properties": {
-                                "serverCertificate": {
-                                  "$ref": "#/definitions/t"
-                                }
-                              },
-                              "required": [
-                                "serverCertificate"
-                              ],
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "tls"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "auth"
-                      ],
-                      "type": "object"
-                    },
-                    "then": {
-                      "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+27more~1else~1any"
                     }
                   },
                   "if": {
-                    "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
+                    "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
                   },
                   "then": {
-                    "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+27more~1else~1any"
-                  }
-                }
-              },
-              "if": {
-                "properties": {
-                  "auth": {
-                    "properties": {
-                      "tls": {
-                        "properties": {
-                          "caCertificate": {
-                            "$ref": "#/definitions/t"
-                          }
-                        },
-                        "required": [
-                          "caCertificate"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "tls"
-                    ],
-                    "type": "object"
+                    "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
                   }
                 },
-                "required": [
-                  "auth"
-                ],
-                "type": "object"
-              },
-              "then": {
-                "$ref": "#/definitions/when~1auth.tls.enabled:t~1then~1auth.tls.existingSecret:t+ingress+ingress.annotations+26more~1else~1any"
-              }
+                {
+                  "else": {
+                    "else": {
+                      "$ref": "#/definitions/constrains~1ingress+ingress.annotations+18more"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    "then": {
+                      "else": {
+                        "else": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1ingress+ingress.annotations+18more"
+                            }
+                          ]
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/constrains~1ingress+ingress.annotations+18more"
+                        }
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/constrains~1ingress+ingress.annotations+18more"
+                      }
+                    }
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1ingress+ingress.annotations+18more"
+                  }
+                },
+                {
+                  "else": {
+                    "else": {
+                      "$ref": "#/definitions/constrains~1ingress+ingress.annotations+13more"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    "then": {
+                      "else": {
+                        "else": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1ingress+ingress.annotations+13more"
+                            }
+                          ]
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/constrains~1ingress+ingress.annotations+13more"
+                        }
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/constrains~1ingress+ingress.annotations+13more"
+                      }
+                    }
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1ingress+ingress.annotations+13more"
+                  }
+                },
+                {
+                  "else": {
+                    "else": {
+                      "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    "then": {
+                      "else": {
+                        "else": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
+                            },
+                            {
+                              "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
+                            }
+                          ]
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
+                        }
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
+                      }
+                    }
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
+                  }
+                },
+                {
+                  "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+tags.bitnami-common=false+1more@2"
+                }
+              ]
             },
             "if": {
               "properties": {
@@ -1099,7 +1289,444 @@
               "type": "object"
             },
             "then": {
-              "$ref": "#/definitions/when~1auth.tls.enabled:t~1then~1auth.tls.existingSecret:t+ingress+ingress.annotations+26more~1else~1any"
+              "else": {
+                "$ref": "#/definitions/when~1ldap.basedn:t~1then~1ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark+11more~1else~1ldap.userDnPattern:t+ldap.user_dn_pattern:t"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+              },
+              "then": {
+                "else": {
+                  "else": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+3more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t+memoryHighWatermark.type=relative+resources+5more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+tags.bitnami-common=false+1more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1ingress+ingress.annotations+18more"
+                      },
+                      {
+                        "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1ingress+ingress.annotations+13more"
+                      },
+                      {
+                        "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
+                      }
+                    ]
+                  },
+                  "if": {
+                    "properties": {
+                      "commonAnnotations": {
+                        "$ref": "#/definitions/t"
+                      }
+                    },
+                    "required": [
+                      "commonAnnotations"
+                    ],
+                    "type": "object"
+                  },
+                  "then": {
+                    "else": {
+                      "$ref": "#/definitions/constrains~1ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+ldap.userDnPattern:t+13more"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1ingress.enabled:t"
+                    },
+                    "then": {
+                      "else": {
+                        "else": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/when~1ingress.selfSigned:t~1then~1ingress.annotations+ingress.tls:t+ldap.enabled:t+3more~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issuer'?+3more"
+                            },
+                            {
+                              "$ref": "#/definitions/when~1ingress.selfSigned:t~1then~1ingress.annotations+ingress.tls:t+ldap.enabled:t+3more~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issuer'?+3more@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more"
+                            },
+                            {
+                              "$ref": "#/definitions/when~1ingress.selfSigned:t~1then~1ingress.annotations+ingress.tls:t+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+6more~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issuer'?+3more"
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1ingress.tls:t@2"
+                                }
+                              ]
+                            },
+                            {
+                              "$ref": "#/definitions/when~1ingress.selfSigned:t~1then~1ingress.annotations+ingress.tls:t+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+6more~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issuer'?+3more@2"
+                            }
+                          ]
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1ingress.extraTls:t"
+                        },
+                        "then": {
+                          "else": {
+                            "$ref": "#/definitions/constrains~1ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+ldap.userDnPattern:t+13more"
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1ingress.tls:t"
+                          },
+                          "then": {
+                            "else": {
+                              "else": {
+                                "anyOf": [
+                                  {
+                                    "else": {
+                                      "else": {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1ingress.annotations"
+                                          }
+                                        ]
+                                      },
+                                      "if": {
+                                        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+                                      },
+                                      "then": {
+                                        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1ingress.annotations"
+                                      }
+                                    },
+                                    "if": {
+                                      "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
+                                    },
+                                    "then": {
+                                      "else": {
+                                        "else": {
+                                          "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more"
+                                        },
+                                        "if": {
+                                          "$ref": "#/definitions/constrains~1resources.limits.memory:t@3"
+                                        },
+                                        "then": {
+                                          "else": {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1ingress.annotations+resources+resources.limits+resources.limits.memory?+4more"
+                                              }
+                                            ]
+                                          },
+                                          "if": {
+                                            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+                                          },
+                                          "then": {
+                                            "else": {
+                                              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1ingress.annotations"
+                                            },
+                                            "if": {
+                                              "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+                                            },
+                                            "then": {
+                                              "$ref": "#/definitions/constrains~1ingress.annotations+resources+resources.limits+resources.limits.memory?+4more"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "if": {
+                                        "$ref": "#/definitions/constrains~1resources:t@3"
+                                      },
+                                      "then": {
+                                        "else": {
+                                          "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more"
+                                        },
+                                        "if": {
+                                          "$ref": "#/definitions/constrains~1resources.limits.memory:t@3"
+                                        },
+                                        "then": {
+                                          "else": {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1resources+resources.limits+resources.limits.memory?~1else~1ingress.annotations"
+                                              }
+                                            ]
+                                          },
+                                          "if": {
+                                            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+                                          },
+                                          "then": {
+                                            "else": {
+                                              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1ingress.annotations"
+                                            },
+                                            "if": {
+                                              "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+                                            },
+                                            "then": {
+                                              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1resources+resources.limits+resources.limits.memory?~1else~1ingress.annotations"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@3"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@2"
+                                  }
+                                ]
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1ldap.enabled:t"
+                              },
+                              "then": {
+                                "else": {
+                                  "else": {
+                                    "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+8more~1else~1any"
+                                  },
+                                  "if": {
+                                    "$ref": "#/definitions/constrains~1ldap.uri:t"
+                                  },
+                                  "then": {
+                                    "else": {
+                                      "anyOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more"
+                                        },
+                                        {
+                                          "$ref": "#/definitions/constrains~1ingress.annotations+ldap.user_dn_pattern:t+memoryHighWatermark.type=absolute+2more@2"
+                                        },
+                                        {
+                                          "$ref": "#/definitions/constrains~1ingress.annotations+ldap.user_dn_pattern:t+memoryHighWatermark.type=absolute+2more"
+                                        }
+                                      ]
+                                    },
+                                    "if": {
+                                      "$ref": "#/definitions/constrains~1ldap.userDnPattern:t"
+                                    },
+                                    "then": {
+                                      "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any@2"
+                                    }
+                                  }
+                                },
+                                "if": {
+                                  "$ref": "#/definitions/constrains~1ldap.servers:t"
+                                },
+                                "then": {
+                                  "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more~1else~1ldap.user_dn_pattern:t@2"
+                                }
+                              }
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1ldap.basedn:t"
+                            },
+                            "then": {
+                              "$ref": "#/definitions/when~1ldap.enabled:t~1then~1ldap.servers:t+ldap.uri:t+memoryHighWatermark+memoryHighWatermark.type+10more~1else~1ingress.annotations+resourcesPreset=none"
+                            }
+                          }
+                        }
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1ingress.existingSecret:t"
+                      },
+                      "then": {
+                        "else": {
+                          "else": {
+                            "else": {
+                              "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any"
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1ldap.enabled:t"
+                            },
+                            "then": {
+                              "else": {
+                                "else": {
+                                  "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+8more~1else~1any"
+                                },
+                                "if": {
+                                  "$ref": "#/definitions/constrains~1ldap.uri:t"
+                                },
+                                "then": {
+                                  "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more~1else~1ldap.user_dn_pattern:t@3"
+                                }
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1ldap.servers:t"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more~1else~1ldap.user_dn_pattern:t@3"
+                              }
+                            }
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1ldap.basedn:t"
+                          },
+                          "then": {
+                            "else": {
+                              "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any"
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1ldap.enabled:t"
+                            },
+                            "then": {
+                              "else": {
+                                "else": {
+                                  "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+8more~1else~1any"
+                                },
+                                "if": {
+                                  "$ref": "#/definitions/constrains~1ldap.uri:t"
+                                },
+                                "then": {
+                                  "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any"
+                                }
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1ldap.servers:t"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any"
+                              }
+                            }
+                          }
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1ingress.tls:t"
+                        },
+                        "then": {
+                          "else": {
+                            "else": {
+                              "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+11more~1else~1any@2"
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1ldap.enabled:t"
+                            },
+                            "then": {
+                              "else": {
+                                "else": {
+                                  "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+8more~1else~1any"
+                                },
+                                "if": {
+                                  "$ref": "#/definitions/constrains~1ldap.uri:t"
+                                },
+                                "then": {
+                                  "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more~1else~1ldap.user_dn_pattern:t@2"
+                                }
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1ldap.servers:t"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more~1else~1ldap.user_dn_pattern:t@2"
+                              }
+                            }
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1ldap.basedn:t"
+                          },
+                          "then": {
+                            "$ref": "#/definitions/when~1ldap.enabled:t~1then~1ldap.servers:t+ldap.uri:t+memoryHighWatermark+memoryHighWatermark.type+10more~1else~1ingress.annotations+resourcesPreset=none"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
+                },
+                "then": {
+                  "else": {
+                    "$ref": "#/definitions/when~1ldap.basedn:t~1then~1ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark+11more~1else~1ldap.userDnPattern:t+ldap.user_dn_pattern:t"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1ingress.enabled:t"
+                  },
+                  "then": {
+                    "else": {
+                      "else": {
+                        "else": {
+                          "else": {
+                            "$ref": "#/definitions/when~1ldap.basedn:t~1then~1ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark+11more~1else~1ldap.userDnPattern:t+ldap.user_dn_pattern:t"
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1ingress.tls:t"
+                          },
+                          "then": {
+                            "else": {
+                              "else": {
+                                "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1ldap.enabled:t"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/when~1ldap.servers:t~1then~1ldap.userDnPattern:t+ldap.user_dn_pattern:t+memoryHighWatermark+12more~1else~1ldap.uri:t"
+                              }
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1ldap.basedn:t"
+                            },
+                            "then": {
+                              "else": {
+                                "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1ldap.enabled:t"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/when~1ldap.servers:t~1then~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more~1else~1ldap.uri:t"
+                              }
+                            }
+                          }
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1ingress.selfSigned:t"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.annotations+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+15more~1else~1any"
+                        }
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1ingress.extraTls:t"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.annotations+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+15more~1else~1any"
+                      }
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1ingress.existingSecret:t"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.annotations+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+15more~1else~1any"
+                    }
+                  }
+                }
+              }
             }
           },
           {
@@ -1208,35 +1835,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
-            }
-          },
-          {
-            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1auth.tls.enabled:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "namespaceOverride": {
-            "description": "String to fully override common.names.namespace",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "anyOf": [
           {
             "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+tags.bitnami-common=false+1more"
@@ -1274,10 +1872,34 @@
     }
   ],
   "definitions": {
-    "constrains/auth.tls.enabled:t": {
-      "$ref": "#/definitions/constrains~1auth.tls.enabled:t@2"
+    "constrains/auth.tls.caCertificate:t": {
+      "properties": {
+        "auth": {
+          "properties": {
+            "tls": {
+              "properties": {
+                "caCertificate": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "caCertificate"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "tls"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "auth"
+      ],
+      "type": "object"
     },
-    "constrains/auth.tls.enabled:t@2": {
+    "constrains/auth.tls.enabled:t": {
       "properties": {
         "auth": {
           "properties": {
@@ -1297,7 +1919,7 @@
       "type": "object"
     },
     "constrains/auth.tls.existingSecret:t": {
-      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
+      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
     },
     "constrains/auth.tls.existingSecret:t@2": {
       "not": {
@@ -1310,6 +1932,60 @@
           "properties": {
             "tls": {
               "$ref": "#/definitions/constrains~1existingSecret:t"
+            }
+          },
+          "required": [
+            "tls"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "auth"
+      ],
+      "type": "object"
+    },
+    "constrains/auth.tls.serverCertificate:t": {
+      "properties": {
+        "auth": {
+          "properties": {
+            "tls": {
+              "properties": {
+                "serverCertificate": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "serverCertificate"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "tls"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "auth"
+      ],
+      "type": "object"
+    },
+    "constrains/auth.tls.serverKey:t": {
+      "properties": {
+        "auth": {
+          "properties": {
+            "tls": {
+              "properties": {
+                "serverKey": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "serverKey"
+              ],
+              "type": "object"
             }
           },
           "required": [
@@ -1375,7 +2051,23 @@
     "constrains/group-0": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+          "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-1"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        }
+      ]
+    },
+    "constrains/group-1": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
         },
         {
           "$ref": "#/definitions/constrains~1namespaceOverride"
@@ -1388,28 +2080,127 @@
         }
       ]
     },
-    "constrains/group-1": {
+    "constrains/group-2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
         },
         {
           "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
         },
         {
-          "$ref": "#/definitions/constrains~1resources:t"
+          "$ref": "#/definitions/constrains~1resources:t@2"
         },
         {
           "$ref": "#/definitions/constrains~1resources@2"
         },
         {
-          "$ref": "#/definitions/constrains~1resources.limits.memory:t@2"
+          "$ref": "#/definitions/constrains~1resources.limits.memory:t@3"
         },
         {
           "$ref": "#/definitions/constrains~1resources.limits@2"
         },
         {
           "$ref": "#/definitions/constrains~1resourcesPreset+resourcesPreset=null@2"
+        }
+      ]
+    },
+    "constrains/ingress+ingress.annotations+13more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+        },
+        {
+          "else": {
+            "else": {
+              "$ref": "#/definitions/when~1ingress.selfSigned:t~1then~1ingress.annotations+ingress.tls:t+ldap.enabled:t+3more~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issuer'?+3more"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1ingress.extraTls:t@2"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1ingress.annotations+ingress.tls:t+ldap.enabled:t+3more"
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ingress.existingSecret:t@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1ingress.annotations+ingress.tls:t+ldap.enabled:t+3more"
+          }
+        }
+      ]
+    },
+    "constrains/ingress+ingress.annotations+18more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+        },
+        {
+          "else": {
+            "else": {
+              "$ref": "#/definitions/when~1ingress.selfSigned:t~1then~1ingress.annotations+ingress.tls:t+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+6more~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issuer'?+3more"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1ingress.extraTls:t@2"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1ingress.annotations+ingress.tls:t+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+6more"
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ingress.existingSecret:t@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1ingress.annotations+ingress.tls:t+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+6more"
+          }
+        }
+      ]
+    },
+    "constrains/ingress+ingress.annotations+7more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1ingress.annotations+ingress.annotations=null"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1ingress.annotations+ingress.annotations=null"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.annotations@2"
+        },
+        {
+          "else": {
+            "else": {
+              "$ref": "#/definitions/constrains~1ingress.annotations.'kubernetes.io~1tls-acme'?"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1ingress.annotations.'cert-manager.io~1issuer'?"
+            },
+            "then": true
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ingress.annotations.'cert-manager.io~1cluster-issuer'?"
+          },
+          "then": true
         }
       ]
     },
@@ -1462,6 +2253,159 @@
         }
       ]
     },
+    "constrains/ingress.annotations+ingress.tls:t+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+6more": {
+      "allOf": [
+        {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+              },
+              {
+                "else": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1ldap.uri:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1ingress.annotations+memoryHighWatermark.type=absolute+2more~1else~1ldap.user_dn_pattern:t@2"
+                    }
+                  ]
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1ldap.servers:t@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1ingress.annotations+memoryHighWatermark.type=absolute+2more~1else~1ldap.user_dn_pattern:t@2"
+                }
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ldap.basedn:t@2"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+              },
+              {
+                "else": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1ldap.uri:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@2"
+                    }
+                  ]
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1ldap.servers:t@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@2"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.tls:t@2"
+        }
+      ]
+    },
+    "constrains/ingress.annotations+ingress.tls:t+ldap.enabled:t+3more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@2"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.tls:t@2"
+        }
+      ]
+    },
+    "constrains/ingress.annotations+ldap.user_dn_pattern:t+memoryHighWatermark.type=absolute+2more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1ldap.user_dn_pattern:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@3"
+        }
+      ]
+    },
+    "constrains/ingress.annotations+ldap.user_dn_pattern:t+memoryHighWatermark.type=absolute+2more@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1ldap.user_dn_pattern:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@2"
+        }
+      ]
+    },
+    "constrains/ingress.annotations+memoryHighWatermark.type=absolute+2more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=relative+tags.bitnami-common=false"
+        }
+      ]
+    },
+    "constrains/ingress.annotations+memoryHighWatermark.type=absolute+2more@2": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=relative+tags.bitnami-common=false"
+        }
+      ]
+    },
+    "constrains/ingress.annotations+memoryHighWatermark.type=absolute+2more@3": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.annotations@2"
+        }
+      ]
+    },
+    "constrains/ingress.annotations+memoryHighWatermark.type=relative+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1ingress.annotations"
+        }
+      ]
+    },
     "constrains/ingress.annotations+resources+resources.limits+resources.limits.memory?": {
       "allOf": [
         {
@@ -1474,53 +2418,116 @@
         }
       ]
     },
-    "constrains/ingress.annotations.'cert-manager.io/cluster-issuer'?": {
-      "not": {
-        "properties": {
-          "ingress": {
-            "properties": {
-              "annotations": {
-                "required": [
-                  "cert-manager.io/cluster-issuer"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "annotations"
-            ],
-            "type": "object"
+    "constrains/ingress.annotations+resources+resources.limits+resources.limits.memory?+4more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1resourcesPreset=none"
           }
         },
-        "required": [
-          "ingress"
-        ],
-        "type": "object"
-      }
+        {
+          "else": {
+            "else": {
+              "else": {
+                "allOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1ingress.annotations@2"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1resources+resources.limits+resources.limits.memory?+resourcesPreset"
+                  }
+                ]
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1resourcesPreset+resourcesPreset=null"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1ingress.annotations+resources+resources.limits+resources.limits.memory?"
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1resources+resources.limits+resources.limits.memory?+resourcesPreset"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1resourcesPreset+resourcesPreset=null"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1resources+resources.limits+resources.limits.memory?"
+              }
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1resourcesPreset+resourcesPreset=null"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1resources+resources.limits+resources.limits.memory?~1else~1ingress.annotations"
+          }
+        }
+      ]
+    },
+    "constrains/ingress.annotations.'cert-manager.io/cluster-issuer'?": {
+      "properties": {
+        "ingress": {
+          "properties": {
+            "annotations": {
+              "required": [
+                "cert-manager.io/cluster-issuer"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "annotations"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "ingress"
+      ],
+      "type": "object"
     },
     "constrains/ingress.annotations.'cert-manager.io/cluster-issuer'?+2more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1ingress.annotations.'cert-manager.io~1cluster-issuer'?"
+          "not": {
+            "$ref": "#/definitions/constrains~1ingress.annotations.'cert-manager.io~1cluster-issuer'?"
+          }
         },
         {
-          "$ref": "#/definitions/constrains~1ingress.annotations.'cert-manager.io~1issuer'?"
+          "not": {
+            "$ref": "#/definitions/constrains~1ingress.annotations.'cert-manager.io~1issuer'?"
+          }
         },
         {
-          "$ref": "#/definitions/constrains~1ingress.annotations.'kubernetes.io~1tls-acme'?"
+          "not": {
+            "$ref": "#/definitions/constrains~1ingress.annotations.'kubernetes.io~1tls-acme'?"
+          }
         }
       ]
     },
     "constrains/ingress.annotations.'cert-manager.io/cluster-issuer'?+4more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1ingress.annotations.'cert-manager.io~1cluster-issuer'?"
+          "not": {
+            "$ref": "#/definitions/constrains~1ingress.annotations.'cert-manager.io~1cluster-issuer'?"
+          }
         },
         {
-          "$ref": "#/definitions/constrains~1ingress.annotations.'cert-manager.io~1issuer'?"
+          "not": {
+            "$ref": "#/definitions/constrains~1ingress.annotations.'cert-manager.io~1issuer'?"
+          }
         },
         {
-          "$ref": "#/definitions/constrains~1ingress.annotations.'kubernetes.io~1tls-acme'?"
+          "not": {
+            "$ref": "#/definitions/constrains~1ingress.annotations.'kubernetes.io~1tls-acme'?"
+          }
         },
         {
           "$ref": "#/definitions/constrains~1resources.limits.memory?+resources.limits?"
@@ -1562,52 +2569,48 @@
       ]
     },
     "constrains/ingress.annotations.'cert-manager.io/issuer'?": {
-      "not": {
-        "properties": {
-          "ingress": {
-            "properties": {
-              "annotations": {
-                "required": [
-                  "cert-manager.io/issuer"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "annotations"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "ingress"
-        ],
-        "type": "object"
-      }
+      "properties": {
+        "ingress": {
+          "properties": {
+            "annotations": {
+              "required": [
+                "cert-manager.io/issuer"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "annotations"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "ingress"
+      ],
+      "type": "object"
     },
     "constrains/ingress.annotations.'kubernetes.io/tls-acme'?": {
-      "not": {
-        "properties": {
-          "ingress": {
-            "properties": {
-              "annotations": {
-                "required": [
-                  "kubernetes.io/tls-acme"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "annotations"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "ingress"
-        ],
-        "type": "object"
-      }
+      "properties": {
+        "ingress": {
+          "properties": {
+            "annotations": {
+              "required": [
+                "kubernetes.io/tls-acme"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "annotations"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "ingress"
+      ],
+      "type": "object"
     },
     "constrains/ingress.annotations@2": {
       "properties": {
@@ -1644,6 +2647,19 @@
         }
       ]
     },
+    "constrains/ingress.enabled:t+ingress.tls:t+tags.bitnami-common=false+1more@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.tls:t@2"
+        }
+      ]
+    },
     "constrains/ingress.enabled:t@2": {
       "properties": {
         "ingress": {
@@ -1656,6 +2672,9 @@
       "type": "object"
     },
     "constrains/ingress.existingSecret:t": {
+      "$ref": "#/definitions/constrains~1ingress.existingSecret:t@2"
+    },
+    "constrains/ingress.existingSecret:t@2": {
       "properties": {
         "ingress": {
           "$ref": "#/definitions/constrains~1existingSecret:t"
@@ -1667,6 +2686,9 @@
       "type": "object"
     },
     "constrains/ingress.extraTls:t": {
+      "$ref": "#/definitions/constrains~1ingress.extraTls:t@2"
+    },
+    "constrains/ingress.extraTls:t@2": {
       "properties": {
         "ingress": {
           "properties": {
@@ -1676,6 +2698,25 @@
           },
           "required": [
             "extraTls"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "ingress"
+      ],
+      "type": "object"
+    },
+    "constrains/ingress.selfSigned:t": {
+      "properties": {
+        "ingress": {
+          "properties": {
+            "selfSigned": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "selfSigned"
           ],
           "type": "object"
         }
@@ -1710,6 +2751,19 @@
     "constrains/ldap.basedn:t": {
       "$ref": "#/definitions/constrains~1ldap.basedn:t@2"
     },
+    "constrains/ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+ldap.userDnPattern:t+13more": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1ldap.enabled:t+memoryHighWatermark.type=absolute+1more"
+        },
+        {
+          "$ref": "#/definitions/when~1ldap.basedn:t~1then~1ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark.type=absolute+1more~1else~1ldap.userDnPattern:t+ldap.user_dn_pattern:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more"
+        }
+      ]
+    },
     "constrains/ldap.basedn:t@2": {
       "properties": {
         "ldap": {
@@ -1732,6 +2786,18 @@
     "constrains/ldap.enabled:t": {
       "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
     },
+    "constrains/ldap.enabled:t+memoryHighWatermark.type=absolute+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+          }
+        }
+      ]
+    },
     "constrains/ldap.enabled:t@2": {
       "properties": {
         "ldap": {
@@ -1744,6 +2810,9 @@
       "type": "object"
     },
     "constrains/ldap.servers:t": {
+      "$ref": "#/definitions/constrains~1ldap.servers:t@2"
+    },
+    "constrains/ldap.servers:t@2": {
       "properties": {
         "ldap": {
           "properties": {
@@ -1763,6 +2832,9 @@
       "type": "object"
     },
     "constrains/ldap.uri:t": {
+      "$ref": "#/definitions/constrains~1ldap.uri:t@2"
+    },
+    "constrains/ldap.uri:t@2": {
       "properties": {
         "ldap": {
           "properties": {
@@ -1782,6 +2854,9 @@
       "type": "object"
     },
     "constrains/ldap.userDnPattern:t": {
+      "$ref": "#/definitions/constrains~1ldap.userDnPattern:t@2"
+    },
+    "constrains/ldap.userDnPattern:t@2": {
       "properties": {
         "ldap": {
           "properties": {
@@ -1801,6 +2876,9 @@
       "type": "object"
     },
     "constrains/ldap.user_dn_pattern:t": {
+      "$ref": "#/definitions/constrains~1ldap.user_dn_pattern:t@2"
+    },
+    "constrains/ldap.user_dn_pattern:t@2": {
       "properties": {
         "ldap": {
           "properties": {
@@ -1819,7 +2897,87 @@
       ],
       "type": "object"
     },
+    "constrains/memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+        },
+        {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+3more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+1more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t+memoryHighWatermark.type=relative+resources+5more"
+        }
+      ]
+    },
+    "constrains/memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+3more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
+        },
+        {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null"
+          }
+        }
+      ]
+    },
+    "constrains/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+1more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null"
+        }
+      ]
+    },
     "constrains/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.type+memoryHighWatermark.type=null"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null@2"
+        }
+      ]
+    },
+    "constrains/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null@2": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.type+memoryHighWatermark.type=null"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.type"
+        }
+      ]
+    },
+    "constrains/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null@3": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1memoryHighWatermark.type@2"
@@ -1833,6 +2991,35 @@
       ]
     },
     "constrains/memoryHighWatermark.enabled:t": {
+      "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
+    },
+    "constrains/memoryHighWatermark.enabled:t+memoryHighWatermark.type=relative+resources+5more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1resources:t@3"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.limits.memory:t@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1resourcesPreset+resourcesPreset=null"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources+resources.limits+resources.limits.memory?+resourcesPreset+1more"
+        }
+      ]
+    },
+    "constrains/memoryHighWatermark.enabled:t@2": {
       "properties": {
         "memoryHighWatermark": {
           "$ref": "#/definitions/constrains~1enabled:t"
@@ -1880,6 +3067,18 @@
       "type": "object"
     },
     "constrains/memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+          }
+        }
+      ]
+    },
+    "constrains/memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative@2": {
       "not": {
         "allOf": [
           {
@@ -2061,9 +3260,7 @@
           "$ref": "#/definitions/constrains~1resources.limits@2"
         },
         {
-          "not": {
-            "$ref": "#/definitions/constrains~1resourcesPreset@3"
-          }
+          "$ref": "#/definitions/constrains~1resourcesPreset@3"
         },
         {
           "$ref": "#/definitions/constrains~1resources.limits.memory?+resources.limits?"
@@ -2078,7 +3275,25 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1resources+resources.limits+resources.limits.memory?+resourcesPreset"
+          "$ref": "#/definitions/constrains~1resources+resources.limits+resources.limits.memory?+resourcesPreset@2"
+        }
+      ]
+    },
+    "constrains/resources+resources.limits+resources.limits.memory?+resourcesPreset@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1resources@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.limits@2"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1resourcesPreset@3"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1resources.limits.memory?+resources.limits?"
         }
       ]
     },
@@ -2088,11 +3303,14 @@
       }
     },
     "constrains/resources.limits.memory:t": {
-      "not": {
-        "$ref": "#/definitions/constrains~1resources.limits.memory:t@2"
-      }
+      "$ref": "#/definitions/constrains~1resources.limits.memory:t@3"
     },
     "constrains/resources.limits.memory:t@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1resources.limits.memory:t@3"
+      }
+    },
+    "constrains/resources.limits.memory:t@3": {
       "properties": {
         "resources": {
           "properties": {
@@ -2195,11 +3413,14 @@
       "type": "object"
     },
     "constrains/resources:t": {
-      "not": {
-        "$ref": "#/definitions/constrains~1resources:t@2"
-      }
+      "$ref": "#/definitions/constrains~1resources:t@3"
     },
     "constrains/resources:t@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1resources:t@3"
+      }
+    },
+    "constrains/resources:t@3": {
       "properties": {
         "resources": {
           "$ref": "#/definitions/t"
@@ -2334,7 +3555,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
         }
       ]
     },
@@ -2345,6 +3566,16 @@
     },
     "constrains/tags.bitnami-common=false": {
       "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+    },
+    "constrains/tags.bitnami-common=false+tags.bitnami-common=true": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+        },
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+        }
+      ]
     },
     "constrains/tags.bitnami-common=false@2": {
       "not": {
@@ -2373,6 +3604,11 @@
       "type": "object"
     },
     "constrains/tags.bitnami-common=true": {
+      "not": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+      }
+    },
+    "constrains/tags.bitnami-common=true@2": {
       "properties": {
         "tags": {
           "properties": {
@@ -2418,25 +3654,6 @@
         }
       ]
     },
-    "when/auth.tls.enabled:t/then/auth.tls.existingSecret:t+ingress+ingress.annotations+26more/else/any": {
-      "else": {
-        "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+27more~1else~1any"
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-      },
-      "then": {
-        "else": {
-          "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+27more~1else~1any"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
-        },
-        "then": {
-          "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+27more~1else~1any"
-        }
-      }
-    },
     "when/ingress.annotations+ingress.annotations=null/then/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+2more/else/ingress.annotations+ingress.annotations.'cert-manager.io...": {
       "else": {
         "else": {
@@ -2462,6 +3679,31 @@
       },
       "then": {
         "$ref": "#/definitions/when~1memoryHighWatermark.type=relative~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more~1else~1any"
+      }
+    },
+    "when/ingress.annotations+ingress.annotations=null/then/memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative/else/ingress.annotations+ingress.annotations.'cert-manager.io/cluster-issu...": {
+      "else": {
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+            }
+          },
+          {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1ingress+ingress.annotations+4more"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress.annotations+ingress.annotations=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative"
       }
     },
     "when/ingress.annotations/then/ingress.annotations.'cert-manager.io/cluster-issuer'?+2more/else/any": {
@@ -2512,87 +3754,250 @@
         "$ref": "#/definitions/constrains~1memoryHighWatermark.type"
       }
     },
-    "when/ingress.enabled:t/then/ingress+ingress.annotations+27more/else/any": {
+    "when/ingress.enabled:t/then/ingress+ingress.annotations+12more/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1ldap.basedn:t~1then~1ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark+11more~1else~1ldap.userDnPattern:t+ldap.user_dn_pattern:t"
+        "$ref": "#/definitions/constrains~1ldap.enabled:t+memoryHighWatermark.type=absolute+1more"
       },
       "if": {
-        "$ref": "#/definitions/constrains~1ingress.enabled:t"
+        "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
       },
       "then": {
         "else": {
           "else": {
-            "else": {
-              "else": {
-                "$ref": "#/definitions/when~1ldap.basedn:t~1then~1ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark+11more~1else~1ldap.userDnPattern:t+ldap.user_dn_pattern:t"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1ingress.tls:t"
-              },
-              "then": {
-                "else": {
-                  "else": {
-                    "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1ldap.enabled:t"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/when~1ldap.servers:t~1then~1ldap.userDnPattern:t+ldap.user_dn_pattern:t+memoryHighWatermark+12more~1else~1ldap.uri:t"
-                  }
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1ldap.basedn:t"
-                },
-                "then": {
-                  "else": {
-                    "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1ldap.enabled:t"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/when~1ldap.servers:t~1then~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more~1else~1ldap.uri:t"
-                  }
-                }
-              }
-            },
-            "if": {
-              "properties": {
-                "ingress": {
-                  "properties": {
-                    "selfSigned": {
-                      "$ref": "#/definitions/t"
-                    }
-                  },
-                  "required": [
-                    "selfSigned"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "ingress"
-              ],
-              "type": "object"
-            },
-            "then": {
-              "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.annotations+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+15more~1else~1any"
-            }
+            "$ref": "#/definitions/when~1ingress.selfSigned:t~1then~1ingress.annotations+ingress.tls:t+ldap.enabled:t+3more~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issuer'?+3more@2"
           },
           "if": {
-            "$ref": "#/definitions/constrains~1ingress.extraTls:t"
+            "$ref": "#/definitions/constrains~1ingress.extraTls:t@2"
           },
           "then": {
-            "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.annotations+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+15more~1else~1any"
+            "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.annotations+ldap.enabled:t+memoryHighWatermark.type=absolute+2more~1else~1any"
           }
         },
         "if": {
-          "$ref": "#/definitions/constrains~1ingress.existingSecret:t"
+          "$ref": "#/definitions/constrains~1ingress.existingSecret:t@2"
         },
         "then": {
-          "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.annotations+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+15more~1else~1any"
+          "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.annotations+ldap.enabled:t+memoryHighWatermark.type=absolute+2more~1else~1any"
         }
+      }
+    },
+    "when/ingress.enabled:t/then/ingress+ingress.annotations+17more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1ldap.basedn:t~1then~1ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark.type=absolute+1more~1else~1ldap.userDnPattern:t+ldap.user_dn_pattern:t"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+      },
+      "then": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/when~1ingress.selfSigned:t~1then~1ingress.annotations+ingress.tls:t+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+6more~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issuer'?+3more@2"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ingress.extraTls:t@2"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.annotations+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+5more~1else~1any"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1ingress.existingSecret:t@2"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.annotations+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+5more~1else~1any"
+        }
+      }
+    },
+    "when/ingress.selfSigned:t/then/ingress.annotations+ingress.tls:t+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+6more/else/ingress.annotations+ingress.annotations.'cert-manager.io/cluster-issuer'?+3more": {
+      "else": {
+        "allOf": [
+          {
+            "else": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+                },
+                {
+                  "else": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1ldap.uri:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1ingress+ingress.annotations+7more~1else~1ldap.user_dn_pattern:t@2"
+                      }
+                    ]
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1ldap.servers:t@2"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1ingress+ingress.annotations+7more~1else~1ldap.user_dn_pattern:t@2"
+                  }
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1ldap.basedn:t@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+                },
+                {
+                  "else": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1ldap.uri:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/when~1ingress.annotations+ingress.annotations=null~1then~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issu..."
+                      }
+                    ]
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1ldap.servers:t@2"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1ingress.annotations+ingress.annotations=null~1then~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issu..."
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress.tls:t@2"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress.selfSigned:t"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1ingress.annotations+ingress.tls:t+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+6more"
+      }
+    },
+    "when/ingress.selfSigned:t/then/ingress.annotations+ingress.tls:t+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+6more/else/ingress.annotations+ingress.annotations.'cert-manager.io/cluster-issuer'?+3more@2": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/when~1ldap.basedn:t~1then~1ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark.type=absolute+1more~1else~1ldap.userDnPattern:t+ldap.user_dn_pattern:t"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1ingress.tls:t@2"
+        },
+        "then": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+              },
+              {
+                "else": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1ldap.uri:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1ingress+ingress.annotations+7more~1else~1ldap.user_dn_pattern:t"
+                    }
+                  ]
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1ldap.servers:t@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1ingress+ingress.annotations+7more~1else~1ldap.user_dn_pattern:t"
+                }
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ldap.basedn:t@2"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+              },
+              {
+                "else": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1ldap.uri:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1ingress+ingress.annotations+7more"
+                    }
+                  ]
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1ldap.servers:t@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1ingress+ingress.annotations+7more"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress.selfSigned:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.annotations+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+5more~1else~1any"
+      }
+    },
+    "when/ingress.selfSigned:t/then/ingress.annotations+ingress.tls:t+ldap.enabled:t+3more/else/ingress.annotations+ingress.annotations.'cert-manager.io/cluster-issuer'?+3more": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/when~1ingress.annotations+ingress.annotations=null~1then~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issu..."
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress.tls:t@2"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress.selfSigned:t"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1ingress.annotations+ingress.tls:t+ldap.enabled:t+3more"
+      }
+    },
+    "when/ingress.selfSigned:t/then/ingress.annotations+ingress.tls:t+ldap.enabled:t+3more/else/ingress.annotations+ingress.annotations.'cert-manager.io/cluster-issuer'?+3more@2": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/constrains~1ldap.enabled:t+memoryHighWatermark.type=absolute+1more"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1ingress.tls:t@2"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1ingress+ingress.annotations+7more"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+              }
+            }
+          ]
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress.selfSigned:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1ingress.tls:t~1then~1ingress.annotations+ldap.enabled:t+memoryHighWatermark.type=absolute+2more~1else~1any"
       }
     },
     "when/ingress.tls:t/then/ingress.annotations+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+15more/else/any": {
@@ -2630,45 +4035,93 @@
         }
       }
     },
-    "when/ingress.tls:t/then/ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+ldap.userDnPattern:t+13more/else/any": {
+    "when/ingress.tls:t/then/ingress.annotations+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+ldap.uri:t+5more/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1ldap.basedn:t~1then~1ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark+11more~1else~1ldap.userDnPattern:t+ldap.user_dn_pattern:t@2"
+        "$ref": "#/definitions/when~1ldap.basedn:t~1then~1ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark.type=absolute+1more~1else~1ldap.userDnPattern:t+ldap.user_dn_pattern:t"
       },
       "if": {
-        "$ref": "#/definitions/constrains~1ingress.tls:t"
+        "$ref": "#/definitions/constrains~1ingress.tls:t@2"
       },
       "then": {
         "else": {
-          "else": {
-            "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+9more~1else~1any"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1ldap.enabled:t"
-          },
-          "then": {
-            "$ref": "#/definitions/when~1ldap.servers:t~1then~1ldap.userDnPattern:t+ldap.user_dn_pattern:t+memoryHighWatermark+12more~1else~1ldap.uri:t@2"
-          }
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+            },
+            {
+              "else": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1ldap.uri:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1ingress.annotations+memoryHighWatermark.type=absolute+2more~1else~1ldap.user_dn_pattern:t"
+                  }
+                ]
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1ldap.servers:t@2"
+              },
+              "then": {
+                "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1ingress.annotations+memoryHighWatermark.type=absolute+2more~1else~1ldap.user_dn_pattern:t"
+              }
+            }
+          ]
         },
         "if": {
-          "$ref": "#/definitions/constrains~1ldap.basedn:t"
+          "$ref": "#/definitions/constrains~1ldap.basedn:t@2"
         },
         "then": {
-          "else": {
-            "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+9more~1else~1any"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1ldap.enabled:t"
-          },
-          "then": {
-            "$ref": "#/definitions/when~1ldap.servers:t~1then~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more~1else~1ldap.uri:t@2"
-          }
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+            },
+            {
+              "else": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1ldap.uri:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@3"
+                  }
+                ]
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1ldap.servers:t@2"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@3"
+              }
+            }
+          ]
         }
+      }
+    },
+    "when/ingress.tls:t/then/ingress.annotations+ldap.enabled:t+memoryHighWatermark.type=absolute+2more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1ldap.enabled:t+memoryHighWatermark.type=absolute+1more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress.tls:t@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@3"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+            }
+          }
+        ]
       }
     },
     "when/ldap.basedn:t/then/ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark+11more/else/ldap.userDnPattern:t+ldap.user_dn_pattern:t": {
       "else": {
         "else": {
-          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any"
+          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any@3"
         },
         "if": {
           "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
@@ -2682,7 +4135,7 @@
       },
       "then": {
         "else": {
-          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any"
+          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any@3"
         },
         "if": {
           "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
@@ -2692,30 +4145,85 @@
         }
       }
     },
-    "when/ldap.basedn:t/then/ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark+11more/else/ldap.userDnPattern:t+ldap.user_dn_pattern:t@2": {
+    "when/ldap.basedn:t/then/ldap.enabled:t+ldap.servers:t+ldap.uri:t+memoryHighWatermark.type=absolute+1more/else/ldap.userDnPattern:t+ldap.user_dn_pattern:t": {
       "else": {
-        "else": {
-          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+9more~1else~1any"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
-        },
-        "then": {
-          "$ref": "#/definitions/when~1ldap.servers:t~1then~1ldap.userDnPattern:t+ldap.user_dn_pattern:t+memoryHighWatermark+12more~1else~1ldap.uri:t@2"
-        }
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+          },
+          {
+            "else": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1ldap.uri:t@2"
+                },
+                {
+                  "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative~1else~1ldap.user_dn_pattern:t"
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1ldap.servers:t@2"
+            },
+            "then": {
+              "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative~1else~1ldap.user_dn_pattern:t"
+            }
+          }
+        ]
       },
       "if": {
         "$ref": "#/definitions/constrains~1ldap.basedn:t@2"
       },
       "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+          },
+          {
+            "else": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1ldap.uri:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative"
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1ldap.servers:t@2"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative"
+            }
+          }
+        ]
+      }
+    },
+    "when/ldap.enabled:t/then/ldap.servers:t+ldap.uri:t+memoryHighWatermark+memoryHighWatermark.type+10more/else/ingress.annotations+resourcesPreset=none": {
+      "else": {
+        "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+11more~1else~1any@2"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ldap.enabled:t"
+      },
+      "then": {
         "else": {
-          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+9more~1else~1any"
+          "else": {
+            "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+8more~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ldap.uri:t"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any@2"
+          }
         },
         "if": {
-          "$ref": "#/definitions/constrains~1ldap.enabled:t@2"
+          "$ref": "#/definitions/constrains~1ldap.servers:t"
         },
         "then": {
-          "$ref": "#/definitions/when~1ldap.servers:t~1then~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more~1else~1ldap.uri:t@2"
+          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any@2"
         }
       }
     },
@@ -2725,36 +4233,17 @@
           "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+8more~1else~1any"
         },
         "if": {
-          "$ref": "#/definitions/constrains~1ldap.uri:t"
+          "$ref": "#/definitions/constrains~1ldap.uri:t@2"
         },
         "then": {
           "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more~1else~1ldap.user_dn_pattern:t"
         }
       },
       "if": {
-        "$ref": "#/definitions/constrains~1ldap.servers:t"
+        "$ref": "#/definitions/constrains~1ldap.servers:t@2"
       },
       "then": {
         "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more~1else~1ldap.user_dn_pattern:t"
-      }
-    },
-    "when/ldap.servers:t/then/ldap.userDnPattern:t+ldap.user_dn_pattern:t+memoryHighWatermark+12more/else/ldap.uri:t@2": {
-      "else": {
-        "else": {
-          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+8more~1else~1any"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1ldap.uri:t"
-        },
-        "then": {
-          "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more~1else~1ldap.user_dn_pattern:t@2"
-        }
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1ldap.servers:t"
-      },
-      "then": {
-        "$ref": "#/definitions/when~1ldap.userDnPattern:t~1then~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more~1else~1ldap.user_dn_pattern:t@2"
       }
     },
     "when/ldap.servers:t/then/memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more/else/ldap.uri:t": {
@@ -2763,36 +4252,75 @@
           "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+8more~1else~1any"
         },
         "if": {
-          "$ref": "#/definitions/constrains~1ldap.uri:t"
+          "$ref": "#/definitions/constrains~1ldap.uri:t@2"
         },
         "then": {
-          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any"
+          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any@3"
         }
       },
       "if": {
-        "$ref": "#/definitions/constrains~1ldap.servers:t"
+        "$ref": "#/definitions/constrains~1ldap.servers:t@2"
       },
       "then": {
-        "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any"
+        "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any@3"
       }
     },
-    "when/ldap.servers:t/then/memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more/else/ldap.uri:t@2": {
+    "when/ldap.userDnPattern:t/then/ingress+ingress.annotations+7more/else/ldap.user_dn_pattern:t": {
       "else": {
-        "else": {
-          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+8more~1else~1any"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1ldap.uri:t"
-        },
-        "then": {
-          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+9more~1else~1any"
-        }
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1ldap.user_dn_pattern:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress+ingress.annotations+7more"
+          }
+        ]
       },
       "if": {
-        "$ref": "#/definitions/constrains~1ldap.servers:t"
+        "$ref": "#/definitions/constrains~1ldap.userDnPattern:t@2"
       },
       "then": {
-        "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+9more~1else~1any"
+        "$ref": "#/definitions/constrains~1ingress+ingress.annotations+7more"
+      }
+    },
+    "when/ldap.userDnPattern:t/then/ingress+ingress.annotations+7more/else/ldap.user_dn_pattern:t@2": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1ldap.user_dn_pattern:t@2"
+          },
+          {
+            "$ref": "#/definitions/when~1ingress.annotations+ingress.annotations=null~1then~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issu..."
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ldap.userDnPattern:t@2"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1ingress.annotations+ingress.annotations=null~1then~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issu..."
+      }
+    },
+    "when/ldap.userDnPattern:t/then/ingress.annotations+memoryHighWatermark.type=absolute+2more/else/ldap.user_dn_pattern:t": {
+      "else": {
+        "$ref": "#/definitions/constrains~1ingress.annotations+ldap.user_dn_pattern:t+memoryHighWatermark.type=absolute+2more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ldap.userDnPattern:t@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@3"
+      }
+    },
+    "when/ldap.userDnPattern:t/then/ingress.annotations+memoryHighWatermark.type=absolute+2more/else/ldap.user_dn_pattern:t@2": {
+      "else": {
+        "$ref": "#/definitions/constrains~1ingress.annotations+ldap.user_dn_pattern:t+memoryHighWatermark.type=absolute+2more@2"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ldap.userDnPattern:t@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@2"
       }
     },
     "when/ldap.userDnPattern:t/then/memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more/else/ldap.user_dn_pattern:t": {
@@ -2801,17 +4329,17 @@
           "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+8more~1else~1any"
         },
         "if": {
-          "$ref": "#/definitions/constrains~1ldap.user_dn_pattern:t"
+          "$ref": "#/definitions/constrains~1ldap.user_dn_pattern:t@2"
         },
         "then": {
-          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any"
+          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any@3"
         }
       },
       "if": {
-        "$ref": "#/definitions/constrains~1ldap.userDnPattern:t"
+        "$ref": "#/definitions/constrains~1ldap.userDnPattern:t@2"
       },
       "then": {
-        "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any"
+        "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any@3"
       }
     },
     "when/ldap.userDnPattern:t/then/memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more/else/ldap.user_dn_pattern:t@2": {
@@ -2823,14 +4351,51 @@
           "$ref": "#/definitions/constrains~1ldap.user_dn_pattern:t"
         },
         "then": {
-          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+9more~1else~1any"
+          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any@2"
         }
       },
       "if": {
         "$ref": "#/definitions/constrains~1ldap.userDnPattern:t"
       },
       "then": {
-        "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+9more~1else~1any"
+        "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any@2"
+      }
+    },
+    "when/ldap.userDnPattern:t/then/memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more/else/ldap.user_dn_pattern:t@3": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+8more~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1ldap.user_dn_pattern:t"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ldap.userDnPattern:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1memoryHighWatermark.enabled:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more~1else~1any"
+      }
+    },
+    "when/ldap.userDnPattern:t/then/memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative/else/ldap.user_dn_pattern:t": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1ldap.user_dn_pattern:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1ldap.userDnPattern:t@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute+memoryHighWatermark.type=relative"
       }
     },
     "when/memoryHighWatermark.enabled:t/then/ingress+ingress.annotations+17more/else/any": {
@@ -2866,7 +4431,7 @@
             "$ref": "#/definitions/when~1ingress.annotations+ingress.annotations=null~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+2more~1else~1ingress.annotations+ingress.annotations.'cert-manager.io..."
           },
           "if": {
-            "$ref": "#/definitions/constrains~1resources.limits.memory:t@2"
+            "$ref": "#/definitions/constrains~1resources.limits.memory:t@3"
           },
           "then": {
             "else": {
@@ -2898,19 +4463,49 @@
               "$ref": "#/definitions/constrains~1ingress.annotations+ingress.annotations=null"
             },
             "then": {
-              "$ref": "#/definitions/when~1memoryHighWatermark.type=relative~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+7more~1else~1any"
+              "else": true,
+              "if": {
+                "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+              },
+              "then": {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+3more"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1resourcesPreset=none"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1resourcesPreset+resourcesPreset=null~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more~1else~1resources+resources.limits+resources.limits.memory?+resourcesPreset"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1memoryHighWatermark.type+memoryHighWatermark.type=null"
+                },
+                "then": {
+                  "else": {
+                    "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1resources+resources.limits+resources.limits.memory?"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1resourcesPreset=none"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1resourcesPreset+resourcesPreset=null~1then~1tags.bitnami-common=false~1else~1resources+resources.limits+resources.limits.memory?+resourcesPreset"
+                  }
+                }
+              }
             }
           }
         },
         "if": {
-          "$ref": "#/definitions/constrains~1resources:t@2"
+          "$ref": "#/definitions/constrains~1resources:t"
         },
         "then": {
           "else": {
             "$ref": "#/definitions/when~1ingress.annotations+ingress.annotations=null~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+2more~1else~1ingress.annotations+ingress.annotations.'cert-manager.io..."
           },
           "if": {
-            "$ref": "#/definitions/constrains~1resources.limits.memory:t@2"
+            "$ref": "#/definitions/constrains~1resources.limits.memory:t@3"
           },
           "then": {
             "else": {
@@ -2942,7 +4537,21 @@
               "$ref": "#/definitions/constrains~1ingress.annotations+ingress.annotations=null"
             },
             "then": {
-              "$ref": "#/definitions/when~1memoryHighWatermark.type=relative~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+4more~1else~1any"
+              "else": true,
+              "if": {
+                "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+3more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1memoryHighWatermark.type+memoryHighWatermark.type=null"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1resources+resources.limits+resources.limits.memory?"
+                }
+              }
             }
           }
         }
@@ -2950,21 +4559,42 @@
     },
     "when/memoryHighWatermark.enabled:t/then/ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+11more/else/any": {
       "else": {
+        "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+2more~1else~1memoryHighWatermark.type=relative"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
+      },
+      "then": {
         "else": {
-          "else": true,
+          "else": {
+            "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+3more~1else~1any"
+          },
           "if": {
-            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+            "$ref": "#/definitions/constrains~1resources.limits.memory:t@3"
           },
           "then": {
-            "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+tags.bitnami-common=false~1else~1memoryHighWatermark.type"
+            "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+9more~1else~1any"
           }
         },
         "if": {
-          "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+          "$ref": "#/definitions/constrains~1resources:t@3"
         },
         "then": {
-          "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+tags.bitnami-common=false~1else~1memoryHighWatermark.type"
+          "else": {
+            "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+3more~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1resources.limits.memory:t@3"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+6more~1else~1any"
+          }
         }
+      }
+    },
+    "when/memoryHighWatermark.enabled:t/then/ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+11more/else/any@2": {
+      "else": {
+        "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+2more~1else~1memoryHighWatermark.type=relative"
       },
       "if": {
         "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
@@ -2975,68 +4605,24 @@
             "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+3more~1else~1any"
           },
           "if": {
-            "$ref": "#/definitions/constrains~1resources.limits.memory:t@2"
+            "$ref": "#/definitions/constrains~1resources.limits.memory:t"
           },
           "then": {
-            "else": {
-              "else": true,
-              "if": {
-                "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
-              },
-              "then": {
-                "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+resources+resources.limits+resources.limits.memory?+4more~1else~1memoryHighWatermark.type"
-              }
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
-            },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+tags.bitnami-common=false~1else~1memoryHighWatermark.type"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
-              },
-              "then": {
-                "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+resources+resources.limits+resources.limits.memory?+4more~1else~1memoryHighWatermark.type"
-              }
-            }
+            "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+9more~1else~1any"
           }
         },
         "if": {
-          "$ref": "#/definitions/constrains~1resources:t@2"
+          "$ref": "#/definitions/constrains~1resources:t"
         },
         "then": {
           "else": {
             "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+3more~1else~1any"
           },
           "if": {
-            "$ref": "#/definitions/constrains~1resources.limits.memory:t@2"
+            "$ref": "#/definitions/constrains~1resources.limits.memory:t"
           },
           "then": {
-            "else": {
-              "else": true,
-              "if": {
-                "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
-              },
-              "then": {
-                "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+resources+resources.limits+resources.limits.memory?+1more~1else~1memoryHighWatermark.type"
-              }
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
-            },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+tags.bitnami-common=false~1else~1memoryHighWatermark.type"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
-              },
-              "then": {
-                "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+resources+resources.limits+resources.limits.memory?+1more~1else~1memoryHighWatermark.type"
-              }
-            }
+            "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+6more~1else~1any"
           }
         }
       }
@@ -3050,32 +4636,64 @@
       },
       "then": {
         "else": {
+          "$ref": "#/definitions/when~1resources.limits.memory:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+8more~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1resources:t"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more~1else~1memoryHighWatermark.type=relative"
+        }
+      }
+    },
+    "when/memoryHighWatermark.enabled:t/then/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more/else/any@2": {
+      "else": {
+        "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more~1else~1memoryHighWatermark.type=relative"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/when~1resources.limits.memory:t~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+8more~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1resources:t"
+        },
+        "then": {
           "else": {
             "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more~1else~1memoryHighWatermark.type=relative"
           },
           "if": {
-            "$ref": "#/definitions/constrains~1resources.limits.memory:t@2"
+            "$ref": "#/definitions/constrains~1resources.limits.memory:t"
           },
           "then": {
-            "else": {
-              "else": true,
-              "if": {
-                "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
-              },
-              "then": {
-                "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1resources+resources.limits+resources.limits.memory?+resourcesPreset+2more~1else~1memoryHighWatermark.type"
-              }
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
-            },
-            "then": {
-              "$ref": "#/definitions/when~1memoryHighWatermark.type=relative~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+6more~1else~1any"
-            }
+            "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more~1else~1memoryHighWatermark.type=relative"
+          }
+        }
+      }
+    },
+    "when/memoryHighWatermark.enabled:t/then/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+9more/else/any@3": {
+      "else": {
+        "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more~1else~1memoryHighWatermark.type=relative"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
+      },
+      "then": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more~1else~1memoryHighWatermark.type=relative"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1resources.limits.memory:t@3"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+7more~1else~1any"
           }
         },
         "if": {
-          "$ref": "#/definitions/constrains~1resources:t@2"
+          "$ref": "#/definitions/constrains~1resources:t@3"
         },
         "then": {
           "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more~1else~1memoryHighWatermark.type=relative"
@@ -3087,7 +4705,7 @@
         "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1tags.bitnami-common=false~1else~1memoryHighWatermark.type"
       },
       "if": {
-        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
+        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
       },
       "then": {
         "else": {
@@ -3095,50 +4713,17 @@
             "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1tags.bitnami-common=false~1else~1memoryHighWatermark.type"
           },
           "if": {
-            "$ref": "#/definitions/constrains~1resources.limits.memory:t@2"
+            "$ref": "#/definitions/constrains~1resources.limits.memory:t@3"
           },
           "then": {
             "$ref": "#/definitions/when~1memoryHighWatermark.type=relative~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+6more~1else~1any"
           }
         },
         "if": {
-          "$ref": "#/definitions/constrains~1resources:t@2"
+          "$ref": "#/definitions/constrains~1resources:t@3"
         },
         "then": {
           "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1tags.bitnami-common=false~1else~1memoryHighWatermark.type"
-        }
-      }
-    },
-    "when/memoryHighWatermark.enabled:t/then/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+9more/else/any": {
-      "else": true,
-      "if": {
-        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t"
-      },
-      "then": {
-        "else": {
-          "else": {
-            "$ref": "#/definitions/when~1memoryHighWatermark.type=relative~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more~1else~1any"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1resources.limits.memory:t@2"
-          },
-          "then": {
-            "$ref": "#/definitions/when~1memoryHighWatermark.type=relative~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+7more~1else~1any"
-          }
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1resources:t@2"
-        },
-        "then": {
-          "else": {
-            "$ref": "#/definitions/when~1memoryHighWatermark.type=relative~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more~1else~1any"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1resources.limits.memory:t@2"
-          },
-          "then": {
-            "$ref": "#/definitions/when~1memoryHighWatermark.type=relative~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+4more~1else~1any"
-          }
         }
       }
     },
@@ -3283,19 +4868,7 @@
         "$ref": "#/definitions/constrains~1memoryHighWatermark.type+memoryHighWatermark.type=null"
       },
       "then": {
-        "else": {
-          "else": {
-            "$ref": "#/definitions/when~1ingress.annotations~1then~1ingress.annotations.'cert-manager.io~1cluster-issuer'?+2more~1else~1any"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1ingress.annotations+ingress.annotations=null"
-          },
-          "then": true
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-        },
-        "then": true
+        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1ingress+ingress.annotations+4more"
       }
     },
     "when/memoryHighWatermark.type+memoryHighWatermark.type=null/then/ingress+ingress.annotations+8more/else/memoryHighWatermark.type": {
@@ -3427,13 +5000,7 @@
         "$ref": "#/definitions/constrains~1memoryHighWatermark.type+memoryHighWatermark.type=null"
       },
       "then": {
-        "else": {
-          "$ref": "#/definitions/constrains~1ingress.annotations"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-        },
-        "then": true
+        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1ingress.annotations"
       }
     },
     "when/memoryHighWatermark.type+memoryHighWatermark.type=null/then/resources+resources.limits+resources.limits.memory?+resourcesPreset+2more/else/memoryHighWatermark.type": {
@@ -3475,7 +5042,7 @@
         "$ref": "#/definitions/constrains~1memoryHighWatermark.type@3"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1resources+resources.limits+resources.limits.memory?+resourcesPreset"
+        "$ref": "#/definitions/constrains~1resources+resources.limits+resources.limits.memory?+resourcesPreset@2"
       }
     },
     "when/memoryHighWatermark.type/then/resources+resources.limits+resources.limits.memory?/else/any": {
@@ -3485,6 +5052,23 @@
       },
       "then": {
         "$ref": "#/definitions/constrains~1resources+resources.limits+resources.limits.memory?"
+      }
+    },
+    "when/memoryHighWatermark.type=absolute/then/ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+2more/else/memoryHighWatermark.type=relative": {
+      "else": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+tags.bitnami-common=false~1else~1memoryHighWatermark.type"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+tags.bitnami-common=false~1else~1memoryHighWatermark.type"
       }
     },
     "when/memoryHighWatermark.type=absolute/then/ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+3more/else/any": {
@@ -3506,6 +5090,56 @@
         }
       }
     },
+    "when/memoryHighWatermark.type=absolute/then/ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+6more/else/any": {
+      "else": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+resources+resources.limits+resources.limits.memory?+1more~1else~1memoryHighWatermark.type"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+tags.bitnami-common=false~1else~1memoryHighWatermark.type"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+resources+resources.limits+resources.limits.memory?+1more~1else~1memoryHighWatermark.type"
+        }
+      }
+    },
+    "when/memoryHighWatermark.type=absolute/then/ingress.annotations+memoryHighWatermark+memoryHighWatermark.type+9more/else/any": {
+      "else": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+resources+resources.limits+resources.limits.memory?+4more~1else~1memoryHighWatermark.type"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+tags.bitnami-common=false~1else~1memoryHighWatermark.type"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1ingress.annotations+resources+resources.limits+resources.limits.memory?+4more~1else~1memoryHighWatermark.type"
+        }
+      }
+    },
     "when/memoryHighWatermark.type=absolute/then/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more/else/memoryHighWatermark.type=relative": {
       "else": {
         "$ref": "#/definitions/when~1memoryHighWatermark.type=relative~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more~1else~1any"
@@ -3517,6 +5151,23 @@
         "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1tags.bitnami-common=false~1else~1memoryHighWatermark.type"
       }
     },
+    "when/memoryHighWatermark.type=absolute/then/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+7more/else/any": {
+      "else": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1resources+resources.limits+resources.limits.memory?+resourcesPreset+2more~1else~1memoryHighWatermark.type"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=absolute"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1memoryHighWatermark.type=relative~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+6more~1else~1any"
+      }
+    },
     "when/memoryHighWatermark.type=relative/then/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more/else/any": {
       "else": true,
       "if": {
@@ -3524,23 +5175,6 @@
       },
       "then": {
         "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1tags.bitnami-common=false~1else~1memoryHighWatermark.type"
-      }
-    },
-    "when/memoryHighWatermark.type=relative/then/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+4more/else/any": {
-      "else": true,
-      "if": {
-        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
-      },
-      "then": {
-        "else": {
-          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+3more"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1memoryHighWatermark.type+memoryHighWatermark.type=null"
-        },
-        "then": {
-          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1resources+resources.limits+resources.limits.memory?"
-        }
       }
     },
     "when/memoryHighWatermark.type=relative/then/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+6more/else/any": {
@@ -3554,37 +5188,15 @@
         "$ref": "#/definitions/when~1memoryHighWatermark.type+memoryHighWatermark.type=null~1then~1resources+resources.limits+resources.limits.memory?+resourcesPreset+2more~1else~1memoryHighWatermark.type"
       }
     },
-    "when/memoryHighWatermark.type=relative/then/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+7more/else/any": {
-      "else": true,
+    "when/resources.limits.memory:t/then/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+8more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more~1else~1memoryHighWatermark.type=relative"
+      },
       "if": {
-        "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+        "$ref": "#/definitions/constrains~1resources.limits.memory:t"
       },
       "then": {
-        "else": {
-          "else": {
-            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+3more"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1resourcesPreset=none"
-          },
-          "then": {
-            "$ref": "#/definitions/when~1resourcesPreset+resourcesPreset=null~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+1more~1else~1resources+resources.limits+resources.limits.memory?+resourcesPreset"
-          }
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1memoryHighWatermark.type+memoryHighWatermark.type=null"
-        },
-        "then": {
-          "else": {
-            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1resources+resources.limits+resources.limits.memory?"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1resourcesPreset=none"
-          },
-          "then": {
-            "$ref": "#/definitions/when~1resourcesPreset+resourcesPreset=null~1then~1tags.bitnami-common=false~1else~1resources+resources.limits+resources.limits.memory?+resourcesPreset"
-          }
-        }
+        "$ref": "#/definitions/when~1memoryHighWatermark.type=absolute~1then~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null+7more~1else~1any"
       }
     },
     "when/resourcesPreset+resourcesPreset=null/then/ingress.annotations+ingress.annotations.'cert-manager.io/cluster-issuer'?+5more/else/resourcesPreset": {
@@ -3615,7 +5227,7 @@
           "$ref": "#/definitions/constrains~1ingress.annotations@2"
         },
         "then": {
-          "$ref": "#/definitions/constrains~1resources+resources.limits+resources.limits.memory?+resourcesPreset"
+          "$ref": "#/definitions/constrains~1resources+resources.limits+resources.limits.memory?+resourcesPreset@2"
         }
       },
       "if": {
@@ -3700,6 +5312,21 @@
       },
       "then": true
     },
+    "when/tags.bitnami-common=false/then/any/else/ingress+ingress.annotations+4more": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/when~1ingress.annotations~1then~1ingress.annotations.'cert-manager.io~1cluster-issuer'?+2more~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1ingress.annotations+ingress.annotations=null"
+        },
+        "then": true
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+      },
+      "then": true
+    },
     "when/tags.bitnami-common=false/then/any/else/ingress+ingress.annotations+7more": {
       "else": {
         "else": {
@@ -3711,6 +5338,15 @@
         "then": {
           "$ref": "#/definitions/constrains~1resources+resources.limits+resources.limits.memory?"
         }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+      },
+      "then": true
+    },
+    "when/tags.bitnami-common=false/then/any/else/ingress.annotations": {
+      "else": {
+        "$ref": "#/definitions/constrains~1ingress.annotations"
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
@@ -3745,16 +5381,7 @@
     },
     "when/tags.bitnami-common=false/then/any/else/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null": {
       "else": {
-        "allOf": [
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1memoryHighWatermark.type+memoryHighWatermark.type=null"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1memoryHighWatermark.type"
-          }
-        ]
+        "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null@2"
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
@@ -3779,13 +5406,24 @@
       },
       "then": true
     },
+    "when/tags.bitnami-common=false/then/resources+resources.limits+resources.limits.memory?/else/ingress.annotations": {
+      "else": {
+        "$ref": "#/definitions/constrains~1ingress.annotations+resources+resources.limits+resources.limits.memory?"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1resources+resources.limits+resources.limits.memory?"
+      }
+    },
     "when/tags.bitnami-common=false/then/tags.bitnami-common=true/else/any": {
       "else": true,
       "if": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
       }
     }
   },
@@ -3838,32 +5476,6 @@
         }
       ],
       "description": "RabbitMQ Authentication parameters",
-      "properties": {
-        "tls": {
-          "additionalProperties": {},
-          "properties": {
-            "autoGenerated": {
-              "description": "Generate automatically self-signed TLS certificates"
-            },
-            "caCertificate": {
-              "description": "Certificate Authority (CA) bundle content"
-            },
-            "enabled": {
-              "description": "Enable TLS support on RabbitMQ"
-            },
-            "existingSecret": {
-              "description": "Existing secret with certificate content to RabbitMQ credentials"
-            },
-            "serverCertificate": {
-              "description": "Server certificate content"
-            },
-            "serverKey": {
-              "description": "Server private key content"
-            }
-          },
-          "type": "object"
-        }
-      },
       "type": "object"
     },
     "automountServiceAccountToken": {
@@ -3982,12 +5594,7 @@
       "properties": {
         "annotations": {
           "additionalProperties": {},
-          "description": "Additional annotations for the Ingress resource. To enable certificate autogeneration, place here your cert-manager annotations.\nFor a full list of possible ingress annotations, please see\nref: https://github.com/kubernetes/ingress-nginx/blob/main/docs/user-guide/nginx-configuration/annotations.md\nUse this parameter to set the required annotations for cert-manager, see\nref: https://cert-manager.io/docs/usage/ingress/#supported-annotations\ne.g:\nannotations:\nkubernetes.io/ingress.class: nginx\ncert-manager.io/cluster-issuer: cluster-issuer-name",
-          "properties": {
-            "cert-manager.io/cluster-issuer": {},
-            "cert-manager.io/issuer": {},
-            "kubernetes.io/tls-acme": {}
-          }
+          "description": "Additional annotations for the Ingress resource. To enable certificate autogeneration, place here your cert-manager annotations.\nFor a full list of possible ingress annotations, please see\nref: https://github.com/kubernetes/ingress-nginx/blob/main/docs/user-guide/nginx-configuration/annotations.md\nUse this parameter to set the required annotations for cert-manager, see\nref: https://cert-manager.io/docs/usage/ingress/#supported-annotations\ne.g:\nannotations:\nkubernetes.io/ingress.class: nginx\ncert-manager.io/cluster-issuer: cluster-issuer-name"
         },
         "enabled": {
           "description": "Enable ingress resource for Management console"

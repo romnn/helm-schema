@@ -4,441 +4,103 @@
   "allOf": [
     {
       "if": {
-        "anyOf": [
-          {
+        "else": {
+          "else": {
             "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@2"
+                "$ref": "#/definitions/constrains~1passwordUpdateJob+passwordUpdateJob.enabled:t+5more"
               }
             ]
           },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
-              }
-            ]
+          "if": {
+            "$ref": "#/definitions/constrains~1auth.existingSecret:t@2"
           },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1fullnameOverride"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-              }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "passwordUpdateJob": {}
-              },
-              "required": [
-                "passwordUpdateJob"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "anyOf": [
-                    {
-                      "properties": {
-                        "tags": {
-                          "properties": {
-                            "bitnami-common": {
-                              "not": {
-                                "enum": [
-                                  false
-                                ]
-                              }
-                            }
-                          },
-                          "required": [
-                            "bitnami-common"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "tags"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "not": {
-                        "properties": {
-                          "tags": {
-                            "properties": {
-                              "bitnami-common": {}
-                            },
-                            "required": [
-                              "bitnami-common"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "tags"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-                    }
-                  ]
-                }
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t"
-                            }
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t"
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
-                                }
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "properties": {
-              "passwordUpdateJob": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "passwordUpdateJob"
-            ],
-            "type": "object"
-          },
-          {
-            "allOf": [
-              {
-                "else": {
-                  "allOf": [
-                    {
-                      "else": {
-                        "else": {
-                          "else": {
-                            "anyOf": [
-                              {
-                                "else": {
-                                  "else": {
-                                    "allOf": [
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-                                        }
-                                      },
-                                      {
-                                        "else": {
-                                          "$ref": "#/definitions/constrains~1commonLabels+passwordUpdateJob.previousPasswords.rootPassword+1more@2"
-                                        },
-                                        "if": {
-                                          "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@2"
-                                        },
-                                        "then": {
-                                          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more"
-                                        }
-                                      }
-                                    ]
-                                  },
-                                  "if": {
-                                    "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more@2"
-                                  },
-                                  "then": {
-                                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null+tags.bitnami-common=false"
-                                  }
-                                },
-                                "if": {
-                                  "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword=''@2"
-                                },
-                                "then": {
-                                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null+tags.bitnami-common=false"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-                              }
-                            ]
-                          },
-                          "if": {
-                            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.replicationPassword=''"
-                          },
-                          "then": {
-                            "else": {
-                              "else": {
-                                "else": {
-                                  "else": {
-                                    "$ref": "#/definitions/constrains~1commonLabels+passwordUpdateJob.previousPasswords.rootPassword+1more@2"
-                                  },
-                                  "if": {
-                                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
-                                  },
-                                  "then": {
-                                    "else": {
-                                      "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more"
-                                    },
-                                    "if": {
-                                      "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.password+1more"
-                                    },
-                                    "then": {
-                                      "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more"
-                                    }
-                                  }
-                                },
-                                "if": {
-                                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-                                },
-                                "then": true
-                              },
-                              "if": {
-                                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more"
-                              },
-                              "then": {
-                                "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1commonLabels+commonLabels=null+passwordUpdateJob.previousPasswords.password+1more"
-                              }
-                            },
-                            "if": {
-                              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword=''"
-                            },
-                            "then": {
-                              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1commonLabels+commonLabels=null+passwordUpdateJob.previousPasswords.password+1more"
-                            }
-                          }
-                        },
-                        "if": {
-                          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.password+1more"
-                        },
-                        "then": {
-                          "$ref": "#/definitions/when~1passwordUpdateJob.previousPasswords.replicationPassword=''~1then~1commonLabels+commonLabels=null+passwordUpdateJob.previousPasswords.rootPassword+3more~1else~1passwordUpdateJob.previousPasswords.r..."
-                        }
-                      },
-                      "if": {
-                        "properties": {
-                          "passwordUpdateJob": {
-                            "properties": {
-                              "previousPasswords": {
-                                "properties": {
-                                  "password": {
-                                    "enum": [
-                                      ""
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "password"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "previousPasswords"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "passwordUpdateJob"
-                        ],
-                        "type": "object"
-                      },
-                      "then": {
-                        "$ref": "#/definitions/when~1passwordUpdateJob.previousPasswords.replicationPassword=''~1then~1commonLabels+commonLabels=null+passwordUpdateJob.previousPasswords.rootPassword+3more~1else~1passwordUpdateJob.previousPasswords.r..."
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t"
-                    }
-                  ]
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
-                },
-                "then": {
-                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
-              }
-            ]
+          "then": {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t+passwordUpdateJob.enabled:t+4more"
           }
-        ]
-      },
-      "then": false
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1auth.customPasswordFiles:t@2"
+        },
+        "then": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth+passwordUpdateJob+passwordUpdateJob.enabled:t+5more"
+              }
+            ]
           },
-          {
-            "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t+passwordUpdateJob.previousPasswords.existingSecret:t+3more"
+          "if": {
+            "$ref": "#/definitions/constrains~1auth.existingSecret:t@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t+passwordUpdateJob.enabled:t+4more"
           }
-        ]
+        }
       },
       "then": {
         "additionalProperties": {},
         "properties": {
           "fullnameOverride": {
             "description": "String to fully override mariadb.fullname",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob+passwordUpdateJob.enabled:t+5more"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1auth.existingSecret:t@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1nameOverride:t+passwordUpdateJob.enabled:t+4more"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1auth.customPasswordFiles:t@2"
+        },
+        "then": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1auth+passwordUpdateJob+passwordUpdateJob.enabled:t+5more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1auth.existingSecret:t@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1nameOverride:t+passwordUpdateJob.enabled:t+4more"
+          }
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "description": "String to partially override mariadb.fullname",
             "type": "string"
           }
         }
@@ -464,35 +126,45 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t+passwordUpdateJob.previousPasswords.existingSecret:t+3more"
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob+passwordUpdateJob.enabled:t+5more"
+              }
+            ]
           },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride:t@2"
+          "if": {
+            "$ref": "#/definitions/constrains~1auth.existingSecret:t@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1namespaceOverride:t+passwordUpdateJob.enabled:t+4more"
           }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "description": "String to partially override mariadb.fullname",
-            "type": "string"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1auth.customPasswordFiles:t@2"
+        },
+        "then": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1auth+passwordUpdateJob+passwordUpdateJob.enabled:t+5more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1auth.existingSecret:t@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1namespaceOverride:t+passwordUpdateJob.enabled:t+4more"
           }
         }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t+passwordUpdateJob.previousPasswords.existingSecret:t+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride:t"
-          }
-        ]
       },
       "then": {
         "additionalProperties": {},
@@ -505,27 +177,1046 @@
     },
     {
       "if": {
-        "allOf": [
+        "$ref": "#/definitions/constrains~1auth+auth.customPasswordFiles:t+auth.existingSecret:t+commonLabels+6more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "auth": {
+            "additionalProperties": {},
+            "description": "MariaDB Authentication parameters",
+            "properties": {
+              "rootPassword": {
+                "description": "Password for the `root` user. Ignored if existing secret is provided.\nref: https://github.com/bitnami/containers/tree/main/bitnami/mariadb#setting-the-root-password-on-first-run",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t+passwordUpdateJob.previousPasswords.existingSecret:t+1more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "auth": {
+            "description": "MariaDB Authentication parameters",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1auth.rootPassword+auth.rootPassword=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth+auth.customPasswordFiles:t+auth.existingSecret:t+commonLabels+6more"
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "passwordUpdateJob": {}
+              },
+              "required": [
+                "passwordUpdateJob"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "properties": {
+              "passwordUpdateJob": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "passwordUpdateJob"
+            ],
+            "type": "object"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t+passwordUpdateJob.previousPasswords.existingSecret:t+1more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "auth": {}
+                      },
+                      "required": [
+                        "auth"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "auth": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "auth"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth.customPasswordFiles:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth.existingSecret:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth.customPasswordFiles:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth.customPasswordFiles:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth.customPasswordFiles:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth.customPasswordFiles:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth.existingSecret:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth.existingSecret:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth.customPasswordFiles:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1auth@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1fullnameOverride"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@2"
+              }
+            ]
           },
           {
             "else": {
-              "$ref": "#/definitions/when~1commonLabels+commonLabels=null~1then~1any~1else~1commonLabels"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-            },
-            "then": {
-              "allOf": [
+              "anyOf": [
                 {
-                  "$ref": "#/definitions/when~1commonLabels+commonLabels=null~1then~1any~1else~1commonLabels"
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.existingSecret:t@2"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+                    },
+                    {
+                      "else": {
+                        "allOf": [
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+                            }
+                          },
+                          {
+                            "else": {
+                              "$ref": "#/definitions/constrains~1auth+commonLabels@2"
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+                            },
+                            "then": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1auth+commonLabels@2"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+                      },
+                      "then": {
+                        "else": {
+                          "else": {
+                            "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords@2"
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+                          },
+                          "then": {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords@2"
+                              }
+                            ]
+                          }
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+                        },
+                        "then": {
+                          "else": {
+                            "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob@2"
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+                          },
+                          "then": {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob@2"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
                 },
                 {
-                  "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.existingSecret:t@2"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+                    },
+                    {
+                      "else": {
+                        "allOf": [
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+                            }
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                          }
+                        ]
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+                      },
+                      "then": {
+                        "else": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/when~1passwordUpdateJob~1then~1passwordUpdateJob.previousPasswords~1else~1any"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+                            }
+                          ]
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+                        },
+                        "then": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1passwordUpdateJob"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.existingSecret:t@2"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+                    },
+                    {
+                      "else": {
+                        "allOf": [
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+                            }
+                          },
+                          {
+                            "else": {
+                              "else": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1auth.rootPassword+auth.rootPassword=null"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1auth+commonLabels"
+                                  }
+                                ]
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1auth.rootPassword+auth.rootPassword=null"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1auth+commonLabels+tags.bitnami-common=false"
+                              }
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1auth.rootPassword=''"
+                            },
+                            "then": {
+                              "$ref": "#/definitions/constrains~1auth+commonLabels+tags.bitnami-common=false"
+                            }
+                          }
+                        ]
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+                      },
+                      "then": {
+                        "else": {
+                          "else": {
+                            "else": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1auth.rootPassword+auth.rootPassword=null"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords"
+                                }
+                              ]
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1auth.rootPassword+auth.rootPassword=null"
+                            },
+                            "then": {
+                              "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords+1more"
+                            }
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1auth.rootPassword=''"
+                          },
+                          "then": {
+                            "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords+1more"
+                          }
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+                        },
+                        "then": {
+                          "else": {
+                            "else": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1auth.rootPassword+auth.rootPassword=null"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob"
+                                }
+                              ]
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1auth.rootPassword+auth.rootPassword=null"
+                            },
+                            "then": {
+                              "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob+tags.bitnami-common=false"
+                            }
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1auth.rootPassword=''"
+                          },
+                          "then": {
+                            "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob+tags.bitnami-common=false"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels=null+passwordUpdateJob.enabled:t+7more"
                 }
               ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1auth.customPasswordFiles:t@2"
+            },
+            "then": {
+              "else": {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+                      },
+                      {
+                        "else": {
+                          "allOf": [
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+                              }
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1auth+commonLabels@2"
+                            }
+                          ]
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+                        },
+                        "then": {
+                          "else": {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords@2"
+                              }
+                            ]
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+                          },
+                          "then": {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob@2"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+                      },
+                      {
+                        "else": {
+                          "allOf": [
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+                              }
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1auth"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+                            }
+                          ]
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+                        },
+                        "then": {
+                          "else": {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1auth+passwordUpdateJob+passwordUpdateJob.previousPasswords"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+                              }
+                            ]
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+                          },
+                          "then": {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1auth+passwordUpdateJob"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels=null+passwordUpdateJob.enabled:t+7more"
+                  }
+                ]
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1auth.existingSecret:t@2"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+                  },
+                  {
+                    "else": {
+                      "allOf": [
+                        {
+                          "else": {
+                            "else": {
+                              "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels=null+4more"
+                            },
+                            "if": {
+                              "anyOf": [
+                                {
+                                  "properties": {
+                                    "passwordUpdateJob": {
+                                      "properties": {
+                                        "previousPasswords": {
+                                          "properties": {
+                                            "password": {
+                                              "enum": [
+                                                null
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "password"
+                                          ],
+                                          "type": "object"
+                                        }
+                                      },
+                                      "required": [
+                                        "previousPasswords"
+                                      ],
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "passwordUpdateJob"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "not": {
+                                    "properties": {
+                                      "passwordUpdateJob": {
+                                        "properties": {
+                                          "previousPasswords": {
+                                            "properties": {
+                                              "password": {}
+                                            },
+                                            "required": [
+                                              "password"
+                                            ],
+                                            "type": "object"
+                                          }
+                                        },
+                                        "required": [
+                                          "previousPasswords"
+                                        ],
+                                        "type": "object"
+                                      }
+                                    },
+                                    "required": [
+                                      "passwordUpdateJob"
+                                    ],
+                                    "type": "object"
+                                  }
+                                }
+                              ]
+                            },
+                            "then": {
+                              "else": {
+                                "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels=null+4more"
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.replicationPassword=''"
+                              },
+                              "then": {
+                                "else": {
+                                  "else": {
+                                    "else": {
+                                      "else": {
+                                        "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+passwordUpdateJob.previousPasswords.rootPassword+1more@2"
+                                      },
+                                      "if": {
+                                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+                                      },
+                                      "then": {
+                                        "$ref": "#/definitions/constrains~1commonAnnotations+passwordUpdateJob.previousPasswords.rootPassword+1more"
+                                      }
+                                    },
+                                    "if": {
+                                      "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                                    },
+                                    "then": true
+                                  },
+                                  "if": {
+                                    "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more"
+                                  },
+                                  "then": {
+                                    "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1commonAnnotations+commonLabels+commonLabels=null"
+                                  }
+                                },
+                                "if": {
+                                  "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword=''"
+                                },
+                                "then": {
+                                  "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1commonAnnotations+commonLabels+commonLabels=null"
+                                }
+                              }
+                            }
+                          },
+                          "if": {
+                            "properties": {
+                              "passwordUpdateJob": {
+                                "properties": {
+                                  "previousPasswords": {
+                                    "properties": {
+                                      "password": {
+                                        "enum": [
+                                          ""
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "password"
+                                    ],
+                                    "type": "object"
+                                  }
+                                },
+                                "required": [
+                                  "previousPasswords"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "passwordUpdateJob"
+                            ],
+                            "type": "object"
+                          },
+                          "then": {
+                            "else": {
+                              "else": {
+                                "else": {
+                                  "else": {
+                                    "else": {
+                                      "else": {
+                                        "else": {
+                                          "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+passwordUpdateJob.previousPasswords.rootPassword+1more"
+                                        },
+                                        "if": {
+                                          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.replicationPassword+1more"
+                                        },
+                                        "then": {
+                                          "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+passwordUpdateJob.previousPasswords.rootPassword+1more"
+                                        }
+                                      },
+                                      "if": {
+                                        "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+                                      },
+                                      "then": {
+                                        "else": {
+                                          "$ref": "#/definitions/constrains~1commonAnnotations+passwordUpdateJob.previousPasswords.rootPassword+1more"
+                                        },
+                                        "if": {
+                                          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.replicationPassword+1more"
+                                        },
+                                        "then": {
+                                          "$ref": "#/definitions/constrains~1commonAnnotations+passwordUpdateJob.previousPasswords.rootPassword+1more"
+                                        }
+                                      }
+                                    },
+                                    "if": {
+                                      "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                                    },
+                                    "then": true
+                                  },
+                                  "if": {
+                                    "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more"
+                                  },
+                                  "then": {
+                                    "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1commonAnnotations+commonLabels+commonLabels=null+2more"
+                                  }
+                                },
+                                "if": {
+                                  "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword=''"
+                                },
+                                "then": {
+                                  "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1commonAnnotations+commonLabels+commonLabels=null+2more"
+                                }
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.replicationPassword+1more"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/when~1passwordUpdateJob.previousPasswords.rootPassword=''~1then~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false~1else~1passwordUpdateJob.previousPasswords.rootPassword+1more"
+                              }
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.replicationPassword=''"
+                            },
+                            "then": {
+                              "$ref": "#/definitions/when~1passwordUpdateJob.previousPasswords.rootPassword=''~1then~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false~1else~1passwordUpdateJob.previousPasswords.rootPassword+1more"
+                            }
+                          }
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+                        }
+                      ]
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                    }
+                  }
+                ]
+              }
             }
+          }
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
           },
           {
             "not": {
@@ -533,7 +1224,10 @@
             }
           },
           {
-            "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+          },
+          {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=true~1else~1any"
           }
         ]
       },
@@ -559,25 +1253,600 @@
     }
   ],
   "definitions": {
+    "constrains/auth": {
+      "not": {
+        "$ref": "#/definitions/constrains~1auth@2"
+      }
+    },
+    "constrains/auth+auth.customPasswordFiles:t+auth.existingSecret:t+commonLabels+6more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1auth.customPasswordFiles:t@2"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1auth.existingSecret:t@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+        },
+        {
+          "else": {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+                }
+              },
+              {
+                "else": {
+                  "$ref": "#/definitions/constrains~1auth+commonLabels"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth+commonLabels"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+          },
+          "then": {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords"
+                  }
+                ]
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "constrains/auth+commonLabels": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1auth@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels"
+        }
+      ]
+    },
+    "constrains/auth+commonLabels+passwordUpdateJob": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1auth@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels+passwordUpdateJob"
+        }
+      ]
+    },
+    "constrains/auth+commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1auth@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords"
+        }
+      ]
+    },
+    "constrains/auth+commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords"
+        }
+      ]
+    },
+    "constrains/auth+commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords@2": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1auth@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords"
+        }
+      ]
+    },
+    "constrains/auth+commonLabels+passwordUpdateJob+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1auth+commonLabels+passwordUpdateJob"
+        }
+      ]
+    },
+    "constrains/auth+commonLabels+passwordUpdateJob@2": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1auth@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels+passwordUpdateJob"
+        }
+      ]
+    },
+    "constrains/auth+commonLabels+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1auth+commonLabels"
+        }
+      ]
+    },
+    "constrains/auth+commonLabels@2": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1auth@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels"
+        }
+      ]
+    },
+    "constrains/auth+passwordUpdateJob": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1auth@2"
+          }
+        }
+      ]
+    },
+    "constrains/auth+passwordUpdateJob+passwordUpdateJob.enabled:t+5more": {
+      "allOf": [
+        {
+          "else": {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/constrains~1auth"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1auth"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                  }
+                ]
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+            },
+            "then": {
+              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+          },
+          "then": {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/constrains~1auth+passwordUpdateJob+passwordUpdateJob.previousPasswords"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1auth+passwordUpdateJob+passwordUpdateJob.previousPasswords"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                  }
+                ]
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1auth+passwordUpdateJob"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1auth+passwordUpdateJob"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+        }
+      ]
+    },
+    "constrains/auth+passwordUpdateJob+passwordUpdateJob.previousPasswords": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/when~1passwordUpdateJob~1then~1passwordUpdateJob.previousPasswords~1else~1any"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1auth@2"
+          }
+        }
+      ]
+    },
+    "constrains/auth.customPasswordFiles:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1auth.customPasswordFiles:t@2"
+      }
+    },
+    "constrains/auth.customPasswordFiles:t@2": {
+      "properties": {
+        "auth": {
+          "properties": {
+            "customPasswordFiles": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "customPasswordFiles"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "auth"
+      ],
+      "type": "object"
+    },
+    "constrains/auth.existingSecret:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1auth.existingSecret:t@2"
+      }
+    },
+    "constrains/auth.existingSecret:t@2": {
+      "properties": {
+        "auth": {
+          "$ref": "#/definitions/constrains~1existingSecret:t"
+        }
+      },
+      "required": [
+        "auth"
+      ],
+      "type": "object"
+    },
+    "constrains/auth.rootPassword+auth.rootPassword=null": {
+      "anyOf": [
+        {
+          "properties": {
+            "auth": {
+              "$ref": "#/definitions/constrains~1rootPassword=null"
+            }
+          },
+          "required": [
+            "auth"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "properties": {
+              "auth": {
+                "properties": {
+                  "rootPassword": {}
+                },
+                "required": [
+                  "rootPassword"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "auth"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "constrains/auth.rootPassword=''": {
+      "properties": {
+        "auth": {
+          "$ref": "#/definitions/constrains~1rootPassword=''"
+        }
+      },
+      "required": [
+        "auth"
+      ],
+      "type": "object"
+    },
+    "constrains/auth@2": {
+      "properties": {
+        "auth": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "auth"
+      ],
+      "type": "object"
+    },
+    "constrains/commonAnnotations": {
+      "$ref": "#/definitions/constrains~1commonAnnotations@4"
+    },
+    "constrains/commonAnnotations+commonLabels": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1commonAnnotations@4"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels"
+        }
+      ]
+    },
+    "constrains/commonAnnotations+commonLabels+commonLabels=null+4more": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+        },
+        {
+          "else": {
+            "else": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+                },
+                {
+                  "$ref": "#/definitions/when~1commonLabels+commonLabels=null~1then~1commonAnnotations+passwordUpdateJob.previousPasswords.rootPassword+1more~1else~1commonLabels"
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more@2"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false"
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword=''@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false"
+          }
+        }
+      ]
+    },
+    "constrains/commonAnnotations+commonLabels+commonLabels=null+passwordUpdateJob.enabled:t+7more": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+            },
+            {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+            },
+            {
+              "else": {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1commonLabels+commonLabels=null~1then~1commonAnnotations+passwordUpdateJob.previousPasswords.rootPassword+1more~1else~1commonLabels"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+                  },
+                  "then": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                      },
+                      {
+                        "$ref": "#/definitions/when~1commonLabels+commonLabels=null~1then~1commonAnnotations+passwordUpdateJob.previousPasswords.rootPassword+1more~1else~1commonLabels"
+                      }
+                    ]
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=true~1else~1any"
+                }
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword=''@2"
+              },
+              "then": {
+                "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=true~1else~1any"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+        },
+        {
+          "$ref": "#/definitions/when~1commonLabels+commonLabels=null~1then~1commonAnnotations~1else~1commonLabels"
+        }
+      ]
+    },
+    "constrains/commonAnnotations+commonLabels+passwordUpdateJob.previousPasswords.rootPassword+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more"
+        }
+      ]
+    },
+    "constrains/commonAnnotations+commonLabels+passwordUpdateJob.previousPasswords.rootPassword+1more@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels"
+        }
+      ]
+    },
+    "constrains/commonAnnotations+commonLabels@2": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1commonAnnotations"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1commonLabels@3"
+          }
+        }
+      ]
+    },
+    "constrains/commonAnnotations+passwordUpdateJob.previousPasswords.rootPassword+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more"
+        }
+      ]
+    },
+    "constrains/commonAnnotations@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1commonAnnotations@4"
+      }
+    },
+    "constrains/commonAnnotations@3": {
+      "not": {
+        "$ref": "#/definitions/constrains~1commonAnnotations"
+      }
+    },
+    "constrains/commonAnnotations@4": {
+      "properties": {
+        "commonAnnotations": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "commonAnnotations"
+      ],
+      "type": "object"
+    },
     "constrains/commonLabels": {
       "not": {
-        "$ref": "#/definitions/constrains~1commonLabels@4"
+        "$ref": "#/definitions/constrains~1commonLabels@3"
       }
     },
     "constrains/commonLabels+commonLabels=null": {
       "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@2"
-    },
-    "constrains/commonLabels+commonLabels=null+tags.bitnami-common=false": {
-      "allOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-          }
-        },
-        {
-          "$ref": "#/definitions/when~1commonLabels+commonLabels=null~1then~1any~1else~1commonLabels"
-        }
-      ]
     },
     "constrains/commonLabels+commonLabels=null@2": {
       "anyOf": [
@@ -612,23 +1881,27 @@
         "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@2"
       }
     },
-    "constrains/commonLabels+passwordUpdateJob.previousPasswords.rootPassword+1more": {
+    "constrains/commonLabels+passwordUpdateJob": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonLabels"
+          "$ref": "#/definitions/constrains~1passwordUpdateJob"
         },
         {
-          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more"
+          "not": {
+            "$ref": "#/definitions/constrains~1commonLabels@3"
+          }
         }
       ]
     },
-    "constrains/commonLabels+passwordUpdateJob.previousPasswords.rootPassword+1more@2": {
+    "constrains/commonLabels+passwordUpdateJob+passwordUpdateJob.previousPasswords": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/when~1passwordUpdateJob~1then~1passwordUpdateJob.previousPasswords~1else~1any"
         },
         {
-          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more@2"
+          "not": {
+            "$ref": "#/definitions/constrains~1commonLabels@3"
+          }
         }
       ]
     },
@@ -646,11 +1919,6 @@
       }
     },
     "constrains/commonLabels@2": {
-      "not": {
-        "$ref": "#/definitions/constrains~1commonLabels@4"
-      }
-    },
-    "constrains/commonLabels@3": {
       "properties": {
         "commonLabels": {
           "pattern": "\\{\\{",
@@ -662,7 +1930,7 @@
       ],
       "type": "object"
     },
-    "constrains/commonLabels@4": {
+    "constrains/commonLabels@3": {
       "properties": {
         "commonLabels": {
           "type": "string"
@@ -684,6 +1952,17 @@
       ],
       "type": "object"
     },
+    "constrains/existingSecret:t": {
+      "properties": {
+        "existingSecret": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "existingSecret"
+      ],
+      "type": "object"
+    },
     "constrains/fullnameOverride": {
       "properties": {
         "fullnameOverride": {
@@ -700,6 +1979,16 @@
         "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
       }
     },
+    "constrains/fullnameOverride:t+passwordUpdateJob.enabled:t+4more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t+passwordUpdateJob.previousPasswords.existingSecret:t+3more"
+        }
+      ]
+    },
     "constrains/fullnameOverride:t@2": {
       "properties": {
         "fullnameOverride": {
@@ -714,6 +2003,9 @@
     "constrains/group-0": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+        },
+        {
           "$ref": "#/definitions/constrains~1namespaceOverride"
         },
         {
@@ -724,28 +2016,74 @@
     "constrains/group-1": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t"
+        },
+        {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@3"
         },
         {
           "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
         },
         {
+          "$ref": "#/definitions/constrains~1commonLabels@2"
+        },
+        {
           "$ref": "#/definitions/constrains~1commonLabels@3"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@4"
-        },
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+        }
+      ]
+    },
+    "constrains/group-2": {
+      "allOf": [
         {
           "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
         },
         {
-          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t"
+          "$ref": "#/definitions/constrains~1group-4"
+        }
+      ]
+    },
+    "constrains/group-3": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
         },
         {
-          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t"
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+          "$ref": "#/definitions/constrains~1group-4"
+        }
+      ]
+    },
+    "constrains/group-4": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-5"
+        },
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+        }
+      ]
+    },
+    "constrains/group-5": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1auth.existingSecret:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+        },
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
         }
       ]
     },
@@ -758,6 +2096,16 @@
       "not": {
         "$ref": "#/definitions/constrains~1nameOverride:t@2"
       }
+    },
+    "constrains/nameOverride:t+passwordUpdateJob.enabled:t+4more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t+passwordUpdateJob.previousPasswords.existingSecret:t+3more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+        }
+      ]
     },
     "constrains/nameOverride:t@2": {
       "properties": {
@@ -805,6 +2153,77 @@
       ],
       "type": "object"
     },
+    "constrains/namespaceOverride:t+passwordUpdateJob.enabled:t+4more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t+passwordUpdateJob.previousPasswords.existingSecret:t+3more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1namespaceOverride:t"
+        }
+      ]
+    },
+    "constrains/passwordUpdateJob": {
+      "not": {
+        "$ref": "#/definitions/constrains~1passwordUpdateJob@2"
+      }
+    },
+    "constrains/passwordUpdateJob+passwordUpdateJob.enabled:t+5more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+          },
+          "then": {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/when~1passwordUpdateJob~1then~1passwordUpdateJob.previousPasswords~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/when~1passwordUpdateJob~1then~1passwordUpdateJob.previousPasswords~1else~1any"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                  }
+                ]
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1passwordUpdateJob"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1passwordUpdateJob"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
     "constrains/passwordUpdateJob.enabled:t": {
       "properties": {
         "passwordUpdateJob": {
@@ -816,19 +2235,29 @@
       ],
       "type": "object"
     },
+    "constrains/passwordUpdateJob.enabled:t+passwordUpdateJob.previousPasswords.existingSecret:t+1more": {
+      "allOf": [
+        {
+          "else": {
+            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+          },
+          "then": true
+        },
+        {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t"
+        }
+      ]
+    },
     "constrains/passwordUpdateJob.enabled:t+passwordUpdateJob.previousPasswords.existingSecret:t+3more": {
       "allOf": [
         {
-          "else": true,
-          "if": {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-          },
-          "then": {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-          }
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t"
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
         },
         {
           "not": {
@@ -840,24 +2269,11 @@
         }
       ]
     },
-    "constrains/passwordUpdateJob.previousPasswords.existingSecret:t": {
-      "not": {
-        "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
-      }
-    },
-    "constrains/passwordUpdateJob.previousPasswords.existingSecret:t@2": {
+    "constrains/passwordUpdateJob.previousPasswords": {
       "properties": {
         "passwordUpdateJob": {
           "properties": {
             "previousPasswords": {
-              "properties": {
-                "existingSecret": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "existingSecret"
-              ],
               "type": "object"
             }
           },
@@ -872,65 +2288,29 @@
       ],
       "type": "object"
     },
-    "constrains/passwordUpdateJob.previousPasswords.password+1more": {
-      "anyOf": [
-        {
+    "constrains/passwordUpdateJob.previousPasswords.existingSecret:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t@2"
+      }
+    },
+    "constrains/passwordUpdateJob.previousPasswords.existingSecret:t@2": {
+      "properties": {
+        "passwordUpdateJob": {
           "properties": {
-            "passwordUpdateJob": {
-              "properties": {
-                "previousPasswords": {
-                  "properties": {
-                    "password": {
-                      "enum": [
-                        null
-                      ]
-                    }
-                  },
-                  "required": [
-                    "password"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "previousPasswords"
-              ],
-              "type": "object"
+            "previousPasswords": {
+              "$ref": "#/definitions/constrains~1existingSecret:t"
             }
           },
           "required": [
-            "passwordUpdateJob"
+            "previousPasswords"
           ],
           "type": "object"
-        },
-        {
-          "not": {
-            "properties": {
-              "passwordUpdateJob": {
-                "properties": {
-                  "previousPasswords": {
-                    "properties": {
-                      "password": {}
-                    },
-                    "required": [
-                      "password"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "previousPasswords"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "passwordUpdateJob"
-            ],
-            "type": "object"
-          }
         }
-      ]
+      },
+      "required": [
+        "passwordUpdateJob"
+      ],
+      "type": "object"
     },
     "constrains/passwordUpdateJob.previousPasswords.replicationPassword+1more": {
       "anyOf": [
@@ -1058,17 +2438,7 @@
             "passwordUpdateJob": {
               "properties": {
                 "previousPasswords": {
-                  "properties": {
-                    "rootPassword": {
-                      "enum": [
-                        null
-                      ]
-                    }
-                  },
-                  "required": [
-                    "rootPassword"
-                  ],
-                  "type": "object"
+                  "$ref": "#/definitions/constrains~1rootPassword=null"
                 }
               },
               "required": [
@@ -1085,6 +2455,11 @@
       ]
     },
     "constrains/passwordUpdateJob.previousPasswords.rootPassword:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword:t@2"
+      }
+    },
+    "constrains/passwordUpdateJob.previousPasswords.rootPassword:t@2": {
       "properties": {
         "passwordUpdateJob": {
           "properties": {
@@ -1119,17 +2494,7 @@
         "passwordUpdateJob": {
           "properties": {
             "previousPasswords": {
-              "properties": {
-                "rootPassword": {
-                  "enum": [
-                    ""
-                  ]
-                }
-              },
-              "required": [
-                "rootPassword"
-              ],
-              "type": "object"
+              "$ref": "#/definitions/constrains~1rootPassword=''"
             }
           },
           "required": [
@@ -1143,15 +2508,55 @@
       ],
       "type": "object"
     },
+    "constrains/passwordUpdateJob@2": {
+      "properties": {
+        "passwordUpdateJob": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "passwordUpdateJob"
+      ],
+      "type": "object"
+    },
+    "constrains/rootPassword=''": {
+      "properties": {
+        "rootPassword": {
+          "enum": [
+            ""
+          ]
+        }
+      },
+      "required": [
+        "rootPassword"
+      ],
+      "type": "object"
+    },
+    "constrains/rootPassword=null": {
+      "properties": {
+        "rootPassword": {
+          "enum": [
+            null
+          ]
+        }
+      },
+      "required": [
+        "rootPassword"
+      ],
+      "type": "object"
+    },
     "constrains/tags.bitnami-common=false": {
-      "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+      "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
     },
     "constrains/tags.bitnami-common=false@2": {
-      "not": {
-        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-      }
+      "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
     },
     "constrains/tags.bitnami-common=false@3": {
+      "not": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+      }
+    },
+    "constrains/tags.bitnami-common=false@4": {
       "properties": {
         "tags": {
           "properties": {
@@ -1173,6 +2578,11 @@
       "type": "object"
     },
     "constrains/tags.bitnami-common=true": {
+      "not": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+      }
+    },
+    "constrains/tags.bitnami-common=true@2": {
       "properties": {
         "tags": {
           "properties": {
@@ -1252,92 +2662,47 @@
         }
       ]
     },
-    "when/commonLabels+commonLabels=null/then/any/else/commonLabels": {
+    "when/commonLabels+commonLabels=null/then/commonAnnotations+passwordUpdateJob.previousPasswords.rootPassword+1more/else/commonLabels": {
       "else": {
-        "$ref": "#/definitions/constrains~1commonLabels@2"
+        "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+passwordUpdateJob.previousPasswords.rootPassword+1more@2"
       },
       "if": {
         "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@2"
       },
-      "then": true
-    },
-    "when/passwordUpdateJob.previousPasswords.replicationPassword=''/then/commonLabels+commonLabels=null+passwordUpdateJob.previousPasswords.rootPassword+3more/else/passwordUpdateJob.previousPasswords.r...": {
-      "else": {
-        "else": {
-          "else": {
-            "else": {
-              "else": {
-                "else": {
-                  "else": {
-                    "$ref": "#/definitions/constrains~1commonLabels+passwordUpdateJob.previousPasswords.rootPassword+1more"
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.replicationPassword+1more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1commonLabels+passwordUpdateJob.previousPasswords.rootPassword+1more"
-                  }
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
-                },
-                "then": {
-                  "else": {
-                    "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more"
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.replicationPassword+1more"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more"
-                  }
-                }
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              "then": true
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more"
-            },
-            "then": {
-              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1commonLabels+commonLabels=null+2more"
-            }
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword=''"
-          },
-          "then": {
-            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1commonLabels+commonLabels=null+2more"
-          }
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.replicationPassword+1more"
-        },
-        "then": {
-          "$ref": "#/definitions/when~1passwordUpdateJob.previousPasswords.rootPassword=''~1then~1commonLabels+commonLabels=null+tags.bitnami-common=false~1else~1passwordUpdateJob.previousPasswords.rootPassword+1more"
-        }
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.replicationPassword=''"
-      },
       "then": {
-        "$ref": "#/definitions/when~1passwordUpdateJob.previousPasswords.rootPassword=''~1then~1commonLabels+commonLabels=null+tags.bitnami-common=false~1else~1passwordUpdateJob.previousPasswords.rootPassword+1more"
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1commonAnnotations@2"
+          }
+        ]
       }
     },
-    "when/passwordUpdateJob.previousPasswords.rootPassword=''/then/commonLabels+commonLabels=null+tags.bitnami-common=false/else/passwordUpdateJob.previousPasswords.rootPassword+1more": {
+    "when/commonLabels+commonLabels=null/then/commonAnnotations/else/commonLabels": {
+      "else": {
+        "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1commonAnnotations@2"
+      }
+    },
+    "when/passwordUpdateJob.previousPasswords.rootPassword=''/then/commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false/else/passwordUpdateJob.previousPasswords.rootPassword+1more": {
       "else": {
         "else": {
           "else": {
             "else": {
-              "$ref": "#/definitions/constrains~1commonLabels+passwordUpdateJob.previousPasswords.rootPassword+1more"
+              "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+passwordUpdateJob.previousPasswords.rootPassword+1more"
             },
             "if": {
               "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
             },
             "then": {
-              "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more"
+              "$ref": "#/definitions/constrains~1commonAnnotations+passwordUpdateJob.previousPasswords.rootPassword+1more"
             }
           },
           "if": {
@@ -1349,76 +2714,103 @@
           "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword+1more"
         },
         "then": {
-          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1commonLabels+commonLabels=null"
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1commonAnnotations+commonLabels+commonLabels=null"
         }
       },
       "if": {
         "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.rootPassword=''"
       },
       "then": {
-        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1commonLabels+commonLabels=null"
+        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1any~1else~1commonAnnotations+commonLabels+commonLabels=null"
       }
     },
-    "when/tags.bitnami-common=false/then/any/else/commonLabels+commonLabels=null": {
+    "when/passwordUpdateJob/then/passwordUpdateJob.previousPasswords/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1passwordUpdateJob@2"
+      },
+      "then": {
+        "not": {
+          "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords"
+        }
+      }
+    },
+    "when/tags.bitnami-common=false/then/any/else/commonAnnotations+commonLabels+commonLabels=null": {
       "else": {
         "else": {
-          "$ref": "#/definitions/constrains~1commonLabels"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels@2"
         },
         "if": {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
         },
-        "then": true
+        "then": {
+          "$ref": "#/definitions/constrains~1commonAnnotations@3"
+        }
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
       },
       "then": true
     },
-    "when/tags.bitnami-common=false/then/any/else/commonLabels+commonLabels=null+2more": {
+    "when/tags.bitnami-common=false/then/any/else/commonAnnotations+commonLabels+commonLabels=null+2more": {
       "else": {
         "else": {
           "else": {
-            "$ref": "#/definitions/constrains~1commonLabels"
+            "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels@2"
           },
           "if": {
             "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.replicationPassword+1more"
           },
           "then": {
-            "$ref": "#/definitions/constrains~1commonLabels"
+            "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels@2"
           }
         },
         "if": {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
         },
-        "then": true
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1commonAnnotations@3"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.replicationPassword+1more"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1commonAnnotations@3"
+          }
+        }
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
       },
       "then": true
     },
-    "when/tags.bitnami-common=false/then/any/else/commonLabels+commonLabels=null+passwordUpdateJob.previousPasswords.password+1more": {
+    "when/tags.bitnami-common=false/then/commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=true/else/any": {
       "else": {
-        "else": {
-          "else": {
-            "$ref": "#/definitions/constrains~1commonLabels"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.password+1more"
-          },
-          "then": {
-            "$ref": "#/definitions/constrains~1commonLabels"
-          }
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
-        },
-        "then": true
+        "$ref": "#/definitions/when~1commonLabels+commonLabels=null~1then~1commonAnnotations~1else~1commonLabels"
       },
       "if": {
-        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
       },
-      "then": true
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+          },
+          {
+            "$ref": "#/definitions/when~1commonLabels+commonLabels=null~1then~1commonAnnotations~1else~1commonLabels"
+          }
+        ]
+      }
+    },
+    "when/tags.bitnami-common=false/then/tags.bitnami-common=true/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@4"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+      }
     }
   },
   "properties": {
@@ -1426,6 +2818,7 @@
       "description": "MariaDB architecture (`standalone` or `replication`)"
     },
     "auth": {
+      "additionalProperties": {},
       "description": "MariaDB Authentication parameters"
     },
     "clusterDomain": {
@@ -1515,28 +2908,6 @@
           "then": false
         }
       ],
-      "properties": {
-        "enabled": {
-          "description": "Enable password update job"
-        },
-        "previousPasswords": {
-          "additionalProperties": {},
-          "properties": {
-            "existingSecret": {
-              "description": "Name of a secret containing the previous passwords (set if the password secret was already changed)\nConfigure Container Security Context\nref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#set-the-security-context-for-a-container"
-            },
-            "password": {
-              "description": "Previous password (set if the password secret was already changed)"
-            },
-            "replicationPassword": {
-              "description": "Previous replication password (set if the password secret was already changed)"
-            },
-            "rootPassword": {
-              "description": "Previous root password (set if the password secret was already changed)"
-            }
-          }
-        }
-      },
       "type": "object"
     },
     "primary": {

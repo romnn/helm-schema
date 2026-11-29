@@ -8,13 +8,72 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1keeper.enabled:t@3"
+                "else": {
+                  "$ref": "#/definitions/constrains~1global+global=null@3"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1global+global=null@3"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                    }
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1global+global=null@2"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
               },
               {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
               }
             ]
           },
@@ -70,79 +129,430 @@
             ]
           },
           {
-            "else": {
-              "else": {
+            "allOf": [
+              {
                 "else": {
-                  "else": {
-                    "$ref": "#/definitions/when~1keeper.enabled:t~1then~1apiVersions+apiVersions=null+tags.bitnami-common=false~1else~1any"
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.enabled:t"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/when~1keeper.enabled:t~1then~1commonLabels+commonLabels=null+tags.bitnami-common=false+1more~1else~1any"
-                  }
+                  "$ref": "#/definitions/when~1keeper.autoscaling.vpa.annotations:t~1then~1commonAnnotations+commonLabels+commonLabels=null+keeper.enabled:t+1more~1else~1any"
                 },
                 "if": {
-                  "$ref": "#/definitions/constrains~1global.kubeVersion:t"
+                  "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
                 },
                 "then": {
-                  "else": {
-                    "$ref": "#/definitions/when~1keeper.enabled:t~1then~1apiVersions+apiVersions=null+tags.bitnami-common=false~1else~1any"
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.enabled:t"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/when~1keeper.enabled:t~1then~1tags.bitnami-common=false~1else~1any"
-                  }
+                  "$ref": "#/definitions/when~1keeper.enabled:t~1then~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false~1else~1any"
                 }
               },
-              "if": {
-                "$ref": "#/definitions/constrains~1global.apiVersions:t"
-              },
-              "then": {
-                "else": {
-                  "$ref": "#/definitions/when~1keeper.autoscaling.vpa.enabled:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+keeper+2more~1else~1any@2"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1global.kubeVersion:t"
-                },
-                "then": {
-                  "$ref": "#/definitions/when~1keeper.autoscaling.vpa.enabled:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+keeper+2more~1else~1any@2"
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1apiVersions:t"
                 }
               }
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1apiVersions:t"
-            },
-            "then": {
-              "else": {
-                "else": {
-                  "$ref": "#/definitions/when~1keeper.autoscaling.vpa.enabled:t~1then~1commonLabels+commonLabels=null+keeper+tags.bitnami-common=false+1more~1else~1any"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1global.kubeVersion:t"
-                },
-                "then": {
-                  "$ref": "#/definitions/when~1keeper.autoscaling.vpa.enabled:t~1then~1commonLabels+commonLabels=null+keeper+tags.bitnami-common=false+1more~1else~1any"
-                }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
               },
-              "if": {
-                "$ref": "#/definitions/constrains~1global.apiVersions:t"
+              {
+                "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
               },
-              "then": {
-                "else": {
-                  "$ref": "#/definitions/when~1keeper.autoscaling.vpa.enabled:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+keeper+2more~1else~1any"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1global.kubeVersion:t"
-                },
-                "then": {
-                  "$ref": "#/definitions/when~1keeper.autoscaling.vpa.enabled:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+keeper+2more~1else~1any"
-                }
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
               }
-            }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels"
+              },
+              {
+                "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-10"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations@2"
+              }
+            ]
           },
           {
             "allOf": [
@@ -223,103 +633,6 @@
             }
           },
           {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1keeper.enabled:t@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1keeper.enabled:t@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "commonLabels": {
-                          "pattern": "\\{\\{",
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "commonLabels"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "commonLabels": {
-                        "$ref": "#/definitions/helm-no-template-actions"
-                      }
-                    },
-                    "required": [
-                      "commonLabels"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels=null"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
-                  }
-                ]
-              }
-            ]
-          },
-          {
             "properties": {
               "keeper": {
                 "enum": [
@@ -331,67 +644,209 @@
               "keeper"
             ],
             "type": "object"
-          }
-        ]
-      },
-      "then": false
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "else": {
-                  "$ref": "#/definitions/constrains~1global+global=null@2"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-                },
-                "then": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1global+global=null@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
-                    }
-                  ]
-                }
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1global+global=null"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1keeper.enabled:t@3"
-              }
-            ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+                "$ref": "#/definitions/constrains~1apiVersions:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global+global=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1keeper.enabled:t@3"
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1keeper.autoscaling.vpa.annotations:t~1then~1commonAnnotations+commonLabels+commonLabels=null+keeper.enabled:t+1more~1else~1any"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1global.apiVersions:t"
+                  },
+                  "then": {
+                    "else": {
+                      "$ref": "#/definitions/when~1keeper.autoscaling.vpa.annotations:t~1then~1commonAnnotations+commonLabels+commonLabels=null+keeper.enabled:t+1more~1else~1any"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1global.kubeVersion:t"
+                    },
+                    "then": {
+                      "anyOf": [
+                        {
+                          "else": {
+                            "$ref": "#/definitions/when~1keeper.enabled:t~1then~1commonLabels+commonLabels=null+tags.bitnami-common=false~1else~1any"
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t"
+                          },
+                          "then": {
+                            "$ref": "#/definitions/when~1keeper.autoscaling.vpa.enabled:t~1then~1keeper+tags.bitnami-common=false~1else~1any"
+                          }
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "else": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1keeper.enabled:t"
+                                  },
+                                  {
+                                    "else": {
+                                      "else": {
+                                        "else": {
+                                          "anyOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                                            },
+                                            {
+                                              "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false"
+                                            }
+                                          ]
+                                        },
+                                        "if": {
+                                          "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+                                        },
+                                        "then": {
+                                          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                                        }
+                                      },
+                                      "if": {
+                                        "$ref": "#/definitions/constrains~1global+global=null"
+                                      },
+                                      "then": {
+                                        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                                      }
+                                    },
+                                    "if": {
+                                      "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null"
+                                    },
+                                    "then": {
+                                      "$ref": "#/definitions/when~1global+global=null~1then~1tags.bitnami-common=false~1else~1global.apiVersions+global.apiVersions=null"
+                                    }
+                                  }
+                                ]
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.enabled:t"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+3more"
+                              }
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                },
+                "then": {
+                  "else": {
+                    "else": {
+                      "else": {
+                        "$ref": "#/definitions/when~1keeper.enabled:t~1then~1apiVersions+apiVersions=null+tags.bitnami-common=false~1else~1any"
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.enabled:t"
+                      },
+                      "then": {
+                        "else": {
+                          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1keeper.enabled:t"
+                        },
+                        "then": {
+                          "else": {
+                            "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1tags.bitnami-common=false~1else~1any"
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1kubeVersion:t"
+                          },
+                          "then": {
+                            "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1tags.bitnami-common=false~1else~1any"
+                          }
+                        }
+                      }
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1global.kubeVersion:t"
+                    },
+                    "then": {
+                      "anyOf": [
+                        {
+                          "else": {
+                            "$ref": "#/definitions/when~1keeper.enabled:t~1then~1apiVersions+apiVersions=null+tags.bitnami-common=false~1else~1any"
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.enabled:t"
+                          },
+                          "then": {
+                            "else": {
+                              "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1keeper.enabled:t"
+                            },
+                            "then": {
+                              "else": {
+                                "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+tags.bitnami-common=false"
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1kubeVersion:t"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+tags.bitnami-common=false"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.enabled:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1keeper.enabled:t"
+                            },
+                            {
+                              "else": {
+                                "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global=null+tags.bitnami-common=false"
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1kubeVersion:t"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global=null+tags.bitnami-common=false"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1global.apiVersions:t"
+                  },
+                  "then": {
+                    "else": {
+                      "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+keeper+3more"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1global.kubeVersion:t"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+keeper+3more"
+                    }
+                  }
+                }
               }
             ]
           }
         ]
       },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
-            "type": "object"
-          }
-        }
-      }
+      "then": false
     },
     {
       "if": {
@@ -445,10 +900,53 @@
     "constrains/apiVersions+apiVersions=null": {
       "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@3"
     },
+    "constrains/apiVersions+apiVersions=null+global+global.apiVersions+global=null+3more": {
+      "allOf": [
+        {
+          "else": {
+            "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1kubeVersion:t"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false~1else~1any"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1keeper.enabled:t"
+        }
+      ]
+    },
+    "constrains/apiVersions+apiVersions=null+global+global.apiVersions+global=null+keeper+3more": {
+      "anyOf": [
+        {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false~1else~1any"
+              },
+              {
+                "$ref": "#/definitions/constrains~1keeper.enabled:t"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.enabled:t"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+3more"
+          }
+        },
+        {
+          "$ref": "#/definitions/when~1keeper.autoscaling.vpa.enabled:t~1then~1keeper+tags.bitnami-common=false~1else~1any"
+        }
+      ]
+    },
     "constrains/apiVersions+apiVersions=null+global+global=null": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1global+global=null"
+          "$ref": "#/definitions/constrains~1global+global=null@2"
         },
         {
           "$ref": "#/definitions/constrains~1apiVersions"
@@ -457,6 +955,36 @@
           "not": {
             "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@3"
           }
+        }
+      ]
+    },
+    "constrains/apiVersions+apiVersions=null+global+global=null+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null"
+          }
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1global+global=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+          }
+        }
+      ]
+    },
+    "constrains/apiVersions+apiVersions=null+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
         }
       ]
     },
@@ -491,6 +1019,9 @@
       ]
     },
     "constrains/apiVersions:t": {
+      "$ref": "#/definitions/constrains~1apiVersions:t@2"
+    },
+    "constrains/apiVersions:t@2": {
       "properties": {
         "apiVersions": {
           "$ref": "#/definitions/t"
@@ -525,25 +1056,129 @@
       ],
       "type": "object"
     },
-    "constrains/commonLabels": {
+    "constrains/commonAnnotations": {
       "not": {
-        "properties": {
-          "commonLabels": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "commonLabels"
-        ],
-        "type": "object"
+        "$ref": "#/definitions/constrains~1commonAnnotations@4"
       }
     },
-    "constrains/commonLabels=null": {
+    "constrains/commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonLabels"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1commonAnnotations@4"
+                }
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1commonAnnotations"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+        }
+      ]
+    },
+    "constrains/commonAnnotations:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+      }
+    },
+    "constrains/commonAnnotations:t@2": {
+      "properties": {
+        "commonAnnotations": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "commonAnnotations"
+      ],
+      "type": "object"
+    },
+    "constrains/commonAnnotations@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1commonAnnotations@3"
+      }
+    },
+    "constrains/commonAnnotations@3": {
+      "properties": {
+        "commonAnnotations": {
+          "pattern": "\\{\\{",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commonAnnotations"
+      ],
+      "type": "object"
+    },
+    "constrains/commonAnnotations@4": {
+      "properties": {
+        "commonAnnotations": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "commonAnnotations"
+      ],
+      "type": "object"
+    },
+    "constrains/commonLabels": {
+      "not": {
+        "$ref": "#/definitions/constrains~1commonLabels@4"
+      }
+    },
+    "constrains/commonLabels+commonLabels=null": {
+      "anyOf": [
+        {
+          "not": {
+            "properties": {
+              "commonLabels": {}
+            },
+            "required": [
+              "commonLabels"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "properties": {
+            "commonLabels": {
+              "enum": [
+                null
+              ]
+            }
+          },
+          "required": [
+            "commonLabels"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "constrains/commonLabels+commonLabels=null@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+      }
+    },
+    "constrains/commonLabels:helm-no-template-actions": {
+      "not": {
+        "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions@2"
+      }
+    },
+    "constrains/commonLabels:helm-no-template-actions@2": {
       "properties": {
         "commonLabels": {
-          "enum": [
-            null
-          ]
+          "$ref": "#/definitions/helm-no-template-actions"
         }
       },
       "required": [
@@ -553,14 +1188,31 @@
     },
     "constrains/commonLabels@2": {
       "not": {
-        "properties": {
-          "commonLabels": {}
-        },
-        "required": [
-          "commonLabels"
-        ],
-        "type": "object"
+        "$ref": "#/definitions/constrains~1commonLabels@3"
       }
+    },
+    "constrains/commonLabels@3": {
+      "properties": {
+        "commonLabels": {
+          "pattern": "\\{\\{",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commonLabels"
+      ],
+      "type": "object"
+    },
+    "constrains/commonLabels@4": {
+      "properties": {
+        "commonLabels": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "commonLabels"
+      ],
+      "type": "object"
     },
     "constrains/enabled:t": {
       "properties": {
@@ -590,7 +1242,7 @@
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+            "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null@2"
           }
         }
       ]
@@ -602,12 +1254,15 @@
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1global+global=null"
+            "$ref": "#/definitions/constrains~1global+global=null@2"
           }
         }
       ]
     },
     "constrains/global+global=null": {
+      "$ref": "#/definitions/constrains~1global+global=null@2"
+    },
+    "constrains/global+global=null@2": {
       "anyOf": [
         {
           "not": {
@@ -635,12 +1290,15 @@
         }
       ]
     },
-    "constrains/global+global=null@2": {
+    "constrains/global+global=null@3": {
       "not": {
-        "$ref": "#/definitions/constrains~1global+global=null"
+        "$ref": "#/definitions/constrains~1global+global=null@2"
       }
     },
     "constrains/global.apiVersions+global.apiVersions=null": {
+      "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null@2"
+    },
+    "constrains/global.apiVersions+global.apiVersions=null@2": {
       "anyOf": [
         {
           "not": {
@@ -680,7 +1338,7 @@
     "constrains/global.apiVersions:t@2": {
       "properties": {
         "global": {
-          "$ref": "#/definitions/constrains~1apiVersions:t"
+          "$ref": "#/definitions/constrains~1apiVersions:t@2"
         }
       },
       "required": [
@@ -696,6 +1354,180 @@
       },
       "required": [
         "global"
+      ],
+      "type": "object"
+    },
+    "constrains/group-0": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-10"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-1"
+        }
+      ]
+    },
+    "constrains/group-1": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t@3"
+        }
+      ]
+    },
+    "constrains/group-10": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@2"
+        }
+      ]
+    },
+    "constrains/group-2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-10"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-9"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t@3"
+        }
+      ]
+    },
+    "constrains/group-3": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-10"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-9"
+        },
+        {
+          "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t@3"
+        }
+      ]
+    },
+    "constrains/group-4": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-10"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations@3"
+        }
+      ]
+    },
+    "constrains/group-5": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-10"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations@3"
+        }
+      ]
+    },
+    "constrains/group-6": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-10"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels@3"
+        }
+      ]
+    },
+    "constrains/group-7": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels@4"
+        }
+      ]
+    },
+    "constrains/group-8": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-10"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-9"
+        }
+      ]
+    },
+    "constrains/group-9": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels@3"
+        }
+      ]
+    },
+    "constrains/keeper.autoscaling.vpa.annotations:t": {
+      "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t@3"
+    },
+    "constrains/keeper.autoscaling.vpa.annotations:t@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t@3"
+      }
+    },
+    "constrains/keeper.autoscaling.vpa.annotations:t@3": {
+      "properties": {
+        "keeper": {
+          "properties": {
+            "autoscaling": {
+              "properties": {
+                "vpa": {
+                  "properties": {
+                    "annotations": {
+                      "$ref": "#/definitions/t"
+                    }
+                  },
+                  "required": [
+                    "annotations"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "vpa"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "autoscaling"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "keeper"
       ],
       "type": "object"
     },
@@ -727,14 +1559,21 @@
       "type": "object"
     },
     "constrains/keeper.enabled:t": {
-      "$ref": "#/definitions/constrains~1keeper.enabled:t@3"
+      "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
+    },
+    "constrains/keeper.enabled:t+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1keeper.enabled:t"
+          }
+        }
+      ]
     },
     "constrains/keeper.enabled:t@2": {
-      "not": {
-        "$ref": "#/definitions/constrains~1keeper.enabled:t@3"
-      }
-    },
-    "constrains/keeper.enabled:t@3": {
       "properties": {
         "keeper": {
           "$ref": "#/definitions/constrains~1enabled:t"
@@ -760,14 +1599,9 @@
       "type": "object"
     },
     "constrains/tags.bitnami-common=false": {
-      "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+      "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
     },
     "constrains/tags.bitnami-common=false@2": {
-      "not": {
-        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-      }
-    },
-    "constrains/tags.bitnami-common=false@3": {
       "properties": {
         "tags": {
           "properties": {
@@ -890,7 +1724,7 @@
           "$ref": "#/definitions/constrains~1global+global.apiVersions+global.apiVersions=null"
         },
         "if": {
-          "$ref": "#/definitions/constrains~1global+global=null"
+          "$ref": "#/definitions/constrains~1global+global=null@2"
         },
         "then": {
           "$ref": "#/definitions/constrains~1apiVersions"
@@ -903,9 +1737,9 @@
         "$ref": "#/definitions/constrains~1global+global.apiVersions+global.apiVersions=null+global=null"
       }
     },
-    "when/apiVersions+apiVersions=null/then/tags.bitnami-common=false/else/global+global.apiVersions+global=null": {
+    "when/apiVersions+apiVersions=null/then/tags.bitnami-common=false/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1global+global=null~1then~1tags.bitnami-common=false~1else~1global.apiVersions+global.apiVersions=null"
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
       },
       "if": {
         "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null"
@@ -937,7 +1771,7 @@
       "else": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1keeper.enabled:t@3"
+            "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
           },
           {
             "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1apiVersions+apiVersions=null+tags.bitnami-common=true~1else~1any"
@@ -955,7 +1789,7 @@
       "then": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1keeper.enabled:t@3"
+            "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
           },
           {
             "else": {
@@ -965,7 +1799,7 @@
                     "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null~1else~1any"
                   },
                   "if": {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
                   },
                   "then": {
                     "allOf": [
@@ -979,14 +1813,14 @@
                   }
                 },
                 "if": {
-                  "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+                  "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null@2"
                 },
                 "then": {
                   "else": {
                     "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global=null"
                   },
                   "if": {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
                   },
                   "then": {
                     "allOf": [
@@ -1001,7 +1835,7 @@
                 }
               },
               "if": {
-                "$ref": "#/definitions/constrains~1global+global=null"
+                "$ref": "#/definitions/constrains~1global+global=null@2"
               },
               "then": {
                 "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1apiVersions+apiVersions=null+tags.bitnami-common=true~1else~1any"
@@ -1017,7 +1851,7 @@
                     "$ref": "#/definitions/constrains~1global+global.apiVersions+global.apiVersions=null+global=null"
                   },
                   "if": {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
                   },
                   "then": {
                     "allOf": [
@@ -1032,12 +1866,12 @@
                 },
                 {
                   "not": {
-                    "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+                    "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null@2"
                   }
                 },
                 {
                   "not": {
-                    "$ref": "#/definitions/constrains~1global+global=null"
+                    "$ref": "#/definitions/constrains~1global+global=null@2"
                   }
                 }
               ]
@@ -1046,80 +1880,26 @@
         ]
       }
     },
-    "when/keeper.autoscaling.vpa.enabled:t/then/apiVersions+apiVersions=null+global+global.apiVersions+global=null+keeper+2more/else/any": {
+    "when/keeper.autoscaling.vpa.annotations:t/then/commonAnnotations+commonLabels+commonLabels=null+keeper.enabled:t+1more/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1keeper.enabled:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+1more~1else~1any"
+        "$ref": "#/definitions/when~1keeper.enabled:t~1then~1commonLabels+commonLabels=null+tags.bitnami-common=false~1else~1any"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t@3"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1keeper.enabled:t~1then~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false~1else~1any"
+      }
+    },
+    "when/keeper.autoscaling.vpa.enabled:t/then/keeper+tags.bitnami-common=false/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1keeper.enabled:t+tags.bitnami-common=false"
       },
       "if": {
         "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.enabled:t"
       },
       "then": {
-        "else": {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1keeper.enabled:t"
-        },
-        "then": {
-          "else": {
-            "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1tags.bitnami-common=false~1else~1global+global.apiVersions+global=null"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1kubeVersion:t"
-          },
-          "then": {
-            "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1tags.bitnami-common=false~1else~1global+global.apiVersions+global=null"
-          }
-        }
-      }
-    },
-    "when/keeper.autoscaling.vpa.enabled:t/then/apiVersions+apiVersions=null+global+global.apiVersions+global=null+keeper+2more/else/any@2": {
-      "else": {
-        "$ref": "#/definitions/when~1keeper.enabled:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+1more~1else~1any"
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.enabled:t"
-      },
-      "then": {
-        "else": {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1keeper.enabled:t"
-        },
-        "then": {
-          "else": {
-            "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false~1else~1any"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1kubeVersion:t"
-          },
-          "then": {
-            "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false~1else~1any"
-          }
-        }
-      }
-    },
-    "when/keeper.autoscaling.vpa.enabled:t/then/commonLabels+commonLabels=null+keeper+tags.bitnami-common=false+1more/else/any": {
-      "else": {
-        "$ref": "#/definitions/when~1keeper.enabled:t~1then~1tags.bitnami-common=false~1else~1any"
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.enabled:t"
-      },
-      "then": {
-        "$ref": "#/definitions/when~1keeper.enabled:t~1then~1commonLabels+commonLabels=null+tags.bitnami-common=false+1more~1else~1any"
-      }
-    },
-    "when/keeper.enabled:t/then/apiVersions+apiVersions=null+global+global.apiVersions+global=null+1more/else/any": {
-      "else": {
-        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1keeper.enabled:t"
-      },
-      "then": {
-        "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false~1else~1any"
+        "$ref": "#/definitions/constrains~1keeper.enabled:t+tags.bitnami-common=false"
       }
     },
     "when/keeper.enabled:t/then/apiVersions+apiVersions=null+tags.bitnami-common=false/else/any": {
@@ -1130,63 +1910,42 @@
         "$ref": "#/definitions/constrains~1keeper.enabled:t"
       },
       "then": {
-        "else": {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null"
-        },
-        "then": {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-        }
+        "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1tags.bitnami-common=false~1else~1any"
       }
     },
-    "when/keeper.enabled:t/then/commonLabels+commonLabels=null+tags.bitnami-common=false+1more/else/any": {
+    "when/keeper.enabled:t/then/commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false/else/any": {
       "else": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
       },
       "if": {
-        "$ref": "#/definitions/constrains~1keeper.enabled:t@3"
+        "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false"
+      }
+    },
+    "when/keeper.enabled:t/then/commonLabels+commonLabels=null+tags.bitnami-common=false/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
       },
       "then": {
         "allOf": [
           {
-            "else": true,
-            "if": {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+            "else": {
+              "$ref": "#/definitions/constrains~1commonLabels"
             },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/constrains~1commonLabels"
-              },
-              "if": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels=null"
-                  }
-                ]
-              },
-              "then": true
-            }
+            "if": {
+              "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+            },
+            "then": true
           },
           {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
           }
         ]
-      }
-    },
-    "when/keeper.enabled:t/then/tags.bitnami-common=false/else/any": {
-      "else": {
-        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1keeper.enabled:t"
-      },
-      "then": {
-        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
       }
     },
     "when/tags.bitnami-common=false/then/apiVersions+apiVersions=null+tags.bitnami-common=true/else/any": {
@@ -1194,7 +1953,7 @@
         "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
       },
       "if": {
-        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
       },
       "then": {
         "allOf": [
@@ -1338,25 +2097,6 @@
     },
     "keeper": {
       "additionalProperties": {},
-      "properties": {
-        "autoscaling": {
-          "additionalProperties": {},
-          "description": "ClickHouse Keeper Autoscaling configuration\nref: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/",
-          "properties": {
-            "vpa": {
-              "additionalProperties": {},
-              "properties": {
-                "enabled": {
-                  "description": "Enable VPA"
-                }
-              }
-            }
-          }
-        },
-        "enabled": {
-          "description": "Deploy ClickHouse Keeper to provide coordination capabilities\nBitnami ClickHouse Keeper image\nref: https://hub.docker.com/r/bitnami/clickhouse-keeper/tags/"
-        }
-      },
       "type": "object"
     },
     "kubeVersion": {

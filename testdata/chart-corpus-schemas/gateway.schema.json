@@ -1,7 +1,110 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "additionalProperties": {},
+  "additionalProperties": false,
   "allOf": [
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/when~1service.type=None~1then~1_internal_defaults_do_not_set+labels+labels=null+service+service=null~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+        },
+        "then": {
+          "else": {
+            "allOf": [
+              {
+                "else": {
+                  "else": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
+                      },
+                      {
+                        "else": true,
+                        "if": {
+                          "$ref": "#/definitions/constrains~1labels"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/constrains~1serviceAccount"
+                        }
+                      }
+                    ]
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1service+service=null"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+serviceAccount+serviceAccount=null"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1labels+labels=null@2"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1service.type=None"
+          },
+          "then": {
+            "allOf": [
+              {
+                "else": {
+                  "else": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
+                      },
+                      {
+                        "else": {
+                          "$ref": "#/definitions/when~1service~1then~1serviceAccount~1else~1any"
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1labels"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/constrains~1serviceAccount"
+                        }
+                      }
+                    ]
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+service"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1service+service=null"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+serviceAccount+serviceAccount=null"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1labels+labels=null@2"
+              }
+            ]
+          }
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "labels": {
+            "type": "object"
+          }
+        }
+      }
+    },
     {
       "additionalProperties": {},
       "properties": {
@@ -34,6 +137,28 @@
       "if": {
         "allOf": [
           {
+            "not": {
+              "$ref": "#/definitions/constrains~1service+service=null"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
           },
           {
@@ -58,7 +183,7 @@
             }
           },
           {
-            "$ref": "#/definitions/constrains~1service"
+            "$ref": "#/definitions/constrains~1service@2"
           },
           {
             "not": {
@@ -66,9 +191,7 @@
             }
           },
           {
-            "not": {
-              "$ref": "#/definitions/constrains~1labels+labels=null"
-            }
+            "$ref": "#/definitions/constrains~1labels+labels=null@2"
           },
           {
             "not": {
@@ -99,7 +222,15 @@
         "else": {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+service+service=null@2"
+              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1service+service=null"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1labels+labels=null@2"
             },
             {
               "$ref": "#/definitions/constrains~1annotations+annotations=null"
@@ -112,7 +243,18 @@
         "then": {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+service+service=null"
+              "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1service+service=null"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1labels+labels=null@2"
             },
             {
               "$ref": "#/definitions/constrains~1annotations+annotations=null"
@@ -131,35 +273,115 @@
     },
     {
       "if": {
+        "else": {
+          "$ref": "#/definitions/when~1service.type=None~1then~1_internal_defaults_do_not_set+labels+labels=null+service+service=null~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+        },
+        "then": {
+          "else": {
+            "allOf": [
+              {
+                "else": {
+                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1service+service=null"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+serviceAccount+serviceAccount=null"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1labels+labels=null@2"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1service.type=None"
+          },
+          "then": {
+            "allOf": [
+              {
+                "else": {
+                  "else": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
+                      },
+                      {
+                        "$ref": "#/definitions/when~1service~1then~1serviceAccount~1else~1any"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1labels"
+                        }
+                      }
+                    ]
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+service"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1service+service=null"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+serviceAccount+serviceAccount=null"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1labels+labels=null@2"
+              }
+            ]
+          }
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "labels": {
+            "type": [
+              "array",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
               {
                 "not": {
                   "anyOf": [
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1global:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global+global=null@2"
-                        },
-                        {
-                          "not": {
-                            "properties": {
-                              "global": {
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "global"
-                            ],
-                            "type": "object"
-                          }
-                        }
-                      ]
-                    },
                     {
                       "allOf": [
                         {
@@ -196,12 +418,64 @@
                           }
                         }
                       ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1global:t"
+                        },
+                        {
+                          "not": {
+                            "properties": {
+                              "global": {
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "global"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global+global=null@2"
+                        }
+                      ]
                     }
                   ]
                 }
               },
               {
                 "$ref": "#/definitions/constrains~1defaults:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1labels+labels=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null"
               }
             ]
           },
@@ -225,7 +499,22 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1global+global=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global=null@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1compatibilityVersion:t"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1defaults:t"
+                }
               },
               {
                 "else": {
@@ -234,15 +523,7 @@
                 "if": {
                   "properties": {
                     "global": {
-                      "properties": {
-                        "platform": {
-                          "$ref": "#/definitions/t"
-                        }
-                      },
-                      "required": [
-                        "platform"
-                      ],
-                      "type": "object"
+                      "$ref": "#/definitions/constrains~1platform:t"
                     }
                   },
                   "required": [
@@ -274,167 +555,23 @@
                     "type": "object"
                   },
                   "then": {
-                    "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service+service.type+service.type=null+1more"
+                    "else": {
+                      "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service+service.type+service.type=null+1more"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1platform:t"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service+service.type+service.type=null+1more"
+                    }
                   }
                 }
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1defaults:t"
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1labels+labels=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global=null@2"
               }
             ]
           }
         ]
       },
       "then": false
-    },
-    {
-      "if": {
-        "else": {
-          "else": {
-            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+service+service=null@2"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1service.type=None"
-          },
-          "then": {
-            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+labels=null+service+service=null"
-          }
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-        },
-        "then": {
-          "else": {
-            "allOf": [
-              {
-                "else": {
-                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1service+service=null"
-                },
-                "then": {
-                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+serviceAccount+serviceAccount=null"
-                }
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1labels+labels=null"
-                }
-              }
-            ]
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1service.type=None"
-          },
-          "then": {
-            "allOf": [
-              {
-                "else": {
-                  "else": {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
-                      },
-                      {
-                        "else": true,
-                        "if": {
-                          "$ref": "#/definitions/constrains~1service"
-                        },
-                        "then": {
-                          "$ref": "#/definitions/constrains~1serviceAccount"
-                        }
-                      }
-                    ]
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service"
-                  }
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1service+service=null"
-                },
-                "then": {
-                  "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+serviceAccount+serviceAccount=null"
-                }
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1labels+labels=null"
-                }
-              }
-            ]
-          }
-        }
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "labels": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "labels": {
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        ]
-      }
     },
     {
       "if": {
@@ -448,96 +585,55 @@
           }
         }
       }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceAccount": {
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1service+service=null"
-            }
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "type": "object"
-          }
-        }
-      }
     }
   ],
   "definitions": {
     "constrains/_internal_defaults_do_not_set": {
       "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
     },
-    "constrains/_internal_defaults_do_not_set+labels+labels=null+service+service=null": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+service"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1service+service=null"
-          }
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1labels+labels=null"
-          }
-        }
-      ]
-    },
-    "constrains/_internal_defaults_do_not_set+labels+labels=null+service+service=null@2": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1service+service=null"
-          }
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1labels+labels=null"
-          }
-        }
-      ]
-    },
-    "constrains/_internal_defaults_do_not_set+service": {
+    "constrains/_internal_defaults_do_not_set+labels": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1service"
+            "$ref": "#/definitions/constrains~1labels"
+          }
+        }
+      ]
+    },
+    "constrains/_internal_defaults_do_not_set+labels+service": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1service"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1labels"
+          }
+        }
+      ]
+    },
+    "constrains/_internal_defaults_do_not_set+labels+serviceAccount+serviceAccount=null": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceAccount"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1labels"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null"
           }
         }
       ]
@@ -569,7 +665,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1service"
+          "$ref": "#/definitions/constrains~1service@2"
         },
         {
           "$ref": "#/definitions/constrains~1service.type+service.type=null"
@@ -711,6 +807,17 @@
       ],
       "type": "object"
     },
+    "constrains/labels": {
+      "properties": {
+        "labels": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "labels"
+      ],
+      "type": "object"
+    },
     "constrains/labels+labels=null": {
       "anyOf": [
         {
@@ -739,16 +846,26 @@
         }
       ]
     },
-    "constrains/service": {
+    "constrains/labels+labels=null@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1labels+labels=null"
+      }
+    },
+    "constrains/platform:t": {
       "properties": {
-        "service": {
-          "type": "object"
+        "platform": {
+          "$ref": "#/definitions/t"
         }
       },
       "required": [
-        "service"
+        "platform"
       ],
       "type": "object"
+    },
+    "constrains/service": {
+      "not": {
+        "$ref": "#/definitions/constrains~1service@2"
+      }
     },
     "constrains/service+service=null": {
       "anyOf": [
@@ -837,6 +954,17 @@
           "required": [
             "type"
           ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "service"
+      ],
+      "type": "object"
+    },
+    "constrains/service@2": {
+      "properties": {
+        "service": {
           "type": "object"
         }
       },
@@ -935,6 +1063,50 @@
           "const": true
         }
       ]
+    },
+    "when/service.type=None/then/_internal_defaults_do_not_set+labels+labels=null+service+service=null/else/any": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1service+service=null"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1labels+labels=null@2"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1service.type=None"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1_internal_defaults_do_not_set+labels+service"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1service+service=null"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1labels+labels=null@2"
+          }
+        ]
+      }
+    },
+    "when/service/then/serviceAccount/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1service@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1serviceAccount"
+      }
     }
   },
   "properties": {

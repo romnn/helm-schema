@@ -12,73 +12,6 @@
             "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+4more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride@2"
-          },
-          {
-            "properties": {
-              "service": {
-                "properties": {
-                  "port": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "port"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "service"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "additionalProperties": {},
-            "description": "Kafka-UI service parameters",
-            "properties": {
-              "port": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/values~1not~1object"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/values~1object@2"
-                    }
-                  }
-                ],
-                "description": "Kafka-UI pod port number\nIn case of service type LoadBalancer, you can specify reserved static IP\nloadBalancerIP: 10.11.12.13\nif you want to force a specific nodePort. Must be use with service.type=NodePort\nnodePort:"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-          },
-          {
             "$ref": "#/definitions/constrains~1fullnameOverride@2"
           },
           {
@@ -238,6 +171,147 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+9more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "additionalProperties": {},
+            "properties": {
+              "annotations": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1annotations:helm-marker-free~1:helm-marker-free"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1object,null;annotations-is-an-unstructured"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  }
+                ],
+                "description": "Additional Service Account annotations\nThe name of the service account to use.\nIf not set and create is true, a name is generated using the fullname template"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "service": {
+                "properties": {
+                  "nodePort": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "nodePort"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-3"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "additionalProperties": {},
+            "description": "Kafka-UI service parameters",
+            "properties": {
+              "nodePort": {
+                "$ref": "#/definitions/values~1anyOf~1not~1:t+not~1array"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "service": {
+                "properties": {
+                  "nodePort": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "nodePort"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1group-3"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "additionalProperties": {},
+            "description": "Kafka-UI service parameters",
+            "properties": {
+              "nodePort": {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/values~1not~1object"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/values~1object@2"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
           },
           {
@@ -250,10 +324,10 @@
             "$ref": "#/definitions/constrains~1fullnameOverride@2"
           },
           {
-            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
           },
           {
-            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
+            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
           }
         ]
       },
@@ -328,63 +402,6 @@
             "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride@2"
-          },
-          {
-            "properties": {
-              "service": {
-                "properties": {
-                  "type": {
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "type"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "service"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "additionalProperties": {},
-            "description": "Kafka-UI service parameters",
-            "properties": {
-              "type": {
-                "description": "Kafka-UI service type",
-                "not": {
-                  "items": {
-                    "$ref": "#/definitions/values~1anyOf~1array+null,boolean,number+object+string"
-                  },
-                  "type": "array"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-          },
-          {
             "properties": {
               "service": {
                 "properties": {
@@ -410,10 +427,10 @@
             "$ref": "#/definitions/constrains~1fullnameOverride@2"
           },
           {
-            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
           },
           {
-            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
+            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
           }
         ]
       },
@@ -479,6 +496,361 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "properties": {
+              "serviceAccount": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "serviceAccount"
+            ],
+            "type": "object"
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride:t+serviceAccount.create:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride:t+serviceAccount.create:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t+serviceAccount.create:t"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+14more"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+14more"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress.enabled:t+networkPolicy+networkPolicy.egressRules+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1autoscaling+autoscaling=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress+networkPolicy+networkPolicy.egressRules+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1autoscaling+autoscaling=null"
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "serviceAccount": {}
+              },
+              "required": [
+                "serviceAccount"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1networkPolicy.egressRules.customRules:t~1then~1networkPolicy+networkPolicy.egressRules+networkPolicy.enabled:t+1more~1else~1any"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ingress+ingress=null"
+              }
+            ]
+          },
+          {
+            "properties": {
+              "service": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "envs": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "envs"
+            ],
+            "type": "object"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1networkPolicy+networkPolicy.enabled:t+networkPolicy.ingressRules.customRules:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "networkPolicy": {
+                        "properties": {
+                          "egressRules": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "egressRules"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "networkPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "networkPolicy": {
+                          "properties": {
+                            "egressRules": {}
+                          },
+                          "required": [
+                            "egressRules"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "networkPolicy"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "properties": {
+              "networkPolicy": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "networkPolicy"
+            ],
+            "type": "object"
+          },
+          {
+            "not": {
+              "properties": {
+                "service": {}
+              },
+              "required": [
+                "service"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "not": {
+              "properties": {
+                "envs": {}
+              },
+              "required": [
+                "envs"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride:t+serviceAccount.create:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride:t+serviceAccount.create:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t+serviceAccount.create:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                        }
+                      ]
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride@5"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1service+service.type+service.type=null"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+28more"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1service+service.type+service.type=null"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+28more"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "networkPolicy": {}
+              },
+              "required": [
+                "networkPolicy"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1networkPolicy+networkPolicy.egressRules+networkPolicy.enabled:t+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ingress+ingress=null"
+              }
+            ]
+          }
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
@@ -494,7 +866,7 @@
               "service": {
                 "properties": {
                   "loadBalancerIP": {
-                    "type": "array"
+                    "type": "object"
                   }
                 },
                 "required": [
@@ -509,10 +881,10 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
           },
           {
-            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
+            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
           },
           {
             "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
@@ -527,9 +899,51 @@
             "description": "Kafka-UI service parameters",
             "properties": {
               "loadBalancerIP": {
-                "$ref": "#/definitions/values~1anyOf~1not~1:t+not~1array"
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/values~1object@2"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  }
+                ]
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1networkPolicy+networkPolicy.enabled:t+networkPolicy.ingressRules.customRules:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "networkPolicy": {
+            "additionalProperties": {},
+            "description": "Ref: https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+            "properties": {
+              "egressRules": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "description": "String to fully override app name",
+            "type": "string"
           }
         }
       }
@@ -671,14 +1085,354 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride@2"
+          },
+          {
+            "properties": {
+              "service": {
+                "properties": {
+                  "loadBalancerIP": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "loadBalancerIP"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+          }
+        ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "fullnameOverride": {
-            "description": "String to fully override app name",
+          "service": {
+            "additionalProperties": {},
+            "description": "Kafka-UI service parameters",
+            "properties": {
+              "loadBalancerIP": {
+                "$ref": "#/definitions/values~1anyOf~1not~1:t+not~1array"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "additionalProperties": {},
+            "description": "Kafka-UI service parameters",
+            "properties": {
+              "loadBalancerIP": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-r-n"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string@2"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-a-za-z0-9-t"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1object"
+                  },
+                  {
+                    "pattern": "^[ \\t]*(#.*)?$",
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-null-null-null"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "pattern": "^[-?:]([ \\t]|$)"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                      },
+                      {
+                        "not": {
+                          "pattern": "^[!&*#{}\\[\\],|>@`%]"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "[ \\t]#"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                      },
+                      {
+                        "not": {
+                          "pattern": "^(|~|null|Null|NULL)$"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": ":[ \\t]|:$"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "[\\r\\n]"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                      }
+                    ],
+                    "description": "Only applies to Service Type: LoadBalancer. This feature depends on whether the underlying cloud-provider supports specifying the loadBalancerIP when a load balancer is created. This field will be ignored if the cloud-provider does not support the feature. Deprecated: This field was under-specified and its meaning varies across implementations. Using it is non-portable and it may not support dual-stack. Users are encouraged to use implementation-specific annotations when available.",
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  },
+                  {
+                    "description": "Only applies to Service Type: LoadBalancer. This feature depends on whether the underlying cloud-provider supports specifying the loadBalancerIP when a load balancer is created. This field will be ignored if the cloud-provider does not support the feature. Deprecated: This field was under-specified and its meaning varies across implementations. Using it is non-portable and it may not support dual-stack. Users are encouraged to use implementation-specific annotations when available.",
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "additionalProperties": {},
+            "description": "Kafka-UI service parameters",
+            "properties": {
+              "labels": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1annotations:helm-marker-free~1:helm-marker-free"
+                    }
+                  },
+                  {
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": "Map of string keys and values that can be used to organize and categorize (scope and select) objects. May match selectors of replication controllers and services. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  }
+                ],
+                "description": "[object] Labels for the Service"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "description": "String to partially override chart name",
             "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1networkPolicy+networkPolicy.egressRules+networkPolicy.enabled:t+1more"
+          },
+          {
+            "$ref": "#/definitions/when~1networkPolicy.egressRules.customRules:t~1then~1networkPolicy+networkPolicy.egressRules+networkPolicy.enabled:t+1more~1else~1any"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "description": "Kafka-UI Ingress configuration\nref: http://kubernetes.io/docs/concepts/services-networking/ingress/",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride@2"
+          },
+          {
+            "properties": {
+              "service": {
+                "properties": {
+                  "type": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "additionalProperties": {},
+            "description": "Kafka-UI service parameters",
+            "properties": {
+              "type": {
+                "description": "Kafka-UI service type",
+                "not": {
+                  "items": {
+                    "$ref": "#/definitions/values~1anyOf~1array+null,boolean,number+object+string"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "networkPolicy": {
+            "additionalProperties": {},
+            "description": "Ref: https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+            "properties": {
+              "ingressRules": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1ingress+networkPolicy+networkPolicy.egressRules+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress.enabled:t+networkPolicy+networkPolicy.egressRules+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "autoscaling": {
+            "description": "Autoscaling configuration\nref: https://kubernetes.io/docs/concepts/workloads/autoscaling/",
+            "type": "object"
           }
         }
       }
@@ -794,571 +1548,13 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+9more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceAccount": {
-            "additionalProperties": {},
-            "properties": {
-              "annotations": {
-                "anyOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1annotations:helm-marker-free~1:helm-marker-free"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1object,null;annotations-is-an-unstructured"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  }
-                ],
-                "description": "Additional Service Account annotations\nThe name of the service account to use.\nIf not set and create is true, a name is generated using the fullname template"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
           },
           {
             "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "additionalProperties": {},
-            "description": "Kafka-UI service parameters",
-            "properties": {
-              "labels": {
-                "anyOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1annotations:helm-marker-free~1:helm-marker-free"
-                    }
-                  },
-                  {
-                    "additionalProperties": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "description": "Map of string keys and values that can be used to organize and categorize (scope and select) objects. May match selectors of replication controllers and services. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels",
-                    "type": [
-                      "object",
-                      "null"
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  }
-                ],
-                "description": "[object] Labels for the Service"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1nameOverride:t@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "description": "String to partially override chart name",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "properties": {
-              "serviceAccount": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "serviceAccount"
-            ],
-            "type": "object"
-          },
-          {
-            "not": {
-              "properties": {
-                "serviceAccount": {}
-              },
-              "required": [
-                "serviceAccount"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "properties": {
-              "service": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "service"
-            ],
-            "type": "object"
-          },
-          {
-            "properties": {
-              "envs": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "envs"
-            ],
-            "type": "object"
-          },
-          {
-            "properties": {
-              "networkPolicy": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "networkPolicy"
-            ],
-            "type": "object"
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+14more"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride:t+serviceAccount.create:t@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t+serviceAccount.create:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride:t+serviceAccount.create:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
-                    }
-                  ]
-                }
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+14more"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "service": {}
-              },
-              "required": [
-                "service"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "not": {
-              "properties": {
-                "envs": {}
-              },
-              "required": [
-                "envs"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride:t+serviceAccount.create:t@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t+serviceAccount.create:t"
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+28more"
-                      }
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride@5"
-                        }
-                      ]
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1service+service.type+service.type=null"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                        }
-                      ]
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride:t+serviceAccount.create:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                    }
-                  ]
-                }
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1service+service.type+service.type=null"
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+28more"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "networkPolicy": {}
-              },
-              "required": [
-                "networkPolicy"
-              ],
-              "type": "object"
-            }
-          }
-        ]
-      },
-      "then": false
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "networkPolicy": {
-            "additionalProperties": {},
-            "description": "Ref: https://kubernetes.io/docs/concepts/services-networking/network-policies/",
-            "properties": {
-              "ingressRules": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "service": {
-                "properties": {
-                  "nodePort": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "nodePort"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "service"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1group-3"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "additionalProperties": {},
-            "description": "Kafka-UI service parameters",
-            "properties": {
-              "nodePort": {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/values~1not~1object"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/values~1object@2"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "additionalProperties": {},
-            "description": "Kafka-UI service parameters",
-            "properties": {
-              "loadBalancerIP": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-r-n"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string@2"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-a-za-z0-9-t"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1object"
-                  },
-                  {
-                    "pattern": "^[ \\t]*(#.*)?$",
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-null-null-null"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "pattern": "^[-?:]([ \\t]|$)"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                      },
-                      {
-                        "not": {
-                          "pattern": "^[!&*#{}\\[\\],|>@`%]"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "[ \\t]#"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                      },
-                      {
-                        "not": {
-                          "pattern": "^(|~|null|Null|NULL)$"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": ":[ \\t]|:$"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "[\\r\\n]"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                      }
-                    ],
-                    "description": "Only applies to Service Type: LoadBalancer. This feature depends on whether the underlying cloud-provider supports specifying the loadBalancerIP when a load balancer is created. This field will be ignored if the cloud-provider does not support the feature. Deprecated: This field was under-specified and its meaning varies across implementations. Using it is non-portable and it may not support dual-stack. Users are encouraged to use implementation-specific annotations when available.",
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  },
-                  {
-                    "description": "Only applies to Service Type: LoadBalancer. This feature depends on whether the underlying cloud-provider supports specifying the loadBalancerIP when a load balancer is created. This field will be ignored if the cloud-provider does not support the feature. Deprecated: This field was under-specified and its meaning varies across implementations. Using it is non-portable and it may not support dual-stack. Users are encouraged to use implementation-specific annotations when available.",
-                    "type": "null"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+4more"
           },
           {
             "$ref": "#/definitions/constrains~1fullnameOverride@2"
@@ -1367,12 +1563,12 @@
             "properties": {
               "service": {
                 "properties": {
-                  "loadBalancerIP": {
+                  "port": {
                     "type": "object"
                   }
                 },
                 "required": [
-                  "loadBalancerIP"
+                  "port"
                 ],
                 "type": "object"
               }
@@ -1383,13 +1579,10 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-          },
-          {
             "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
           },
           {
-            "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
           }
         ]
       },
@@ -1400,59 +1593,18 @@
             "additionalProperties": {},
             "description": "Kafka-UI service parameters",
             "properties": {
-              "loadBalancerIP": {
-                "anyOf": [
+              "port": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/values~1not~1object"
+                  },
                   {
                     "not": {
                       "$ref": "#/definitions/values~1object@2"
                     }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
                   }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "service": {
-                "properties": {
-                  "nodePort": {
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "nodePort"
                 ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "service"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1group-3"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "additionalProperties": {},
-            "description": "Kafka-UI service parameters",
-            "properties": {
-              "nodePort": {
-                "$ref": "#/definitions/values~1anyOf~1not~1:t+not~1array"
+                "description": "Kafka-UI pod port number\nIn case of service type LoadBalancer, you can specify reserved static IP\nloadBalancerIP: 10.11.12.13\nif you want to force a specific nodePort. Must be use with service.type=NodePort\nnodePort:"
               }
             }
           }
@@ -1530,6 +1682,34 @@
       ],
       "type": "object"
     },
+    "constrains/autoscaling+autoscaling=null": {
+      "anyOf": [
+        {
+          "properties": {
+            "autoscaling": {
+              "enum": [
+                null
+              ]
+            }
+          },
+          "required": [
+            "autoscaling"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "properties": {
+              "autoscaling": {}
+            },
+            "required": [
+              "autoscaling"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
     "constrains/create:t": {
       "properties": {
         "create": {
@@ -1538,6 +1718,17 @@
       },
       "required": [
         "create"
+      ],
+      "type": "object"
+    },
+    "constrains/customRules:t": {
+      "properties": {
+        "customRules": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "customRules"
       ],
       "type": "object"
     },
@@ -1562,10 +1753,10 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+            },
+            {
               "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
-                },
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@2"
                 },
@@ -1587,86 +1778,11 @@
                     "serviceAccount"
                   ],
                   "type": "object"
-                }
-              ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@2"
-                    },
-                    {
-                      "properties": {
-                        "serviceAccount": {
-                          "properties": {
-                            "name": {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more~1allOf~1not~1object+object@2"
-                            }
-                          },
-                          "required": [
-                            "name"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "serviceAccount"
-                      ],
-                      "type": "object"
-                    }
-                  ]
                 },
                 {
-                  "properties": {
-                    "serviceAccount": {
-                      "properties": {
-                        "name": {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more~1allOf~1not~1object+object@3"
-                        }
-                      },
-                      "required": [
-                        "name"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "serviceAccount"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "properties": {
-                    "serviceAccount": {
-                      "properties": {
-                        "name": {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more~1string;pattern-x20"
-                        }
-                      },
-                      "required": [
-                        "name"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "serviceAccount"
-                  ],
-                  "type": "object"
+                  "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
                 }
               ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
             }
           ]
         },
@@ -1676,7 +1792,26 @@
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+9more"
+              "properties": {
+                "serviceAccount": {
+                  "$ref": "#/definitions/constrains~1annotations:t"
+                }
+              },
+              "required": [
+                "serviceAccount"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "serviceAccount": {
+                  "$ref": "#/definitions/constrains~1annotations:helm-marker-free"
+                }
+              },
+              "required": [
+                "serviceAccount"
+              ],
+              "type": "object"
             },
             {
               "not": {
@@ -1732,31 +1867,90 @@
               }
             },
             {
-              "properties": {
-                "serviceAccount": {
-                  "$ref": "#/definitions/constrains~1annotations:t"
-                }
-              },
-              "required": [
-                "serviceAccount"
-              ],
-              "type": "object"
-            },
-            {
-              "properties": {
-                "serviceAccount": {
-                  "$ref": "#/definitions/constrains~1annotations:helm-marker-free"
-                }
-              },
-              "required": [
-                "serviceAccount"
-              ],
-              "type": "object"
+              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+9more"
             }
           ]
         },
         {
           "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+            },
+            {
+              "anyOf": [
+                {
+                  "properties": {
+                    "serviceAccount": {
+                      "properties": {
+                        "name": {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more~1allOf~1not~1object+object@3"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "serviceAccount"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "serviceAccount": {
+                      "properties": {
+                        "name": {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more~1string;pattern-x20"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "serviceAccount"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@2"
+                    },
+                    {
+                      "properties": {
+                        "serviceAccount": {
+                          "properties": {
+                            "name": {
+                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more~1allOf~1not~1object+object@2"
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "serviceAccount"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+            },
             {
               "anyOf": [
                 {
@@ -1779,9 +1973,6 @@
                   "type": "object"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
-                },
-                {
                   "properties": {
                     "serviceAccount": {
                       "properties": {
@@ -1802,21 +1993,21 @@
                 },
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
                 }
               ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
             }
           ]
         },
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+            },
+            {
               "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
-                },
                 {
                   "properties": {
                     "serviceAccount": {
@@ -1857,11 +2048,11 @@
                 },
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
                 }
               ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
             }
           ]
         }
@@ -2622,31 +2813,31 @@
     "constrains/fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+14more": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+        },
+        {
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more"
         },
         {
           "not": {
             "anyOf": [
               {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
                 "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                  },
                   {
                     "not": {
                       "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more"
                     }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
               }
             ]
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
         }
       ]
     },
@@ -2659,10 +2850,10 @@
           "$ref": "#/definitions/constrains~1nameOverride@5"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+          "$ref": "#/definitions/constrains~1fullnameOverride:t"
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride"
@@ -2672,59 +2863,7 @@
     "constrains/fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+28more": {
       "allOf": [
         {
-          "not": {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t+service+service.annotations+23more"
-                    }
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+26more"
-                    }
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+service+service.annotations+service.annotations:t+22more"
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        {
           "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t+service+service.annotations+23more"
-                }
-              ]
-            },
             {
               "allOf": [
                 {
@@ -2744,8 +2883,60 @@
                   "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+26more"
                 }
               ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t+service+service.annotations+23more"
+                }
+              ]
             }
           ]
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+26more"
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t+service+service.annotations+23more"
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+service+service.annotations+service.annotations:t+22more"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
         }
       ]
     },
@@ -2754,66 +2945,10 @@
         {
           "allOf": [
             {
-              "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-                    }
-                  ]
-                }
-              ]
+              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
             },
             {
-              "not": {
-                "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-              }
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "properties": {
-                        "serviceAccount": {
-                          "properties": {
-                            "name": {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more~1object@4"
-                            }
-                          },
-                          "required": [
-                            "name"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "serviceAccount"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@2"
-                    }
-                  ]
-                },
                 {
                   "properties": {
                     "serviceAccount": {
@@ -2912,11 +3047,34 @@
                     "serviceAccount"
                   ],
                   "type": "object"
+                },
+                {
+                  "allOf": [
+                    {
+                      "properties": {
+                        "serviceAccount": {
+                          "properties": {
+                            "name": {
+                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more~1object@4"
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "serviceAccount"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@2"
+                    }
+                  ]
                 }
               ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
             }
           ]
         },
@@ -2948,6 +3106,9 @@
         },
         {
           "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+            },
             {
               "anyOf": [
                 {
@@ -3013,9 +3174,39 @@
                   "type": "object"
                 }
               ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+              }
             },
             {
-              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -3036,53 +3227,37 @@
     "constrains/fullnameOverride+fullnameOverride:t+nameOverride:t+serviceAccount.create:t": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1nameOverride:t"
-        },
-        {
           "$ref": "#/definitions/constrains~1fullnameOverride@3"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t"
         }
       ]
     },
     "constrains/fullnameOverride+fullnameOverride:t+nameOverride:t+serviceAccount.create:t@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride@3"
+          "$ref": "#/definitions/constrains~1nameOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+          "$ref": "#/definitions/constrains~1fullnameOverride@3"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.create:t"
         },
         {
-          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+          "$ref": "#/definitions/constrains~1fullnameOverride:t"
         }
       ]
     },
     "constrains/fullnameOverride+nameOverride+nameOverride:t+service+service.annotations+23more": {
       "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1group-6"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.annotations"
-            },
-            {
-              "$ref": "#/definitions/constrains~1group-2"
-            }
-          ]
-        },
         {
           "allOf": [
             {
@@ -3111,38 +3286,16 @@
               "$ref": "#/definitions/constrains~1service.loadBalancerIP:t"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-            },
-            {
               "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
             },
             {
               "$ref": "#/definitions/constrains~1service+service.loadBalancerIP"
             },
             {
-              "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+4more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-            },
-            {
               "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.port"
+              "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
             }
           ]
         },
@@ -3158,7 +3311,45 @@
               "$ref": "#/definitions/constrains~1fullnameOverride@2"
             },
             {
+              "$ref": "#/definitions/constrains~1group-2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1group-6"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.annotations"
+            },
+            {
               "$ref": "#/definitions/constrains~1group-1"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+4more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.port"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
             }
           ]
         },
@@ -3251,16 +3442,6 @@
     "constrains/group-1": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1service+service.nodePort@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1service.nodePort:t"
-        }
-      ]
-    },
-    "constrains/group-2": {
-      "allOf": [
-        {
           "$ref": "#/definitions/constrains~1service.annotations"
         },
         {
@@ -3271,6 +3452,16 @@
         },
         {
           "$ref": "#/definitions/constrains~1service.annotations:t"
+        }
+      ]
+    },
+    "constrains/group-2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1service+service.nodePort@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1service.nodePort:t"
         }
       ]
     },
@@ -3322,6 +3513,81 @@
           "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
         }
       ]
+    },
+    "constrains/ingress+ingress=null": {
+      "anyOf": [
+        {
+          "not": {
+            "properties": {
+              "ingress": {}
+            },
+            "required": [
+              "ingress"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "properties": {
+            "ingress": {
+              "enum": [
+                null
+              ]
+            }
+          },
+          "required": [
+            "ingress"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "constrains/ingress+networkPolicy+networkPolicy.egressRules+3more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/when~1networkPolicy.egressRules.customRules:t~1then~1networkPolicy+networkPolicy.egressRules+networkPolicy.enabled:t+1more~1else~1any"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1ingress.enabled:t"
+          }
+        }
+      ]
+    },
+    "constrains/ingress.enabled:t": {
+      "properties": {
+        "ingress": {
+          "$ref": "#/definitions/constrains~1enabled:t"
+        }
+      },
+      "required": [
+        "ingress"
+      ],
+      "type": "object"
+    },
+    "constrains/ingress.enabled:t+networkPolicy+networkPolicy.egressRules+1more": {
+      "not": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1ingress.enabled:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1networkPolicy+networkPolicy.egressRules+networkPolicy.ingressRules.customRules:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress.enabled:t"
+          }
+        ]
+      }
     },
     "constrains/matchExpressions@items.key+matchExpressions@items.operator+2more": {
       "additionalProperties": false,
@@ -3418,6 +3684,9 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            },
+            {
               "anyOf": [
                 {
                   "allOf": [
@@ -3431,6 +3700,11 @@
                 },
                 {
                   "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1nameOverride@5"
+                      }
+                    },
                     {
                       "not": {
                         "anyOf": [
@@ -3469,29 +3743,15 @@
                       }
                     },
                     {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1nameOverride@5"
-                      }
-                    },
-                    {
                       "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride@2"
+                        },
                         {
                           "allOf": [
                             {
                               "not": {
                                 "$ref": "#/definitions/constrains~1nameOverride@2"
-                              }
-                            },
-                            {
-                              "not": {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1nameOverride"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1nameOverride=null"
-                                  }
-                                ]
                               }
                             },
                             {
@@ -3538,20 +3798,26 @@
                                   "$ref": "#/definitions/constrains~1nameOverride@2"
                                 }
                               ]
+                            },
+                            {
+                              "not": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1nameOverride"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1nameOverride=null"
+                                  }
+                                ]
+                              }
                             }
                           ]
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride@2"
                         }
                       ]
                     }
                   ]
                 }
               ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
             }
           ]
         }
@@ -3565,54 +3831,19 @@
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+4more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.port"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1group-0"
-            },
-            {
-              "$ref": "#/definitions/constrains~1group-1"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-            },
-            {
               "$ref": "#/definitions/constrains~1service.loadBalancerIP:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
             },
             {
               "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
             },
             {
               "$ref": "#/definitions/constrains~1service+service.loadBalancerIP"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
             },
             {
               "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
@@ -3622,13 +3853,64 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1group-0"
+            },
+            {
+              "$ref": "#/definitions/constrains~1group-2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+4more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.port"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
             },
             {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
             },
             {
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.type"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
               "$ref": "#/definitions/constrains~1service.labels:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
             },
             {
               "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels=null"
@@ -3647,23 +3929,7 @@
               "$ref": "#/definitions/constrains~1service+service.annotations"
             },
             {
-              "$ref": "#/definitions/constrains~1group-2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.type"
+              "$ref": "#/definitions/constrains~1group-1"
             }
           ]
         }
@@ -3677,29 +3943,10 @@
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+4more"
+              "$ref": "#/definitions/constrains~1service.labels:t"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.port"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.type"
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels=null"
             }
           ]
         },
@@ -3712,26 +3959,16 @@
               "$ref": "#/definitions/constrains~1service.loadBalancerIP:t"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-            },
-            {
               "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
             },
             {
               "$ref": "#/definitions/constrains~1service+service.loadBalancerIP"
             },
             {
-              "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1group-0"
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
             },
             {
-              "$ref": "#/definitions/constrains~1group-1"
+              "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
             }
           ]
         },
@@ -3750,10 +3987,10 @@
               "$ref": "#/definitions/constrains~1service+service.annotations"
             },
             {
-              "$ref": "#/definitions/constrains~1service.annotations+service.annotations=null"
+              "$ref": "#/definitions/constrains~1service.annotations"
             },
             {
-              "$ref": "#/definitions/constrains~1service.annotations"
+              "$ref": "#/definitions/constrains~1service.annotations+service.annotations=null"
             },
             {
               "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
@@ -3766,10 +4003,39 @@
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1service.labels:t"
+              "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+4more"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels=null"
+              "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.port"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1group-0"
+            },
+            {
+              "$ref": "#/definitions/constrains~1group-2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.type"
             }
           ]
         }
@@ -3873,10 +4139,173 @@
       ],
       "type": "object"
     },
+    "constrains/networkPolicy": {
+      "properties": {
+        "networkPolicy": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "networkPolicy"
+      ],
+      "type": "object"
+    },
+    "constrains/networkPolicy+networkPolicy.egressRules+networkPolicy.enabled:t+1more": {
+      "not": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1networkPolicy+networkPolicy.egressRules+networkPolicy.ingressRules.customRules:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
+          }
+        ]
+      }
+    },
+    "constrains/networkPolicy+networkPolicy.egressRules+networkPolicy.ingressRules.customRules:t": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1networkPolicy"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1networkPolicy"
+                              }
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1networkPolicy.ingressRules.customRules:t"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1networkPolicy.egressRules@2"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1networkPolicy.egressRules"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1networkPolicy.ingressRules.customRules:t"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1networkPolicy.egressRules.customRules:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1networkPolicy.egressRules.customRules:t"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1networkPolicy.ingressRules.customRules:t"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/networkPolicy+networkPolicy.enabled:t+networkPolicy.ingressRules.customRules:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1networkPolicy"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1networkPolicy.ingressRules.customRules:t"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
+        }
+      ]
+    },
+    "constrains/networkPolicy.egressRules": {
+      "not": {
+        "$ref": "#/definitions/constrains~1networkPolicy.egressRules@2"
+      }
+    },
+    "constrains/networkPolicy.egressRules.customRules:t": {
+      "properties": {
+        "networkPolicy": {
+          "properties": {
+            "egressRules": {
+              "$ref": "#/definitions/constrains~1customRules:t"
+            }
+          },
+          "required": [
+            "egressRules"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "networkPolicy"
+      ],
+      "type": "object"
+    },
+    "constrains/networkPolicy.egressRules@2": {
+      "properties": {
+        "networkPolicy": {
+          "properties": {
+            "egressRules": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "egressRules"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "networkPolicy"
+      ],
+      "type": "object"
+    },
     "constrains/networkPolicy.enabled:t": {
       "properties": {
         "networkPolicy": {
           "$ref": "#/definitions/constrains~1enabled:t"
+        }
+      },
+      "required": [
+        "networkPolicy"
+      ],
+      "type": "object"
+    },
+    "constrains/networkPolicy.ingressRules.customRules:t": {
+      "properties": {
+        "networkPolicy": {
+          "properties": {
+            "ingressRules": {
+              "$ref": "#/definitions/constrains~1customRules:t"
+            }
+          },
+          "required": [
+            "ingressRules"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -3907,6 +4336,11 @@
     "constrains/service+service.labels+service.labels:helm-marker-free+service.labels:t+1more": {
       "anyOf": [
         {
+          "not": {
+            "$ref": "#/definitions/constrains~1service.labels:t"
+          }
+        },
+        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1service.labels@3"
@@ -3918,16 +4352,30 @@
               "$ref": "#/definitions/constrains~1service.labels+service.labels:helm-marker-free+service.labels=null"
             }
           ]
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1service.labels:t"
-          }
         }
       ]
     },
     "constrains/service+service.labels+service.labels:helm-marker-free+service.labels=null": {
       "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1service.labels+service.labels:helm-marker-free+service.labels=null"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1service.labels@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1service.labels@2"
+                  }
+                ]
+              }
+            }
+          ]
+        },
         {
           "allOf": [
             {
@@ -3988,25 +4436,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1service.labels"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1service.labels+service.labels:helm-marker-free+service.labels=null"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1service.labels@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service.labels@2"
                   }
                 ]
               }
@@ -4172,32 +4601,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1service+service.loadBalancerIP@2"
-            },
-            {
-              "properties": {
-                "service": {
-                  "properties": {
-                    "loadBalancerIP": {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more~1allOf~1not~1object+object@2"
-                    }
-                  },
-                  "required": [
-                    "loadBalancerIP"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "service"
-              ],
-              "type": "object"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "properties": {
                 "service": {
                   "properties": {
@@ -4218,6 +4621,32 @@
             },
             {
               "$ref": "#/definitions/constrains~1service+service.loadBalancerIP@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1service+service.loadBalancerIP@2"
+            },
+            {
+              "properties": {
+                "service": {
+                  "properties": {
+                    "loadBalancerIP": {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more~1allOf~1not~1object+object@2"
+                    }
+                  },
+                  "required": [
+                    "loadBalancerIP"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "service"
+              ],
+              "type": "object"
             }
           ]
         }
@@ -5129,32 +5558,6 @@
         {
           "allOf": [
             {
-              "properties": {
-                "service": {
-                  "properties": {
-                    "port": {
-                      "$ref": "#/definitions/constrains~1service+service.loadBalancerIP~1allOf~1not~1object+object"
-                    }
-                  },
-                  "required": [
-                    "port"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "service"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.port@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1service+service.port@2"
             },
             {
@@ -5175,6 +5578,32 @@
                 "service"
               ],
               "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "properties": {
+                "service": {
+                  "properties": {
+                    "port": {
+                      "$ref": "#/definitions/constrains~1service+service.loadBalancerIP~1allOf~1not~1object+object"
+                    }
+                  },
+                  "required": [
+                    "port"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "service"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.port@2"
             }
           ]
         },
@@ -5581,7 +6010,7 @@
                 "service": {
                   "properties": {
                     "type": {
-                      "$ref": "#/definitions/constrains~1service+service.loadBalancerIP~1allOf~1not~1object+object"
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more~1allOf~1not~1object+object@2"
                     }
                   },
                   "required": [
@@ -5607,7 +6036,7 @@
                 "service": {
                   "properties": {
                     "type": {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more~1allOf~1not~1object+object@2"
+                      "$ref": "#/definitions/constrains~1service+service.loadBalancerIP~1allOf~1not~1object+object"
                     }
                   },
                   "required": [
@@ -6728,6 +7157,46 @@
         "pattern": "[^A-Za-z0-9_./+-]"
       },
       "type": "string"
+    },
+    "when/networkPolicy.egressRules.customRules:t/then/networkPolicy+networkPolicy.egressRules+networkPolicy.enabled:t+1more/else/any": {
+      "else": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
+        },
+        "then": {
+          "not": {
+            "$ref": "#/definitions/constrains~1networkPolicy.ingressRules.customRules:t"
+          }
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1networkPolicy.egressRules.customRules:t"
+      },
+      "then": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
+        },
+        "then": {
+          "allOf": [
+            {
+              "else": true,
+              "if": {
+                "$ref": "#/definitions/constrains~1networkPolicy"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1networkPolicy.egressRules"
+              }
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1networkPolicy.ingressRules.customRules:t"
+              }
+            }
+          ]
+        }
+      }
     }
   },
   "properties": {
@@ -6773,6 +7242,7 @@
       "description": "Docker registry secret names as an array"
     },
     "ingress": {
+      "additionalProperties": {},
       "description": "Kafka-UI Ingress configuration\nref: http://kubernetes.io/docs/concepts/services-networking/ingress/"
     },
     "initContainers": {
@@ -6827,19 +7297,6 @@
         }
       ],
       "description": "Ref: https://kubernetes.io/docs/concepts/services-networking/network-policies/",
-      "properties": {
-        "enabled": {
-          "description": "Specifies whether a NetworkPolicy should be created"
-        },
-        "ingressRules": {
-          "additionalProperties": {},
-          "properties": {
-            "customRules": {
-              "description": "Additional custom ingress rules\ne.g:\ncustomRules:\n- from:\n- namespaceSelector:\nmatchLabels:\nlabel: example"
-            }
-          }
-        }
-      },
       "type": "object"
     },
     "nodeSelector": {
@@ -6898,20 +7355,6 @@
         }
       ],
       "description": "Kafka-UI service parameters",
-      "properties": {
-        "annotations": {},
-        "labels": {
-          "description": "[object] Labels for the Service"
-        },
-        "loadBalancerIP": {},
-        "nodePort": {},
-        "port": {
-          "description": "Kafka-UI pod port number\nIn case of service type LoadBalancer, you can specify reserved static IP\nloadBalancerIP: 10.11.12.13\nif you want to force a specific nodePort. Must be use with service.type=NodePort\nnodePort:"
-        },
-        "type": {
-          "description": "Kafka-UI service type"
-        }
-      },
       "type": "object"
     },
     "serviceAccount": {

@@ -410,113 +410,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1rules.resource:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbac.create:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tls.enable:t@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.annotations:t"
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t+namespaceOverride=false+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.automountServiceAccountToken+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+9more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t+namespaceOverride=false+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1rbac.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbac.useAuthReaderClusterRole:t"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "customAnnotations": {
-            "anyOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1annotations:helm-marker-free~1:helm-marker-free"
-                }
-              },
-              {
-                "$ref": "#/definitions/values~1object,null;annotations-is-an-unstructured"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              }
-            ],
-            "description": "Additional annotations to add to all resources\nrole: custom-metrics"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1group-75"
               },
               {
@@ -802,6 +695,106 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1rules.resource:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.create:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.annotations:t"
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t+namespaceOverride=false+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.automountServiceAccountToken+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+9more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t+namespaceOverride=false+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1rbac.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.useAuthReaderClusterRole:t"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1tls.enable:t@3"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "customAnnotations": {
+            "anyOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1annotations:helm-marker-free~1:helm-marker-free"
+                }
+              },
+              {
+                "$ref": "#/definitions/values~1object,null;annotations-is-an-unstructured"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              }
+            ],
+            "description": "Additional annotations to add to all resources\nrole: custom-metrics"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1rules.resource:t@2"
       },
       "then": {
@@ -988,6 +981,112 @@
                 "description": "The name of the service account to use.\nIf not set and create is true, a name is generated using the fullname template"
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t+namespaceOverride=false+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+4more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+4more"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tls.enable:t@3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customAnnotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.annotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+8more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "customLabels": {
+            "anyOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1annotations:helm-marker-free~1:helm-marker-free"
+                }
+              },
+              {
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "Map of string keys and values that can be used to organize and categorize (scope and select) objects. May match selectors of replication controllers and services. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels",
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              }
+            ],
+            "description": "Additional labels to add to all resources\nmonitoring: prometheus-adapter"
           }
         }
       }
@@ -2856,115 +2955,6 @@
                 "description": "See https://kubernetes.io/docs/tasks/run-application/configure-pdb/#unhealthy-pod-eviction-policy for possible values"
               }
             }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tls.enable:t@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride+namespaceOverride:t+namespaceOverride=false+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+4more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+4more"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customAnnotations:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.annotations:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+8more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "customLabels": {
-            "anyOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1annotations:helm-marker-free~1:helm-marker-free"
-                }
-              },
-              {
-                "additionalProperties": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "description": "Map of string keys and values that can be used to organize and categorize (scope and select) objects. May match selectors of replication controllers and services. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels",
-                "type": [
-                  "object",
-                  "null"
-                ]
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              }
-            ],
-            "description": "Additional labels to add to all resources\nmonitoring: prometheus-adapter"
           }
         }
       }

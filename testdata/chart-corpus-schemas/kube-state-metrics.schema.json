@@ -1,6 +1,597 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1autosharding+autosharding.enabled:t+customLabels:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "rbac": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1autosharding+autosharding.enabled:t+customLabels:t+rbac.create:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1autosharding@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1autosharding.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1autosharding@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1autosharding.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1autosharding@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1autosharding.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1autosharding+autosharding.enabled:t+customLabels:t+rbac.create:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "serviceAccount": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "serviceAccount"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceAccount": {}
+                      },
+                      "required": [
+                        "serviceAccount"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1customLabels:t~1then~1autosharding+verticalPodAutoscaler.enabled:t~1else~1any"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "autosharding": {}
+                      },
+                      "required": [
+                        "autosharding"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "autosharding": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "autosharding"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "rbac": {}
+                      },
+                      "required": [
+                        "rbac"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "rbac": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "rbac"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1autosharding+autosharding.enabled:t+customLabels:t"
+              }
+            ]
+          }
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1autosharding+rbac.create:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1customLabels:t@2"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1autosharding.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1autosharding+rbac.create:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1customLabels:t@2"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1autosharding.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1customLabels:t~1then~1autosharding+verticalPodAutoscaler.enabled:t~1else~1any"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "autosharding": {
+            "description": "If set to true, this will deploy kube-state-metrics as a StatefulSet and the data\nwill be automatically sharded across <.Values.replicas> pods using the built-in\nautodiscovery feature: https://github.com/kubernetes/kube-state-metrics#automated-sharding\nThis is an experimental feature and there are no stability guarantees.",
+            "type": "object"
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "constrains/autosharding": {
+      "$ref": "#/definitions/constrains~1autosharding@3"
+    },
+    "constrains/autosharding+autosharding.enabled:t+customLabels:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1autosharding"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1customLabels:t@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1autosharding.enabled:t"
+        }
+      ]
+    },
+    "constrains/autosharding+autosharding.enabled:t+customLabels:t+rbac.create:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1autosharding+rbac.create:t"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1customLabels:t@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1autosharding.enabled:t"
+        }
+      ]
+    },
+    "constrains/autosharding+rbac.create:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1autosharding"
+        },
+        {
+          "$ref": "#/definitions/constrains~1rbac.create:t"
+        }
+      ]
+    },
+    "constrains/autosharding.enabled:t": {
+      "properties": {
+        "autosharding": {
+          "$ref": "#/definitions/constrains~1enabled:t"
+        }
+      },
+      "required": [
+        "autosharding"
+      ],
+      "type": "object"
+    },
+    "constrains/autosharding@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1autosharding@3"
+      }
+    },
+    "constrains/autosharding@3": {
+      "properties": {
+        "autosharding": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "autosharding"
+      ],
+      "type": "object"
+    },
+    "constrains/customLabels:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1customLabels:t@2"
+      }
+    },
+    "constrains/customLabels:t@2": {
+      "properties": {
+        "customLabels": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "customLabels"
+      ],
+      "type": "object"
+    },
+    "constrains/enabled:t": {
+      "properties": {
+        "enabled": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "constrains/fullnameOverride": {
+      "not": {
+        "$ref": "#/definitions/constrains~1fullnameOverride@2"
+      }
+    },
+    "constrains/fullnameOverride:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+      }
+    },
+    "constrains/fullnameOverride:t@2": {
+      "properties": {
+        "fullnameOverride": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "fullnameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/fullnameOverride@2": {
+      "properties": {
+        "fullnameOverride": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fullnameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/group-0": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-1"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1rbac.create:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride@2"
+        }
+      ]
+    },
+    "constrains/group-1": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1autosharding.enabled:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1autosharding@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1customLabels:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride"
+        }
+      ]
+    },
+    "constrains/nameOverride": {
+      "not": {
+        "properties": {
+          "nameOverride": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nameOverride"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/nameOverride:t": {
+      "properties": {
+        "nameOverride": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "nameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/rbac": {
+      "properties": {
+        "rbac": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "rbac"
+      ],
+      "type": "object"
+    },
+    "constrains/rbac.create:t": {
+      "properties": {
+        "rbac": {
+          "properties": {
+            "create": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "create"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "rbac"
+      ],
+      "type": "object"
+    },
+    "t": {
+      "anyOf": [
+        {
+          "minProperties": 1,
+          "type": "object"
+        },
+        {
+          "not": {
+            "const": 0
+          },
+          "type": "number"
+        },
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "const": true
+        }
+      ]
+    },
+    "when/customLabels:t/then/autosharding+verticalPodAutoscaler.enabled:t/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1autosharding@2"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1customLabels:t@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1autosharding@2"
+          },
+          {
+            "not": {
+              "properties": {
+                "verticalPodAutoscaler": {
+                  "$ref": "#/definitions/constrains~1enabled:t"
+                }
+              },
+              "required": [
+                "verticalPodAutoscaler"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      }
+    }
+  },
   "properties": {
     "affinity": {
       "description": "Affinity settings for pod assignment\nCan be defined as either a dict or string. String is useful for `tpl` templating.\nRef: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/\naffinity: |\npodAntiAffinity:\nrequiredDuringSchedulingIgnoredDuringExecution:\n- labelSelector:\nmatchLabels:\n{{- include \"kube-state-metrics.selectorLabels\" . | indent 10 }}\ntopologyKey: kubernetes.io/hostname"
@@ -15,6 +606,7 @@
       "description": "If false then the user will opt out of automounting API credentials."
     },
     "autosharding": {
+      "additionalProperties": {},
       "description": "If set to true, this will deploy kube-state-metrics as a StatefulSet and the data\nwill be automatically sharded across <.Values.replicas> pods using the built-in\nautodiscovery feature: https://github.com/kubernetes/kube-state-metrics#automated-sharding\nThis is an experimental feature and there are no stability guarantees."
     },
     "collectors": {
@@ -113,7 +705,9 @@
     "prometheusScrape": {
       "description": "Default values for kube-state-metrics."
     },
-    "rbac": {},
+    "rbac": {
+      "additionalProperties": {}
+    },
     "readinessProbe": {
       "description": "Readiness probe"
     },
@@ -138,7 +732,9 @@
       "description": "Enable self metrics configuration for service and Service Monitor\nDefault values for telemetry configuration can be overridden\nIf you set telemetryNodePort, you must also set service.type to NodePort"
     },
     "service": {},
-    "serviceAccount": {},
+    "serviceAccount": {
+      "additionalProperties": {}
+    },
     "startupProbe": {
       "description": "Startup probe can optionally be enabled."
     },
@@ -150,10 +746,7 @@
     },
     "verticalPodAutoscaler": {
       "additionalProperties": {},
-      "description": "Enable vertical pod autoscaler support for kube-state-metrics",
-      "properties": {
-        "enabled": {}
-      }
+      "description": "Enable vertical pod autoscaler support for kube-state-metrics"
     },
     "volumeMounts": {
       "description": "volumeMounts are used to add custom volume mounts to deployment.\nSee example below\n- mountPath: /etc/config\nname: config-volume"

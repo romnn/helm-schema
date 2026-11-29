@@ -19,6 +19,38 @@
       "if": {
         "allOf": [
           {
+            "not": {
+              "$ref": "#/definitions/constrains~1logstashPipeline:t"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1logstashPattern:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1logstashConfig:t"
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "logstashPattern": {
+            "description": "pattern.conf: |\nDPKG_VERSION [-+~<>\\.0-9a-zA-Z]+",
+            "type": [
+              "array",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "$ref": "#/definitions/constrains~1logstashConfig:t"
           },
           {
@@ -68,6 +100,26 @@
       "if": {
         "anyOf": [
           {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "not": {
+                  "properties": {
+                    "fullnameOverride": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "fullnameOverride"
+                  ],
+                  "type": "object"
+                }
+              }
+            ]
+          },
+          {
             "not": {
               "properties": {
                 "persistence": {}
@@ -90,26 +142,6 @@
               "persistence"
             ],
             "type": "object"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "not": {
-                  "properties": {
-                    "fullnameOverride": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "fullnameOverride"
-                  ],
-                  "type": "object"
-                }
-              }
-            ]
           }
         ]
       },
@@ -139,6 +171,79 @@
             "description": "Allows you to add any config files in /usr/share/logstash/config/\nsuch as logstash.yml and log4j2.properties\nNote that when overriding logstash.yml, `http.host: 0.0.0.0` should always be included\nto make default probes work.\nlogstash.yml: |\nkey:\nnestedkey: value\nlog4j2.properties: |\nkey = value",
             "type": [
               "array",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1logstashPipeline:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1logstashConfig:t"
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "logstashPipeline": {
+            "description": "Allows you to add any pipeline files in /usr/share/logstash/pipeline/\n***warn*** there is a hardcoded logstash.conf in the image, override it first\nlogstash.conf: |\ninput {\nexec {\ncommand => \"uptime\"\ninterval => 30\n}\n}\noutput { stdout { } }",
+            "type": [
+              "array",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "secrets": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "secrets"
+            ],
+            "type": "object"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1logstashPipeline:t"
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1logstashPattern:t"
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1logstashConfig:t"
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "secrets": {
+            "description": "Add sensitive data to k8s secrets\n- name: \"env\"\nvalue:\nELASTICSEARCH_PASSWORD: \"LS1CRUdJTiBgUFJJVkFURSB\"\napi_key: ui2CsdUadTiBasRJRkl9tvNnw\n- name: \"tls\"\nvalue:\nca.crt: |\nLS0tLS1CRUdJT0K\nLS0tLS1CRUdJT0K\nLS0tLS1CRUdJT0K\nLS0tLS1CRUdJT0K\ncert.crt: \"LS0tLS1CRUdJTiBlRJRklDQVRFLS0tLS0K\"\ncert.key.filepath: \"secrets.crt\" # The path to file should be relative to the `values.yaml` file.",
+            "type": [
+              "array",
+              "integer",
               "null",
               "object"
             ]
@@ -179,6 +284,28 @@
       },
       "required": [
         "logstashConfig"
+      ],
+      "type": "object"
+    },
+    "constrains/logstashPattern:t": {
+      "properties": {
+        "logstashPattern": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "logstashPattern"
+      ],
+      "type": "object"
+    },
+    "constrains/logstashPipeline:t": {
+      "properties": {
+        "logstashPipeline": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "logstashPipeline"
       ],
       "type": "object"
     },
@@ -274,16 +401,7 @@
     "imageTag": {},
     "ingress": {},
     "labels": {
-      "anyOf": [
-        {
-          "additionalProperties": {},
-          "type": "object"
-        },
-        {
-          "items": {},
-          "type": "array"
-        }
-      ],
+      "additionalProperties": {},
       "description": "additionals labels"
     },
     "lifecycle": {},

@@ -4,75 +4,34 @@
   "allOf": [
     {
       "if": {
-        "allOf": [
-          {
-            "else": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+tags.bitnami-common=false+tags.bitnami-common=true"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                }
-              ]
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1global.apiVersions:t"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false+1more~1else~1any"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                }
-              ]
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t"
-          }
-        ]
+        "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t+metrics"
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "nameOverride": {
-            "description": "String to partially override kubernetes-event-exporter.fullname include (will maintain the release name)",
-            "type": "string"
+          "metrics": {
+            "additionalProperties": {},
+            "description": "Metrics configuration",
+            "properties": {
+              "serviceMonitor": {
+                "description": "Prometheus Operator ServiceMonitor configuration",
+                "type": "object"
+              }
+            }
           }
         }
       }
     },
     {
       "if": {
-        "allOf": [
-          {
-            "properties": {
-              "fullnameOverride": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "fullnameOverride"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/when~1global.apiVersions:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+2more~1else~1any"
-          },
-          {
-            "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t"
-          }
-        ]
+        "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t@2"
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "fullnameOverride": {
-            "description": "String to fully override kubernetes-event-exporter.fullname template",
-            "type": "string"
+          "metrics": {
+            "description": "Metrics configuration",
+            "type": "object"
           }
         }
       }
@@ -83,35 +42,252 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/when~1global.apiVersions:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+2more~1else~1any"
+                "else": {
+                  "$ref": "#/definitions/constrains~1global+global=null@2"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1global+global=null@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+                    }
+                  ]
+                }
               },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1global+global=null"
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
               {
                 "anyOf": [
                   {
+                    "not": {
+                      "properties": {
+                        "config": {}
+                      },
+                      "required": [
+                        "config"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
                     "properties": {
-                      "autoscaling": {
+                      "config": {
                         "enum": [
                           null
                         ]
                       }
                     },
                     "required": [
-                      "autoscaling"
+                      "config"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t+config+metrics+metrics.serviceMonitor+rbac+1more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1serviceAccount@2"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1nameOverride"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1nameOverride@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1metrics@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1metrics.enabled:t"
+                              }
+                            ]
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1metrics.enabled:t"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "metrics": {
+                        "properties": {
+                          "serviceMonitor": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "serviceMonitor"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "metrics"
                     ],
                     "type": "object"
                   },
                   {
                     "not": {
                       "properties": {
-                        "autoscaling": {}
+                        "metrics": {
+                          "properties": {
+                            "serviceMonitor": {}
+                          },
+                          "required": [
+                            "serviceMonitor"
+                          ],
+                          "type": "object"
+                        }
                       },
                       "required": [
-                        "autoscaling"
+                        "metrics"
                       ],
                       "type": "object"
                     }
                   }
                 ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t+metrics"
               }
             ]
           },
@@ -165,6 +341,235 @@
                 ]
               }
             ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "metrics": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "metrics"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "metrics": {}
+                      },
+                      "required": [
+                        "metrics"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1global.apiVersions:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+2more~1else~1any"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "autoscaling": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "autoscaling"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "autoscaling": {}
+                      },
+                      "required": [
+                        "autoscaling"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t+metrics+metrics.serviceMonitor"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "serviceAccount": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "serviceAccount"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceAccount": {}
+                      },
+                      "required": [
+                        "serviceAccount"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "rbac": {}
+                      },
+                      "required": [
+                        "rbac"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "rbac": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "rbac"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t+metrics+metrics.serviceMonitor+serviceAccount.create:t"
+              }
+            ]
           }
         ]
       },
@@ -202,52 +607,201 @@
     },
     {
       "if": {
-        "anyOf": [
+        "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t+config+metrics+metrics.serviceMonitor+rbac+1more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "config": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
           {
-            "allOf": [
-              {
-                "else": {
-                  "$ref": "#/definitions/constrains~1global+global=null@2"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-                },
-                "then": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1global+global=null@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-                    }
-                  ]
-                }
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1global+global=null"
-                }
-              }
-            ]
+            "not": {
+              "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t@3"
+            }
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global=null@2"
+            "else": {
+              "$ref": "#/definitions/constrains~1config+rbac+serviceAccount.create:t@2"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1metrics.enabled:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1config+rbac+serviceAccount.create:t@2"
               },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-                }
+              "if": {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1metrics@2"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1config"
+                    }
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+                    }
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1rbac.create:t"
+                    }
+                  }
+                ]
               }
-            ]
+            }
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "global": {
+          "config": {
+            "type": [
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/when~1autoscaling.vpa.enabled:t~1then~1apiVersions+apiVersions=null+commonAnnotations:t+fullnameOverride:t+global+9more~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1apiVersions:t"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1autoscaling.vpa.enabled:t~1then~1apiVersions+apiVersions=null+commonAnnotations:t+fullnameOverride:t+global+9more~1else~1any"
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "description": "String to partially override kubernetes-event-exporter.fullname include (will maintain the release name)",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/when~1autoscaling.vpa.enabled:t~1then~1apiVersions+apiVersions=null+fullnameOverride:t+global+global.apiVersions+7more~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1apiVersions:t"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1autoscaling.vpa.enabled:t~1then~1apiVersions+apiVersions=null+fullnameOverride:t+global+global.apiVersions+7more~1else~1any"
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "description": "String to fully override kubernetes-event-exporter.fullname template",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t@3"
+            }
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1namespaceOverride:t+rbac+serviceAccount.create:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1metrics.enabled:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t+rbac+serviceAccount.create:t"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "else": {
+                      "$ref": "#/definitions/constrains~1metrics"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1rbac.create:t"
+                    },
+                    "then": {
+                      "else": true,
+                      "if": {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/constrains~1metrics"
+                      }
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "namespaceOverride": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t+metrics+metrics.serviceMonitor"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t+metrics+metrics.serviceMonitor+serviceAccount.create:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "rbac": {
             "type": "object"
           }
         }
@@ -263,11 +817,39 @@
     "constrains/apiVersions+apiVersions=null": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1apiVersions"
-        },
-        {
           "not": {
             "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1apiVersions"
+        }
+      ]
+    },
+    "constrains/apiVersions+apiVersions=null+global+global.apiVersions+global=null+3more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/when~1serviceAccount.create:t~1then~1tags.bitnami-common=false~1else~1apiVersions+apiVersions=null+global+global.apiVersions+global=null"
+        }
+      ]
+    },
+    "constrains/apiVersions+apiVersions=null+global+global.apiVersions+global=null+4more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/when~1serviceAccount.create:t~1then~1tags.bitnami-common=false~1else~1apiVersions+apiVersions=null+global+global.apiVersions+global=null"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1rbac.create:t"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
           }
         }
       ]
@@ -275,27 +857,137 @@
     "constrains/apiVersions+apiVersions=null+global+global=null": {
       "allOf": [
         {
+          "not": {
+            "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+          }
+        },
+        {
           "$ref": "#/definitions/constrains~1global+global=null"
         },
         {
           "$ref": "#/definitions/constrains~1apiVersions"
+        }
+      ]
+    },
+    "constrains/apiVersions+apiVersions=null+metrics+serviceAccount+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
         },
         {
-          "not": {
+          "else": {
+            "$ref": "#/definitions/when~1apiVersions~1then~1metrics+serviceAccount~1else~1any"
+          },
+          "if": {
             "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1metrics~1then~1any~1else~1serviceAccount"
           }
         }
       ]
     },
-    "constrains/apiVersions+apiVersions=null+tags.bitnami-common=false+tags.bitnami-common=true": {
+    "constrains/apiVersions+apiVersions=null+metrics+tags.bitnami-common=false": {
       "allOf": [
         {
-          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1apiVersions+apiVersions=null+tags.bitnami-common=true~1else~1any"
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
         },
+        {
+          "else": {
+            "$ref": "#/definitions/when~1apiVersions~1then~1metrics~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1metrics"
+          }
+        }
+      ]
+    },
+    "constrains/apiVersions+apiVersions=null+metrics+tags.bitnami-common=false@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/when~1apiVersions~1then~1metrics~1else~1any@2"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1metrics@2"
+          }
+        }
+      ]
+    },
+    "constrains/apiVersions+apiVersions=null+nameOverride:t+rbac.create:t+serviceAccount+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/when~1serviceAccount.create:t~1then~1tags.bitnami-common=false~1else~1apiVersions+apiVersions=null"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1rbac.create:t"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+          }
+        }
+      ]
+    },
+    "constrains/apiVersions+apiVersions=null+nameOverride:t+serviceAccount.create:t+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/when~1serviceAccount.create:t~1then~1tags.bitnami-common=false~1else~1apiVersions+apiVersions=null"
+        }
+      ]
+    },
+    "constrains/apiVersions+apiVersions=null+serviceAccount+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/when~1apiVersions~1then~1serviceAccount~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1serviceAccount"
+          }
+        }
+      ]
+    },
+    "constrains/apiVersions+apiVersions=null+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null"
+        }
+      ]
+    },
+    "constrains/apiVersions+apiVersions=null+tags.bitnami-common=false@2": {
+      "allOf": [
         {
           "not": {
             "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
           }
+        },
+        {
+          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+tags.bitnami-common=false"
         }
       ]
     },
@@ -316,6 +1008,20 @@
           }
         }
       ]
+    },
+    "constrains/apiVersions:t": {
+      "$ref": "#/definitions/constrains~1apiVersions:t@2"
+    },
+    "constrains/apiVersions:t@2": {
+      "properties": {
+        "apiVersions": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "apiVersions"
+      ],
+      "type": "object"
     },
     "constrains/apiVersions=null": {
       "properties": {
@@ -342,19 +1048,140 @@
       "type": "object"
     },
     "constrains/autoscaling.vpa.enabled:t": {
+      "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t@3"
+    },
+    "constrains/autoscaling.vpa.enabled:t+config+metrics+metrics.serviceMonitor+rbac+1more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t@3"
+          }
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/constrains~1config+rbac+serviceAccount.create:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1metrics.enabled:t"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1config+rbac+serviceAccount.create:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+                  }
+                },
+                {
+                  "$ref": "#/definitions/constrains~1metrics@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1config"
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1rbac.create:t"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "constrains/autoscaling.vpa.enabled:t+metrics": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t@3"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics.enabled:t"
+        }
+      ]
+    },
+    "constrains/autoscaling.vpa.enabled:t+metrics+metrics.serviceMonitor": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t@3"
+          }
+        },
+        {
+          "else": true,
+          "if": {
+            "$ref": "#/definitions/constrains~1metrics.enabled:t"
+          },
+          "then": {
+            "else": true,
+            "if": {
+              "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1metrics@2"
+            }
+          }
+        }
+      ]
+    },
+    "constrains/autoscaling.vpa.enabled:t+metrics+metrics.serviceMonitor+serviceAccount.create:t": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t@3"
+          }
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1metrics.enabled:t"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1metrics@2"
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "constrains/autoscaling.vpa.enabled:t@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t@3"
+      }
+    },
+    "constrains/autoscaling.vpa.enabled:t@3": {
       "properties": {
         "autoscaling": {
           "properties": {
             "vpa": {
-              "properties": {
-                "enabled": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "enabled"
-              ],
-              "type": "object"
+              "$ref": "#/definitions/constrains~1enabled:t"
             }
           },
           "required": [
@@ -394,19 +1221,123 @@
       ],
       "type": "object"
     },
+    "constrains/commonAnnotations:t": {
+      "properties": {
+        "commonAnnotations": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "commonAnnotations"
+      ],
+      "type": "object"
+    },
+    "constrains/config": {
+      "properties": {
+        "config": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "config"
+      ],
+      "type": "object"
+    },
+    "constrains/config+rbac+serviceAccount.create:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1config"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1rbac.create:t"
+          }
+        }
+      ]
+    },
+    "constrains/config+rbac+serviceAccount.create:t@2": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1config"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1rbac.create:t"
+          }
+        }
+      ]
+    },
+    "constrains/create:t": {
+      "properties": {
+        "create": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "create"
+      ],
+      "type": "object"
+    },
+    "constrains/enabled:t": {
+      "properties": {
+        "enabled": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "constrains/fullnameOverride": {
+      "not": {
+        "$ref": "#/definitions/constrains~1fullnameOverride@2"
+      }
+    },
+    "constrains/fullnameOverride:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+      }
+    },
+    "constrains/fullnameOverride:t@2": {
+      "properties": {
+        "fullnameOverride": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "fullnameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/fullnameOverride@2": {
+      "properties": {
+        "fullnameOverride": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fullnameOverride"
+      ],
+      "type": "object"
+    },
     "constrains/global+global.apiVersions+global.apiVersions=null": {
       "allOf": [
         {
           "not": {
-            "properties": {
-              "global": {
-                "$ref": "#/definitions/constrains~1apiVersions@2"
-              }
-            },
-            "required": [
-              "global"
-            ],
-            "type": "object"
+            "$ref": "#/definitions/constrains~1global.apiVersions"
           }
         },
         {
@@ -461,6 +1392,17 @@
         "$ref": "#/definitions/constrains~1global+global=null"
       }
     },
+    "constrains/global.apiVersions": {
+      "properties": {
+        "global": {
+          "$ref": "#/definitions/constrains~1apiVersions@2"
+        }
+      },
+      "required": [
+        "global"
+      ],
+      "type": "object"
+    },
     "constrains/global.apiVersions+global.apiVersions=null": {
       "anyOf": [
         {
@@ -498,15 +1440,7 @@
     "constrains/global.apiVersions:t": {
       "properties": {
         "global": {
-          "properties": {
-            "apiVersions": {
-              "$ref": "#/definitions/t"
-            }
-          },
-          "required": [
-            "apiVersions"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1apiVersions:t@2"
         }
       },
       "required": [
@@ -514,7 +1448,164 @@
       ],
       "type": "object"
     },
+    "constrains/group-0": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-1"
+        },
+        {
+          "$ref": "#/definitions/constrains~1namespaceOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1namespaceOverride:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+        }
+      ]
+    },
+    "constrains/group-1": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics.enabled:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics@3"
+        }
+      ]
+    },
+    "constrains/metrics": {
+      "$ref": "#/definitions/constrains~1metrics@3"
+    },
+    "constrains/metrics+serviceAccount+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+        },
+        {
+          "$ref": "#/definitions/when~1metrics~1then~1any~1else~1serviceAccount"
+        }
+      ]
+    },
+    "constrains/metrics+serviceAccount.create:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1metrics@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+        }
+      ]
+    },
+    "constrains/metrics+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics@2"
+        }
+      ]
+    },
+    "constrains/metrics+tags.bitnami-common=false@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics"
+        }
+      ]
+    },
+    "constrains/metrics.enabled:t": {
+      "properties": {
+        "metrics": {
+          "$ref": "#/definitions/constrains~1enabled:t"
+        }
+      },
+      "required": [
+        "metrics"
+      ],
+      "type": "object"
+    },
+    "constrains/metrics.serviceMonitor.enabled:t": {
+      "properties": {
+        "metrics": {
+          "properties": {
+            "serviceMonitor": {
+              "$ref": "#/definitions/constrains~1enabled:t"
+            }
+          },
+          "required": [
+            "serviceMonitor"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "metrics"
+      ],
+      "type": "object"
+    },
+    "constrains/metrics@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1metrics@3"
+      }
+    },
+    "constrains/metrics@3": {
+      "properties": {
+        "metrics": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "metrics"
+      ],
+      "type": "object"
+    },
+    "constrains/nameOverride": {
+      "not": {
+        "$ref": "#/definitions/constrains~1nameOverride@2"
+      }
+    },
     "constrains/nameOverride:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+      }
+    },
+    "constrains/nameOverride:t+rbac.create:t+serviceAccount": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1rbac.create:t"
+          },
+          "then": true
+        }
+      ]
+    },
+    "constrains/nameOverride:t+serviceAccount.create:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+        }
+      ]
+    },
+    "constrains/nameOverride:t@2": {
       "properties": {
         "nameOverride": {
           "$ref": "#/definitions/t"
@@ -525,7 +1616,117 @@
       ],
       "type": "object"
     },
+    "constrains/nameOverride@2": {
+      "properties": {
+        "nameOverride": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "nameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/namespaceOverride": {
+      "not": {
+        "properties": {
+          "namespaceOverride": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "namespaceOverride"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/namespaceOverride:t": {
+      "properties": {
+        "namespaceOverride": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "namespaceOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/namespaceOverride:t+rbac+serviceAccount.create:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1rbac.create:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1namespaceOverride:t"
+        }
+      ]
+    },
+    "constrains/rbac.create:t": {
+      "properties": {
+        "rbac": {
+          "$ref": "#/definitions/constrains~1create:t"
+        }
+      },
+      "required": [
+        "rbac"
+      ],
+      "type": "object"
+    },
+    "constrains/serviceAccount": {
+      "$ref": "#/definitions/constrains~1serviceAccount@2"
+    },
+    "constrains/serviceAccount+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceAccount"
+        }
+      ]
+    },
+    "constrains/serviceAccount.create:t": {
+      "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+    },
+    "constrains/serviceAccount.create:t@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+      }
+    },
+    "constrains/serviceAccount.create:t@3": {
+      "properties": {
+        "serviceAccount": {
+          "$ref": "#/definitions/constrains~1create:t"
+        }
+      },
+      "required": [
+        "serviceAccount"
+      ],
+      "type": "object"
+    },
+    "constrains/serviceAccount@2": {
+      "properties": {
+        "serviceAccount": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "serviceAccount"
+      ],
+      "type": "object"
+    },
     "constrains/tags.bitnami-common=false": {
+      "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+    },
+    "constrains/tags.bitnami-common=false@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+      }
+    },
+    "constrains/tags.bitnami-common=false@3": {
       "properties": {
         "tags": {
           "$ref": "#/definitions/constrains~1bitnami-common=false"
@@ -572,54 +1773,422 @@
         }
       ]
     },
-    "when/apiVersions+apiVersions=null/then/global+global.apiVersions+global=null+tags.bitnami-common=false+1more/else/any": {
+    "when/apiVersions+apiVersions=null/then/global+global.apiVersions+global=null+metrics+serviceAccount+1more/else/any": {
       "else": {
         "else": {
           "else": {
-            "else": {
-              "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null~1else~1any"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null~1else~1any"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1global.apiVersions+global.apiVersions=null~1then~1metrics+serviceAccount~1else~1global.apiVersions"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1global+global=null"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1apiVersions~1then~1metrics+serviceAccount~1else~1any"
+                  }
                 },
-                {
-                  "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+                "if": {
+                  "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1global+global=null~1then~1metrics+serviceAccount~1else~1global+global.apiVersions+global.apiVersions=null"
                 }
-              ]
-            }
+              }
+            ]
           },
           "if": {
             "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
           },
           "then": {
-            "else": {
-              "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global=null"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global=null"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1metrics~1then~1any~1else~1serviceAccount"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1global+global=null"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1apiVersions~1then~1metrics+serviceAccount~1else~1any"
+                  }
                 },
-                {
-                  "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+                "if": {
+                  "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1metrics~1then~1any~1else~1serviceAccount"
                 }
-              ]
-            }
+              }
+            ]
           }
         },
         "if": {
           "$ref": "#/definitions/constrains~1global+global=null"
         },
         "then": {
-          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1apiVersions+apiVersions=null+tags.bitnami-common=true~1else~1any"
+          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+metrics+serviceAccount+tags.bitnami-common=false"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+      },
+      "then": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/when~1global+global=null~1then~1metrics+serviceAccount~1else~1global+global.apiVersions+global.apiVersions=null"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1metrics+serviceAccount+tags.bitnami-common=false"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1global+global=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1metrics+serviceAccount+tags.bitnami-common=false"
+        }
+      }
+    },
+    "when/apiVersions+apiVersions=null/then/global+global.apiVersions+global=null+metrics+tags.bitnami-common=false/else/any": {
+      "else": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1global.apiVersions+global.apiVersions=null~1then~1metrics~1else~1global.apiVersions"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1global+global=null"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1apiVersions~1then~1metrics~1else~1any"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1global+global=null~1then~1metrics~1else~1global+global.apiVersions+global.apiVersions=null"
+                }
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/constrains~1metrics"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1global+global=null"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1apiVersions~1then~1metrics~1else~1any"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1metrics"
+                }
+              }
+            ]
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1global+global=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+metrics+tags.bitnami-common=false"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+      },
+      "then": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/when~1global+global=null~1then~1metrics~1else~1global+global.apiVersions+global.apiVersions=null"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1metrics+tags.bitnami-common=false@2"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1global+global=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1metrics+tags.bitnami-common=false@2"
+        }
+      }
+    },
+    "when/apiVersions+apiVersions=null/then/global+global.apiVersions+global=null+metrics+tags.bitnami-common=false/else/any@2": {
+      "else": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1global.apiVersions+global.apiVersions=null~1then~1metrics~1else~1global.apiVersions@2"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1global+global=null"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1apiVersions~1then~1metrics~1else~1any@2"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1global+global=null~1then~1metrics~1else~1global+global.apiVersions+global.apiVersions=null@2"
+                }
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/constrains~1metrics@2"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1global+global=null"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1apiVersions~1then~1metrics~1else~1any@2"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1metrics@2"
+                }
+              }
+            ]
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1global+global=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+metrics+tags.bitnami-common=false@2"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+      },
+      "then": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/when~1global+global=null~1then~1metrics~1else~1global+global.apiVersions+global.apiVersions=null@2"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1metrics+tags.bitnami-common=false"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1global+global=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1metrics+tags.bitnami-common=false"
+        }
+      }
+    },
+    "when/apiVersions+apiVersions=null/then/global+global.apiVersions+global=null+serviceAccount+tags.bitnami-common=false/else/any": {
+      "else": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1global.apiVersions+global.apiVersions=null~1then~1serviceAccount~1else~1global.apiVersions"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1global+global=null"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1apiVersions~1then~1serviceAccount~1else~1any"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1global+global=null~1then~1serviceAccount~1else~1global+global.apiVersions+global.apiVersions=null"
+                }
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/constrains~1serviceAccount"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1global+global=null"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1apiVersions~1then~1serviceAccount~1else~1any"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1serviceAccount"
+                }
+              }
+            ]
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1global+global=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+serviceAccount+tags.bitnami-common=false"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+      },
+      "then": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/when~1global+global=null~1then~1serviceAccount~1else~1global+global.apiVersions+global.apiVersions=null"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1serviceAccount+tags.bitnami-common=false"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1global+global=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1serviceAccount+tags.bitnami-common=false"
+        }
+      }
+    },
+    "when/apiVersions+apiVersions=null/then/global+global.apiVersions+global=null+tags.bitnami-common=false/else/any": {
+      "else": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null~1else~1any"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global=null"
+              }
+            ]
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1global+global=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+tags.bitnami-common=false"
         }
       },
       "if": {
@@ -628,22 +2197,10 @@
       "then": {
         "allOf": [
           {
-            "else": {
-              "$ref": "#/definitions/constrains~1global+global.apiVersions+global.apiVersions=null+global=null"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1global+global.apiVersions+global.apiVersions=null+global=null"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-                }
-              ]
-            }
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+global.apiVersions+global.apiVersions=null+global=null"
           },
           {
             "not": {
@@ -677,15 +2234,945 @@
         "$ref": "#/definitions/constrains~1global+global.apiVersions+global.apiVersions=null+global=null"
       }
     },
+    "when/apiVersions+apiVersions=null/then/metrics+serviceAccount+tags.bitnami-common=false/else/apiVersions": {
+      "else": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+metrics+serviceAccount+tags.bitnami-common=false"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1metrics+serviceAccount+tags.bitnami-common=false"
+      }
+    },
+    "when/apiVersions+apiVersions=null/then/metrics+tags.bitnami-common=false/else/apiVersions": {
+      "else": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+metrics+tags.bitnami-common=false"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1metrics+tags.bitnami-common=false@2"
+      }
+    },
+    "when/apiVersions+apiVersions=null/then/metrics+tags.bitnami-common=false/else/apiVersions@2": {
+      "else": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+metrics+tags.bitnami-common=false@2"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1metrics+tags.bitnami-common=false"
+      }
+    },
+    "when/apiVersions+apiVersions=null/then/serviceAccount+tags.bitnami-common=false/else/apiVersions": {
+      "else": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+serviceAccount+tags.bitnami-common=false"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1serviceAccount+tags.bitnami-common=false"
+      }
+    },
+    "when/apiVersions/then/metrics+serviceAccount/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1apiVersions@2"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1metrics~1then~1any~1else~1serviceAccount"
+      }
+    },
+    "when/apiVersions/then/metrics/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1apiVersions@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1metrics"
+      }
+    },
+    "when/apiVersions/then/metrics/else/any@2": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1apiVersions@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1metrics@2"
+      }
+    },
+    "when/apiVersions/then/serviceAccount/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1apiVersions@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1serviceAccount"
+      }
+    },
+    "when/autoscaling.vpa.enabled:t/then/apiVersions+apiVersions=null+commonAnnotations:t+fullnameOverride:t+global+9more/else/any": {
+      "else": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/when~1metrics.enabled:t~1then~1metrics+metrics.serviceMonitor+nameOverride:t+rbac.create:t+serviceAccount~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1nameOverride:t+rbac.create:t+serviceAccount"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1metrics.enabled:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1nameOverride:t+rbac.create:t+serviceAccount"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                  },
+                  {
+                    "else": {
+                      "$ref": "#/definitions/constrains~1metrics+serviceAccount.create:t"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1rbac.create:t"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/constrains~1metrics@2"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1commonAnnotations:t"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/when~1metrics.enabled:t~1then~1metrics+metrics.serviceMonitor+nameOverride:t+rbac.create:t+serviceAccount~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1nameOverride:t+serviceAccount.create:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1metrics.enabled:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1nameOverride:t+serviceAccount.create:t"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1metrics+serviceAccount.create:t"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t"
+      },
+      "then": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/when~1global.apiVersions:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+metrics+6more~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          "then": {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+nameOverride:t+rbac.create:t+serviceAccount+1more"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1metrics.enabled:t"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+nameOverride:t+rbac.create:t+serviceAccount+1more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                    },
+                    {
+                      "else": {
+                        "$ref": "#/definitions/when~1serviceAccount.create:t~1then~1apiVersions+apiVersions=null+metrics+tags.bitnami-common=false~1else~1any"
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1rbac.create:t"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1metrics+tags.bitnami-common=false~1else~1apiVersions@2"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1global.apiVersions:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+4more"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1metrics.enabled:t"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+4more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                    },
+                    {
+                      "else": {
+                        "$ref": "#/definitions/when~1serviceAccount.create:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+metrics+1more~1else~1any"
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1rbac.create:t"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+metrics+tags.bitnami-common=false~1else~1any@2"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1commonAnnotations:t"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/when~1global.apiVersions:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+metrics+6more~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          "then": {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+nameOverride:t+serviceAccount.create:t+1more"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1metrics.enabled:t"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+nameOverride:t+serviceAccount.create:t+1more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/when~1serviceAccount.create:t~1then~1apiVersions+apiVersions=null+metrics+tags.bitnami-common=false~1else~1any"
+                    }
+                  ]
+                }
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1global.apiVersions:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+3more"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1metrics.enabled:t"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+3more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/when~1serviceAccount.create:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+metrics+1more~1else~1any"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "when/autoscaling.vpa.enabled:t/then/apiVersions+apiVersions=null+fullnameOverride:t+global+global.apiVersions+7more/else/any": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/when~1rbac.create:t~1then~1serviceAccount~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1metrics.enabled:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/when~1rbac.create:t~1then~1serviceAccount~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              "then": {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/constrains~1metrics"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1metrics~1then~1any~1else~1serviceAccount"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1rbac.create:t"
+                },
+                "then": {
+                  "else": true,
+                  "if": {
+                    "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1metrics~1then~1any~1else~1serviceAccount"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1autoscaling.vpa.enabled:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/when~1rbac.create:t~1then~1apiVersions+apiVersions=null+serviceAccount+tags.bitnami-common=false~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1metrics.enabled:t"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/when~1rbac.create:t~1then~1apiVersions+apiVersions=null+serviceAccount+tags.bitnami-common=false~1else~1any"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+                },
+                "then": {
+                  "else": {
+                    "else": {
+                      "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1metrics+tags.bitnami-common=false~1else~1apiVersions"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1metrics+serviceAccount+tags.bitnami-common=false~1else~1apiVersions"
+                    }
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1rbac.create:t"
+                  },
+                  "then": {
+                    "else": {
+                      "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1metrics+serviceAccount+tags.bitnami-common=false~1else~1apiVersions"
+                    }
+                  }
+                }
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1global.apiVersions:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/when~1rbac.create:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+2more~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1metrics.enabled:t"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/when~1rbac.create:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+2more~1else~1any"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+                },
+                "then": {
+                  "else": {
+                    "else": {
+                      "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+metrics+tags.bitnami-common=false~1else~1any"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+metrics+serviceAccount+1more~1else~1any"
+                    }
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1rbac.create:t"
+                  },
+                  "then": {
+                    "else": {
+                      "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+metrics+serviceAccount+1more~1else~1any"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "when/global+global=null/then/metrics+serviceAccount/else/global+global.apiVersions+global.apiVersions=null": {
+      "else": {
+        "$ref": "#/definitions/when~1global.apiVersions+global.apiVersions=null~1then~1metrics+serviceAccount~1else~1global.apiVersions"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1global+global=null"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1metrics~1then~1any~1else~1serviceAccount"
+      }
+    },
+    "when/global+global=null/then/metrics/else/global+global.apiVersions+global.apiVersions=null": {
+      "else": {
+        "$ref": "#/definitions/when~1global.apiVersions+global.apiVersions=null~1then~1metrics~1else~1global.apiVersions"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1global+global=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1metrics"
+      }
+    },
+    "when/global+global=null/then/metrics/else/global+global.apiVersions+global.apiVersions=null@2": {
+      "else": {
+        "$ref": "#/definitions/when~1global.apiVersions+global.apiVersions=null~1then~1metrics~1else~1global.apiVersions@2"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1global+global=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1metrics@2"
+      }
+    },
+    "when/global+global=null/then/serviceAccount/else/global+global.apiVersions+global.apiVersions=null": {
+      "else": {
+        "$ref": "#/definitions/when~1global.apiVersions+global.apiVersions=null~1then~1serviceAccount~1else~1global.apiVersions"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1global+global=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1serviceAccount"
+      }
+    },
+    "when/global.apiVersions+global.apiVersions=null/then/metrics+serviceAccount/else/global.apiVersions": {
+      "else": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1global.apiVersions"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1metrics~1then~1any~1else~1serviceAccount"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1metrics~1then~1any~1else~1serviceAccount"
+      }
+    },
+    "when/global.apiVersions+global.apiVersions=null/then/metrics/else/global.apiVersions": {
+      "else": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1global.apiVersions"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1metrics"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1metrics"
+      }
+    },
+    "when/global.apiVersions+global.apiVersions=null/then/metrics/else/global.apiVersions@2": {
+      "else": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1global.apiVersions"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1metrics@2"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1metrics@2"
+      }
+    },
+    "when/global.apiVersions+global.apiVersions=null/then/serviceAccount/else/global.apiVersions": {
+      "else": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1global.apiVersions"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1serviceAccount"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1serviceAccount"
+      }
+    },
     "when/global.apiVersions:t/then/apiVersions+apiVersions=null+global+global.apiVersions+global=null+2more/else/any": {
       "else": {
-        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+tags.bitnami-common=false+tags.bitnami-common=true"
+        "allOf": [
+          {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1apiVersions+apiVersions=null+tags.bitnami-common=true~1else~1any"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+            }
+          }
+        ]
       },
       "if": {
         "$ref": "#/definitions/constrains~1global.apiVersions:t"
       },
       "then": {
-        "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false+1more~1else~1any"
+        "else": {
+          "else": {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+                  },
+                  {
+                    "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null~1else~1any"
+                  }
+                ]
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global=null"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global=null"
+                  }
+                ]
+              }
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1global+global=null"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1apiVersions+apiVersions=null+tags.bitnami-common=true~1else~1any"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null@2"
+        },
+        "then": {
+          "allOf": [
+            {
+              "else": {
+                "$ref": "#/definitions/constrains~1global+global.apiVersions+global.apiVersions=null+global=null"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global+global.apiVersions+global.apiVersions=null+global=null"
+                  }
+                ]
+              }
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1global.apiVersions+global.apiVersions=null"
+              }
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1global+global=null"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "when/global.apiVersions:t/then/apiVersions+apiVersions=null+global+global.apiVersions+global=null+metrics+6more/else/any": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+nameOverride:t+rbac.create:t+serviceAccount+1more"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1metrics.enabled:t"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+nameOverride:t+rbac.create:t+serviceAccount+1more"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1metrics+tags.bitnami-common=false~1else~1apiVersions"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1rbac.create:t"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1global.apiVersions:t"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+4more"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1metrics.enabled:t"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+4more"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+metrics+tags.bitnami-common=false~1else~1any"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1rbac.create:t"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "when/metrics.enabled:t/then/metrics+metrics.serviceMonitor+nameOverride:t+rbac.create:t+serviceAccount/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1nameOverride:t+rbac.create:t+serviceAccount"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1metrics.enabled:t"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/constrains~1nameOverride:t+rbac.create:t+serviceAccount"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            },
+            {
+              "else": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1metrics"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+                },
+                "then": true
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1rbac.create:t"
+              },
+              "then": true
+            }
+          ]
+        }
+      }
+    },
+    "when/metrics/then/any/else/serviceAccount": {
+      "else": {
+        "$ref": "#/definitions/constrains~1serviceAccount"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1metrics@3"
+      },
+      "then": true
+    },
+    "when/rbac.create:t/then/apiVersions+apiVersions=null+global+global.apiVersions+global=null+2more/else/any": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+serviceAccount+tags.bitnami-common=false~1else~1any"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1rbac.create:t"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+serviceAccount+tags.bitnami-common=false~1else~1any"
+        }
+      }
+    },
+    "when/rbac.create:t/then/apiVersions+apiVersions=null+serviceAccount+tags.bitnami-common=false/else/any": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+tags.bitnami-common=false@2"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1serviceAccount+tags.bitnami-common=false~1else~1apiVersions"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1rbac.create:t"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1serviceAccount+tags.bitnami-common=false~1else~1apiVersions"
+        }
+      }
+    },
+    "when/rbac.create:t/then/serviceAccount/else/any": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1rbac.create:t"
+      },
+      "then": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1serviceAccount"
+        }
+      }
+    },
+    "when/serviceAccount.create:t/then/apiVersions+apiVersions=null+global+global.apiVersions+global=null+metrics+1more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false~1else~1any"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+metrics+tags.bitnami-common=false~1else~1any@2"
+      }
+    },
+    "when/serviceAccount.create:t/then/apiVersions+apiVersions=null+metrics+tags.bitnami-common=false/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+tags.bitnami-common=false@2"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1metrics+tags.bitnami-common=false~1else~1apiVersions@2"
+      }
+    },
+    "when/serviceAccount.create:t/then/tags.bitnami-common=false/else/apiVersions+apiVersions=null": {
+      "else": {
+        "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+tags.bitnami-common=false@2"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+      }
+    },
+    "when/serviceAccount.create:t/then/tags.bitnami-common=false/else/apiVersions+apiVersions=null+global+global.apiVersions+global=null": {
+      "else": {
+        "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1global+global.apiVersions+global=null+tags.bitnami-common=false~1else~1any"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
       }
     },
     "when/tags.bitnami-common=false/then/apiVersions+apiVersions=null+tags.bitnami-common=true/else/any": {
@@ -693,15 +3180,15 @@
         "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null"
       },
       "if": {
-        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
       },
       "then": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null"
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
           },
           {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+            "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null"
           }
         ]
       }
@@ -721,17 +3208,7 @@
       "description": "Mount Service Account token in pod"
     },
     "autoscaling": {
-      "additionalProperties": {},
-      "properties": {
-        "vpa": {
-          "additionalProperties": {},
-          "properties": {
-            "enabled": {
-              "description": "Enable VPA"
-            }
-          }
-        }
-      }
+      "additionalProperties": {}
     },
     "command": {
       "description": "Override default container command (useful when using custom images)"
@@ -808,11 +3285,13 @@
     },
     "livenessProbe": {},
     "metrics": {
+      "additionalProperties": {},
       "description": "Metrics configuration"
     },
     "nameOverride": {
       "description": "String to partially override kubernetes-event-exporter.fullname include (will maintain the release name)"
     },
+    "namespaceOverride": {},
     "networkPolicy": {
       "description": "Network Policies\nRef: https://kubernetes.io/docs/concepts/services-networking/network-policies/"
     },
@@ -839,7 +3318,9 @@
     "priorityClassName": {
       "description": "Set Priority Class Name to allow priority control over other pods\nref: https://kubernetes.io/docs/concepts/configuration/pod-priority-preemption/"
     },
-    "rbac": {},
+    "rbac": {
+      "additionalProperties": {}
+    },
     "readinessProbe": {},
     "replicaCount": {
       "description": "Desired number of pod replicas"
@@ -856,7 +3337,9 @@
     "schedulerName": {
       "description": "Name of the k8s scheduler (other than default)\nref: https://kubernetes.io/docs/tasks/administer-cluster/configure-multiple-schedulers/"
     },
-    "serviceAccount": {},
+    "serviceAccount": {
+      "additionalProperties": {}
+    },
     "sidecars": {
       "description": "Add additional sidecar containers to pods\ne.g:\nsidecars:\n- name: your-image-name\nimage: your-image\nimagePullPolicy: Always\nports:\n- name: portname\ncontainerPort: 1234"
     },
@@ -868,12 +3351,12 @@
           "if": {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1bitnami-common=false"
+              },
+              {
                 "not": {
                   "$ref": "#/definitions/constrains~1bitnami-common=true"
                 }
-              },
-              {
-                "$ref": "#/definitions/constrains~1bitnami-common=false"
               }
             ]
           },

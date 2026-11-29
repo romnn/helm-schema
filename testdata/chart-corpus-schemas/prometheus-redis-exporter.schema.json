@@ -4,55 +4,79 @@
   "allOf": [
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.labels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1image.tag:t"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1rbac.create:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.labels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1image.tag:t"
+              }
+            ]
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "customLabels": {
-            "anyOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1:helm-marker-free"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1object,null"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
+          "service": {
+            "additionalProperties": {},
+            "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
+            "properties": {
+              "labels": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1:helm-marker-free"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1object,null;map-of-string-keys"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  }
+                ]
               }
-            ],
-            "description": "global custom labels, applied to all resrouces"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1nameOverride:t@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "type": "string"
+            }
           }
         }
       }
@@ -62,6 +86,9 @@
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
           },
           {
             "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
@@ -70,12 +97,12 @@
             "properties": {
               "service": {
                 "properties": {
-                  "type": {
-                    "type": "array"
+                  "portName": {
+                    "type": "object"
                   }
                 },
                 "required": [
-                  "type"
+                  "portName"
                 ],
                 "type": "object"
               }
@@ -100,10 +127,198 @@
             "additionalProperties": {},
             "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
             "properties": {
+              "portName": {
+                "$ref": "#/definitions/values~1not~1object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1prometheusRule.enabled:t"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1prometheusRule.rules:t"
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "extraManifests": {
+            "description": "Extra manifests to deploy as an array",
+            "type": [
+              "array",
+              "integer",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+          },
+          {
+            "properties": {
+              "service": {
+                "properties": {
+                  "type": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "additionalProperties": {},
+            "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
+            "properties": {
               "type": {
+                "$ref": "#/definitions/values~1not~1object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "properties": {
+              "service": {
+                "properties": {
+                  "port": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "port"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.portName+service.portName=false+service.portName=null+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "additionalProperties": {},
+            "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
+            "properties": {
+              "port": {
                 "$ref": "#/definitions/values~1not~1array"
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+9more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "customLabels": {
+            "anyOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1:helm-marker-free"
+                }
+              },
+              {
+                "$ref": "#/definitions/values~1object,null;map-of-string-keys"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              }
+            ],
+            "description": "global custom labels, applied to all resrouces"
           }
         }
       }
@@ -204,57 +419,6 @@
             "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-          },
-          {
-            "properties": {
-              "service": {
-                "properties": {
-                  "type": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "type"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "service"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "additionalProperties": {},
-            "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
-            "properties": {
-              "type": {
-                "$ref": "#/definitions/values~1not~1object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
             "$ref": "#/definitions/constrains~1fullnameOverride@2"
           },
           {
@@ -299,359 +463,6 @@
                 ]
               }
             }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+service.portName+service.portName=false+service.portName=null+1more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "service": {
-                "additionalProperties": {},
-                "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
-                "properties": {
-                  "port": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-r-n"
-                      },
-                      {
-                        "description": "The port that will be exposed by this service.",
-                        "format": "int32",
-                        "type": "integer"
-                      },
-                      {
-                        "pattern": "^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[+-]_*0[0-7]{0,8}[89][0-9]{0,8})$",
-                        "type": "string"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "service": {
-                "additionalProperties": {},
-                "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
-                "properties": {
-                  "port": {
-                    "not": {
-                      "type": "null"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "service": {
-                "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
-                "required": [
-                  "port"
-                ],
-                "type": "object"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-          },
-          {
-            "properties": {
-              "service": {
-                "properties": {
-                  "portName": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "portName"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "service"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "additionalProperties": {},
-            "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
-            "properties": {
-              "portName": {
-                "$ref": "#/definitions/values~1not~1object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "properties": {
-              "service": {
-                "properties": {
-                  "port": {
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "port"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "service"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+service.portName+service.portName=false+service.portName=null+1more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "additionalProperties": {},
-            "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
-            "properties": {
-              "port": {
-                "$ref": "#/definitions/values~1not~1array"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1prometheusRule.enabled:t"
-          },
-          {
-            "properties": {
-              "prometheusRule": {
-                "properties": {
-                  "namespace": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "namespace"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "prometheusRule"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "prometheusRule": {
-            "additionalProperties": {},
-            "description": "Custom PrometheusRules to be defined\nThe value is evaluated as a template, so, for example, the value can depend on .Release or .Chart\nref: https://github.com/coreos/prometheus-operator#customresourcedefinitions",
-            "properties": {
-              "namespace": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1not~1object"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "not": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1prometheusRule.enabled:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels:t@2"
-                }
-              ]
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1prometheusRule.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "prometheusRule": {
-            "additionalProperties": {},
-            "description": "Custom PrometheusRules to be defined\nThe value is evaluated as a template, so, for example, the value can depend on .Release or .Chart\nref: https://github.com/coreos/prometheus-operator#customresourcedefinitions",
-            "properties": {
-              "additionalLabels": {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1:helm-marker-free"
-                            }
-                          },
-                          {
-                            "additionalProperties": {
-                              "type": "string"
-                            },
-                            "type": "object"
-                          }
-                        ]
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1:helm-marker-free"
-                            }
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1object,null"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "type": "string"
           }
         }
       }
@@ -770,6 +581,9 @@
             "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
           },
           {
+            "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
+          },
+          {
             "anyOf": [
               {
                 "allOf": [
@@ -794,25 +608,7 @@
           {
             "anyOf": [
               {
-                "not": {
-                  "properties": {
-                    "prometheusRule": {
-                      "properties": {
-                        "rules": {
-                          "$ref": "#/definitions/t"
-                        }
-                      },
-                      "required": [
-                        "rules"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "prometheusRule"
-                  ],
-                  "type": "object"
-                }
+                "$ref": "#/definitions/constrains~1prometheusRule.rules:t"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t"
@@ -826,13 +622,10 @@
             "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
           },
           {
-            "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
-          },
-          {
             "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
           },
           {
             "$ref": "#/definitions/constrains~1fullnameOverride@2"
@@ -941,15 +734,92 @@
             "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
           },
           {
+            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "service": {
+                "additionalProperties": {},
+                "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
+                "properties": {
+                  "port": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-r-n"
+                      },
+                      {
+                        "description": "The port that will be exposed by this service.",
+                        "format": "int32",
+                        "type": "integer"
+                      },
+                      {
+                        "pattern": "^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[+-]_*0[0-7]{0,8}[89][0-9]{0,8})$",
+                        "type": "string"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "service": {
+                "additionalProperties": {},
+                "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
+                "properties": {
+                  "port": {
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "service": {
+                "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
+                "required": [
+                  "port"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+          },
+          {
             "properties": {
               "service": {
                 "properties": {
-                  "port": {
-                    "type": "object"
+                  "type": {
+                    "type": "array"
                   }
                 },
                 "required": [
-                  "port"
+                  "type"
                 ],
                 "type": "object"
               }
@@ -974,23 +844,8 @@
             "additionalProperties": {},
             "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
             "properties": {
-              "port": {
-                "allOf": [
-                  {
-                    "not": {
-                      "additionalProperties": {
-                        "$ref": "#/definitions/values~1anyOf~1array+null,boolean,number+object+string"
-                      },
-                      "propertyNames": {
-                        "$ref": "#/definitions/values~1string@3"
-                      },
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1object"
-                  }
-                ]
+              "type": {
+                "$ref": "#/definitions/values~1not~1array"
               }
             }
           }
@@ -999,509 +854,58 @@
     },
     {
       "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "properties": {
-              "serviceAccount": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "serviceAccount"
-            ],
-            "type": "object"
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
           },
           {
-            "not": {
-              "properties": {
-                "rbac": {}
-              },
-              "required": [
-                "rbac"
-              ],
-              "type": "object"
-            }
+            "$ref": "#/definitions/constrains~1fullnameOverride@2"
           },
           {
-            "properties": {
-              "image": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "image"
-            ],
-            "type": "object"
-          },
-          {
-            "properties": {
-              "rbac": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "rbac"
-            ],
-            "type": "object"
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
-                    },
-                    {
-                      "not": {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more@3"
-                          }
-                        ]
-                      }
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more@3"
-              }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "serviceAccount": {}
-              },
-              "required": [
-                "serviceAccount"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "properties": {
-              "service": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "service"
-            ],
-            "type": "object"
+            "$ref": "#/definitions/constrains~1prometheusRule.enabled:t"
           },
           {
             "properties": {
               "prometheusRule": {
-                "enum": [
-                  null
-                ]
+                "properties": {
+                  "namespace": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "namespace"
+                ],
+                "type": "object"
               }
             },
             "required": [
               "prometheusRule"
             ],
             "type": "object"
-          },
-          {
-            "not": {
-              "properties": {
-                "prometheusRule": {}
-              },
-              "required": [
-                "prometheusRule"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+12more"
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+12more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+12more@2"
-                          }
-                        ]
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+12more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+20more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+20more@2"
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+20more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+20more@2"
-                          }
-                        ]
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-              },
-              {
-                "not": {
-                  "anyOf": [
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
-                        },
-                        {
-                          "not": {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+17more@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+16more"
-                              }
-                            ]
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+17more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+16more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1nameOverride:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@7"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+25more"
-              },
-              {
-                "not": {
-                  "anyOf": [
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
-                        },
-                        {
-                          "not": {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+25more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+25more@2"
-                              }
-                            ]
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+25more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "image": {}
-              },
-              "required": [
-                "image"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "not": {
-              "properties": {
-                "service": {}
-              },
-              "required": [
-                "service"
-              ],
-              "type": "object"
-            }
           }
         ]
       },
-      "then": false
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "prometheusRule": {
+            "additionalProperties": {},
+            "description": "Custom PrometheusRules to be defined\nThe value is evaluated as a template, so, for example, the value can depend on .Release or .Chart\nref: https://github.com/coreos/prometheus-operator#customresourcedefinitions",
+            "properties": {
+              "namespace": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/values~1not~1object"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     },
     {
       "if": {
@@ -1646,121 +1050,13 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.labels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1image.tag:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.labels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1image.tag:t"
-              }
-            ]
-          }
-        ]
+        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "service": {
-            "additionalProperties": {},
-            "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
-            "properties": {
-              "labels": {
-                "anyOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1:helm-marker-free"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1object,null;map-of-string-keys"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+9more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "customLabels": {
-            "anyOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1:helm-marker-free"
-                }
-              },
-              {
-                "$ref": "#/definitions/values~1object,null;map-of-string-keys"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              }
-            ],
-            "description": "global custom labels, applied to all resrouces"
+          "fullnameOverride": {
+            "type": "string"
           }
         }
       }
@@ -1813,6 +1109,765 @@
             "properties": {
               "portName": {
                 "$ref": "#/definitions/values~1not~1array"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.portName+service.portName=false+service.portName=null+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+          },
+          {
+            "properties": {
+              "service": {
+                "properties": {
+                  "port": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "port"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "additionalProperties": {},
+            "description": "- name: REDIS_PASSWORD\nvalueFrom:\nsecretKeyRef:\nkey: redis-password\nname: redis-config-0.0.2",
+            "properties": {
+              "port": {
+                "allOf": [
+                  {
+                    "not": {
+                      "additionalProperties": {
+                        "$ref": "#/definitions/values~1anyOf~1array+null,boolean,number+object+string"
+                      },
+                      "propertyNames": {
+                        "$ref": "#/definitions/values~1string@3"
+                      },
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1object"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1rbac.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "customLabels": {
+            "anyOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1:helm-marker-free"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1object,null"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              }
+            ],
+            "description": "global custom labels, applied to all resrouces"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "properties": {
+              "serviceAccount": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "serviceAccount"
+            ],
+            "type": "object"
+          },
+          {
+            "not": {
+              "properties": {
+                "rbac": {}
+              },
+              "required": [
+                "rbac"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "properties": {
+              "image": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "image"
+            ],
+            "type": "object"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more@3"
+              },
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
+                    },
+                    {
+                      "not": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more@3"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "properties": {
+              "rbac": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "rbac"
+            ],
+            "type": "object"
+          },
+          {
+            "not": {
+              "properties": {
+                "serviceAccount": {}
+              },
+              "required": [
+                "serviceAccount"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "properties": {
+              "service": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "prometheusRule": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "prometheusRule"
+            ],
+            "type": "object"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+20more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+20more"
+              },
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "not": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+20more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+20more"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "prometheusRule": {}
+              },
+              "required": [
+                "prometheusRule"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+12more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+12more"
+              },
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "not": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+12more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+12more"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1prometheusRule.enabled:t+prometheusRule.rules:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "networkPolicy": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "networkPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "networkPolicy": {}
+                      },
+                      "required": [
+                        "networkPolicy"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
+                        },
+                        {
+                          "not": {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+17more@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+16more"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride"
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+17more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+16more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@7"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1nameOverride:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+25more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+25more"
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
+                        },
+                        {
+                          "not": {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+25more@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+25more"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "image": {}
+              },
+              "required": [
+                "image"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "not": {
+              "properties": {
+                "service": {}
+              },
+              "required": [
+                "service"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1prometheusRule.enabled:t+prometheusRule.rules:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "networkPolicy": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "not": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1prometheusRule.enabled:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels:t@2"
+                }
+              ]
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1prometheusRule.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "prometheusRule": {
+            "additionalProperties": {},
+            "description": "Custom PrometheusRules to be defined\nThe value is evaluated as a template, so, for example, the value can depend on .Release or .Chart\nref: https://github.com/coreos/prometheus-operator#customresourcedefinitions",
+            "properties": {
+              "additionalLabels": {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1:helm-marker-free"
+                            }
+                          },
+                          {
+                            "additionalProperties": {
+                              "type": "string"
+                            },
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1:helm-marker-free"
+                            }
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1object,null"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  }
+                ]
               }
             }
           }
@@ -1871,10 +1926,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
             },
             {
-              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
             },
             {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
@@ -1890,10 +1945,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
             },
             {
-              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
             },
             {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
@@ -1913,26 +1968,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1rbac.pspEnabled:t@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1group-2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1rbac.pspEnabled:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
             },
             {
@@ -1989,7 +2024,7 @@
               "$ref": "#/definitions/constrains~1customLabels:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1rbac.pspEnabled:t"
+              "$ref": "#/definitions/constrains~1rbac.pspEnabled:t@2"
             },
             {
               "$ref": "#/definitions/constrains~1image.tag:t+nameOverride+nameOverride:t"
@@ -2014,13 +2049,33 @@
               "$ref": "#/definitions/constrains~1customLabels:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1rbac.pspEnabled:t@2"
+              "$ref": "#/definitions/constrains~1rbac.pspEnabled:t"
             },
             {
               "$ref": "#/definitions/constrains~1image.tag:t+nameOverride+nameOverride:t"
             },
             {
               "$ref": "#/definitions/constrains~1image.tag:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1group-2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1rbac.pspEnabled:t@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1group-2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1rbac.pspEnabled:t"
             }
           ]
         }
@@ -2029,6 +2084,22 @@
     "constrains/customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+12more@2": {
       "not": {
         "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.pspEnabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+4more@2"
+              }
+            ]
+          },
           {
             "$ref": "#/definitions/constrains~1rbac.create:t"
           },
@@ -2041,42 +2112,10 @@
                 "$ref": "#/definitions/constrains~1rbac.create:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+4more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbac.pspEnabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbac.create:t@2"
-              },
-              {
                 "$ref": "#/definitions/constrains~1rbac.pspEnabled:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+4more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbac.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbac.pspEnabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+3more@2"
               }
             ]
           },
@@ -2121,10 +2160,26 @@
                 "$ref": "#/definitions/constrains~1rbac.create:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+8more@2"
+                "$ref": "#/definitions/constrains~1rbac.pspEnabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+3more@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.create:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1rbac.pspEnabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+8more@2"
               }
             ]
           }
@@ -2132,6 +2187,61 @@
       }
     },
     "constrains/customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1prometheusRule.additionalLabels:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.additionalLabels+2more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1customLabels:t@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1prometheusRule.namespace:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more@2": {
       "anyOf": [
         {
           "allOf": [
@@ -2155,7 +2265,7 @@
               "$ref": "#/definitions/constrains~1rbac.create:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+6more"
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+9more"
             }
           ]
         },
@@ -2168,7 +2278,7 @@
               "$ref": "#/definitions/constrains~1rbac.create:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+9more"
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+6more"
             }
           ]
         },
@@ -2187,96 +2297,11 @@
         }
       ]
     },
-    "constrains/customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more@2": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1prometheusRule.namespace:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1customLabels:t@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.additionalLabels+2more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1prometheusRule.additionalLabels:t"
-            }
-          ]
-        }
-      ]
-    },
     "constrains/customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more@3": {
       "not": {
         "anyOf": [
           {
             "$ref": "#/definitions/constrains~1rbac.create:t"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbac.create:t@2"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+6more"
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1rbac.create:t@2"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+9more"
-                }
-              }
-            ]
           },
           {
             "allOf": [
@@ -2307,6 +2332,36 @@
                 }
               }
             ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.create:t@2"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+9more"
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.create:t@2"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+6more"
+                }
+              }
+            ]
           }
         ]
       }
@@ -2316,47 +2371,22 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
-            },
-            {
               "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
             },
             {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@2"
+            },
+            {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
             },
             {
               "$ref": "#/definitions/constrains~1fullnameOverride@2"
             },
             {
               "$ref": "#/definitions/constrains~1customLabels:t@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.additionalLabels+2more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1prometheusRule.additionalLabels:t"
             }
           ]
         },
@@ -2372,6 +2402,31 @@
               "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace"
             }
           ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1prometheusRule.additionalLabels:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.additionalLabels+2more"
+            }
+          ]
         }
       ]
     },
@@ -2380,30 +2435,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1serviceAccount.name:t@2"
+              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
             },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@7"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@6"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "allOf": [
             {
               "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
             },
             {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
@@ -2451,6 +2486,29 @@
             {
               "anyOf": [
                 {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@3"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@11"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@7"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceAccount.name:t@2"
+            },
+            {
+              "anyOf": [
+                {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@10"
                 },
                 {
@@ -2474,13 +2532,10 @@
             {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@3"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@11"
-                },
-                {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@7"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@6"
                 },
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name"
@@ -2509,16 +2564,16 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
-            },
-            {
               "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
             },
             {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@2"
+            },
+            {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
             },
             {
               "$ref": "#/definitions/constrains~1customLabels:t@2"
@@ -2531,22 +2586,22 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.additionalLabels+2more"
+              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
             },
             {
               "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
             },
             {
-              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
-            },
-            {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
             },
             {
+              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace+prometheusRule.namespace:t+3more"
+            },
+            {
               "$ref": "#/definitions/constrains~1prometheusRule.additionalLabels:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.additionalLabels+2more"
             },
             {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
@@ -2590,10 +2645,10 @@
               "$ref": "#/definitions/constrains~1image.tag:t+nameOverride+nameOverride:t"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+              "$ref": "#/definitions/constrains~1service+service.type"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.type"
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
             },
             {
               "$ref": "#/definitions/constrains~1image.tag:t"
@@ -2612,10 +2667,10 @@
               "$ref": "#/definitions/constrains~1image.tag:t+nameOverride+nameOverride:t"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+              "$ref": "#/definitions/constrains~1service+service.portName"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.portName"
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
             },
             {
               "$ref": "#/definitions/constrains~1image.tag:t"
@@ -2637,10 +2692,10 @@
               "$ref": "#/definitions/constrains~1image.tag:t+nameOverride+nameOverride:t"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+              "$ref": "#/definitions/constrains~1service+service.port"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.port"
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
             },
             {
               "$ref": "#/definitions/constrains~1image.tag:t"
@@ -2701,6 +2756,22 @@
               "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
             },
             {
+              "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.type"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+            },
+            {
               "$ref": "#/definitions/constrains~1service.labels:t"
             },
             {
@@ -2708,66 +2779,6 @@
             },
             {
               "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels=null"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service.annotations:helm-marker-free"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.annotations"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service.annotations"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service.annotations+service.annotations=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
-            },
-            {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.portName"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.type"
             }
           ]
         },
@@ -2786,10 +2797,54 @@
               "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
             },
             {
+              "$ref": "#/definitions/constrains~1service+service.port"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
+            },
+            {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.portName"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service.annotations:helm-marker-free"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+image.tag:t+nameOverride+nameOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service.annotations+service.annotations=null"
+            },
+            {
               "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.port"
+              "$ref": "#/definitions/constrains~1service.annotations"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.annotations"
             }
           ]
         }
@@ -2819,7 +2874,7 @@
               "$ref": "#/definitions/constrains~1prometheusRule.enabled:t"
             },
             {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more@2"
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+17more"
             }
           ]
         },
@@ -2832,7 +2887,7 @@
               "$ref": "#/definitions/constrains~1prometheusRule.enabled:t"
             },
             {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+17more"
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more"
             }
           ]
         }
@@ -2886,7 +2941,7 @@
               },
               {
                 "not": {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more@2"
+                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+14more"
                 }
               }
             ]
@@ -2902,47 +2957,35 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
+              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
             },
             {
               "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
             },
             {
-              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+              "$ref": "#/definitions/constrains~1service.labels:t"
             },
             {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.portName"
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels=null"
             }
           ]
         },
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+              "$ref": "#/definitions/constrains~1group-0"
             },
             {
-              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
+              "$ref": "#/definitions/constrains~1group-1"
             },
             {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.type"
+              "$ref": "#/definitions/constrains~1service.annotations:helm-marker-free"
             }
           ]
         },
@@ -2965,35 +3008,47 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-0"
+              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
             },
             {
-              "$ref": "#/definitions/constrains~1group-1"
+              "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
             },
             {
-              "$ref": "#/definitions/constrains~1service.annotations:helm-marker-free"
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.portName"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
             }
           ]
         },
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
             },
             {
-              "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
             },
             {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1service.labels:t"
-            },
-            {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
             },
             {
-              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels=null"
+              "$ref": "#/definitions/constrains~1service+service.type"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.labels+service.labels:helm-marker-free+service.labels:t+1more"
             }
           ]
         }
@@ -3195,10 +3250,10 @@
     "constrains/customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+8more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@2"
+          "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
         },
         {
-          "$ref": "#/definitions/constrains~1image.tag+image.tag:t+image.tag=null"
+          "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@2"
         },
         {
           "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
@@ -3306,6 +3361,25 @@
             },
             {
               "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1customLabels@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1customLabels@3"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null"
+            },
+            {
+              "not": {
                 "anyOf": [
                   {
                     "properties": {
@@ -3334,25 +3408,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1customLabels=null"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1customLabels@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1customLabels@3"
                   }
                 ]
               }
@@ -3431,29 +3486,9 @@
     "constrains/fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+1more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-        },
-        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-            },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride"
-                    }
-                  ]
-                }
-              ]
             },
             {
               "anyOf": [
@@ -3471,8 +3506,28 @@
                   ]
                 }
               ]
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride"
+                    }
+                  ]
+                }
+              ]
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
         }
       ]
     },
@@ -3481,26 +3536,31 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1serviceAccount.name:t@2"
+              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
             },
             {
-              "properties": {
-                "serviceAccount": {
-                  "properties": {
-                    "name": {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+9more~1string;pattern-x20@2"
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride@2"
                     }
-                  },
-                  "required": [
-                    "name"
-                  ],
-                  "type": "object"
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+                    }
+                  ]
                 }
-              },
-              "required": [
-                "serviceAccount"
-              ],
-              "type": "object"
+              ]
             }
           ]
         },
@@ -3574,6 +3634,32 @@
                   "type": "object"
                 }
               ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceAccount.name:t@2"
+            },
+            {
+              "properties": {
+                "serviceAccount": {
+                  "properties": {
+                    "name": {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+9more~1string;pattern-x20@2"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "serviceAccount"
+              ],
+              "type": "object"
             }
           ]
         },
@@ -3706,37 +3792,6 @@
                     },
                     {
                       "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@2"
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-            },
-            {
-              "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
                     }
                   ]
                 }
@@ -4219,6 +4274,9 @@
                 {
                   "allOf": [
                     {
+                      "$ref": "#/definitions/constrains~1nameOverride"
+                    },
+                    {
                       "not": {
                         "anyOf": [
                           {
@@ -4256,15 +4314,17 @@
                       }
                     },
                     {
-                      "$ref": "#/definitions/constrains~1nameOverride"
-                    },
-                    {
                       "anyOf": [
                         {
                           "$ref": "#/definitions/constrains~1nameOverride@4"
                         },
                         {
                           "allOf": [
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1nameOverride@4"
+                              }
+                            },
                             {
                               "anyOf": [
                                 {
@@ -4320,11 +4380,6 @@
                                     "$ref": "#/definitions/constrains~1nameOverride=null"
                                   }
                                 ]
-                              }
-                            },
-                            {
-                              "not": {
-                                "$ref": "#/definitions/constrains~1nameOverride@4"
                               }
                             }
                           ]
@@ -4572,32 +4627,6 @@
           "type": "object"
         },
         {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace@2"
-            },
-            {
-              "properties": {
-                "prometheusRule": {
-                  "properties": {
-                    "namespace": {
-                      "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace~1allOf~1not~1object+object"
-                    }
-                  },
-                  "required": [
-                    "namespace"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "prometheusRule"
-              ],
-              "type": "object"
-            }
-          ]
-        },
-        {
           "properties": {
             "prometheusRule": {
               "properties": {
@@ -4653,6 +4682,32 @@
             "prometheusRule"
           ],
           "type": "object"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace@2"
+            },
+            {
+              "properties": {
+                "prometheusRule": {
+                  "properties": {
+                    "namespace": {
+                      "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace~1allOf~1not~1object+object"
+                    }
+                  },
+                  "required": [
+                    "namespace"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "prometheusRule"
+              ],
+              "type": "object"
+            }
+          ]
         },
         {
           "allOf": [
@@ -4780,11 +4835,6 @@
           "type": "object"
         },
         {
-          "not": {
-            "$ref": "#/definitions/constrains~1prometheusRule.namespace:t"
-          }
-        },
-        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace@2"
@@ -4809,6 +4859,11 @@
               "type": "object"
             }
           ]
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1prometheusRule.namespace:t"
+          }
         },
         {
           "properties": {
@@ -5975,6 +6030,18 @@
       ],
       "type": "object"
     },
+    "constrains/prometheusRule.enabled:t+prometheusRule.rules:t": {
+      "not": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1prometheusRule.enabled:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1prometheusRule.rules:t@2"
+          }
+        ]
+      }
+    },
     "constrains/prometheusRule.namespace": {
       "not": {
         "properties": {
@@ -6004,6 +6071,30 @@
           },
           "required": [
             "namespace"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "prometheusRule"
+      ],
+      "type": "object"
+    },
+    "constrains/prometheusRule.rules:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1prometheusRule.rules:t@2"
+      }
+    },
+    "constrains/prometheusRule.rules:t@2": {
+      "properties": {
+        "prometheusRule": {
+          "properties": {
+            "rules": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "rules"
           ],
           "type": "object"
         }
@@ -6084,11 +6175,6 @@
     "constrains/service+service.labels+service.labels:helm-marker-free+service.labels:t+1more": {
       "anyOf": [
         {
-          "not": {
-            "$ref": "#/definitions/constrains~1service.labels:t"
-          }
-        },
-        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1service.labels@3"
@@ -6100,6 +6186,11 @@
               "$ref": "#/definitions/constrains~1service.labels+service.labels:helm-marker-free+service.labels=null"
             }
           ]
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1service.labels:t"
+          }
         }
       ]
     },
@@ -6165,9 +6256,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1service.labels+service.labels:helm-marker-free+service.labels=null"
-            },
-            {
               "not": {
                 "allOf": [
                   {
@@ -6178,6 +6266,9 @@
                   }
                 ]
               }
+            },
+            {
+              "$ref": "#/definitions/constrains~1service.labels+service.labels:helm-marker-free+service.labels=null"
             }
           ]
         }
@@ -6321,32 +6412,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1service+service.port@2"
-            },
-            {
-              "properties": {
-                "service": {
-                  "properties": {
-                    "port": {
-                      "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace~1allOf~1not~1object+object@5"
-                    }
-                  },
-                  "required": [
-                    "port"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "service"
-              ],
-              "type": "object"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "properties": {
                 "service": {
                   "properties": {
@@ -6367,6 +6432,32 @@
             },
             {
               "$ref": "#/definitions/constrains~1service+service.port@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1service+service.port@2"
+            },
+            {
+              "properties": {
+                "service": {
+                  "properties": {
+                    "port": {
+                      "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace~1allOf~1not~1object+object@5"
+                    }
+                  },
+                  "required": [
+                    "port"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "service"
+              ],
+              "type": "object"
             }
           ]
         },
@@ -6572,32 +6663,6 @@
         {
           "allOf": [
             {
-              "properties": {
-                "service": {
-                  "properties": {
-                    "portName": {
-                      "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace~1allOf~1not~1object+object@5"
-                    }
-                  },
-                  "required": [
-                    "portName"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "service"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1service+service.portName@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1service+service.portName@2"
             },
             {
@@ -6618,6 +6683,32 @@
                 "service"
               ],
               "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "properties": {
+                "service": {
+                  "properties": {
+                    "portName": {
+                      "$ref": "#/definitions/constrains~1prometheusRule+prometheusRule.namespace~1allOf~1not~1object+object@5"
+                    }
+                  },
+                  "required": [
+                    "portName"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "service"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service+service.portName@2"
             }
           ]
         },
@@ -7601,13 +7692,16 @@
                   "$ref": "#/definitions/constrains~1serviceAccount.name"
                 },
                 {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@3"
+                },
+                {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@12"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@7"
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@11"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@6"
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@7"
                 },
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount.name:t"
@@ -7617,10 +7711,13 @@
             {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@7"
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@3"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@6"
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@11"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@7"
                 },
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@9"
@@ -7691,16 +7788,16 @@
                   "$ref": "#/definitions/constrains~1serviceAccount.name@10"
                 },
                 {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name"
+                },
+                {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@4"
                 },
                 {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@12"
+                },
+                {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@7"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@9"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@3"
                 },
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount.name:t"
@@ -7713,16 +7810,16 @@
                   "$ref": "#/definitions/constrains~1serviceAccount.name@10"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name"
-                },
-                {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@4"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@12"
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@7"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@7"
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@9"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.name@3"
                 },
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount.name:t"
@@ -7742,16 +7839,13 @@
                   "$ref": "#/definitions/constrains~1serviceAccount.name"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@3"
-                },
-                {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@12"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@11"
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@7"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@7"
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@6"
                 },
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount.name:t"
@@ -7761,13 +7855,10 @@
             {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@3"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount.name@11"
-                },
-                {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@7"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.name@6"
                 },
                 {
                   "$ref": "#/definitions/constrains~1serviceAccount.name@9"
@@ -8445,7 +8536,17 @@
       "$ref": "#/definitions/values~1labels"
     },
     "nameOverride": {},
-    "networkPolicy": {},
+    "networkPolicy": {
+      "additionalProperties": {},
+      "properties": {
+        "enabled": {
+          "description": "This is useful on clusters using Calico and/or native k8s network policies in a default-deny setup."
+        },
+        "ingressFrom": {
+          "description": "A list of valid from selectors according to https://kubernetes.io/docs/concepts/services-networking/network-policies."
+        }
+      }
+    },
     "nodeSelector": {},
     "podSecurityContext": {
       "description": "Example podsecurity policy\nMore information available at:\nhttps://kubernetes.io/docs/concepts/security/pod-security-standards/\npodSecurityContext:\nseccompProfile:\ntype: RuntimeDefault\nrunAsNonRoot: true\nrunAsUser: 10001\nrunAsGroup: 10001"

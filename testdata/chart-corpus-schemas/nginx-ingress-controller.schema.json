@@ -4,9 +4,89 @@
   "allOf": [
     {
       "if": {
+        "$ref": "#/definitions/constrains~1tcp:t+udp:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "description": "Pods Service Account\nref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true+udp:t"
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/when~1tcp:t~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1udp:t"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              },
+              "then": {
+                "$ref": "#/definitions/when~1tcp:t~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1serviceAccount+udp:t"
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1rbac.create:t"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              },
+              "then": {
+                "$ref": "#/definitions/when~1tcp:t~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1serviceAccount+udp:t"
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "description": "String to fully override common.names.fullname",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/when~1rbac.create:t~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1serviceAccount+tcp:t+udp:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "namespaceOverride": {
+            "description": "String to fully override common.names.namespace",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/when~1rbac.create:t~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1serviceAccount+tcp:t+udp:t"
           },
           {
             "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -29,12 +109,13 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1udp:t"
+              },
+              {
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
               },
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1udp:t"
-                }
+                "$ref": "#/definitions/constrains~1tcp:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
@@ -44,54 +125,44 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
+                "$ref": "#/definitions/constrains~1udp:t"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride"
-              },
-              {
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
               },
               {
-                "$ref": "#/definitions/constrains~1udp:t"
+                "$ref": "#/definitions/constrains~1nameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                "$ref": "#/definitions/constrains~1namespaceOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tcp:t@2"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              },
-              {
                 "$ref": "#/definitions/constrains~1udp:t"
               },
               {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride"
               },
               {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1udp:t"
+                "$ref": "#/definitions/constrains~1tcp:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -101,25 +172,16 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                "$ref": "#/definitions/constrains~1group-6"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
+                "$ref": "#/definitions/constrains~1group-4"
               },
               {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
+                "$ref": "#/definitions/constrains~1tcp:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1udp:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               }
             ]
           },
@@ -129,15 +191,76 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
               },
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1fullnameOverride"
-                }
+                "$ref": "#/definitions/constrains~1udp:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
               },
               {
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
               },
               {
+                "$ref": "#/definitions/constrains~1tcp:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tcp:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
                 "$ref": "#/definitions/constrains~1udp:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tcp:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tcp:t@2"
               }
             ]
           },
@@ -150,16 +273,16 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride"
-              },
-              {
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
               },
               {
-                "$ref": "#/definitions/constrains~1udp:t"
+                "$ref": "#/definitions/constrains~1namespaceOverride"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                "$ref": "#/definitions/constrains~1udp:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -172,13 +295,13 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
               },
               {
-                "$ref": "#/definitions/constrains~1udp:t"
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1udp:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -191,25 +314,420 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride"
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
               },
               {
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
               },
               {
-                "$ref": "#/definitions/constrains~1udp:t"
+                "$ref": "#/definitions/constrains~1nameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                "$ref": "#/definitions/constrains~1namespaceOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1udp:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1udp:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1udp:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1udp:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1udp:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1udp:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tcp:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1udp:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tcp:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1udp:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tcp:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1udp:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tcp:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1udp:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tcp:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1namespaceOverride:t"
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1namespaceOverride"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1namespaceOverride@2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1rbac.create:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tcp:t+udp:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "serviceAccount": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "serviceAccount"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "serviceAccount": {}
+                      },
+                      "required": [
+                        "serviceAccount"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t+tcp:t+udp:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "rbac": {}
+                      },
+                      "required": [
+                        "rbac"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "rbac": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "rbac"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1udp:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tcp:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1rbac.create:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
               }
             ]
           }
@@ -219,42 +737,14 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true+udp:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1namespaceOverride:t"
-          }
-        ]
+        "$ref": "#/definitions/constrains~1serviceAccount.create:t+tcp:t+udp:t"
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "namespaceOverride": {
-            "description": "String to fully override common.names.namespace",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true+udp:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "description": "String to fully override common.names.fullname",
-            "type": "string"
+          "rbac": {
+            "description": "Role Based Access\nRef: https://kubernetes.io/docs/admin/authorization/rbac/",
+            "type": "object"
           }
         }
       }
@@ -287,16 +777,97 @@
       ],
       "type": "object"
     },
-    "constrains/fullnameOverride": {
+    "constrains/create:t": {
       "properties": {
-        "fullnameOverride": {
-          "type": "string"
+        "create": {
+          "$ref": "#/definitions/t"
         }
       },
       "required": [
-        "fullnameOverride"
+        "create"
       ],
       "type": "object"
+    },
+    "constrains/fullnameOverride": {
+      "not": {
+        "$ref": "#/definitions/constrains~1fullnameOverride@2"
+      }
+    },
+    "constrains/fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+tags.bitnami-common+2more"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride:t"
+                    }
+                  ]
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1nameOverride@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+tags.bitnami-common+2more"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/fullnameOverride+fullnameOverride:t+tags.bitnami-common+2more": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     "constrains/fullnameOverride:t": {
       "not": {
@@ -313,6 +884,103 @@
         "fullnameOverride"
       ],
       "type": "object"
+    },
+    "constrains/fullnameOverride@2": {
+      "properties": {
+        "fullnameOverride": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fullnameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/group-0": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-7"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        }
+      ]
+    },
+    "constrains/group-1": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tcp:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceAccount@2"
+        }
+      ]
+    },
+    "constrains/group-2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-5"
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+        }
+      ]
+    },
+    "constrains/group-3": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-7"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+        }
+      ]
+    },
+    "constrains/group-4": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-5"
+        },
+        {
+          "$ref": "#/definitions/constrains~1namespaceOverride"
+        }
+      ]
+    },
+    "constrains/group-5": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@2"
+        }
+      ]
+    },
+    "constrains/group-6": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-7"
+        },
+        {
+          "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+        }
+      ]
+    },
+    "constrains/group-7": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+        },
+        {
+          "$ref": "#/definitions/constrains~1udp:t"
+        }
+      ]
     },
     "constrains/nameOverride": {
       "not": {
@@ -348,18 +1016,15 @@
     },
     "constrains/namespaceOverride": {
       "not": {
-        "properties": {
-          "namespaceOverride": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "namespaceOverride"
-        ],
-        "type": "object"
+        "$ref": "#/definitions/constrains~1namespaceOverride@2"
       }
     },
     "constrains/namespaceOverride:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1namespaceOverride:t@2"
+      }
+    },
+    "constrains/namespaceOverride:t@2": {
       "properties": {
         "namespaceOverride": {
           "$ref": "#/definitions/t"
@@ -370,26 +1035,125 @@
       ],
       "type": "object"
     },
+    "constrains/namespaceOverride@2": {
+      "properties": {
+        "namespaceOverride": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "namespaceOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/rbac.create:t": {
+      "properties": {
+        "rbac": {
+          "$ref": "#/definitions/constrains~1create:t"
+        }
+      },
+      "required": [
+        "rbac"
+      ],
+      "type": "object"
+    },
+    "constrains/serviceAccount": {
+      "$ref": "#/definitions/constrains~1serviceAccount@2"
+    },
+    "constrains/serviceAccount.create:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+      }
+    },
+    "constrains/serviceAccount.create:t+tcp:t+udp:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tcp:t+udp:t"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+          }
+        }
+      ]
+    },
+    "constrains/serviceAccount.create:t@2": {
+      "properties": {
+        "serviceAccount": {
+          "$ref": "#/definitions/constrains~1create:t"
+        }
+      },
+      "required": [
+        "serviceAccount"
+      ],
+      "type": "object"
+    },
+    "constrains/serviceAccount@2": {
+      "properties": {
+        "serviceAccount": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "serviceAccount"
+      ],
+      "type": "object"
+    },
+    "constrains/tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true": {
+      "not": {
+        "anyOf": [
+          {
+            "properties": {
+              "tags": {
+                "properties": {
+                  "bitnami-common": {
+                    "not": {
+                      "enum": [
+                        false
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "bitnami-common"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "tags"
+            ],
+            "type": "object"
+          },
+          {
+            "not": {
+              "properties": {
+                "tags": {
+                  "properties": {
+                    "bitnami-common": {}
+                  },
+                  "required": [
+                    "bitnami-common"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "tags"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+          }
+        ]
+      }
+    },
     "constrains/tags.bitnami-common=false": {
       "not": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
       }
-    },
-    "constrains/tags.bitnami-common=false+tags.bitnami-common=true+udp:t": {
-      "allOf": [
-        {
-          "else": true,
-          "if": {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-          },
-          "then": {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
-          }
-        },
-        {
-          "$ref": "#/definitions/constrains~1udp:t"
-        }
-      ]
     },
     "constrains/tags.bitnami-common=false@2": {
       "properties": {
@@ -418,7 +1182,40 @@
       ],
       "type": "object"
     },
+    "constrains/tcp:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1tcp:t@2"
+      }
+    },
+    "constrains/tcp:t+udp:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1udp:t"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1tcp:t@2"
+          }
+        }
+      ]
+    },
+    "constrains/tcp:t@2": {
+      "properties": {
+        "tcp": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "tcp"
+      ],
+      "type": "object"
+    },
     "constrains/udp:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1udp:t@2"
+      }
+    },
+    "constrains/udp:t@2": {
       "properties": {
         "udp": {
           "$ref": "#/definitions/t"
@@ -453,6 +1250,86 @@
           "const": true
         }
       ]
+    },
+    "when/rbac.create:t/then/tags.bitnami-common=false+tags.bitnami-common=true/else/serviceAccount+tcp:t+udp:t": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/when~1tcp:t~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1udp:t"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1rbac.create:t"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+      }
+    },
+    "when/tags.bitnami-common=false/then/tags.bitnami-common=true/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+      }
+    },
+    "when/tcp:t/then/tags.bitnami-common=false+tags.bitnami-common=true/else/serviceAccount+udp:t": {
+      "else": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/constrains~1serviceAccount"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+              }
+            ]
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1udp:t@2"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tcp:t@2"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+      }
+    },
+    "when/tcp:t/then/tags.bitnami-common=false+tags.bitnami-common=true/else/udp:t": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+          },
+          {
+            "$ref": "#/definitions/constrains~1udp:t@2"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tcp:t@2"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+      }
     }
   },
   "properties": {
@@ -556,6 +1433,7 @@
       "description": "String to fully override common.names.fullname"
     },
     "global": {},
+    "headers": {},
     "hostAliases": {
       "description": "Deployment pod host aliases\nhttps://kubernetes.io/docs/concepts/services-networking/add-entries-to-pod-etc-hosts-with-host-aliases/"
     },
@@ -633,6 +1511,7 @@
       "description": "Allows customization of the external service\nthe ingress will be bound to via DNS"
     },
     "rbac": {
+      "additionalProperties": {},
       "description": "Role Based Access\nRef: https://kubernetes.io/docs/admin/authorization/rbac/"
     },
     "readinessProbe": {},
@@ -659,6 +1538,7 @@
       "description": "Service parameters"
     },
     "serviceAccount": {
+      "additionalProperties": {},
       "description": "Pods Service Account\nref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/"
     },
     "sidecars": {

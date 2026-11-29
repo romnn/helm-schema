@@ -6460,9 +6460,6 @@
       "properties": {
         "endpoint": {}
       }
-    },
-    "values/tempo.resources": {
-      "description": "requests:\ncpu: 1000m\nmemory: 4Gi\nlimits:\ncpu: 2000m\nmemory: 6Gi"
     }
   },
   "properties": {
@@ -6749,7 +6746,7 @@
         "registry": {},
         "repository": {},
         "resources": {
-          "$ref": "#/definitions/values~1tempo.resources"
+          "description": "requests:\ncpu: 1000m\nmemory: 4Gi\nlimits:\ncpu: 2000m\nmemory: 6Gi"
         },
         "securityContext": {},
         "tag": {},
@@ -6758,68 +6755,7 @@
       "type": "object"
     },
     "tempoQuery": {
-      "additionalProperties": {},
-      "properties": {
-        "enabled": {
-          "description": "if False the tempo-query container is not deployed"
-        },
-        "extraArgs": {
-          "anyOf": [
-            {
-              "additionalProperties": {},
-              "type": "object"
-            },
-            {
-              "items": {},
-              "type": "array"
-            }
-          ],
-          "description": "Additional container arguments"
-        },
-        "extraEnv": {
-          "description": "Environment variables to add"
-        },
-        "extraVolumeMounts": {
-          "description": "Volume mounts to add"
-        },
-        "ingress": {
-          "additionalProperties": {},
-          "properties": {
-            "annotations": {
-              "description": "For Kubernetes >= 1.18 you should specify the ingress-controller via the field ingressClassName\nSee https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#specifying-the-class-of-an-ingress\ningressClassName: nginx\nValues can be templated"
-            },
-            "enabled": {},
-            "extraPaths": {
-              "description": "Extra paths to prepend to every host configuration. This is useful when working with annotation based services.\n- path: /*\nbackend:\nserviceName: ssl-redirect\nservicePort: use-annotation\nOr for k8s > 1.19\n- path: /*\npathType: Prefix\nbackend:\nservice:\nname: ssl-redirect\nport:\nname: use-annotation"
-            },
-            "labels": {
-              "description": "kubernetes.io/ingress.class: nginx\nkubernetes.io/tls-acme: \"true\""
-            },
-            "path": {},
-            "pathType": {
-              "description": "pathType is only for k8s >= 1.1="
-            }
-          }
-        },
-        "pullPolicy": {
-          "description": "Optionally specify an array of imagePullSecrets.\nSecrets must be manually created in the namespace.\nRefers to: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/\npullSecrets:\n- myRegistryKeySecretName"
-        },
-        "pullSecrets": {},
-        "repository": {},
-        "resources": {
-          "$ref": "#/definitions/values~1tempo.resources"
-        },
-        "securityContext": {
-          "description": "- name: extra-volume\nmountPath: /mnt/volume\nreadOnly: true\nexistingClaim: volume-claim\nallowPrivilegeEscalation: false\ncapabilities:\ndrop:\n- ALL\nreadOnlyRootFilesystem: false # fails if true, do not enable"
-        },
-        "service": {
-          "additionalProperties": {},
-          "properties": {
-            "port": {}
-          }
-        },
-        "tag": {}
-      }
+      "additionalProperties": {}
     },
     "tolerations": {
       "description": "Tolerations for pod assignment. See: https://kubernetes.io/docs/concepts/configuration/taint-and-toleration/"

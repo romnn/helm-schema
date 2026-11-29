@@ -117,7 +117,7 @@
             "additionalProperties": {},
             "properties": {
               "mountdPort": {
-                "$ref": "#/definitions/values~1not~1array@2"
+                "$ref": "#/definitions/values~1not~1array"
               }
             }
           }
@@ -282,7 +282,7 @@
             "additionalProperties": {},
             "properties": {
               "nfsPort": {
-                "$ref": "#/definitions/values~1not~1array@2"
+                "$ref": "#/definitions/values~1not~1array"
               }
             }
           }
@@ -343,46 +343,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1storageClass.provisionerName:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1storageClass.create:t@2"
-          },
-          {
-            "properties": {
-              "storageClass": {
-                "$ref": "#/definitions/constrains~1name@18"
-              }
-            },
-            "required": [
-              "storageClass"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "storageClass": {
-            "additionalProperties": {},
-            "description": "For creating the StorageClass automatically:",
-            "properties": {
-              "name": {
-                "$ref": "#/definitions/values~1not~1object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "properties": {
               "service": {
                 "properties": {
@@ -413,7 +373,7 @@
             "additionalProperties": {},
             "properties": {
               "rpcbindPort": {
-                "$ref": "#/definitions/values~1not~1array@2"
+                "$ref": "#/definitions/values~1not~1array"
               }
             }
           }
@@ -476,7 +436,7 @@
             "additionalProperties": {},
             "properties": {
               "rquotadPort": {
-                "$ref": "#/definitions/values~1not~1array@2"
+                "$ref": "#/definitions/values~1not~1array"
               }
             }
           }
@@ -1834,7 +1794,7 @@
             "additionalProperties": {},
             "properties": {
               "type": {
-                "$ref": "#/definitions/values~1not~1array@2"
+                "$ref": "#/definitions/values~1not~1array"
               }
             }
           }
@@ -2070,7 +2030,7 @@
               "allowVolumeExpansion": {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/values~1not~1array@2"
+                    "$ref": "#/definitions/values~1not~1array"
                   },
                   {
                     "$ref": "#/definitions/values~1not~1:t"
@@ -2496,7 +2456,15 @@
           {
             "properties": {
               "priorityClass": {
-                "$ref": "#/definitions/constrains~1name@18"
+                "properties": {
+                  "name": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
               }
             },
             "required": [
@@ -2568,7 +2536,7 @@
             "additionalProperties": {},
             "properties": {
               "statdNodePort": {
-                "$ref": "#/definitions/values~1not~1array@2"
+                "$ref": "#/definitions/values~1not~1array"
               }
             }
           }
@@ -2612,36 +2580,7 @@
             "additionalProperties": {},
             "properties": {
               "nlockmgrNodePort": {
-                "$ref": "#/definitions/values~1not~1array@2"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1storageClass.provisionerName:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1storageClass.create:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "storageClass": {
-            "additionalProperties": {},
-            "description": "For creating the StorageClass automatically:",
-            "properties": {
-              "name": {
-                "$ref": "#/definitions/values~1anyOf~1null;name-must-be-unique+object+string+string;name-must-be-unique+4more"
+                "$ref": "#/definitions/values~1not~1array"
               }
             }
           }
@@ -3136,7 +3075,7 @@
               "statdPort": {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/values~1not~1object@2"
+                    "$ref": "#/definitions/values~1not~1object"
                   },
                   {
                     "not": {
@@ -3197,7 +3136,7 @@
               "value": {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/values~1not~1object@2"
+                    "$ref": "#/definitions/values~1not~1object"
                   },
                   {
                     "not": {
@@ -3206,46 +3145,6 @@
                   }
                 ],
                 "description": "PriorityClass value. The higher the value, the higher the scheduling priority"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1storageClass.provisionerName:t"
-          },
-          {
-            "properties": {
-              "storageClass": {
-                "$ref": "#/definitions/constrains~1name@17"
-              }
-            },
-            "required": [
-              "storageClass"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1storageClass.create:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "storageClass": {
-            "additionalProperties": {},
-            "description": "For creating the StorageClass automatically:",
-            "properties": {
-              "name": {
-                "$ref": "#/definitions/values~1not~1array"
               }
             }
           }
@@ -3345,7 +3244,7 @@
             "additionalProperties": {},
             "properties": {
               "nlockmgrPort": {
-                "$ref": "#/definitions/values~1not~1array@2"
+                "$ref": "#/definitions/values~1not~1array"
               }
             }
           }
@@ -3996,7 +3895,15 @@
           {
             "properties": {
               "priorityClass": {
-                "$ref": "#/definitions/constrains~1name@17"
+                "properties": {
+                  "name": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
               }
             },
             "required": [
@@ -4016,7 +3923,7 @@
               "name": {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/values~1not~1array@2"
+                    "$ref": "#/definitions/values~1not~1array"
                   },
                   {
                     "$ref": "#/definitions/values~1not~1:t"
@@ -7432,28 +7339,6 @@
       ],
       "type": "object"
     },
-    "constrains/name@17": {
-      "properties": {
-        "name": {
-          "type": "array"
-        }
-      },
-      "required": [
-        "name"
-      ],
-      "type": "object"
-    },
-    "constrains/name@18": {
-      "properties": {
-        "name": {
-          "type": "object"
-        }
-      },
-      "required": [
-        "name"
-      ],
-      "type": "object"
-    },
     "constrains/name@2": {
       "properties": {
         "name": {
@@ -9005,17 +8890,6 @@
       },
       "required": [
         "priorityClass"
-      ],
-      "type": "object"
-    },
-    "constrains/provisionerName:t": {
-      "properties": {
-        "provisionerName": {
-          "$ref": "#/definitions/t"
-        }
-      },
-      "required": [
-        "provisionerName"
       ],
       "type": "object"
     },
@@ -16788,7 +16662,15 @@
     "constrains/storageClass.provisionerName:t@2": {
       "properties": {
         "storageClass": {
-          "$ref": "#/definitions/constrains~1provisionerName:t"
+          "properties": {
+            "provisionerName": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "provisionerName"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -16905,7 +16787,7 @@
     "values/allOf/not/object": {
       "allOf": [
         {
-          "$ref": "#/definitions/values~1not~1object@2"
+          "$ref": "#/definitions/values~1not~1object"
         },
         {
           "not": {
@@ -17032,41 +16914,12 @@
     "values/anyOf/not/:t+not/array": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1not~1array@2"
+          "$ref": "#/definitions/values~1not~1array"
         },
         {
           "$ref": "#/definitions/values~1not~1:t"
         }
       ]
-    },
-    "values/anyOf/null;name-must-be-unique+object+string+string;name-must-be-unique+4more": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/values~1string;name-must-be-unique"
-        },
-        {
-          "$ref": "#/definitions/values~1string;pattern-r-n"
-        },
-        {
-          "$ref": "#/definitions/values~1string@2"
-        },
-        {
-          "$ref": "#/definitions/values~1string;pattern-a-za-z0-9-t"
-        },
-        {
-          "$ref": "#/definitions/values~1object"
-        },
-        {
-          "$ref": "#/definitions/values~1string;pattern-t"
-        },
-        {
-          "$ref": "#/definitions/values~1null;name-must-be-unique"
-        },
-        {
-          "$ref": "#/definitions/values~1string;pattern-null-null-null"
-        }
-      ],
-      "description": "Set a StorageClass name\nIgnored if storageClass.create is false"
     },
     "values/array": {
       "items": {
@@ -17090,12 +16943,6 @@
       }
     },
     "values/not/array": {
-      "description": "Set a StorageClass name\nIgnored if storageClass.create is false",
-      "not": {
-        "$ref": "#/definitions/values~1array"
-      }
-    },
-    "values/not/array@2": {
       "not": {
         "$ref": "#/definitions/values~1array"
       }
@@ -17121,12 +16968,6 @@
       }
     },
     "values/not/object": {
-      "description": "Set a StorageClass name\nIgnored if storageClass.create is false",
-      "not": {
-        "$ref": "#/definitions/values~1object@2"
-      }
-    },
-    "values/not/object@2": {
       "not": {
         "additionalProperties": {
           "$ref": "#/definitions/values~1anyOf~1array+null,boolean,number+object+string"
@@ -17425,20 +17266,39 @@
       "allOf": [
         {
           "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1provisionerName:t"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1create:t"
           },
           "then": {
             "additionalProperties": {},
             "properties": {
               "name": {
-                "$ref": "#/definitions/values~1anyOf~1null;name-must-be-unique+object+string+string;name-must-be-unique+4more"
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/values~1string;name-must-be-unique"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-r-n"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string@2"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-a-za-z0-9-t"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1object"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1null;name-must-be-unique"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-null-null-null"
+                  }
+                ],
+                "description": "Set a StorageClass name\nIgnored if storageClass.create is false"
               }
             }
           }
@@ -17450,10 +17310,15 @@
                 "$ref": "#/definitions/constrains~1create:t"
               },
               {
-                "$ref": "#/definitions/constrains~1name@17"
-              },
-              {
-                "$ref": "#/definitions/constrains~1provisionerName:t"
+                "properties": {
+                  "name": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -17461,7 +17326,10 @@
             "additionalProperties": {},
             "properties": {
               "name": {
-                "$ref": "#/definitions/values~1not~1array"
+                "description": "Set a StorageClass name\nIgnored if storageClass.create is false",
+                "not": {
+                  "$ref": "#/definitions/values~1object@2"
+                }
               }
             }
           }
@@ -17473,10 +17341,15 @@
                 "$ref": "#/definitions/constrains~1create:t"
               },
               {
-                "$ref": "#/definitions/constrains~1provisionerName:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1name@18"
+                "properties": {
+                  "name": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -17484,7 +17357,10 @@
             "additionalProperties": {},
             "properties": {
               "name": {
-                "$ref": "#/definitions/values~1not~1object"
+                "description": "Set a StorageClass name\nIgnored if storageClass.create is false",
+                "not": {
+                  "$ref": "#/definitions/values~1array"
+                }
               }
             }
           }

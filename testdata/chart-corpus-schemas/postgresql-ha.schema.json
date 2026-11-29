@@ -4,217 +4,9 @@
   "allOf": [
     {
       "if": {
-        "anyOf": [
-          {
-            "properties": {
-              "witness": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "witness"
-            ],
-            "type": "object"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1nameOverride"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1witness.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1fullnameOverride"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1witness.labels+witness.labels=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1witness.labels:helm-no-template-actions"
-              },
-              {
-                "$ref": "#/definitions/constrains~1witness.labels@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1witness.labels"
-              },
-              {
-                "$ref": "#/definitions/constrains~1witness.create:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              }
-            ]
-          },
-          {
-            "else": {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1witness.create:t"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-            }
-          },
-          {
-            "not": {
-              "properties": {
-                "witness": {}
-              },
-              "required": [
-                "witness"
-              ],
-              "type": "object"
-            }
-          }
-        ]
-      },
-      "then": false
-    },
-    {
-      "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true+witness.create:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "description": "String to fully override common.names.fullname template",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true+witness.create:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride:t"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            }
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "description": "String to partially override common.names.fullname template (will maintain the release name)",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true+witness.create:t"
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
           },
           {
             "$ref": "#/definitions/constrains~1namespaceOverride:t"
@@ -230,19 +22,497 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1witness=null"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1witness.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1witness.pdb.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1witness.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1witness.pdb.create:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1witness.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1witness.pdb.create:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1witness.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1witness.pdb.create:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1witness.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1witness.pdb.create:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1witness.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1witness.pdb.create:t"
+              }
+            ]
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1witness.create:t@2"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1witness.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "postgresql": {}
+                      },
+                      "required": [
+                        "postgresql"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "postgresql": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "postgresql"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true+witness+witness.pdb.create:t"
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "witness": {}
+              },
+              "required": [
+                "witness"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1witness.create:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "witness": {
+                          "properties": {
+                            "pdb": {}
+                          },
+                          "required": [
+                            "pdb"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "witness"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "witness": {
+                        "properties": {
+                          "pdb": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "pdb"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "witness"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1witness=null"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "witness": {}
+                      },
+                      "required": [
+                        "witness"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1witness.create:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "witness": {
+            "additionalProperties": {},
+            "description": "ref: https://hub.docker.com/r/bitnami/postgresql/tags/",
+            "properties": {
+              "pdb": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "description": "String to fully override common.names.fullname template",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            }
+          ]
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+            },
+            {
+              "$ref": "#/definitions/constrains~1witness.pdb.create:t"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1witness.create:t@2"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            }
+          ]
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "description": "String to partially override common.names.fullname template (will maintain the release name)",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true+witness+witness.pdb.create:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "postgresql": {
+            "description": "ref: https://hub.docker.com/r/bitnami/postgresql/tags/",
+            "type": "object"
+          }
+        }
+      }
     }
   ],
   "definitions": {
-    "constrains/fullnameOverride": {
+    "constrains/create:t": {
       "properties": {
-        "fullnameOverride": {
-          "type": "string"
+        "create": {
+          "$ref": "#/definitions/t"
         }
       },
       "required": [
-        "fullnameOverride"
+        "create"
       ],
       "type": "object"
+    },
+    "constrains/fullnameOverride": {
+      "not": {
+        "$ref": "#/definitions/constrains~1fullnameOverride@2"
+      }
     },
     "constrains/fullnameOverride:t": {
       "not": {
@@ -260,24 +530,57 @@
       ],
       "type": "object"
     },
+    "constrains/fullnameOverride@2": {
+      "properties": {
+        "fullnameOverride": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fullnameOverride"
+      ],
+      "type": "object"
+    },
     "constrains/group-0": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1witness.create:t@2"
+        },
+        {
           "$ref": "#/definitions/constrains~1group-2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-1"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride"
         }
       ]
     },
     "constrains/group-1": {
       "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1namespaceOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1namespaceOverride:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1witness.create:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-2"
+        }
+      ]
+    },
+    "constrains/group-2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1witness.labels"
+        },
+        {
+          "$ref": "#/definitions/constrains~1witness.labels+witness.labels=null"
+        },
         {
           "$ref": "#/definitions/constrains~1witness.labels:helm-no-template-actions"
         },
@@ -286,26 +589,56 @@
         }
       ]
     },
-    "constrains/group-2": {
+    "constrains/group-3": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+        }
+      ]
+    },
+    "constrains/group-4": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@2"
         },
         {
           "$ref": "#/definitions/constrains~1witness.create:t"
         },
         {
-          "$ref": "#/definitions/constrains~1witness.labels"
+          "$ref": "#/definitions/constrains~1witness.pdb.create:t"
+        }
+      ]
+    },
+    "constrains/group-5": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
         },
         {
-          "$ref": "#/definitions/constrains~1witness.labels+witness.labels=null"
+          "$ref": "#/definitions/constrains~1namespaceOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1namespaceOverride:t"
         }
       ]
     },
     "constrains/nameOverride": {
+      "not": {
+        "$ref": "#/definitions/constrains~1nameOverride@2"
+      }
+    },
+    "constrains/nameOverride:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+      }
+    },
+    "constrains/nameOverride:t@2": {
       "properties": {
         "nameOverride": {
-          "type": "string"
+          "$ref": "#/definitions/t"
         }
       },
       "required": [
@@ -313,10 +646,10 @@
       ],
       "type": "object"
     },
-    "constrains/nameOverride:t": {
+    "constrains/nameOverride@2": {
       "properties": {
         "nameOverride": {
-          "$ref": "#/definitions/t"
+          "type": "string"
         }
       },
       "required": [
@@ -351,19 +684,20 @@
     "constrains/tags.bitnami-common=false": {
       "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
     },
-    "constrains/tags.bitnami-common=false+tags.bitnami-common=true+witness.create:t": {
+    "constrains/tags.bitnami-common=false+tags.bitnami-common=true+witness+witness.pdb.create:t": {
       "allOf": [
         {
-          "else": true,
-          "if": {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-          },
-          "then": {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1witness.pdb.create:t"
           }
         },
         {
-          "$ref": "#/definitions/constrains~1witness.create:t"
+          "not": {
+            "$ref": "#/definitions/constrains~1witness.create:t@2"
+          }
         }
       ]
     },
@@ -394,6 +728,11 @@
       "type": "object"
     },
     "constrains/tags.bitnami-common=true": {
+      "not": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+      }
+    },
+    "constrains/tags.bitnami-common=true@2": {
       "properties": {
         "tags": {
           "properties": {
@@ -415,17 +754,14 @@
       "type": "object"
     },
     "constrains/witness.create:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1witness.create:t@2"
+      }
+    },
+    "constrains/witness.create:t@2": {
       "properties": {
         "witness": {
-          "properties": {
-            "create": {
-              "$ref": "#/definitions/t"
-            }
-          },
-          "required": [
-            "create"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1create:t"
         }
       },
       "required": [
@@ -539,6 +875,38 @@
       ],
       "type": "object"
     },
+    "constrains/witness.pdb.create:t": {
+      "properties": {
+        "witness": {
+          "properties": {
+            "pdb": {
+              "$ref": "#/definitions/constrains~1create:t"
+            }
+          },
+          "required": [
+            "pdb"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "witness"
+      ],
+      "type": "object"
+    },
+    "constrains/witness=null": {
+      "properties": {
+        "witness": {
+          "enum": [
+            null
+          ]
+        }
+      },
+      "required": [
+        "witness"
+      ],
+      "type": "object"
+    },
     "helm-no-template-actions": {
       "anyOf": [
         {
@@ -597,6 +965,15 @@
           "const": true
         }
       ]
+    },
+    "when/tags.bitnami-common=false/then/tags.bitnami-common=true/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+      }
     }
   },
   "properties": {
@@ -651,6 +1028,7 @@
       "description": "Pgpool-II parameters\nBitnami Pgpool-II image\nref: https://hub.docker.com/r/bitnami/pgpool/tags/"
     },
     "postgresql": {
+      "additionalProperties": {},
       "description": "ref: https://hub.docker.com/r/bitnami/postgresql/tags/"
     },
     "psp": {},
@@ -676,15 +1054,49 @@
     },
     "witness": {
       "additionalProperties": {},
-      "description": "ref: https://hub.docker.com/r/bitnami/postgresql/tags/",
-      "properties": {
-        "create": {
-          "description": "Create PostgreSQL witness nodes"
-        },
-        "labels": {
-          "description": "Labels to add to the StatefulSet. Evaluated as template"
+      "allOf": [
+        {
+          "if": {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1create:t"
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "pdb": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "pdb"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "pdb": {}
+                      },
+                      "required": [
+                        "pdb"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "then": false
         }
-      },
+      ],
+      "description": "ref: https://hub.docker.com/r/bitnami/postgresql/tags/",
       "type": "object"
     }
   },

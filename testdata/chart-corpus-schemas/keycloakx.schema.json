@@ -4,34 +4,13 @@
   "allOf": [
     {
       "if": {
-        "$ref": "#/definitions/constrains~1test.enabled:t@2"
+        "$ref": "#/definitions/constrains~1statefulsetAnnotations:t+test.enabled:t"
       },
       "then": {
         "additionalProperties": {},
         "properties": {
           "image": {
             "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1test.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "description": "Optionally override the fully qualified name",
-            "type": "string"
           }
         }
       }
@@ -87,7 +66,21 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1test.enabled:t"
+        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "description": "Optionally override the fully qualified name",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1statefulsetAnnotations:t~1then~1test.enabled:t~1else~1any"
       },
       "then": {
         "additionalProperties": {},
@@ -110,9 +103,42 @@
             "$ref": "#/definitions/constrains~1test.enabled:t"
           },
           {
-            "$ref": "#/definitions/constrains~1nameOverride:t"
+            "$ref": "#/definitions/constrains~1statefulsetAnnotations:t@2"
           }
         ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "statefulsetAnnotations": {
+            "description": "Annotations for the StatefulSet",
+            "type": [
+              "array",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/constrains~1nameOverride:t"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/when~1statefulsetAnnotations:t~1then~1test.enabled:t~1else~1any"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t"
+            }
+          ]
+        }
       },
       "then": {
         "additionalProperties": {},
@@ -141,12 +167,61 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1test.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1statefulsetAnnotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1test.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1fullnameOverride"
-                }
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1test.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
               },
               {
                 "$ref": "#/definitions/constrains~1test.enabled:t@2"
@@ -162,9 +237,6 @@
                 "$ref": "#/definitions/constrains~1nameOverride"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
                 "$ref": "#/definitions/constrains~1nameOverride:t"
               },
               {
@@ -175,9 +247,10 @@
           {
             "allOf": [
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                }
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride"
@@ -206,6 +279,9 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1statefulsetAnnotations:t+test.enabled:t"
+              },
+              {
                 "anyOf": [
                   {
                     "properties": {
@@ -232,9 +308,6 @@
                     }
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1test.enabled:t@2"
               }
             ]
           }
@@ -245,9 +318,19 @@
   ],
   "definitions": {
     "constrains/fullnameOverride": {
+      "not": {
+        "$ref": "#/definitions/constrains~1fullnameOverride@2"
+      }
+    },
+    "constrains/fullnameOverride:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+      }
+    },
+    "constrains/fullnameOverride:t@2": {
       "properties": {
         "fullnameOverride": {
-          "type": "string"
+          "$ref": "#/definitions/t"
         }
       },
       "required": [
@@ -255,10 +338,10 @@
       ],
       "type": "object"
     },
-    "constrains/fullnameOverride:t": {
+    "constrains/fullnameOverride@2": {
       "properties": {
         "fullnameOverride": {
-          "$ref": "#/definitions/t"
+          "type": "string"
         }
       },
       "required": [
@@ -290,8 +373,43 @@
       ],
       "type": "object"
     },
+    "constrains/statefulsetAnnotations:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1statefulsetAnnotations:t@2"
+      }
+    },
+    "constrains/statefulsetAnnotations:t+test.enabled:t": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1test.enabled:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1statefulsetAnnotations:t"
+            }
+          ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1test.enabled:t@2"
+        }
+      ]
+    },
+    "constrains/statefulsetAnnotations:t@2": {
+      "properties": {
+        "statefulsetAnnotations": {
+          "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "statefulsetAnnotations"
+      ],
+      "type": "object"
+    },
     "constrains/test.enabled:t": {
-      "$ref": "#/definitions/constrains~1test.enabled:t@2"
+      "not": {
+        "$ref": "#/definitions/constrains~1test.enabled:t@2"
+      }
     },
     "constrains/test.enabled:t@2": {
       "properties": {
@@ -370,6 +488,15 @@
           "const": true
         }
       ]
+    },
+    "when/statefulsetAnnotations:t/then/test.enabled:t/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1statefulsetAnnotations:t@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1test.enabled:t@2"
+      }
     }
   },
   "properties": {
@@ -433,12 +560,7 @@
       "description": "Expose the service via gateway-api HTTPRoute\nRequires Gateway API resources and suitable controller installed within the cluster\n(see: https://gateway-api.sigs.k8s.io/guides/)"
     },
     "image": {
-      "additionalProperties": {},
-      "properties": {
-        "tag": {
-          "description": "Overrides the Keycloak image tag whose default is the chart appVersion"
-        }
-      }
+      "additionalProperties": {}
     },
     "imagePullSecrets": {
       "description": "Image pull secrets for the Pod\n- name: myRegistrKeySecretName"
@@ -527,11 +649,6 @@
     },
     "test": {
       "additionalProperties": {},
-      "properties": {
-        "enabled": {
-          "description": "If `true`, test resources are created"
-        }
-      },
       "type": "object"
     },
     "tolerations": {
