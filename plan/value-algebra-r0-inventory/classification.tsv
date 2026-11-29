@@ -53,6 +53,9 @@ field:bound_value_analysis.rs:GetBinding.base	R	get-plan provenance	V provenance
 field:bound_value_analysis.rs:GetBindingPlan.binding	D	get plan	-	R3b		rework2	
 field:bound_value_analysis.rs:ValueDomainConstraint.allowed	D	per-evaluation constraint	-	keep		rework2	
 field:bound_value_analysis.rs:ValueDomainConstraint.excluded	D	per-evaluation constraint	-	keep		rework2	
+field:contract/document/shared.rs:PredicateTable.ids	K	memo from existing predicates to their wire node indices	encoder-local lookup shares repeated payloads within one serialization	keep		tpl slice 3 r5 serialization ownership	
+field:contract/document/shared.rs:PredicateTable.nodes	D	per-serialization buffer of encoded predicate nodes	becomes the shared inspection payload in dependency order	keep		tpl slice 3 r5 serialization ownership	
+field:contract/document/shared.rs:SharedDocument.predicates	D	derived wire encoding of the contract predicates	inspection document payload reconstructs the existing predicates by index	keep		tpl slice 3 r5 serialization ownership	
 field:contract/graph.rs:ContractIr.dependency_values_roots	X	phase artifact	-	keep		rework3	
 field:contract/graph.rs:ContractIr.observed_facts	X	phase artifact	-	keep		rework3	
 field:contract/graph.rs:ContractIr.values_program_wrapper_exclusions	X	contract	-	keep		rework2	
@@ -372,6 +375,8 @@ field:value/operations.rs:DecodeSnapshot.heap	D	Heap version captured at seriali
 field:value/operations.rs:DecodeSnapshot.yaml_inputs	D	Input regions that need a YAML stability proof.	Operation-local accumulation of the decoder guard.	keep		decoder member-read landing, 2026-11-25	
 field:value/operations.rs:Reached.undecided	G	unresolved decisions in the reachable-alias query	frozen decisions selecting references reached by the query	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/session.rs:InstanceAssumptions.assuming	V	chart root values retained for discharging assumptions	instance input backing used to discharge default assumptions	keep		step 5b m7u+m7w landing, 2026-11-25	
+variant:contract/document.rs:WireDocument::Shared	D	shared inspection format selected during deserialization	decodes the indexed wire payload into ordinary contract uses	keep		tpl slice 3 r5 serialization ownership	
+variant:contract/document/shared.rs:PredicateNode::Approximate	D	wire view of an existing approximation and its optional sound subset	round-trips the marker, paths, role and subset reference into the same predicate	keep		tpl slice 3 r5 serialization ownership	
 variant:value/layers.rs:Base::DecodedInput	R	Detached decoded map backed by a pristine raw input region.	Canonical heap map representation.	keep		decoder member-read landing, 2026-11-25	
 variant:value/loops.rs:Uncovered::Assumption	G	validity assumption a loop pass added beyond its start	canonical correlated runtime guard DAG	keep		R3b step 6a1 rework (state coverage), 2026-11-17	""
 field:value/state.rs:ContinuationKey.arena	K	canonical continuation identity within one runtime arena	stored frame layout plus execution context	keep		R3b construction root audit, 2026-10-26	
