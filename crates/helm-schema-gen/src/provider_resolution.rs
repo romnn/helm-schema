@@ -5,8 +5,8 @@ use std::{
 };
 
 use helm_schema_core::{
-    ContractSchemaSignals, ProviderSchemaFragment, ProviderSchemaUse, ResourceRef,
-    ResourceSchemaOracle, YamlPath,
+    ContractSchemaSignals, DYNAMIC_MAPPING_KEY_SEGMENT, ProviderSchemaFragment, ProviderSchemaUse,
+    ResourceRef, ResourceSchemaOracle, YamlPath,
 };
 
 use crate::merge::union_schema_list;
@@ -128,8 +128,14 @@ impl ProviderSchemaResolutions {
         };
         *resolution.rejects_null.get_or_init(|| {
             resolution.fragment.as_ref().is_some_and(|fragment| {
-                jsonschema::validator_for(fragment.schema())
-                    .is_ok_and(|validator| !validator.is_valid(&serde_json::Value::Null))
+                fragment.schema() != &serde_json::Value::Bool(false)
+                    && use_
+                        .path
+                        .0
+                        .last()
+                        .is_none_or(|segment| segment != DYNAMIC_MAPPING_KEY_SEGMENT)
+                    && jsonschema::validator_for(fragment.schema())
+                        .is_ok_and(|validator| !validator.is_valid(&serde_json::Value::Null))
             })
         })
     }
@@ -237,13 +243,27 @@ fn resolve_candidate(
             kinds.push(kind.clone());
         }
     }
+    let mapping_key = use_
+        .path
+        .0
+        .last()
+        .is_some_and(|segment| segment == DYNAMIC_MAPPING_KEY_SEGMENT);
     let fragment = if kinds.len() == 1 {
         resolutions
             .get(use_)?
             .fragment
             .clone()?
-            .try_map_schema(|schema| ResolvePolicy::provider_schema_for_value_use(schema, policy))?
+            .try_map_schema(|schema| {
+                if mapping_key {
+                    ResolvePolicy::provider_mapping_key_preimage(schema, policy)
+                } else {
+                    ResolvePolicy::provider_schema_for_value_use(schema, policy)
+                }
+            })?
     } else {
+        if mapping_key {
+            return None;
+        }
         let mut schemas = Vec::with_capacity(kinds.len());
         let mut required_in_parent = true;
         for kind in kinds {
@@ -255,6 +275,9 @@ fn resolve_candidate(
                 .fragment
                 .clone()?
                 .try_map_schema(|schema| {
+                    if schema == &serde_json::Value::Bool(false) {
+                        return None;
+                    }
                     ResolvePolicy::provider_schema_for_value_use(schema, policy)
                 })?;
             required_in_parent &= fragment.required_in_parent();

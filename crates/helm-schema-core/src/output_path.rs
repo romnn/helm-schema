@@ -2,6 +2,9 @@ use std::collections::BTreeSet;
 
 use crate::YamlPath;
 
+/// Structural path segment for an input-supplied mapping key.
+pub const DYNAMIC_MAPPING_KEY_SEGMENT: &str = "{key}";
+
 /// Structural path segment for the value of a rendered mapping entry whose
 /// key is supplied by a template expression.
 pub const DYNAMIC_MAPPING_VALUE_SEGMENT: &str = "{*}";

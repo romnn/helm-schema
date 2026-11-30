@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use helm_schema_core::{
-    GuardDnf, Predicate, PredicateKind, ResourceRef, ValuesPath, dynamic_mapping_value_path,
-    sequence_item_path,
+    DYNAMIC_MAPPING_KEY_SEGMENT, GuardDnf, Predicate, PredicateKind, ResourceRef, ValuesPath,
+    dynamic_mapping_value_path, sequence_item_path,
 };
 use helm_schema_syntax::{ScalarStyle, YamlNodeKind};
 
@@ -329,10 +329,7 @@ impl<'a> Projection<'a, '_> {
             let Some(key) = self.document.mapping_key(*pair) else {
                 continue;
             };
-            let child_path = match self.literal_key(key) {
-                Some(key) => YamlPath(path.0.iter().cloned().chain([key]).collect()),
-                None => dynamic_mapping_value_path(path),
-            };
+            let child_path = self.mapping_child_path(key, path, ambient, contract);
             let survives = self.db.predicate_memo().normalize(Predicate::all(vec![
                 ambient.clone(),
                 self.document.placement_guard(key),
@@ -350,6 +347,26 @@ impl<'a> Projection<'a, '_> {
                 self.node(*child, &child_path, &survives, contract);
             }
         }
+    }
+
+    fn mapping_child_path(
+        &self,
+        key: NodeIx,
+        path: &YamlPath,
+        ambient: &Predicate,
+        contract: &mut Vec<ContractUse>,
+    ) -> YamlPath {
+        if let Some(key) = self.literal_key(key) {
+            return YamlPath(path.0.iter().cloned().chain([key]).collect());
+        }
+        if self.document.kind(key) == Some(YamlNodeKind::Scalar(ScalarStyle::Plain))
+            && !self.document.flow_context(key)
+        {
+            let mut key_path = path.clone();
+            key_path.0.push(DYNAMIC_MAPPING_KEY_SEGMENT.to_string());
+            self.scalar(key, ScalarStyle::Plain, false, &key_path, ambient, contract);
+        }
+        dynamic_mapping_value_path(path)
     }
 
     fn indentless_items(
@@ -627,99 +644,125 @@ impl<'a> Projection<'a, '_> {
     ) {
         let terms = self.document.holes(node);
         let symbolic = terms.len();
+        let mapping_key = path
+            .0
+            .last()
+            .is_some_and(|segment| segment == DYNAMIC_MAPPING_KEY_SEGMENT);
         for term in &terms {
-            let context = term.context().collect::<BTreeSet<_>>();
-            if !self.visible(term, &context) {
-                continue;
-            }
             let whole = symbolic == 1
                 && self.document.covers(term, node)
                 && style == ScalarStyle::Plain
                 && !suppressed
-                && self.document.block_value(node);
-            let (kind, path) = scalar_placement(whole, suppressed, path);
-            if whole {
-                contract.extend(self.range_key_rows(term, node, &path, ambient));
+                && (mapping_key || self.document.block_value(node));
+            if mapping_key && !whole {
+                continue;
             }
-            let mut occurrences = BTreeSet::new();
-            for id in term.occurrences().filter(|id| !context.contains(id)) {
-                if !occurrences.insert(id) {
-                    continue;
-                }
-                let Some(guard) = term.occurrence_guard(id) else {
+            let (kind, path) = scalar_placement(whole, suppressed, path);
+            self.scalar_rows(node, term, kind, &path, ambient, contract);
+        }
+    }
+
+    fn scalar_rows(
+        &self,
+        node: NodeIx,
+        term: &PlacedTerm<'_>,
+        kind: ValueKind,
+        path: &YamlPath,
+        ambient: &Predicate,
+        contract: &mut Vec<ContractUse>,
+    ) {
+        let context = term.context().collect::<BTreeSet<_>>();
+        if !self.visible(term, &context) {
+            return;
+        }
+        let whole = kind == ValueKind::Scalar;
+        let mapping_key = path
+            .0
+            .last()
+            .is_some_and(|segment| segment == DYNAMIC_MAPPING_KEY_SEGMENT);
+        if whole && !mapping_key {
+            contract.extend(self.range_key_rows(term, node, path, ambient));
+        }
+        let mut occurrences = BTreeSet::new();
+        for id in term.occurrences().filter(|id| !context.contains(id)) {
+            if !occurrences.insert(id) {
+                continue;
+            }
+            let Some(guard) = term.occurrence_guard(id) else {
+                continue;
+            };
+            for observation in self.execution.observations(id) {
+                let Observation::Value(site) = observation else {
                     continue;
                 };
-                for observation in self.execution.observations(id) {
-                    let Observation::Value(site) = observation else {
-                        continue;
-                    };
-                    if !site.rendered() {
-                        continue;
-                    }
-                    let condition =
-                        Predicate::all(vec![ambient.clone(), guard.clone(), site.condition()]);
-                    let scalar = std::cell::OnceCell::new();
-                    for policy in self.payload(site.value()) {
-                        if policy.capture.is_some() || !policy.output_path.is_empty() {
-                            continue;
-                        }
-                        if policy.split_segment.is_some() && !whole {
-                            continue;
-                        }
-                        if !policy.stringified
+                if !site.rendered() {
+                    continue;
+                }
+                let condition =
+                    Predicate::all(vec![ambient.clone(), guard.clone(), site.condition()]);
+                let scalar = std::cell::OnceCell::new();
+                for policy in self.payload(site.value()) {
+                    let known_key_text = !policy.digest
+                        && (!policy.stringified
+                            || policy.nil_omitting
+                            || policy.text_preimage.is_some());
+                    if policy.capture.is_some()
+                        || !policy.output_path.is_empty()
+                        || mapping_key && !known_key_text
+                        || policy.split_segment.is_some() && (!whole || mapping_key)
+                        || !policy.stringified
                             && !policy.digest
                             && !scalar.get_or_init(|| site.rendered_scalar().is_some())
-                        {
-                            continue;
-                        }
-                        let mut row = ContractUse::with_condition_and_provenances(
-                            policy.source.into_owned(),
-                            path.clone(),
-                            if policy.kind == ValueKind::Serialized || policy.digest {
-                                ValueKind::Serialized
+                    {
+                        continue;
+                    }
+                    let mut row = ContractUse::with_condition_and_provenances(
+                        policy.source.into_owned(),
+                        path.clone(),
+                        if policy.kind == ValueKind::Serialized || policy.digest {
+                            ValueKind::Serialized
+                        } else {
+                            kind
+                        },
+                        self.db.guard_condition(Predicate::all(vec![
+                            condition.clone(),
+                            policy.condition,
+                            if kind == ValueKind::PartialScalar {
+                                Predicate::True
                             } else {
-                                kind
+                                self.document.placement_guard(node)
                             },
+                        ])),
+                        None,
+                        std::iter::empty(),
+                    );
+                    row.text_preimage = if whole { policy.text_preimage } else { None };
+                    row.split_segment = policy.split_segment.cloned();
+                    row.stringified = true;
+                    row.digest = policy.digest;
+                    row.nil_omitting = policy.nil_omitting;
+                    contract.extend(self.stamp_scalar(row, term, node, id, whole && !mapping_key));
+                }
+                if whole && !mapping_key {
+                    for RenderedContainerUse {
+                        condition: selected,
+                        path: source,
+                        kind,
+                    } in site.formatted_containers()
+                    {
+                        let row = ContractUse::with_condition_and_provenances(
+                            source,
+                            path.clone(),
+                            kind,
                             self.db.guard_condition(Predicate::all(vec![
                                 condition.clone(),
-                                policy.condition,
-                                if kind == ValueKind::PartialScalar {
-                                    Predicate::True
-                                } else {
-                                    self.document.placement_guard(node)
-                                },
+                                selected,
+                                self.document.placement_guard(node),
                             ])),
                             None,
                             std::iter::empty(),
                         );
-                        row.text_preimage = if whole { policy.text_preimage } else { None };
-                        row.split_segment = policy.split_segment.cloned();
-                        row.stringified = true;
-                        row.digest = policy.digest;
-                        row.nil_omitting = policy.nil_omitting;
                         contract.extend(self.stamp_scalar(row, term, node, id, whole));
-                    }
-                    if whole {
-                        for RenderedContainerUse {
-                            condition: selected,
-                            path: source,
-                            kind,
-                        } in site.formatted_containers()
-                        {
-                            let row = ContractUse::with_condition_and_provenances(
-                                source,
-                                path.clone(),
-                                kind,
-                                self.db.guard_condition(Predicate::all(vec![
-                                    condition.clone(),
-                                    selected,
-                                    self.document.placement_guard(node),
-                                ])),
-                                None,
-                                std::iter::empty(),
-                            );
-                            contract.extend(self.stamp_scalar(row, term, node, id, whole));
-                        }
                     }
                 }
             }

@@ -250,6 +250,16 @@ impl ResolvePolicy {
         schema: &Value,
         policy: &ProviderValueUsePolicy,
     ) -> Option<Value> {
+        // Go-formatted containers can change the YAML layout.
+        // Their preimage needs the same spelling bound even at a forbidden slot.
+        if schema == &Value::Bool(false)
+            && !matches!(
+                policy.kind,
+                ValueKind::GoFormattedMap | ValueKind::GoFormattedSequence
+            )
+        {
+            return Some(Value::Bool(false));
+        }
         if let Some(preimage) = &policy.text_preimage {
             let spelling =
                 plain_scalar_provider_preimage(schema.clone(), policy.plain_scalar_placement);
@@ -326,6 +336,45 @@ impl ResolvePolicy {
                     })
             }
         }
+    }
+
+    pub(crate) fn provider_mapping_key_preimage(
+        schema: &Value,
+        policy: &ProviderValueUsePolicy,
+    ) -> Option<Value> {
+        // A bare token can be an alternate YAML spelling or start another construct.
+        // A complete Sprig quote preserves printable ASCII except for Helm's nil-marker stripping.
+        let proven_spelling = match policy.kind {
+            ValueKind::Scalar => serde_json::json!({
+                "pattern": r"^[A-Za-z_]",
+                "not": {"anyOf": [
+                    {"pattern": r"[^A-Za-z0-9_.-]"},
+                    {"pattern": PLAIN_SCALAR_BOOL_TOKEN_PATTERN},
+                    {"pattern": PLAIN_SCALAR_NULL_TOKEN_PATTERN},
+                ]},
+            }),
+            ValueKind::Serialized => serde_json::json!({
+                "not": {"pattern": r"[^\x20-\x7e]|<no value>"},
+            }),
+            ValueKind::PartialScalar
+            | ValueKind::Fragment
+            | ValueKind::YamlSerialized
+            | ValueKind::TemplatedYamlSerialized
+            | ValueKind::WidenedDependency
+            | ValueKind::WidenedRegion
+            | ValueKind::GoFormattedMap
+            | ValueKind::GoFormattedSequence => return None,
+        };
+        let projected = serde_json::json!({
+            "not": {
+                "type": "string",
+                "allOf": [proven_spelling, {"not": schema}],
+            },
+        });
+        Some(match &policy.text_preimage {
+            Some(relation) => relation.schema_preimage(&projected),
+            None => projected,
+        })
     }
 
     pub(crate) fn guard_predicate_schema(
@@ -1075,7 +1124,9 @@ fn conditional_target_schema_inner(
     active_by_defaults: Option<bool>,
 ) -> Value {
     // Only a resolved provider restriction can override the intent/default rescue.
-    if has_formatted_provider_restriction(overlay, context.provider_resolutions) {
+    if branch_schema == Value::Bool(false)
+        || has_formatted_provider_restriction(overlay, context.provider_resolutions)
+    {
         return branch_schema;
     }
     let declared_default = yaml_value_at_values_path(context.values_yaml_doc, target_value_path)

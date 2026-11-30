@@ -257,21 +257,27 @@ pub(super) fn provider_schema_use(
 ) -> Option<ProviderSchemaUse> {
     // Sprig quotes omit nil. Only an entire plain block value turns
     // that omission into an explicit YAML null for the provider.
-    let nil_omitting_block_value = contract_use.kind == ValueKind::Serialized
+    let mapping_key = contract_use
+        .path
+        .0
+        .last()
+        .is_some_and(|segment| segment == helm_schema_core::DYNAMIC_MAPPING_KEY_SEGMENT);
+    let quoted_whole_scalar = contract_use.kind == ValueKind::Serialized
         && contract_use.nil_omitting
-        && contract_use.plain_scalar_placement
-            == helm_schema_core::PlainScalarPlacement::BlockValue;
+        && (mapping_key
+            || contract_use.plain_scalar_placement
+                == helm_schema_core::PlainScalarPlacement::BlockValue);
     if contract_use.source_expr.segments().next().is_none()
         || (matches!(
             contract_use.kind,
             ValueKind::PartialScalar | ValueKind::Serialized
-        ) && !nil_omitting_block_value)
+        ) && !quoted_whole_scalar)
         || (contract_use.stringified
             && !matches!(
                 contract_use.kind,
                 ValueKind::Scalar | ValueKind::YamlSerialized | ValueKind::TemplatedYamlSerialized
             )
-            && !nil_omitting_block_value)
+            && !quoted_whole_scalar)
         || contract_use.path.0.is_empty()
     {
         return None;
@@ -291,7 +297,7 @@ pub(super) fn provider_schema_use(
         split_segment: contract_use.split_segment.clone(),
         merge_layers: contract_use.merge_layers.clone(),
         range_key: contract_use.range_key,
-        nil_omitting: nil_omitting_block_value,
+        nil_omitting: quoted_whole_scalar && !mapping_key,
         omitted_members: contract_use
             .omitted_members
             .iter()

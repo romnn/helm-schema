@@ -42,8 +42,9 @@ pub use guard::{CollectionDomain, CollectionQuantifier, Guard, GuardValue};
 pub use guard_conjunction::{CanonicalGuardComponents, GuardConjunction, GuardIter, GuardPrefix};
 pub use guard_dnf::GuardDnf;
 pub use output_path::{
-    DYNAMIC_MAPPING_VALUE_SEGMENT, append_relative_path, dynamic_mapping_value_path,
-    sequence_item_path, values_path_has_descendant, values_path_is_descendant,
+    DYNAMIC_MAPPING_KEY_SEGMENT, DYNAMIC_MAPPING_VALUE_SEGMENT, append_relative_path,
+    dynamic_mapping_value_path, sequence_item_path, values_path_has_descendant,
+    values_path_is_descendant,
 };
 pub use pattern_dialect::{
     escape_regex_literal, normalize_schema_pattern_dialects, re2_to_ecma_pattern,

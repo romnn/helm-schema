@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use helm_schema_core::{DYNAMIC_MAPPING_KEY_SEGMENT, DYNAMIC_MAPPING_VALUE_SEGMENT};
 use helm_schema_json_schema_walk::{SchemaTraversalContext, schema_child_context_for_keyword};
 use serde_json::{Map, Value};
 
@@ -57,6 +58,7 @@ impl SchemaNodeLocation {
 pub(crate) struct ResolvedSchemaNode {
     location: SchemaNodeLocation,
     schema: Value,
+    exact_path: bool,
 }
 
 impl ResolvedSchemaNode {
@@ -64,6 +66,7 @@ impl ResolvedSchemaNode {
         Self {
             location: SchemaNodeLocation::root(filename),
             schema,
+            exact_path: true,
         }
     }
 
@@ -71,6 +74,7 @@ impl ResolvedSchemaNode {
         Self {
             location: self.location.child(segment),
             schema,
+            exact_path: self.exact_path,
         }
     }
 
@@ -83,11 +87,30 @@ impl ResolvedSchemaNode {
         Self {
             location: self.location.child(first_segment).child(second_segment),
             schema,
+            exact_path: self.exact_path,
         }
     }
 
     fn at(location: SchemaNodeLocation, schema: Value) -> Self {
-        Self { location, schema }
+        Self {
+            location,
+            schema,
+            exact_path: true,
+        }
+    }
+
+    fn with_exact_path(mut self, exact_path: bool) -> Self {
+        self.exact_path = exact_path;
+        self
+    }
+
+    fn proves_key_domain(&self) -> bool {
+        self.exact_path
+            && self.schema.get("x-kubernetes-preserve-unknown-fields") != Some(&Value::Bool(true))
+            && self
+                .schema
+                .get("patternProperties")
+                .is_none_or(|patterns| patterns.as_object().is_some_and(Map::is_empty))
     }
 
     #[must_use]
@@ -332,7 +355,11 @@ pub(crate) fn descend_schema_path_expanding_leaf_with_location<
     let (parent, leaf) = descend_schema_path_node(ctx, root, path)?;
     let location = leaf.location.clone();
     let source_schema = leaf.schema.clone();
+    let exact_path = leaf.exact_path;
     let expanded = expand_schema_node_at(ctx, leaf, 0).into_schema();
+    if !exact_path && expanded == Value::Bool(false) {
+        return None;
+    }
     let required_in_parent = final_segment_required_in_parent(parent.as_ref(), path);
     Some(ResolvedSchemaLeaf::new(
         location,
@@ -350,7 +377,10 @@ fn final_segment_required_in_parent(parent: Option<&ResolvedSchemaNode>, path: &
         return false;
     };
     if leaf_segment.ends_with("[*]")
-        || leaf_segment == helm_schema_core::DYNAMIC_MAPPING_VALUE_SEGMENT
+        || matches!(
+            leaf_segment.as_str(),
+            DYNAMIC_MAPPING_KEY_SEGMENT | DYNAMIC_MAPPING_VALUE_SEGMENT
+        )
     {
         return false;
     }
@@ -374,7 +404,13 @@ fn descend_schema_path_node<F: FnMut(&str) -> Option<SchemaDoc>>(
     let mut parent = None;
     for (depth, segment) in path.iter().enumerate() {
         if depth > 64 {
-            return Some((parent, node));
+            return (path
+                .last()
+                .is_none_or(|last| last != DYNAMIC_MAPPING_KEY_SEGMENT))
+            .then_some((parent, node.with_exact_path(false)));
+        }
+        if node.schema == Value::Bool(false) && node.exact_path {
+            return Some((None, node));
         }
         let (resolved_parent, next) = descend_one_schema_path_segment(ctx, node, segment, depth)?;
         parent = Some(resolved_parent);
@@ -394,7 +430,9 @@ fn descend_one_schema_path_segment<F: FnMut(&str) -> Option<SchemaDoc>>(
     for keyword in ["allOf", "anyOf", "oneOf"] {
         if let Some(branches) = node.schema.get(keyword).and_then(Value::as_array) {
             for (index, branch) in branches.iter().enumerate() {
-                let branch = node.nested_child(keyword, index.to_string(), branch.clone());
+                let branch = node
+                    .nested_child(keyword, index.to_string(), branch.clone())
+                    .with_exact_path(false);
                 if let Some(next) = descend_one_schema_path_segment(ctx, branch, segment, depth + 1)
                 {
                     return Some(next);
@@ -403,7 +441,29 @@ fn descend_one_schema_path_segment<F: FnMut(&str) -> Option<SchemaDoc>>(
         }
     }
 
-    let is_dynamic_mapping_value = segment == helm_schema_core::DYNAMIC_MAPPING_VALUE_SEGMENT;
+    if segment == DYNAMIC_MAPPING_KEY_SEGMENT {
+        if node.schema.get("additionalProperties") != Some(&Value::Bool(false))
+            || !node.proves_key_domain()
+        {
+            return None;
+        }
+        let names = node
+            .schema
+            .get("properties")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flat_map(Map::keys)
+            .collect::<Vec<_>>();
+        let schema = if names.is_empty() {
+            Value::Bool(false)
+        } else {
+            serde_json::json!({"enum": names})
+        };
+        let key = node.child("additionalProperties", schema);
+        return Some((node, key));
+    }
+
+    let is_dynamic_mapping_value = segment == DYNAMIC_MAPPING_VALUE_SEGMENT;
     let (key, is_array_item) = segment
         .strip_suffix("[*]")
         .map_or((segment, false), |key| (key, true));
@@ -423,16 +483,19 @@ fn descend_one_schema_path_segment<F: FnMut(&str) -> Option<SchemaDoc>>(
         .or_else(|| {
             node.schema
                 .get("additionalProperties")
-                .and_then(|additional_properties| {
-                    if additional_properties.is_boolean() {
-                        None
-                    } else {
-                        Some(node.child("additionalProperties", additional_properties.clone()))
+                .and_then(|additional_properties| match additional_properties {
+                    Value::Bool(false) if !is_dynamic_mapping_value && node.proves_key_domain() => {
+                        Some(node.child("additionalProperties", Value::Bool(false)))
                     }
+                    Value::Bool(_) => None,
+                    _ => Some(node.child("additionalProperties", additional_properties.clone())),
                 })
         })?;
 
-    if is_array_item {
+    if is_dynamic_mapping_value {
+        next = next.with_exact_path(false);
+    }
+    if is_array_item && next.schema != Value::Bool(false) {
         next = resolve_direct_ref(ctx, next, depth + 1)?;
         let array_schema = next;
         next = if let Some(items) = array_schema.schema.get("items") {
@@ -443,7 +506,9 @@ fn descend_one_schema_path_segment<F: FnMut(&str) -> Option<SchemaDoc>>(
                 .get("prefixItems")
                 .and_then(Value::as_array)
                 .and_then(|items| items.first())?;
-            array_schema.nested_child("prefixItems", "0", first_prefix_item.clone())
+            array_schema
+                .nested_child("prefixItems", "0", first_prefix_item.clone())
+                .with_exact_path(false)
         };
     }
 
@@ -456,7 +521,7 @@ fn resolve_direct_ref<F: FnMut(&str) -> Option<SchemaDoc>>(
     depth: usize,
 ) -> Option<ResolvedSchemaNode> {
     if depth > 64 {
-        return Some(node);
+        return Some(node.with_exact_path(false));
     }
     let Some(reference) = node.schema.get("$ref").and_then(Value::as_str) else {
         return Some(node);
@@ -464,23 +529,21 @@ fn resolve_direct_ref<F: FnMut(&str) -> Option<SchemaDoc>>(
 
     let key = split_reference(node.location.filename(), reference);
     if ctx.stack.contains(&key) {
-        return Some(ResolvedSchemaNode::at(
-            node.location,
-            strip_ref(&node.schema),
-        ));
+        return Some(
+            ResolvedSchemaNode::at(node.location, strip_ref(&node.schema)).with_exact_path(false),
+        );
     }
     ctx.stack.insert(key.clone());
 
     let resolved = ctx
         .resolve_ref(node.location.filename(), reference)
-        .and_then(|target| resolve_direct_ref(ctx, target, depth + 1));
+        .and_then(|target| {
+            resolve_direct_ref(ctx, target.with_exact_path(node.exact_path), depth + 1)
+        });
 
     ctx.stack.remove(&key);
     resolved.or_else(|| {
-        Some(ResolvedSchemaNode::at(
-            node.location,
-            strip_ref(&node.schema),
-        ))
+        Some(ResolvedSchemaNode::at(node.location, strip_ref(&node.schema)).with_exact_path(false))
     })
 }
 

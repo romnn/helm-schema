@@ -219,7 +219,13 @@ impl Chain {
                     resolved_k8s_version,
                 } => {
                     self.maybe_emit_fallback_version(resource, resolved_k8s_version.as_deref());
-                    Some(ChainLookupOutcome::Resolved(Some(schema)))
+                    let proves_key_domain = path.0.last().is_some_and(|segment| {
+                        segment == helm_schema_core::DYNAMIC_MAPPING_KEY_SEGMENT
+                    }) || schema.schema()
+                        == &serde_json::Value::Bool(false);
+                    let schema =
+                        (resolved_k8s_version.is_none() || !proves_key_domain).then_some(schema);
+                    Some(ChainLookupOutcome::Resolved(schema))
                 }
                 ProviderLookupResult::PathUnresolved => Some(ChainLookupOutcome::Resolved(None)),
                 ProviderLookupResult::ResourceDocMissing {
@@ -373,7 +379,24 @@ impl ResourceSchemaOracle for Chain {
         )
     )]
     fn schema_fragment_for_use(&self, use_: &ProviderSchemaUse) -> Option<ProviderSchemaFragment> {
-        self.schema_fragment_for_selected_resource(&use_.resource, &use_.path)
+        let schema = self.schema_fragment_for_selected_resource(&use_.resource, &use_.path)?;
+        let resource = &use_.resource;
+        let proves_key_domain = use_
+            .path
+            .0
+            .last()
+            .is_some_and(|segment| segment == helm_schema_core::DYNAMIC_MAPPING_KEY_SEGMENT)
+            || schema.schema() == &serde_json::Value::Bool(false);
+        if proves_key_domain
+            && (resource.kind.is_empty()
+                || resource.api_version.is_empty()
+                || !resource.kind_candidates.is_empty()
+                || !resource.api_version_candidates.is_empty()
+                || !resource.api_version_branches.is_empty())
+        {
+            return None;
+        }
+        Some(schema)
     }
 }
 

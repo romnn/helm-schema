@@ -122,6 +122,41 @@ fn terminal_collection_segments_are_not_required_leaves() {
     sim_assert_eq!(have: dynamic_required, want: Some(false));
 }
 
+#[test]
+fn closure_requires_a_definite_object_path() {
+    let root = SchemaDoc::new(json!({
+        "definitions": {"Forbidden": false},
+        "properties": {
+            "closed": {"properties": {"known": {"type": "string"}}, "additionalProperties": false},
+            "open": {"additionalProperties": true},
+            "preserved": {"x-kubernetes-preserve-unknown-fields": true},
+            "ambiguous": {
+                "anyOf": [
+                    {"properties": {"extra": {"$ref": "#/definitions/Forbidden"}}},
+                    {"type": "object"}
+                ]
+            }
+        }
+    }));
+    for (object, want) in [
+        ("closed", Some(Value::Bool(false))),
+        ("open", None),
+        ("preserved", None),
+        ("ambiguous", None),
+    ] {
+        let mut ctx = ResolveCtx::new(|_| None, "root.json".to_string(), root.clone());
+        let path = [object.to_string(), "extra".to_string()];
+        let have = descend_schema_path_expanding_leaf_with_location(
+            &mut ctx,
+            "root.json",
+            root.root(),
+            &path,
+        )
+        .map(|leaf| leaf.schema().clone());
+        sim_assert_eq!(have: have, want: want, "{object}");
+    }
+}
+
 fn descend_schema_path(schema: &Value, path: &[String]) -> Option<Value> {
     let mut current = schema;
     for segment in path {
