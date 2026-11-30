@@ -636,3 +636,48 @@ fn explicit_member_write_after_havoc_restores_that_member_only() {
         want: vec![Some("2".to_owned())]
     );
 }
+
+fn abort_predicate(source: &str) -> helm_schema_core::Predicate {
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    execute_document(source, Some("templates/test.yaml"), &db).abort_predicate()
+}
+
+/// A `set` through a member of a `deepCopy` writes only the copy, so a later check of another
+/// input keeps its exact guard. Helm 4.2.3 receipts: an empty `name` aborts whether `clusters`
+/// is empty or holds a member; `name: x` renders.
+#[test]
+fn a_write_through_a_copied_member_keeps_the_other_inputs() -> eyre::Result<()> {
+    use serde_json::json;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &abort_predicate(
+            r#"{{- range $n, $c := deepCopy .Values.clusters }}{{ $_ := set $c "name" $n }}{{ end }}{{ if eq .Values.name "" }}{{ fail "empty name" }}{{ end }}"#,
+        ),
+        &[
+            (json!({"clusters": {"a": {"x": 1}}, "name": ""}), true),
+            (json!({"clusters": {}, "name": ""}), true),
+            (json!({"clusters": {"a": {"x": 1}}, "name": "x"}), false),
+            (json!({"clusters": {}, "name": "x"}), false),
+        ],
+    )
+}
+
+/// Control: a `set` through a member of the values map itself changes that map, and Helm then
+/// fails on the written member. Helm 4.2.3 receipts: `{a: {x: 1}}` aborts on the leaked
+/// name; a map without `a` renders, and the analysis claims no abort where Helm renders.
+#[test]
+fn a_write_through_a_values_member_keeps_renderable_documents() -> eyre::Result<()> {
+    use serde_json::json;
+    let aborted = abort_predicate(
+        r#"{{- range $n, $c := .Values.clusters }}{{ $_ := set $c "name" $n }}{{ end }}{{ if .Values.clusters.a }}{{ if eq (toString .Values.clusters.a.name) "a" }}{{ fail "leaked" }}{{ end }}{{ end }}"#,
+    );
+    for document in [
+        json!({"clusters": {"b": {"x": 1}}}),
+        json!({"clusters": {}}),
+    ] {
+        assert!(
+            !crate::tests::guard_oracle::predicate_holds(&aborted, &document)?,
+            "Helm renders {document}: {aborted:?}"
+        );
+    }
+    Ok(())
+}

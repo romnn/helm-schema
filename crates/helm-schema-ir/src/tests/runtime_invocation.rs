@@ -411,3 +411,47 @@ fn mixed_range_headers_keep_dormant_integer_inputs_valid() {
         }
     }
 }
+
+/// Equality with text around one varying part decides that part against the words between the
+/// fixed text. Helm 4.2.3 receipts: `printf "files/profile-%s.yaml"` equals the gke file only for
+/// the string `gke`, so `eq` fails only there and `ne` for `k3s`, `true`, `[gke]` and `5` (Go
+/// spells non-strings `%!s(...)`, `[...]` or `map[...]`); `print "a-"` equals `a-true` for `true`
+/// and `"true"`, not for `1`.
+#[test]
+fn equality_through_fixed_text_decides_the_varying_part() -> color_eyre::eyre::Result<()> {
+    use serde_json::json;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &execute(
+            r#"{{- if eq (printf "files/profile-%s.yaml" .Values.p) "files/profile-gke.yaml" }}{{ fail "gke" }}{{ end }}"#,
+        )
+        .abort_predicate(),
+        &[
+            (json!({"p": "gke"}), true),
+            (json!({"p": "k3s"}), false),
+            (json!({"p": true}), false),
+            (json!({"p": ["gke"]}), false),
+        ],
+    )?;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &execute(
+            r#"{{- if ne (printf "files/profile-%s.yaml" .Values.p) "files/profile-gke.yaml" }}{{ fail "not gke" }}{{ end }}"#,
+        )
+        .abort_predicate(),
+        &[
+            (json!({"p": "gke"}), false),
+            (json!({"p": "k3s"}), true),
+            (json!({"p": true}), true),
+            (json!({"p": ["gke"]}), true),
+            (json!({"p": 5}), true),
+        ],
+    )?;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &execute(r#"{{- if eq (print "a-" .Values.q) "a-true" }}{{ fail "q" }}{{ end }}"#)
+            .abort_predicate(),
+        &[
+            (json!({"q": true}), true),
+            (json!({"q": "true"}), true),
+            (json!({"q": 1}), false),
+        ],
+    )
+}

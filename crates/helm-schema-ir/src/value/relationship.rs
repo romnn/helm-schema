@@ -2478,11 +2478,13 @@ impl<'a> RelationshipQuery<'a, '_> {
         if depth >= 128 || !self.charge(1) {
             return LexicalPreimage::undecided();
         }
-        let mut literal = String::new();
+        let mut prefix = String::new();
+        let mut suffix = String::new();
         let mut significant = None;
         for part in &graph.parts {
             match part.content() {
-                super::TextPart::Bytes(bytes) => literal.push_str(bytes),
+                super::TextPart::Bytes(bytes) if significant.is_none() => prefix.push_str(bytes),
+                super::TextPart::Bytes(bytes) => suffix.push_str(bytes),
                 part @ (super::TextPart::Frozen(_)
                 | super::TextPart::Select {
                     decision: _,
@@ -2499,9 +2501,29 @@ impl<'a> RelationshipQuery<'a, '_> {
                 | super::TextPart::Repeat(_) => return LexicalPreimage::undecided(),
             }
         }
+        let residual;
+        let query = if significant.is_none() || prefix.is_empty() && suffix.is_empty() {
+            query
+        } else {
+            let Some(query) = residual_query(query, &prefix, &suffix) else {
+                return LexicalPreimage::undecided();
+            };
+            // No word has the fixed text around it, so nothing the part prints matches.
+            if query.complementary
+                && super::lexical::finite_words(&query.matched)
+                    .is_some_and(|words| words.is_empty())
+            {
+                return LexicalPreimage {
+                    matched: Predicate::False,
+                    unmatched: Predicate::True,
+                    exact: true,
+                };
+            }
+            residual = query;
+            &residual
+        };
         match significant {
-            None => constant_preimage(&serde_json::Value::String(literal), query),
-            Some(_) if !literal.is_empty() => LexicalPreimage::undecided(),
+            None => constant_preimage(&serde_json::Value::String(prefix), query),
             // A template action prints nil as `<no value>`; Helm erases that only in the final
             // file.
             Some(super::TextPart::Frozen(value)) => {
@@ -2763,6 +2785,31 @@ fn pattern_predicate(path: &ValuesPath, pattern: &helm_schema_core::ValuePattern
     }))
 }
 
+/// The query on the one varying part of `prefix`, part, `suffix`: the words between the fixed
+/// text. Concatenation with fixed text is injective, so the complement lifts to the complement.
+fn residual_query(query: &LexicalQuery, prefix: &str, suffix: &str) -> Option<LexicalQuery> {
+    let words = super::lexical::finite_words(&query.matched)?;
+    let residual = words
+        .iter()
+        .filter_map(|word| word.strip_prefix(prefix)?.strip_suffix(suffix))
+        .map(str::to_owned)
+        .collect();
+    let matched = super::lexical::word_language(&residual);
+    // Only a complete language gives the nonmatching words by complement.
+    let unmatched = if query.complementary {
+        helm_schema_core::ValuePattern::Not(Box::new(matched.clone()))
+    } else {
+        helm_schema_core::ValuePattern::AnyOf(Vec::new())
+    };
+    Some(LexicalQuery {
+        matched,
+        unmatched,
+        // The concatenation is a string, so no printed non-string operand spells it.
+        scalars: Vec::new(),
+        complementary: query.complementary,
+    })
+}
+
 /// A constant's membership, decided exactly.
 fn constant_preimage(constant: &serde_json::Value, query: &LexicalQuery) -> LexicalPreimage {
     let (Some(matched), Some(unmatched)) = (
@@ -2798,13 +2845,35 @@ fn printed_scalar(constant: &serde_json::Value, scalars: &[GuardValue]) -> bool 
     })
 }
 
+/// An infinite domain decides a finite complete language only when it holds none of its words.
+fn infinite_domain_preimage(pattern: &str, query: &LexicalQuery) -> LexicalPreimage {
+    let domain = helm_schema_core::ValuePattern::String {
+        pattern: format!("^(?:{pattern})$"),
+    };
+    let disjoint = query.complementary
+        && super::lexical::finite_words(&query.matched).is_some_and(|words| {
+            words
+                .into_iter()
+                .all(|word| domain.matches(&serde_json::Value::String(word)) == Some(false))
+        });
+    if disjoint {
+        LexicalPreimage {
+            matched: Predicate::False,
+            unmatched: Predicate::True,
+            exact: true,
+        }
+    } else {
+        LexicalPreimage::undecided()
+    }
+}
+
 /// A string of a finite domain matches when every word does and fails when none does.
 fn lexical_domain(pattern: &str, query: &LexicalQuery) -> LexicalPreimage {
     let domain = helm_schema_core::ValuePattern::String {
         pattern: pattern.to_owned(),
     };
     let Some(words) = super::lexical::finite_words(&domain) else {
-        return LexicalPreimage::undecided();
+        return infinite_domain_preimage(pattern, query);
     };
     let mut verdicts = Vec::with_capacity(words.len());
     for word in words {

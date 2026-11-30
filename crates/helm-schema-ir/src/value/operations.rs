@@ -521,7 +521,8 @@ fn transfer_write_map(input: TransferInput<'_>, state: &mut State) -> Result<Val
             widen_map(&target, &influences, arguments.get(2), state);
             return Ok(Value::with_influences(first, influences));
         }
-        invalidate(state);
+        // `set` and `unset` write only their receiver: an unresolved one widens what it reaches.
+        widen_targets(std::slice::from_ref(&first), arguments, state);
         return Ok(Value::influenced(influences));
     };
     // `set` and `unset` abort on a non-map receiver, so only a receiver's map arm writes.
@@ -546,7 +547,7 @@ fn transfer_write_map(input: TransferInput<'_>, state: &mut State) -> Result<Val
                 Ok(first)
             }
         } else {
-            invalidate(state);
+            widen_targets(std::slice::from_ref(&first), arguments, state);
             Ok(Value::unknown())
         };
     };
@@ -2050,9 +2051,10 @@ fn printf_string_with_budget(value: &Value, state: &State, remaining: &mut usize
         Value::string("[]"),
         Value::scalar(
             super::ScalarType::String,
+            // A map prints `map[...]` and a nonempty slice `[...]`.
             Some(super::scalar_value::ScalarContent::StringDomain {
-                pattern: r"[\s\S]*",
-                min_bytes: 1,
+                pattern: r"(?:map)?\[[\s\S]*",
+                min_bytes: 2,
                 max_bytes: usize::MAX,
             }),
         )
@@ -3575,7 +3577,8 @@ fn merge(arguments: &[Value], state: &mut State, overwrite: bool) -> Value {
         first.clone()
     };
     let Some(target) = state.map_target(&destination) else {
-        invalidate(state);
+        // Mergo writes only the destination; an unresolved one widens what it reaches.
+        widen_targets(std::slice::from_ref(&destination), arguments, state);
         return Value::influenced(influences);
     };
     for source in arguments.iter().skip(1) {
