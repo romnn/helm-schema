@@ -196,13 +196,23 @@ impl ConditionalGuard {
     ) -> Option<usize> {
         let depth = depth.checked_sub(1)?;
         let (path, payload) = match self {
-            Self::Truthy { path } | Self::With { path } => (path, 0),
-            Self::AtMostOneMember { path }
+            // A statable `tpl` validity atom (ADR 0072 §2, §5) and a `regexMatch` test encode
+            // exactly; projecting them away would drop every failure claimed under them.
+            Self::Truthy { path }
+            | Self::With { path }
             | Self::MatchesValue {
                 path,
                 pattern: crate::ValuePattern::TemplateActionFree,
-            } if member.is_some_and(|member| member.item_parent().as_ref() == Some(path)) => {
+            } => (path, 0),
+            Self::AtMostOneMember { path }
+                if member.is_some_and(|member| member.item_parent().as_ref() == Some(path)) =>
+            {
                 (path, 0)
+            }
+            Self::MatchesPattern { path, pattern }
+                if crate::re2_to_ecma_pattern(pattern).is_some() =>
+            {
+                (path, pattern.len())
             }
             Self::Absent { path } if path.segments().next().is_some() => (path, 0),
             Self::TypeIs { path, schema_type }
@@ -228,10 +238,7 @@ impl ConditionalGuard {
                 let size = match value {
                     GuardValue::String(value) => value.len(),
                     GuardValue::Float(value) => {
-                        if value.len() > 64 {
-                            return None;
-                        }
-                        if !value.parse::<f64>().ok()?.is_finite() {
+                        if value.len() > 64 || !value.parse::<f64>().ok()?.is_finite() {
                             return None;
                         }
                         value.len()

@@ -1391,3 +1391,49 @@ fn an_assumption_joined_under_a_choice_keeps_later_consumptions() -> eyre::Resul
     assert!(!consumption.is_raw_impossible(), "{consumption:#?}");
     Ok(())
 }
+
+/// The schema the executed requirements of one document export alone, with no contract uses.
+fn executed_requirement_verdicts(
+    source: &str,
+    documents: &[serde_json::Value],
+) -> eyre::Result<Vec<bool>> {
+    use helm_schema_gen::{ValuesSchemaInput, generate_values_schema};
+    let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
+    let execution = crate::value::tests::execute_document(source, None, &db);
+    let memo = helm_schema_core::PredicateMemo::new();
+    let signals = crate::contract_signal_builder::derive_schema_signals_from_contract_parts(
+        &[],
+        execution.observed_facts(),
+        &BTreeSet::new(),
+        &memo,
+    );
+    let mut schema = generate_values_schema(ValuesSchemaInput::new(&signals, &NoProvider));
+    // Without contract uses no property is declared; the closed root would reject every document.
+    schema
+        .as_object_mut()
+        .ok_or_eyre("schema object")?
+        .remove("additionalProperties");
+    let validator = jsonschema::validator_for(&schema)?;
+    Ok(documents
+        .iter()
+        .map(|document| validator.is_valid(document))
+        .collect())
+}
+
+/// Karpenter's `required` over a `tpl` result after guarded programs: an empty program renders
+/// empty text, so `required` aborts where the earlier programs write nothing. Helm 4.2.3
+/// receipts with `a: 1s`: an empty `name` aborts, `x` and a single space render.
+#[test]
+fn a_required_tpl_result_after_validity_atoms_rejects_the_empty_program() -> eyre::Result<()> {
+    use serde_json::json;
+    let verdicts = executed_requirement_verdicts(
+        r#"{{- with .Values.a }}{{ $_ := tpl (toString .) $ }}{{ end }}{{ $_ := required "name" (tpl .Values.name .) }}"#,
+        &[
+            json!({"a": "1s", "name": ""}),
+            json!({"a": "1s", "name": "x"}),
+            json!({"a": "1s", "name": " "}),
+        ],
+    )?;
+    sim_assert_eq!(have: verdicts, want: vec![false, true, true]);
+    Ok(())
+}

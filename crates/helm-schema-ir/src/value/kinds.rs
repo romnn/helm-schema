@@ -512,7 +512,8 @@ pub(super) fn required_subject(state: super::State, subject: super::Value) -> Ve
     use helm_schema_core::{Guard, GuardValue};
     use std::rc::Rc;
 
-    match state.heap.freeze(&subject).go_type() {
+    let kind = state.heap.freeze(&subject).go_type();
+    match kind {
         GoType::Bool
         | GoType::Int
         | GoType::Int64
@@ -547,9 +548,16 @@ pub(super) fn required_subject(state: super::State, subject: super::Value) -> Ve
             .normalize_boolean()
         }),
     };
-    let Some(empty) = empty else {
+    let empty = empty.unwrap_or_else(|| {
+        if kind == GoType::String {
+            super::text_actions::string_emptiness(&subject, &state).when_true()
+        } else {
+            Predicate::False
+        }
+    });
+    if empty == Predicate::False || empty.contains_approximation() {
         return super::eval::normal(state, subject);
-    };
+    }
     let decision = state
         .heap
         .arena

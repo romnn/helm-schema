@@ -89,6 +89,17 @@ pub(super) fn contains_with(
 }
 
 pub(super) fn truth_test(value: &Value, state: &State) -> Option<Rc<super::FrozenTest>> {
+    let condition = string_emptiness(value, state);
+    if condition == TruthCondition::Unknown {
+        return None;
+    }
+    Some(condition_test(
+        &condition.negated_with_memo(&state.heap.arena.predicate_memo),
+        state,
+    ))
+}
+
+pub(super) fn string_emptiness(value: &Value, state: &State) -> TruthCondition {
     let inputs = state.heap.arena.input_objects.borrow();
     let mut query = Query {
         inputs: &inputs,
@@ -97,14 +108,7 @@ pub(super) fn truth_test(value: &Value, state: &State) -> Option<Rc<super::Froze
         prefix_only: false,
     };
     let frozen = FrozenValue::at(Rc::clone(&state.heap.version), value.clone());
-    let condition = query.string(&frozen, 0).empty;
-    if condition == TruthCondition::Unknown {
-        return None;
-    }
-    Some(condition_test(
-        &condition.negated_with_memo(&state.heap.arena.predicate_memo),
-        state,
-    ))
+    query.string(&frozen, 0).empty
 }
 
 fn condition_test(condition: &TruthCondition, state: &State) -> Rc<super::FrozenTest> {
@@ -754,11 +758,32 @@ impl Query<'_> {
                     );
                     shape.starts = self.only_false(&shape.brace);
                     shape.ends = shape.starts.clone();
-                    shape.empty = TruthCondition::Unknown;
+                    // Stripping can turn nonempty text into empty text.
+                    shape.empty = TruthCondition::from_subsets_with_memo(
+                        shape.empty.when_true(),
+                        Predicate::False,
+                        false,
+                        self.memo,
+                    );
                 }
                 shape
             }
-            TextTerm::Tpl { source: _, result } => self.string(result, depth + 1),
+            TextTerm::Tpl { source, result } => {
+                let mut shape = self.string(result, depth + 1);
+                if !self.prefix_only && shape.empty.predicate().is_none() {
+                    // An empty program renders empty text in every context.
+                    let source_empty = self.string(source, depth + 1).empty.when_true();
+                    if source_empty != Predicate::False {
+                        shape.empty = TruthCondition::from_subsets_with_memo(
+                            Predicate::Or(vec![shape.empty.when_true(), source_empty]),
+                            shape.empty.when_false_with_memo(self.memo),
+                            false,
+                            self.memo,
+                        );
+                    }
+                }
+                shape
+            }
             TextTerm::Yaml {
                 value: _,
                 pretty: _,
@@ -1078,7 +1103,10 @@ fn input_shape(path: &helm_schema_core::ValuesPath) -> TextShape {
         brace: matches(r"\{"),
         starts: matches(r"^\{"),
         ends: matches(r"\{$"),
-        empty: matches(r"^$"),
+        empty: TruthCondition::Exact(Predicate::from(Guard::Eq {
+            path: path.clone(),
+            value: helm_schema_core::GuardValue::String(String::new()),
+        })),
         prefix: None,
     }
 }

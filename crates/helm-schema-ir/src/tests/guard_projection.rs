@@ -399,3 +399,98 @@ fn local_impossibility_survives_incomplete_group_ownership() -> eyre::Result<()>
     );
     Ok(())
 }
+
+/// The terminal condition the executed failures of one document fold to.
+fn folded_failures(source: &str) -> Predicate {
+    use super::executed_requirements::{ExistingCoverage, fold_clauses};
+    let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
+    let execution = crate::value::tests::execute_document(source, None, &db);
+    let failures = execution
+        .observed_facts()
+        .consumptions
+        .iter()
+        .filter(|consumption| {
+            matches!(
+                consumption.domain,
+                crate::value::ConsumptionDomain::KnownFailure
+            )
+        })
+        .collect::<Vec<_>>();
+    let clauses = fold_clauses(
+        &failures,
+        &ExistingCoverage::default(),
+        None,
+        helm_schema_core::RequirementBdd::WORK_BUDGET,
+    );
+    Predicate::Or(
+        clauses
+            .iter()
+            .map(|clause| {
+                Predicate::all(
+                    clause
+                        .prefix
+                        .iter()
+                        .map(ConditionalGuard::predicate)
+                        .chain([clause.folded.guard.predicate()])
+                        .collect(),
+                )
+            })
+            .collect(),
+    )
+    .normalize_boolean()
+}
+
+/// A failure under a statable `tpl` validity atom (ADR 0072 §2, §5) folds with the atom instead
+/// of projecting it away. Helm 4.2.3 receipts: an empty `name` aborts at the `fail` with `a: 1s`,
+/// `a: 7` or no `a`; `name: x`, and a missing `name`, render.
+#[test]
+fn statable_validity_atoms_stay_in_folded_failures() -> eyre::Result<()> {
+    use serde_json::json;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(
+            r#"{{- with .Values.a }}{{ $_ := tpl (toString .) $ }}{{ end }}{{ if eq .Values.name "" }}{{ fail "need name" }}{{ end }}"#,
+        ),
+        &[
+            (json!({"a": "1s", "name": ""}), true),
+            (json!({"a": 7, "name": ""}), true),
+            (json!({"name": ""}), true),
+            (json!({"a": "1s", "name": "x"}), false),
+            (json!({"a": "1s"}), false),
+        ],
+    )
+}
+
+/// A `regexMatch`-guarded failure folds with its pattern atom. Helm 4.2.3 receipts: `bad1`
+/// aborts at the `fail`; `good` and the empty string render.
+#[test]
+fn regex_guarded_failures_fold_with_their_pattern_atom() -> eyre::Result<()> {
+    use serde_json::json;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(
+            r#"{{ if regexMatch "^bad" .Values.name }}{{ fail "bad name" }}{{ end }}"#,
+        ),
+        &[
+            (json!({"name": "bad1"}), true),
+            (json!({"name": "good"}), false),
+            (json!({"name": ""}), false),
+        ],
+    )
+}
+
+/// Karpenter's `required` over a `tpl` result (deployment.yaml:151) after a guarded program: an
+/// empty program renders empty text. Helm 4.2.3 receipts with `a: 1s`: an empty `name` aborts at
+/// `required`; `x` and a single space render.
+#[test]
+fn required_tpl_result_failures_fold_after_validity_atoms() -> eyre::Result<()> {
+    use serde_json::json;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(
+            r#"{{- with .Values.a }}{{ $_ := tpl (toString .) $ }}{{ end }}{{ $_ := required "name" (tpl .Values.name .) }}"#,
+        ),
+        &[
+            (json!({"a": "1s", "name": ""}), true),
+            (json!({"a": "1s", "name": "x"}), false),
+            (json!({"a": "1s", "name": " "}), false),
+        ],
+    )
+}
