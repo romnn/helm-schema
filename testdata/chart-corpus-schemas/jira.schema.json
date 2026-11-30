@@ -6,326 +6,20 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1opensearch.config:t+opensearch.enabled=false+opensearch.enabled=true+3more"
+            "$ref": "#/definitions/constrains~1opensearch.enabled=false+opensearch.enabled=true+1more"
           },
           {
             "allOf": [
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1opensearch.securityConfig"
-                }
+                "$ref": "#/definitions/constrains~1opensearch.persistence.enabled:t"
               },
               {
                 "$ref": "#/definitions/constrains~1opensearch.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1opensearch.config:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1opensearch.securityConfig.config.data:t"
               }
             ]
           },
           {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1opensearch.securityConfig.config.data:t"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1opensearch.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1opensearch.config:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1opensearch.securityConfig.config"
-              },
-              {
-                "$ref": "#/definitions/constrains~1opensearch.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1opensearch.config:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1opensearch.securityConfig.config.data:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1opensearch.securityConfig"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "opensearch": {
-                "additionalProperties": {},
-                "properties": {
-                  "rbac": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "opensearch": {
-                "additionalProperties": {},
-                "properties": {
-                  "sysctl": {
-                    "description": "Set optimal sysctl's through securityContext. This requires privilege. Can be disabled if\nthe system has already been preconfigured. (Ex: https://www.elastic.co/guide/en/elasticsearch/reference/current/vm-max-map-count.html)\nAlso see: https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "opensearch": {
-                "allOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1persistence+persistence=null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "opensearch"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1opensearch.enabled+opensearch.enabled!=false+opensearch.enabled!=true+5more"
-          },
-          {
-            "anyOf": [
-              {
-                "not": {
-                  "properties": {
-                    "opensearch": {}
-                  },
-                  "required": [
-                    "opensearch"
-                  ],
-                  "type": "object"
-                }
-              },
-              {
-                "properties": {
-                  "opensearch": {
-                    "enum": [
-                      null
-                    ]
-                  }
-                },
-                "required": [
-                  "opensearch"
-                ],
-                "type": "object"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "properties": {
-            "opensearch": {
-              "$ref": "#/definitions/constrains~1persistence.labels.additionalLabels!=null"
-            }
-          },
-          "required": [
-            "opensearch"
-          ],
-          "type": "object"
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "else": {
-              "$ref": "#/definitions/constrains~1opensearch.securityConfig+opensearch.securityConfig.config"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1opensearch.enabled=false@2"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1opensearch.securityConfig+opensearch.securityConfig.config"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1opensearch.enabled=true"
-                }
-              ]
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1opensearch.securityConfig.config.data:t"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1opensearch.config:t@2"
-            }
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "opensearch": {
-            "additionalProperties": {},
-            "properties": {
-              "securityConfig": {
-                "additionalProperties": {},
-                "properties": {
-                  "config": {
-                    "additionalProperties": {},
-                    "description": "The following option simplifies securityConfig by using a single secret and\nspecifying the config files as keys in the secret instead of creating\ndifferent secrets for for each config file.\nNote that this is an alternative to the individual secret configuration\nabove and shouldn't be used if the above secrets are used.",
-                    "properties": {
-                      "data": {
-                        "description": "config.yml: |-\ninternal_users.yml: |-\nroles.yml: |-\nroles_mapping.yml: |-\naction_groups.yml: |-\ntenants.yml: |-",
-                        "type": [
-                          "array",
-                          "null",
-                          "object"
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/when~1opensearch.enabled=false~1then~1opensearch.enabled=true~1else~1any"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1opensearch.config:t@2"
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1opensearch.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1opensearch.config:t"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "opensearch": {
-                "additionalProperties": {},
-                "properties": {
-                  "securityConfig": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "opensearch": {
-                "additionalProperties": {},
-                "properties": {
-                  "securityConfig": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "config": {
-                        "description": "The following option simplifies securityConfig by using a single secret and\nspecifying the config files as keys in the secret instead of creating\ndifferent secrets for for each config file.\nNote that this is an alternative to the individual secret configuration\nabove and shouldn't be used if the above secrets are used.",
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1additionalConfigMaps:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "additionalConfigMaps": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "$ref": "#/definitions/constrains~1keys+name"
-                },
-                "type": "object"
-              },
-              {
-                "items": {
-                  "$ref": "#/definitions/constrains~1keys+name"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/when~1opensearch.enabled=false~1then~1opensearch.enabled=true~1else~1any"
-          },
-          {
-            "$ref": "#/definitions/constrains~1opensearch.enabled+opensearch.enabled!=false+opensearch.enabled!=true+5more"
+            "$ref": "#/definitions/constrains~1opensearch.enabled+opensearch.enabled!=false+opensearch.enabled!=true+4more"
           }
         ]
       },
@@ -336,279 +30,11 @@
             "additionalProperties": {},
             "properties": {
               "persistence": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1fluentd.customConfigFile:t"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1fluentd.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fluentd": {
-            "additionalProperties": {},
-            "description": "Fluentd configuration\nJira log collection and aggregation can be enabled using Fluentd. This config\nassumes an existing ELK stack has been stood up and is available.\nhttps://www.fluentd.org/",
-            "properties": {
-              "elasticsearch": {
-                "description": "Elasticsearch config based on your ELK stack",
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1nameOverride:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1opensearch.enabled=false+opensearch.enabled=true+opensearch.majorVersion:t"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1opensearch.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1opensearch.majorVersion:t"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "opensearch": {
-            "additionalProperties": {},
-            "properties": {
-              "image": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1additionalConfigMaps:t"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "additionalConfigMaps": {
-                "anyOf": [
-                  {
-                    "items": {
-                      "$ref": "#/definitions/constrains~1keys"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1keys"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "additionalConfigMaps": {
-                "anyOf": [
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1keys+name"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "items": {
-                      "$ref": "#/definitions/constrains~1keys+name"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "additionalConfigMaps": {
-                "anyOf": [
-                  {
-                    "items": {
-                      "$ref": "#/definitions/constrains~1keys@2"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1keys@2"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "additionalConfigMaps": {
-                "anyOf": [
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1keys@*.content+keys@items.content"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "items": {
-                      "$ref": "#/definitions/constrains~1keys@*.content+keys@items.content"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "additionalConfigMaps": {
-                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>",
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1opensearch.enabled+opensearch.enabled!=false+opensearch.enabled!=true"
-          },
-          {
-            "$ref": "#/definitions/constrains~1opensearch.enabled+opensearch.enabled!=false+opensearch.enabled!=true+5more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1opensearch.enabled=true"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "opensearch": {
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1opensearch.enabled=false+opensearch.enabled=true+opensearch.majorVersion:t"
-          },
-          {
-            "properties": {
-              "opensearch": {
-                "$ref": "#/definitions/constrains~1image.tag:t@2"
-              }
-            },
-            "required": [
-              "opensearch"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "opensearch": {
-            "additionalProperties": {},
-            "properties": {
-              "image": {
                 "additionalProperties": {},
                 "properties": {
-                  "tag": {
-                    "description": "override image tag, which is .Chart.AppVersion by default",
-                    "type": "string"
+                  "labels": {
+                    "description": "override image, which is busybox by default\nimage: busybox\noverride image tag, which is latest by default\nimageTag:",
+                    "type": "object"
                   }
                 }
               }
@@ -677,6 +103,143 @@
             "$ref": "#/definitions/constrains~1serviceAccount"
           },
           {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1gateway.create:t+gateway.hostnames:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "ingress": {}
+                      },
+                      "required": [
+                        "ingress"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "ingress": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ingress"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1jira.resources.container.requests.cpu"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "jira": {
+                          "properties": {
+                            "resources": {
+                              "properties": {
+                                "container": {
+                                  "properties": {
+                                    "requests": {
+                                      "properties": {
+                                        "cpu": {}
+                                      },
+                                      "required": [
+                                        "cpu"
+                                      ],
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "requests"
+                                  ],
+                                  "type": "object"
+                                }
+                              },
+                              "required": [
+                                "container"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "resources"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "jira"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "jira": {
+                        "properties": {
+                          "resources": {
+                            "properties": {
+                              "container": {
+                                "properties": {
+                                  "requests": {
+                                    "properties": {
+                                      "cpu": {
+                                        "enum": [
+                                          null
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "cpu"
+                                    ],
+                                    "type": "object"
+                                  }
+                                },
+                                "required": [
+                                  "requests"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "container"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "resources"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "jira"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1jira.resources.container.requests+jira.resources.container.requests=null"
+              }
+            ]
+          },
+          {
             "not": {
               "properties": {
                 "ordinals": {}
@@ -725,41 +288,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1gateway.create:t+gateway.hostnames:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "ingress": {}
-                      },
-                      "required": [
-                        "ingress"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "ingress": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "ingress"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1jira.resources+jira.resources=null"
               },
               {
@@ -770,80 +298,7 @@
           {
             "allOf": [
               {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "jira": {
-                          "properties": {
-                            "resources": {
-                              "properties": {
-                                "container": {
-                                  "properties": {
-                                    "requests": {}
-                                  },
-                                  "required": [
-                                    "requests"
-                                  ],
-                                  "type": "object"
-                                }
-                              },
-                              "required": [
-                                "container"
-                              ],
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "resources"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "jira"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "jira": {
-                        "properties": {
-                          "resources": {
-                            "properties": {
-                              "container": {
-                                "properties": {
-                                  "requests": {
-                                    "enum": [
-                                      null
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "requests"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "container"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "resources"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "jira"
-                    ],
-                    "type": "object"
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1jira.resources.container.requests+jira.resources.container.requests=null"
               },
               {
                 "$ref": "#/definitions/constrains~1jira.resources.container+jira.resources.container=null"
@@ -1120,6 +575,18 @@
           {
             "allOf": [
               {
+                "not": {
+                  "$ref": "#/definitions/constrains~1gateway.parentRefs:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1gateway.create:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1ingress.host:t@2"
               },
               {
@@ -1129,31 +596,6 @@
               },
               {
                 "$ref": "#/definitions/constrains~1gateway.hostnames:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ingress.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1gateway.parentRefs:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1gateway.create:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1gateway.parentRefs:t"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1gateway.create:t"
               }
             ]
           },
@@ -1177,6 +619,19 @@
                 "$ref": "#/definitions/constrains~1gateway.create:t"
               }
             ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1gateway.parentRefs:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1gateway.create:t"
+              }
+            ]
           }
         ]
       },
@@ -1184,42 +639,473 @@
     },
     {
       "if": {
-        "properties": {
-          "podAnnotations": {
-            "$ref": "#/definitions/helm-no-template-actions"
+        "allOf": [
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1opensearch.securityConfig+opensearch.securityConfig.config"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1opensearch.enabled=false@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1opensearch.securityConfig+opensearch.securityConfig.config"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1opensearch.enabled=true"
+                }
+              ]
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1opensearch.securityConfig.config.data:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1opensearch.config:t@2"
+            }
           }
-        },
-        "required": [
-          "podAnnotations"
-        ],
-        "type": "object"
+        ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "podAnnotations": {
+          "opensearch": {
+            "additionalProperties": {},
+            "properties": {
+              "securityConfig": {
+                "additionalProperties": {},
+                "properties": {
+                  "config": {
+                    "additionalProperties": {},
+                    "description": "The following option simplifies securityConfig by using a single secret and\nspecifying the config files as keys in the secret instead of creating\ndifferent secrets for for each config file.\nNote that this is an alternative to the individual secret configuration\nabove and shouldn't be used if the above secrets are used.",
+                    "properties": {
+                      "data": {
+                        "description": "config.yml: |-\ninternal_users.yml: |-\nroles.yml: |-\nroles_mapping.yml: |-\naction_groups.yml: |-\ntenants.yml: |-",
+                        "type": [
+                          "array",
+                          "null",
+                          "object"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1opensearch.enabled=false+opensearch.enabled=true+opensearch.majorVersion:t"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1opensearch.majorVersion:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1opensearch.enabled=false"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "opensearch": {
+            "additionalProperties": {},
+            "properties": {
+              "image": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1additionalConfigMaps:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "additionalConfigMaps": {
             "anyOf": [
               {
+                "additionalProperties": {
+                  "$ref": "#/definitions/constrains~1keys+name"
+                },
+                "type": "object"
+              },
+              {
                 "items": {
-                  "type": "string"
+                  "$ref": "#/definitions/constrains~1keys+name"
                 },
                 "type": "array"
               },
               {
-                "maximum": 0,
-                "type": "integer"
-              },
-              {
                 "type": "null"
-              },
-              {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
               }
             ],
-            "description": "Custom annotations that will be applied to all Jira pods\nname: <value>"
+            "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1jira.resources.container.requests.cpu"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "jira": {
+            "additionalProperties": {},
+            "description": "Jira configuration",
+            "properties": {
+              "resources": {
+                "additionalProperties": {},
+                "description": "Pod resource requests",
+                "properties": {
+                  "container": {
+                    "additionalProperties": {},
+                    "description": "Specifies the standard K8s resource requests and/or limits for the Jira\ncontainer. It is important that if the memory resources are specified here,\nthey must allow for the size of the Jira JVM. That means the maximum heap\nsize, the reserved code cache size, plus other JVM overheads, must be\naccommodated. Allowing for (maxHeap+codeCache)*1.5 would be an example.",
+                    "properties": {
+                      "requests": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "cpu": {
+                            "description": "Initial CPU request by Jira pod",
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1fluentd.customConfigFile:t"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1fluentd.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fluentd": {
+            "additionalProperties": {},
+            "description": "Fluentd configuration\nJira log collection and aggregation can be enabled using Fluentd. This config\nassumes an existing ELK stack has been stood up and is available.\nhttps://www.fluentd.org/",
+            "properties": {
+              "elasticsearch": {
+                "description": "Elasticsearch config based on your ELK stack",
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1nameOverride:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "opensearch": {
+                "allOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1persistence+persistence=null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "opensearch"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1opensearch.enabled+opensearch.enabled!=false+opensearch.enabled!=true+5more"
+          },
+          {
+            "anyOf": [
+              {
+                "not": {
+                  "properties": {
+                    "opensearch": {}
+                  },
+                  "required": [
+                    "opensearch"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "properties": {
+                  "opensearch": {
+                    "enum": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "opensearch"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "properties": {
+            "opensearch": {
+              "$ref": "#/definitions/constrains~1persistence.labels.additionalLabels!=null"
+            }
+          },
+          "required": [
+            "opensearch"
+          ],
+          "type": "object"
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/when~1opensearch.enabled=false~1then~1opensearch.enabled=true~1else~1any"
+          },
+          {
+            "$ref": "#/definitions/constrains~1opensearch.enabled+opensearch.enabled!=false+opensearch.enabled!=true+5more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "opensearch": {
+            "additionalProperties": {},
+            "properties": {
+              "persistence": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1additionalConfigMaps:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "additionalConfigMaps": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1keys"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1keys"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "additionalConfigMaps": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1keys+name"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1keys+name"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "additionalConfigMaps": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1keys@2"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1keys@2"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "additionalConfigMaps": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1keys@*.content+keys@items.content"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1keys@*.content+keys@items.content"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "additionalConfigMaps": {
+                "description": "Create additional ConfigMaps with given names, keys and content. Ther Helm release name will be used as a prefix\nfor a ConfigMap name, fileName is used as subPath\n- name: extra-configmap\nkeys:\n- fileName: hello.properties\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\nfoo=bar\nhello=world\n- fileName: hello.xml\nmountPath: /opt/atlassian/jira/atlassian-jira/WEB-INF/classes\ndefaultMode:\ncontent: |\n<xml>\n</xml>",
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1opensearch.enabled=false+opensearch.enabled=true+opensearch.majorVersion:t"
+          },
+          {
+            "properties": {
+              "opensearch": {
+                "$ref": "#/definitions/constrains~1image.tag:t@2"
+              }
+            },
+            "required": [
+              "opensearch"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "opensearch": {
+            "additionalProperties": {},
+            "properties": {
+              "image": {
+                "additionalProperties": {},
+                "properties": {
+                  "tag": {
+                    "description": "override image tag, which is .Chart.AppVersion by default",
+                    "type": "string"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1319,6 +1205,140 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1opensearch.config:t+opensearch.enabled=false+opensearch.enabled=true+3more"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1opensearch.securityConfig.config"
+              },
+              {
+                "$ref": "#/definitions/constrains~1opensearch.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1opensearch.config:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1opensearch.securityConfig.config.data:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1opensearch.securityConfig"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1opensearch.securityConfig"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1opensearch.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1opensearch.config:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1opensearch.securityConfig.config.data:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1opensearch.securityConfig.config.data:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1opensearch.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1opensearch.config:t"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "opensearch": {
+                "additionalProperties": {},
+                "properties": {
+                  "rbac": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "opensearch": {
+                "additionalProperties": {},
+                "properties": {
+                  "sysctl": {
+                    "description": "Set optimal sysctl's through securityContext. This requires privilege. Can be disabled if\nthe system has already been preconfigured. (Ex: https://www.elastic.co/guide/en/elasticsearch/reference/current/vm-max-map-count.html)\nAlso see: https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "podAnnotations": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          }
+        },
+        "required": [
+          "podAnnotations"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "podAnnotations": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "maximum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            ],
+            "description": "Custom annotations that will be applied to all Jira pods\nname: <value>"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1opensearch.enabled=false+opensearch.enabled=true+1more"
       },
       "then": {
@@ -1347,6 +1367,17 @@
       }
     },
     {
+      "additionalProperties": {},
+      "properties": {
+        "opensearch": {
+          "type": [
+            "null",
+            "object"
+          ]
+        }
+      }
+    },
+    {
       "if": {
         "$ref": "#/definitions/constrains~1gateway.create:t+gateway.hostnames:t"
       },
@@ -1357,17 +1388,6 @@
             "description": "Ingress configuration\nUse this section when routing external traffic to Jira via a Kubernetes Ingress\nresource (K8s Ingress API). Requires a pre-provisioned Ingress Controller.\nIf using the Gateway API instead, see the 'gateway' section below.\nhttps://atlassian.github.io/data-center-helm-charts/userguide/CONFIGURATION/#ingress",
             "type": "object"
           }
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "opensearch": {
-          "type": [
-            "null",
-            "object"
-          ]
         }
       }
     },
@@ -1396,41 +1416,64 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1opensearch.enabled=false+opensearch.enabled=true+1more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1opensearch.enabled+opensearch.enabled!=false+opensearch.enabled!=true+4more"
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1opensearch.enabled=false~1then~1opensearch.enabled=true~1else~1any"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1opensearch.config:t@2"
+                }
+              }
+            ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1opensearch.persistence.enabled:t"
+                "$ref": "#/definitions/constrains~1opensearch.enabled=false"
               },
               {
-                "$ref": "#/definitions/constrains~1opensearch.enabled=false"
+                "$ref": "#/definitions/constrains~1opensearch.config:t"
               }
             ]
           }
         ]
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "opensearch": {
+        "allOf": [
+          {
             "additionalProperties": {},
             "properties": {
-              "persistence": {
+              "opensearch": {
                 "additionalProperties": {},
                 "properties": {
-                  "labels": {
-                    "description": "override image, which is busybox by default\nimage: busybox\noverride image tag, which is latest by default\nimageTag:",
+                  "securityConfig": {
                     "type": "object"
                   }
                 }
               }
             }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "opensearch": {
+                "additionalProperties": {},
+                "properties": {
+                  "securityConfig": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "config": {
+                        "description": "The following option simplifies securityConfig by using a single secret and\nspecifying the config files as keys in the secret instead of creating\ndifferent secrets for for each config file.\nNote that this is an alternative to the individual secret configuration\nabove and shouldn't be used if the above secrets are used.",
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
-        }
+        ]
       }
     },
     {
@@ -1479,6 +1522,29 @@
                 "object"
               ]
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1opensearch.enabled+opensearch.enabled!=false+opensearch.enabled!=true"
+          },
+          {
+            "$ref": "#/definitions/constrains~1opensearch.enabled+opensearch.enabled!=false+opensearch.enabled!=true+5more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1opensearch.enabled=true"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "opensearch": {
+            "type": "object"
           }
         }
       }
@@ -1722,10 +1788,10 @@
           "$ref": "#/definitions/constrains~1antiAffinity@3"
         },
         {
-          "$ref": "#/definitions/constrains~1securityConfig"
+          "$ref": "#/definitions/constrains~1securityConfig.config.data:t"
         },
         {
-          "$ref": "#/definitions/constrains~1securityConfig.config.data:t"
+          "$ref": "#/definitions/constrains~1securityConfig"
         },
         {
           "$ref": "#/definitions/constrains~1antiAffinity=null"
@@ -1897,6 +1963,18 @@
       },
       "required": [
         "container"
+      ],
+      "type": "object"
+    },
+    "constrains/cpu": {
+      "properties": {
+        "cpu": {
+          "pattern": "m$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cpu"
       ],
       "type": "object"
     },
@@ -2386,6 +2464,117 @@
         }
       ]
     },
+    "constrains/jira.resources.container.requests+jira.resources.container.requests=null": {
+      "anyOf": [
+        {
+          "not": {
+            "properties": {
+              "jira": {
+                "properties": {
+                  "resources": {
+                    "properties": {
+                      "container": {
+                        "properties": {
+                          "requests": {}
+                        },
+                        "required": [
+                          "requests"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "container"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "resources"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "jira"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "properties": {
+            "jira": {
+              "properties": {
+                "resources": {
+                  "properties": {
+                    "container": {
+                      "properties": {
+                        "requests": {
+                          "enum": [
+                            null
+                          ]
+                        }
+                      },
+                      "required": [
+                        "requests"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "container"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "resources"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "jira"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "constrains/jira.resources.container.requests.cpu": {
+      "properties": {
+        "jira": {
+          "properties": {
+            "resources": {
+              "properties": {
+                "container": {
+                  "properties": {
+                    "requests": {
+                      "$ref": "#/definitions/constrains~1cpu"
+                    }
+                  },
+                  "required": [
+                    "requests"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "container"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "resources"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "jira"
+      ],
+      "type": "object"
+    },
     "constrains/jira.tunnel+jira.tunnel=null": {
       "anyOf": [
         {
@@ -2813,10 +3002,10 @@
     "constrains/opensearch.enabled+opensearch.enabled!=false+opensearch.enabled!=true+5more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1opensearch.enabled+opensearch.enabled!=false+opensearch.enabled!=true+4more"
+          "$ref": "#/definitions/constrains~1opensearch.enabled=false"
         },
         {
-          "$ref": "#/definitions/constrains~1opensearch.enabled=false"
+          "$ref": "#/definitions/constrains~1opensearch.enabled+opensearch.enabled!=false+opensearch.enabled!=true+4more"
         }
       ]
     },
@@ -2955,12 +3144,12 @@
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1persistence.storageClass:t"
+            "$ref": "#/definitions/constrains~1persistence.enabled:t"
           }
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1persistence.enabled:t"
+            "$ref": "#/definitions/constrains~1persistence.storageClass:t"
           }
         }
       ]
@@ -4205,6 +4394,46 @@
               "properties": {
                 "requests": {
                   "additionalProperties": {},
+                  "allOf": [
+                    {
+                      "if": {
+                        "allOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "properties": {
+                                  "cpu": {
+                                    "enum": [
+                                      null
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "cpu"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "not": {
+                                  "properties": {
+                                    "cpu": {}
+                                  },
+                                  "required": [
+                                    "cpu"
+                                  ],
+                                  "type": "object"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1cpu"
+                          }
+                        ]
+                      },
+                      "then": false
+                    }
+                  ],
                   "properties": {
                     "cpu": {
                       "description": "Initial CPU request by Jira pod"
@@ -4280,369 +4509,42 @@
       "allOf": [
         {
           "if": {
-            "allOf": [
+            "anyOf": [
               {
-                "not": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "properties": {
-                          "rbac": {
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "rbac"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1config:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1securityConfig.config.data:t"
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1securityConfig.config@2"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1securityConfig"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1securityConfig.config"
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1enabled=false"
+                  },
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1persistence+persistence=null"
+                  }
+                ]
               },
               {
-                "not": {
-                  "anyOf": [
-                    {
-                      "allOf": [
-                        {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1config:t@4"
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1securityConfig.config@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1securityConfig@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1config:t"
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1group-0"
-                        }
-                      ]
+                "allOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1persistence+persistence=null"
+                  },
+                  {
+                    "else": true,
+                    "if": {
+                      "$ref": "#/definitions/constrains~1enabled=false@2"
                     },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1group-0"
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1config:t@4"
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1extraVolumes:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1config:t"
-                                }
-                              ]
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1securityConfig.config@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1securityConfig@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1config:t"
-                                },
-                                {
-                                  "not": {
-                                    "$ref": "#/definitions/constrains~1extraVolumes:t"
-                                  }
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "not": {
-                            "anyOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1config:t@3"
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig.config@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1config:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1extraVolumes@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig@2"
-                                  }
-                                ]
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1config:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1extraVolumes"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1extraVolumes@3"
-                                  }
-                                ]
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig.config@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1config:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig@2"
-                                  },
-                                  {
-                                    "not": {
-                                      "$ref": "#/definitions/constrains~1extraVolumes@3"
-                                    }
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1extraVolumes"
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1group-0"
-                        }
-                      ]
+                    "then": {
+                      "$ref": "#/definitions/constrains~1enabled=true"
                     }
-                  ]
-                }
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1majorVersion:t"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-                      },
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1image.tag"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1image.tag:t"
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1persistence.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1persistence.storageClass:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-                      },
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1persistence.storageClass=null"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1persistence.storageClass+persistence.storageClass=null"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1persistence.storageClass@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1persistence.storageClass@3"
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1nodeGroup+nodeGroup=null@4"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-                      },
-                      {
-                        "not": {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig.config.data:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+1more"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+securityConfig.config+1more"
-                            }
-                          ]
-                        }
-                      }
-                    ]
                   }
                 ]
               }
             ]
           },
-          "then": {
-            "if": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1securityConfig.config.data!=null"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1persistence.enabled!=null"
-                },
-                {
-                  "properties": {
-                    "rbac": {
-                      "not": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "rbac"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "properties": {
-                    "extraVolumes": {
-                      "not": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "extraVolumes"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1config!=null"
-                }
-              ]
-            },
-            "then": false
-          }
+          "then": false
         },
         {
           "if": {
@@ -4806,42 +4708,369 @@
         },
         {
           "if": {
-            "anyOf": [
+            "allOf": [
               {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1enabled=false"
-                  },
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1persistence+persistence=null"
-                  }
-                ]
+                "not": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
+                    },
+                    {
+                      "not": {
+                        "properties": {
+                          "rbac": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "rbac"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1config:t"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1securityConfig.config.data:t"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1securityConfig.config"
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1securityConfig.config@2"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1securityConfig"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
               },
               {
-                "allOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1persistence+persistence=null"
-                  },
-                  {
-                    "else": true,
-                    "if": {
-                      "$ref": "#/definitions/constrains~1enabled=false@2"
+                "not": {
+                  "anyOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1group-0"
+                        }
+                      ]
                     },
-                    "then": {
-                      "$ref": "#/definitions/constrains~1enabled=true"
+                    {
+                      "allOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1config:t@4"
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1securityConfig.config@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1securityConfig@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1config:t"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1group-0"
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1config:t@3"
+                              },
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1securityConfig.config@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1config:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1securityConfig@2"
+                                  },
+                                  {
+                                    "not": {
+                                      "$ref": "#/definitions/constrains~1extraVolumes@3"
+                                    }
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1extraVolumes"
+                                  }
+                                ]
+                              },
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1config:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1extraVolumes"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1extraVolumes@3"
+                                  }
+                                ]
+                              },
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1securityConfig.config@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1config:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1extraVolumes@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1securityConfig@2"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1config:t@4"
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1extraVolumes:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1config:t"
+                                }
+                              ]
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1securityConfig.config@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1securityConfig@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1config:t"
+                                },
+                                {
+                                  "not": {
+                                    "$ref": "#/definitions/constrains~1extraVolumes:t"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1group-0"
+                        }
+                      ]
                     }
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1persistence.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1persistence.storageClass:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
+                      },
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1persistence.storageClass=null"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1persistence.storageClass+persistence.storageClass=null"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1persistence.storageClass@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1persistence.storageClass@3"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1nodeGroup+nodeGroup=null@4"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
+                      },
+                      {
+                        "not": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig.config.data:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+1more"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+securityConfig.config+1more"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1majorVersion:t"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
+                      },
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1image.tag"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1image.tag:t"
+                            }
+                          ]
+                        }
+                      }
+                    ]
                   }
                 ]
               }
             ]
           },
-          "then": false
+          "then": {
+            "if": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1securityConfig.config.data!=null"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1persistence.enabled!=null"
+                },
+                {
+                  "properties": {
+                    "rbac": {
+                      "not": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "rbac"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "extraVolumes": {
+                      "not": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "extraVolumes"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1config!=null"
+                }
+              ]
+            },
+            "then": false
+          }
         }
       ],
       "properties": {

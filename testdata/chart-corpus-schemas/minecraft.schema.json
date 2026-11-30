@@ -4,7 +4,916 @@
   "allOf": [
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t@2"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "minecraftServer": {
+            "additionalProperties": {},
+            "properties": {
+              "autoCurseForge": {
+                "additionalProperties": {},
+                "description": "Config for AUTO_CURSEFORGE server type",
+                "properties": {
+                  "apiKey": {
+                    "additionalProperties": {},
+                    "description": "CurseForge API key obtained from developer console",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1mcbackup.enabled:t@2"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t@2"
+            },
+            "then": {
+              "else": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/when~1minecraftServer.rcon.enabled:t~1then~1mcbackup.backupMethod=rclone+mcbackup.rcloneConfig~1else~1any"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t@2"
+                  }
+                ]
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t"
+              }
+            }
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1mcbackup:t@3"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1mcbackup.enabled:t@2"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t@2"
+            },
+            "then": {
+              "else": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/when~1minecraftServer.rcon.enabled:t~1then~1mcbackup.backupMethod=rclone+mcbackup.backupMethod=restic+mcbackup.rcloneConfig+1more~1else~1any"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t@2"
+                  }
+                ]
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "minecraftServer": {
+            "additionalProperties": {},
+            "properties": {
+              "externalIPs": {
+                "description": "loadBalancerSourceRanges: []\nSet the externalTrafficPolicy in the Service to either Cluster or Local\nexternalTrafficPolicy: Cluster",
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "anyOf": [
+          {
+            "allOf": [
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.enabled:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup:t@2"
+                        }
+                      ]
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.enabled:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
+                        }
+                      ]
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.resticRepository@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.enabled:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.backupMethod=restic"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone@2"
+                        }
+                      ]
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+fullnameOverride?+3more"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t@2"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+fullnameOverride?+3more"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t"
+                            },
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1minecraftServer.rcon+minecraftServer.rcon.serviceType+1more@2"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon+minecraftServer.rcon.serviceType+1more@2"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t"
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+fullnameOverride?+nameOverride+1more"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride:t"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t@2"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+fullnameOverride?+nameOverride+1more@2"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1group-24"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1group-23"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride?@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t@2"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1group-24"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1group-21"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1group-23"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1group-22"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride?@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1group-21"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1group-20"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1group-19"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride?@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1group-25"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride?"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1group-18"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1group-20"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride?@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1group-26"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride?@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride?"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+fullnameOverride?+nameOverride+1more~1not~1:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+fullnameOverride?+nameOverride+1more~1not~1:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride?@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@4"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+6more"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+6more"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t@2"
+                                    },
+                                    {
+                                      "anyOf": [
+                                        {
+                                          "allOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1mcbackup.resticRepository@3"
+                                            },
+                                            {
+                                              "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+5more"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "allOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1mcbackup.resticRepository@2"
+                                            },
+                                            {
+                                              "anyOf": [
+                                                {
+                                                  "allOf": [
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1mcbackup.resticRepository@4"
+                                                    },
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+3more"
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "allOf": [
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1mcbackup.resticRepository"
+                                                    },
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+5more"
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1mcbackup:t@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1mcbackup.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1mcbackup.backupMethod=restic@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1mcbackup.resticRepository"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1mcbackup.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone@2"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1mcbackup.resticRepository@3"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1mcbackup:t@3"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1mcbackup.backupMethod=restic@2"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1mcbackup.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null@3"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
           {
             "not": {
               "properties": {
@@ -15,9 +924,6 @@
               ],
               "type": "object"
             }
-          },
-          {
-            "$ref": "#/definitions/constrains~1minecraftServer"
           },
           {
             "allOf": [
@@ -69,6 +975,9 @@
                 ]
               }
             ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1minecraftServer"
           },
           {
             "allOf": [
@@ -213,782 +1122,6 @@
             ]
           },
           {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mcbackup.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null@3"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mcbackup.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone@2"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1mcbackup.resticRepository@3"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1mcbackup:t@3"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1mcbackup.backupMethod=restic@2"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1mcbackup:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mcbackup.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mcbackup.backupMethod=restic@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1mcbackup.resticRepository@2"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "anyOf": [
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+7more"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t@2"
-                                    },
-                                    {
-                                      "anyOf": [
-                                        {
-                                          "allOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1mcbackup.resticRepository@3"
-                                            },
-                                            {
-                                              "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+6more"
-                                            }
-                                          ]
-                                        },
-                                        {
-                                          "allOf": [
-                                            {
-                                              "anyOf": [
-                                                {
-                                                  "allOf": [
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1mcbackup.resticRepository@4"
-                                                    },
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+4more"
-                                                    }
-                                                  ]
-                                                },
-                                                {
-                                                  "allOf": [
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+6more"
-                                                    },
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1mcbackup.resticRepository@2"
-                                                    }
-                                                  ]
-                                                }
-                                              ]
-                                            },
-                                            {
-                                              "$ref": "#/definitions/constrains~1mcbackup.resticRepository"
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+7more"
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.enabled:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t"
-                        }
-                      ]
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.enabled:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup:t"
-                        }
-                      ]
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.backupMethod=restic"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.enabled:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mcbackup.resticRepository"
-                        }
-                      ]
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t@2"
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1group-24"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1group-22"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1group-21"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride?@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1group-24"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1group-20"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1group-19"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride?@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1group-25"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride?"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1group-18"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1group-21"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1group-23"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride?@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1group-22"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1group-20"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride?@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1group-26"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride?@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride?@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride?"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1mcbackup:t~1anyOf~1:t+object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+fullnameOverride?+nameOverride+1more~1not~1:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+fullnameOverride?+nameOverride+1more~1not~1:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "anyOf": [
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t@2"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+3more"
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+3more"
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t"
-                            },
-                            {
-                              "not": {
-                                "$ref": "#/definitions/constrains~1minecraftServer.rcon+minecraftServer.rcon.serviceType+1more@2"
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1minecraftServer.rcon+minecraftServer.rcon.serviceType+1more@2"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t"
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+fullnameOverride?+nameOverride+1more"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride:t"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+fullnameOverride?+nameOverride+1more@2"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t@2"
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
             "properties": {
               "mcbackup": {
                 "enum": [
@@ -1032,7 +1165,7 @@
                         "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone@2"
                       },
                       "then": {
-                        "$ref": "#/definitions/when~1mcbackup.backupMethod+mcbackup.backupMethod=null~1then~1minecraftServer.rcon+minecraftServer.rcon.serviceType+1more~1else~1mcbackup.backupMethod@2"
+                        "$ref": "#/definitions/when~1mcbackup.backupMethod+mcbackup.backupMethod=null~1then~1mcbackup.rcloneConfig+minecraftServer+minecraftServer.rcon+3more~1else~1mcbackup.backupMethod"
                       }
                     }
                   },
@@ -1079,14 +1212,119 @@
                           "$ref": "#/definitions/constrains~1mcbackup.backupMethod=restic@2"
                         },
                         "then": {
-                          "$ref": "#/definitions/when~1mcbackup.backupMethod+mcbackup.backupMethod=null~1then~1minecraftServer.rcon+minecraftServer.rcon.serviceType+1more~1else~1mcbackup.backupMethod@2"
+                          "else": {
+                            "else": {
+                              "else": {
+                                "else": {
+                                  "else": {
+                                    "else": {
+                                      "else": {
+                                        "$ref": "#/definitions/when~1mcbackup.backupMethod~1then~1minecraftServer+minecraftServer.rcon.serviceType~1else~1any"
+                                      },
+                                      "if": {
+                                        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@3"
+                                      },
+                                      "then": {
+                                        "else": {
+                                          "$ref": "#/definitions/when~1mcbackup.backupMethod~1then~1minecraftServer+minecraftServer.rcon.serviceType~1else~1any"
+                                        },
+                                        "if": {
+                                          "$ref": "#/definitions/constrains~1mcbackup.resticRepository@3"
+                                        },
+                                        "then": {
+                                          "$ref": "#/definitions/when~1mcbackup.backupMethod~1then~1minecraftServer.rcon.serviceType~1else~1any"
+                                        }
+                                      }
+                                    },
+                                    "if": {
+                                      "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+                                    },
+                                    "then": {
+                                      "$ref": "#/definitions/when~1mcbackup.backupMethod~1then~1minecraftServer.rcon.serviceType~1else~1any"
+                                    }
+                                  },
+                                  "if": {
+                                    "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null"
+                                  },
+                                  "then": {
+                                    "$ref": "#/definitions/when~1minecraftServer.serviceType+minecraftServer.serviceType=null~1then~1mcbackup.backupMethod~1else~1mcbackup.rcloneConfig+mcbackup.resticRepository+minecraftServer.serviceType"
+                                  }
+                                },
+                                "if": {
+                                  "$ref": "#/definitions/constrains~1mcbackup.backupMethod+mcbackup.backupMethod=null"
+                                },
+                                "then": {
+                                  "$ref": "#/definitions/when~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null~1then~1mcbackup.rcloneConfig+mcbackup.resticRepository+minecraftServer+1more~1else~1minecraftServer.rcon"
+                                }
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/when~1mcbackup.backupMethod+mcbackup.backupMethod=null~1then~1minecraftServer.rcon+minecraftServer.rcon.serviceType+1more~1else~1mcbackup.backupMethod"
+                              }
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null"
+                            },
+                            "then": {
+                              "else": {
+                                "else": {
+                                  "$ref": "#/definitions/when~1minecraftServer.serviceType+minecraftServer.serviceType=null~1then~1mcbackup.backupMethod~1else~1mcbackup.rcloneConfig+mcbackup.resticRepository+minecraftServer.serviceType"
+                                },
+                                "if": {
+                                  "$ref": "#/definitions/constrains~1mcbackup.backupMethod+mcbackup.backupMethod=null"
+                                },
+                                "then": {
+                                  "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig+mcbackup.resticRepository+minecraftServer+2more"
+                                }
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null"
+                              }
+                            }
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1mcbackup.backupMethod+mcbackup.backupMethod=null"
+                          },
+                          "then": {
+                            "else": {
+                              "else": {
+                                "$ref": "#/definitions/when~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null~1then~1mcbackup.rcloneConfig+mcbackup.resticRepository+minecraftServer+1more~1else~1minecraftServer.rcon"
+                              },
+                              "if": {
+                                "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1minecraftServer.rcon+minecraftServer.rcon.serviceType+1more"
+                              }
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null"
+                            },
+                            "then": {
+                              "allOf": [
+                                {
+                                  "not": {
+                                    "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+                                  }
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig+mcbackup.resticRepository+minecraftServer+2more"
+                                }
+                              ]
+                            }
+                          }
                         }
                       },
                       "if": {
                         "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone@2"
                       },
                       "then": {
-                        "$ref": "#/definitions/when~1mcbackup.backupMethod+mcbackup.backupMethod=null~1then~1minecraftServer.rcon+minecraftServer.rcon.serviceType+1more~1else~1mcbackup.backupMethod@2"
+                        "$ref": "#/definitions/when~1mcbackup.backupMethod+mcbackup.backupMethod=null~1then~1mcbackup.rcloneConfig+minecraftServer+minecraftServer.rcon+3more~1else~1mcbackup.backupMethod"
                       }
                     }
                   },
@@ -1103,16 +1341,233 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride?@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
+              },
+              {
+                "$ref": "#/definitions/t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-16"
+              },
+              {
                 "$ref": "#/definitions/constrains~1group-15"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride?"
+                "$ref": "#/definitions/constrains~1group-22"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-14"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-13"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride?@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-16"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride?@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-19"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-10"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
                 "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
               },
               {
                 "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-12"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-15"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-12"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride?@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-18"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride?@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-13"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride?@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-19"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-22"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
               }
             ]
           },
@@ -1131,129 +1586,13 @@
                 "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride"
               },
               {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-12"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-23"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-10"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-9"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride?@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-10"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-9"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride?@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-19"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-8"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-18"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride?@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-19"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-18"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride?@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-12"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-23"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-8"
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
               }
             ]
           },
@@ -1269,108 +1608,122 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride"
               },
               {
-                "$ref": "#/definitions/constrains~1group-8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride?@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-15"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride?"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride?@2"
-              },
-              {
-                "$ref": "#/definitions/t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-14"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride?@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-19"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-11"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
-              },
-              {
                 "$ref": "#/definitions/constrains~1group-9"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride?@2"
               },
               {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t@2"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-14"
+                "$ref": "#/definitions/constrains~1group-0"
               },
               {
-                "$ref": "#/definitions/constrains~1group-5"
+                "$ref": "#/definitions/constrains~1fullnameOverride?"
               },
               {
-                "$ref": "#/definitions/constrains~1group-23"
+                "$ref": "#/definitions/constrains~1group-9"
               },
               {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-13"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-9"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride?@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-22"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-9"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-18"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-9"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride?@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-19"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-9"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride?"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
               }
             ]
           },
@@ -1380,10 +1733,10 @@
                 "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key"
               },
               {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key"
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
               }
             ]
           },
@@ -1392,19 +1745,6 @@
               {
                 "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
               },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
               {
                 "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key@2"
               },
@@ -1415,9 +1755,6 @@
                 "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
               },
               {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
-              },
-              {
                 "$ref": "#/definitions/constrains~1minecraftServer.rcon.password"
               },
               {
@@ -1428,16 +1765,13 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
-              },
-              {
                 "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
               },
               {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password"
               },
               {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password"
+                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
@@ -1447,38 +1781,12 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-3"
+                "$ref": "#/definitions/constrains~1group-10"
               },
               {
                 "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
               },
               {
-                "$ref": "#/definitions/constrains~1group-2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
-              },
-              {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
@@ -1488,81 +1796,11 @@
           },
           {
             "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-4"
-              },
               {
                 "$ref": "#/definitions/constrains~1group-5"
               },
               {
                 "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride?@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
@@ -1581,234 +1819,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t@2"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t@2"
-            }
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "minecraftServer": {
-            "additionalProperties": {},
-            "properties": {
-              "autoCurseForge": {
-                "additionalProperties": {},
-                "description": "Config for AUTO_CURSEFORGE server type",
-                "properties": {
-                  "apiKey": {
-                    "additionalProperties": {},
-                    "description": "CurseForge API key obtained from developer console",
-                    "properties": {
-                      "key": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1mcbackup.enabled:t@2"
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "properties": {
-            "mcbackup": {
-              "properties": {
-                "rcloneConfig": {
-                  "not": {
-                    "enum": [
-                      null
-                    ]
-                  }
-                }
-              },
-              "required": [
-                "rcloneConfig"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "mcbackup"
-          ],
-          "type": "object"
-        },
-        "then": {
-          "additionalProperties": {},
-          "properties": {
-            "mcbackup": {
-              "additionalProperties": {},
-              "description": "PLEASE NOTE! rcon must be enabled above!  It does NOT require a nodePort or loadBalancerIP",
-              "properties": {
-                "rcloneConfig": {
-                  "description": "see https://rclone.org/ for details\nthis value is evaluated as a template\n[remote]\ntype = google cloud storage\nclient_id =\nclient_secret =\ntoken = {\"AccessToken\":\"super\",\"RefreshToken\":\"secret\",\"Expiry\":\"date\",\"Extra\":null}\nproject_number = 12345678\nobject_acl = private\nbucket_acl = private",
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "rconServiceLabels": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "rconServiceLabels"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "rconServiceLabels": {
-            "type": [
-              "array",
-              "null",
-              "object"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "else": {
-            "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1mcbackup.enabled:t@2"
-          },
-          "then": {
-            "else": {
-              "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t@2"
-            },
-            "then": {
-              "else": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/when~1minecraftServer.rcon.enabled:t~1then~1mcbackup.backupMethod=rclone~1else~1any"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t@2"
-                  }
-                ]
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
-              },
-              "then": {
-                "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t"
-              }
-            }
-          }
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1mcbackup:t@3"
-        },
-        "then": {
-          "else": {
-            "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1mcbackup.enabled:t@2"
-          },
-          "then": {
-            "else": {
-              "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t@2"
-            },
-            "then": {
-              "else": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/when~1minecraftServer.rcon.enabled:t~1then~1mcbackup.backupMethod=rclone+mcbackup.backupMethod=restic~1else~1any"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t@2"
-                  }
-                ]
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
-              },
-              "then": {
-                "$ref": "#/definitions/constrains~1minecraftServer.externalIPs:t"
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "minecraftServer": {
-            "additionalProperties": {},
-            "properties": {
-              "externalIPs": {
-                "description": "loadBalancerSourceRanges: []\nSet the externalTrafficPolicy in the Service to either Cluster or Local\nexternalTrafficPolicy: Cluster",
-                "type": [
-                  "array",
-                  "integer",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "else": {
           "else": true,
           "if": {
@@ -1821,7 +1831,7 @@
             },
             "then": {
               "else": {
-                "$ref": "#/definitions/when~1minecraftServer.rcon.enabled:t~1then~1mcbackup.backupMethod=rclone~1else~1any"
+                "$ref": "#/definitions/when~1minecraftServer.rcon.enabled:t~1then~1mcbackup.backupMethod=rclone+mcbackup.rcloneConfig~1else~1any"
               },
               "if": {
                 "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
@@ -1845,7 +1855,7 @@
             },
             "then": {
               "else": {
-                "$ref": "#/definitions/when~1minecraftServer.rcon.enabled:t~1then~1mcbackup.backupMethod=rclone+mcbackup.backupMethod=restic~1else~1any"
+                "$ref": "#/definitions/when~1minecraftServer.rcon.enabled:t~1then~1mcbackup.backupMethod=rclone+mcbackup.backupMethod=restic+mcbackup.rcloneConfig+1more~1else~1any"
               },
               "if": {
                 "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
@@ -1959,6 +1969,172 @@
     {
       "if": {
         "else": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1mcbackup.enabled:t@2"
+            }
+          ]
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1mcbackup:t@3"
+        },
+        "then": {
+          "allOf": [
+            {
+              "else": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1mcbackup.resticRepository@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1mcbackup.backupMethod=restic@2"
+                  }
+                ]
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone@2"
+              },
+              "then": true
+            },
+            {
+              "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1mcbackup.enabled:t@2"
+            }
+          ]
+        }
+      },
+      "then": {
+        "if": {
+          "properties": {
+            "mcbackup": {
+              "properties": {
+                "rcloneConfig": {
+                  "not": {
+                    "enum": [
+                      null
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "rcloneConfig"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "mcbackup"
+          ],
+          "type": "object"
+        },
+        "then": {
+          "additionalProperties": {},
+          "properties": {
+            "mcbackup": {
+              "additionalProperties": {},
+              "description": "PLEASE NOTE! rcon must be enabled above!  It does NOT require a nodePort or loadBalancerIP",
+              "properties": {
+                "rcloneConfig": {
+                  "description": "see https://rclone.org/ for details\nthis value is evaluated as a template\n[remote]\ntype = google cloud storage\nclient_id =\nclient_secret =\ntoken = {\"AccessToken\":\"super\",\"RefreshToken\":\"secret\",\"Expiry\":\"date\",\"Extra\":null}\nproject_number = 12345678\nobject_acl = private\nbucket_acl = private",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t@2"
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "minecraftServer": {
+            "additionalProperties": {},
+            "properties": {
+              "rcon": {
+                "additionalProperties": {},
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "rconServiceLabels": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "rconServiceLabels"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "rconServiceLabels": {
+            "type": [
+              "array",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
           "else": {
             "$ref": "#/definitions/constrains~1serviceLabels:t"
           },
@@ -1983,7 +2159,7 @@
                 "then": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone"
+                      "$ref": "#/definitions/when~1mcbackup.backupMethod=rclone~1then~1mcbackup.rcloneConfig~1else~1any"
                     },
                     {
                       "$ref": "#/definitions/constrains~1serviceLabels:t@2"
@@ -2028,7 +2204,7 @@
                 "then": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone+mcbackup.backupMethod=restic"
+                      "$ref": "#/definitions/when~1mcbackup.backupMethod=rclone~1then~1mcbackup.rcloneConfig~1else~1mcbackup.backupMethod=restic+mcbackup.resticRepository"
                     },
                     {
                       "$ref": "#/definitions/constrains~1serviceLabels:t@2"
@@ -2055,6 +2231,48 @@
               "null",
               "object"
             ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride?@2"
+          },
+          {
+            "$ref": "#/definitions/t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod=rclone+mcbackup.backupMethod=restic+3more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "mcbackup": {
+            "additionalProperties": {},
+            "description": "PLEASE NOTE! rcon must be enabled above!  It does NOT require a nodePort or loadBalancerIP",
+            "properties": {
+              "resticRepository": {
+                "type": "string"
+              }
+            }
           }
         }
       }
@@ -2105,80 +2323,6 @@
           }
         }
       }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride?@2"
-          },
-          {
-            "$ref": "#/definitions/t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t@2"
-            }
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "minecraftServer": {
-            "additionalProperties": {},
-            "properties": {
-              "rcon": {
-                "additionalProperties": {},
-                "properties": {
-                  "password": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod=rclone+mcbackup.backupMethod=restic+3more"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "mcbackup": {
-            "additionalProperties": {},
-            "description": "PLEASE NOTE! rcon must be enabled above!  It does NOT require a nodePort or loadBalancerIP",
-            "properties": {
-              "resticRepository": {
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
     }
   ],
   "definitions": {
@@ -2222,16 +2366,10 @@
         "$ref": "#/definitions/constrains~1fullnameOverride@2"
       }
     },
-    "constrains/fullnameOverride+fullnameOverride:t+3more": {
+    "constrains/fullnameOverride+fullnameOverride:t+fullnameOverride?+3more": {
       "anyOf": [
         {
           "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t"
-            },
             {
               "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+fullnameOverride?+nameOverride+1more"
             },
@@ -2239,13 +2377,19 @@
               "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride:t"
             },
             {
+              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t"
+            },
+            {
               "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
             },
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+fullnameOverride?+nameOverride+1more@2"
+              "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
             },
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t@2"
+              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+fullnameOverride?+nameOverride+1more@2"
             }
           ]
         },
@@ -2337,10 +2481,10 @@
           "$ref": "#/definitions/constrains~1fullnameOverride@2"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride?"
+          "$ref": "#/definitions/constrains~1nameOverride"
         },
         {
-          "$ref": "#/definitions/constrains~1nameOverride"
+          "$ref": "#/definitions/constrains~1fullnameOverride?"
         },
         {
           "$ref": "#/definitions/constrains~1nameOverride:t"
@@ -2435,37 +2579,67 @@
           "$ref": "#/definitions/constrains~1nameOverride:t@2"
         },
         {
-          "$ref": "#/definitions/t"
+          "$ref": "#/definitions/constrains~1group-17"
         },
         {
-          "$ref": "#/definitions/constrains~1group-16"
+          "$ref": "#/definitions/constrains~1group-11"
         }
       ]
     },
     "constrains/group-1": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-4"
+          "$ref": "#/definitions/constrains~1group-16"
         },
         {
-          "$ref": "#/definitions/constrains~1group-13"
+          "$ref": "#/definitions/constrains~1group-6"
         }
       ]
     },
     "constrains/group-10": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1group-12"
+        },
+        {
           "$ref": "#/definitions/constrains~1group-11"
+        }
+      ]
+    },
+    "constrains/group-11": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride"
         },
         {
           "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
         },
         {
-          "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
+          "$ref": "#/definitions/constrains~1nameOverride?@3"
         }
       ]
     },
-    "constrains/group-11": {
+    "constrains/group-12": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-26"
+        },
+        {
+          "$ref": "#/definitions/t"
+        }
+      ]
+    },
+    "constrains/group-13": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride"
+        }
+      ]
+    },
+    "constrains/group-14": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1minecraftServer.rcon.existingSecret:t"
@@ -2475,23 +2649,10 @@
         }
       ]
     },
-    "constrains/group-12": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-14"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-13"
-        }
-      ]
-    },
-    "constrains/group-13": {
+    "constrains/group-15": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1nameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
         },
         {
           "$ref": "#/definitions/constrains~1nameOverride?@3"
@@ -2501,39 +2662,13 @@
         }
       ]
     },
-    "constrains/group-14": {
+    "constrains/group-16": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1group-26"
         },
         {
           "$ref": "#/definitions/constrains~1group-17"
-        }
-      ]
-    },
-    "constrains/group-15": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1nameOverride:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-17"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-16"
-        }
-      ]
-    },
-    "constrains/group-16": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1nameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride?@3"
         }
       ]
     },
@@ -2570,10 +2705,10 @@
     "constrains/group-2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+          "$ref": "#/definitions/constrains~1group-16"
         },
         {
-          "$ref": "#/definitions/constrains~1group-8"
+          "$ref": "#/definitions/constrains~1group-11"
         }
       ]
     },
@@ -2590,20 +2725,7 @@
     "constrains/group-21": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-25"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
-        }
-      ]
-    },
-    "constrains/group-22": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-23"
+          "$ref": "#/definitions/constrains~1group-22"
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride"
@@ -2613,13 +2735,26 @@
         }
       ]
     },
-    "constrains/group-23": {
+    "constrains/group-22": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride?"
+        }
+      ]
+    },
+    "constrains/group-23": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-25"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
         }
       ]
     },
@@ -2656,27 +2791,43 @@
     "constrains/group-3": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-4"
+          "$ref": "#/definitions/constrains~1group-14"
         },
         {
-          "$ref": "#/definitions/constrains~1group-16"
+          "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1minecraftServer.rcon.password:t@2"
         }
       ]
     },
     "constrains/group-4": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1group-14"
         },
         {
-          "$ref": "#/definitions/t"
+          "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
         }
       ]
     },
     "constrains/group-5": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1group-12"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-6"
+        }
+      ]
+    },
+    "constrains/group-6": {
+      "allOf": [
+        {
           "$ref": "#/definitions/constrains~1nameOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
         },
         {
           "$ref": "#/definitions/constrains~1nameOverride?@3"
@@ -2686,27 +2837,30 @@
         }
       ]
     },
-    "constrains/group-6": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-11"
-        },
-        {
-          "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.existingSecret:t"
-        }
-      ]
-    },
     "constrains/group-7": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-14"
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1group-16"
+          "$ref": "#/definitions/t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-11"
         }
       ]
     },
     "constrains/group-8": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-9"
+        }
+      ]
+    },
+    "constrains/group-9": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1minecraftServer.autoCurseForge.apiKey.key:t@2"
@@ -2716,32 +2870,54 @@
         }
       ]
     },
-    "constrains/group-9": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1minecraftServer.rcon.password@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
-        }
-      ]
-    },
     "constrains/mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null": {
       "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1mcbackup.backupMethod"
-        },
         {
           "not": {
             "$ref": "#/definitions/constrains~1mcbackup.backupMethod+mcbackup.backupMethod=null"
           }
+        },
+        {
+          "$ref": "#/definitions/constrains~1mcbackup.backupMethod"
         }
       ]
     },
-    "constrains/mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+4more": {
+    "constrains/mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+2more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mcbackup+mcbackup.rcloneConfigExistingSecret:t+minecraftServer.rcon.enabled:t"
+        }
+      ]
+    },
+    "constrains/mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+2more@2": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1mcbackup.backupMethod@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mcbackup.backupMethod=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mcbackup.backupMethod@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+2more"
+        }
+      ]
+    },
+    "constrains/mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+3more": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+2more"
+        },
+        {
           "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null@2"
+            },
             {
               "anyOf": [
                 {
@@ -2753,24 +2929,28 @@
                       "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1mcbackup.enabled:t+mcbackup.rcloneConfigExistingSecret:t+minecraftServer.rcon"
+                      "$ref": "#/definitions/constrains~1mcbackup+mcbackup.rcloneConfigExistingSecret:t+minecraftServer.rcon.enabled:t"
                     }
                   ]
                 }
               ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null@2"
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+mcbackup.enabled:t+2more"
         }
       ]
     },
-    "constrains/mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+6more": {
+    "constrains/mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+5more": {
       "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1mcbackup.backupMethod=restic"
+            },
+            {
+              "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+3more"
+            }
+          ]
+        },
         {
           "allOf": [
             {
@@ -2781,10 +2961,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+4more"
+                      "$ref": "#/definitions/constrains~1mcbackup:t"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1mcbackup:t"
+                      "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+3more"
                     }
                   ]
                 },
@@ -2794,27 +2974,17 @@
                       "$ref": "#/definitions/constrains~1mcbackup:t@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1mcbackup.enabled:t+mcbackup.rcloneConfigExistingSecret:t+minecraftServer.rcon"
+                      "$ref": "#/definitions/constrains~1mcbackup+mcbackup.rcloneConfigExistingSecret:t+minecraftServer.rcon.enabled:t"
                     }
                   ]
                 }
               ]
             }
           ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1mcbackup.backupMethod=restic"
-            },
-            {
-              "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+4more"
-            }
-          ]
         }
       ]
     },
-    "constrains/mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+7more": {
+    "constrains/mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+6more": {
       "anyOf": [
         {
           "allOf": [
@@ -2822,14 +2992,14 @@
               "$ref": "#/definitions/constrains~1mcbackup.resticRepository@4"
             },
             {
-              "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+mcbackup.enabled:t+2more@2"
+              "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+2more@2"
             }
           ]
         },
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1mcbackup.resticRepository@2"
+              "$ref": "#/definitions/constrains~1mcbackup.resticRepository"
             },
             {
               "anyOf": [
@@ -2848,9 +3018,6 @@
                             {
                               "anyOf": [
                                 {
-                                  "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+mcbackup.enabled:t+2more"
-                                },
-                                {
                                   "allOf": [
                                     {
                                       "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null@2"
@@ -2866,13 +3033,16 @@
                                               "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone"
                                             },
                                             {
-                                              "$ref": "#/definitions/constrains~1mcbackup.enabled:t+mcbackup.rcloneConfigExistingSecret:t+minecraftServer.rcon"
+                                              "$ref": "#/definitions/constrains~1mcbackup+mcbackup.rcloneConfigExistingSecret:t+minecraftServer.rcon.enabled:t"
                                             }
                                           ]
                                         }
                                       ]
                                     }
                                   ]
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+2more"
                                 }
                               ]
                             }
@@ -2884,7 +3054,7 @@
                               "$ref": "#/definitions/constrains~1mcbackup:t"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+mcbackup.enabled:t+2more@2"
+                              "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+2more@2"
                             }
                           ]
                         }
@@ -2898,39 +3068,13 @@
                       "$ref": "#/definitions/constrains~1mcbackup.backupMethod=restic"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+mcbackup.enabled:t+2more@2"
+                      "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+2more@2"
                     }
                   ]
                 }
               ]
             }
           ]
-        }
-      ]
-    },
-    "constrains/mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+mcbackup.enabled:t+2more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1mcbackup.enabled:t+mcbackup.rcloneConfigExistingSecret:t+minecraftServer.rcon"
-        },
-        {
-          "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null@3"
-        }
-      ]
-    },
-    "constrains/mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+mcbackup.enabled:t+2more@2": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1mcbackup.backupMethod@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1mcbackup.backupMethod=null"
-        },
-        {
-          "$ref": "#/definitions/constrains~1mcbackup.backupMethod@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null+mcbackup.enabled:t+2more"
         }
       ]
     },
@@ -2978,6 +3122,30 @@
         }
       ]
     },
+    "constrains/mcbackup+mcbackup.rcloneConfigExistingSecret:t+minecraftServer.rcon.enabled:t": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1mcbackup.enabled:t"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "constrains/mcbackup.backupMethod": {
       "not": {
         "$ref": "#/definitions/constrains~1mcbackup.backupMethod@3"
@@ -3018,18 +3186,6 @@
       "not": {
         "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone@2"
       }
-    },
-    "constrains/mcbackup.backupMethod=rclone+mcbackup.backupMethod=restic": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1mcbackup.backupMethod=restic"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone@2"
-          }
-        }
-      ]
     },
     "constrains/mcbackup.backupMethod=rclone@2": {
       "properties": {
@@ -3121,30 +3277,6 @@
         "$ref": "#/definitions/constrains~1mcbackup.enabled:t@2"
       }
     },
-    "constrains/mcbackup.enabled:t+mcbackup.rcloneConfigExistingSecret:t+minecraftServer.rcon": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t@2"
-        },
-        {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1mcbackup.enabled:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t"
-                }
-              ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfigExistingSecret:t"
-            }
-          ]
-        }
-      ]
-    },
     "constrains/mcbackup.enabled:t@2": {
       "properties": {
         "mcbackup": {
@@ -3158,8 +3290,54 @@
     },
     "constrains/mcbackup.rcloneConfig": {
       "not": {
-        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@3"
+        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@4"
       }
+    },
+    "constrains/mcbackup.rcloneConfig+mcbackup.resticRepository+minecraftServer+2more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+          }
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/constrains~1minecraftServer.serviceType"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@3"
+          },
+          "then": {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1mcbackup.resticRepository@3"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1minecraftServer.serviceType"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/mcbackup.rcloneConfig+minecraftServer+minecraftServer.serviceType+1more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@3"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1minecraftServer.serviceType"
+        }
+      ]
     },
     "constrains/mcbackup.rcloneConfig:t": {
       "not": {
@@ -3187,27 +3365,30 @@
     },
     "constrains/mcbackup.rcloneConfig@2": {
       "not": {
-        "properties": {
-          "mcbackup": {
-            "properties": {
-              "rcloneConfig": {
-                "pattern": "\\{\\{",
-                "type": "string"
-              }
-            },
-            "required": [
-              "rcloneConfig"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "mcbackup"
-        ],
-        "type": "object"
+        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@3"
       }
     },
     "constrains/mcbackup.rcloneConfig@3": {
+      "properties": {
+        "mcbackup": {
+          "properties": {
+            "rcloneConfig": {
+              "pattern": "\\{\\{",
+              "type": "string"
+            }
+          },
+          "required": [
+            "rcloneConfig"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "mcbackup"
+      ],
+      "type": "object"
+    },
+    "constrains/mcbackup.rcloneConfig@4": {
       "properties": {
         "mcbackup": {
           "properties": {
@@ -3252,12 +3433,12 @@
     },
     "constrains/mcbackup.resticRepository": {
       "not": {
-        "$ref": "#/definitions/constrains~1mcbackup.resticRepository@3"
+        "$ref": "#/definitions/constrains~1mcbackup.resticRepository@4"
       }
     },
     "constrains/mcbackup.resticRepository@2": {
       "not": {
-        "$ref": "#/definitions/constrains~1mcbackup.resticRepository@4"
+        "$ref": "#/definitions/constrains~1mcbackup.resticRepository@3"
       }
     },
     "constrains/mcbackup.resticRepository@3": {
@@ -3350,24 +3531,24 @@
     "constrains/minecraftServer+minecraftServer.serviceType+minecraftServer.serviceType=null": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1minecraftServer+minecraftServer.serviceType+minecraftServer.serviceType=null@2"
-        },
-        {
           "not": {
             "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
           }
+        },
+        {
+          "$ref": "#/definitions/constrains~1minecraftServer+minecraftServer.serviceType+minecraftServer.serviceType=null@2"
         }
       ]
     },
     "constrains/minecraftServer+minecraftServer.serviceType+minecraftServer.serviceType=null@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1minecraftServer.serviceType"
-        },
-        {
           "not": {
             "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
           }
+        },
+        {
+          "$ref": "#/definitions/constrains~1minecraftServer.serviceType"
         }
       ]
     },
@@ -3542,12 +3723,12 @@
     "constrains/minecraftServer.rcon+minecraftServer.rcon.serviceType+1more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType"
-        },
-        {
           "not": {
             "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null"
           }
+        },
+        {
+          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType"
         }
       ]
     },
@@ -3928,6 +4109,106 @@
     "values/minecraftServer.externalIPs": {
       "description": "loadBalancerSourceRanges: []\nSet the externalTrafficPolicy in the Service to either Cluster or Local\nexternalTrafficPolicy: Cluster"
     },
+    "when/mcbackup.backupMethod+mcbackup.backupMethod=null/then/mcbackup.rcloneConfig+minecraftServer+minecraftServer.rcon+3more/else/mcbackup.backupMethod": {
+      "else": {
+        "else": {
+          "else": {
+            "else": {
+              "else": {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1mcbackup.backupMethod~1then~1minecraftServer+minecraftServer.rcon.serviceType~1else~1any"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@3"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1mcbackup.backupMethod~1then~1minecraftServer.rcon.serviceType~1else~1any"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1mcbackup.backupMethod~1then~1minecraftServer.rcon.serviceType~1else~1any"
+                }
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null"
+              },
+              "then": {
+                "$ref": "#/definitions/when~1minecraftServer.serviceType+minecraftServer.serviceType=null~1then~1mcbackup.backupMethod~1else~1mcbackup.rcloneConfig+minecraftServer.serviceType"
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1mcbackup.backupMethod+mcbackup.backupMethod=null"
+            },
+            "then": {
+              "$ref": "#/definitions/when~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null~1then~1mcbackup.rcloneConfig+minecraftServer+minecraftServer.serviceType~1else~1minecraftServer.rcon"
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1mcbackup.backupMethod+mcbackup.backupMethod=null~1then~1minecraftServer.rcon+minecraftServer.rcon.serviceType+1more~1else~1mcbackup.backupMethod"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null"
+        },
+        "then": {
+          "else": {
+            "else": {
+              "$ref": "#/definitions/when~1minecraftServer.serviceType+minecraftServer.serviceType=null~1then~1mcbackup.backupMethod~1else~1mcbackup.rcloneConfig+minecraftServer.serviceType"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1mcbackup.backupMethod+mcbackup.backupMethod=null"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig+minecraftServer+minecraftServer.serviceType+1more"
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null"
+          }
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1mcbackup.backupMethod+mcbackup.backupMethod=null"
+      },
+      "then": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/when~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null~1then~1mcbackup.rcloneConfig+minecraftServer+minecraftServer.serviceType~1else~1minecraftServer.rcon"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1minecraftServer.rcon+minecraftServer.rcon.serviceType+1more"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null"
+        },
+        "then": {
+          "allOf": [
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig+minecraftServer+minecraftServer.serviceType+1more"
+            }
+          ]
+        }
+      }
+    },
     "when/mcbackup.backupMethod+mcbackup.backupMethod=null/then/minecraftServer+minecraftServer.rcon+minecraftServer.rcon.serviceType+2more/else/mcbackup.backupMethod": {
       "else": {
         "else": {
@@ -3935,13 +4216,7 @@
             "else": {
               "else": {
                 "else": {
-                  "else": true,
-                  "if": {
-                    "$ref": "#/definitions/constrains~1mcbackup.backupMethod@3"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/when~1minecraftServer.rcon.serviceType~1then~1minecraftServer~1else~1any"
-                  }
+                  "$ref": "#/definitions/when~1mcbackup.backupMethod~1then~1minecraftServer+minecraftServer.rcon.serviceType~1else~1any"
                 },
                 "if": {
                   "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
@@ -4020,32 +4295,13 @@
         "$ref": "#/definitions/constrains~1minecraftServer.rcon+minecraftServer.rcon.serviceType+1more"
       }
     },
-    "when/mcbackup.backupMethod+mcbackup.backupMethod=null/then/minecraftServer.rcon+minecraftServer.rcon.serviceType+1more/else/mcbackup.backupMethod@2": {
-      "else": {
-        "else": {
-          "$ref": "#/definitions/when~1mcbackup.backupMethod+mcbackup.backupMethod=null~1then~1minecraftServer.rcon+minecraftServer.rcon.serviceType+1more~1else~1mcbackup.backupMethod"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null"
-        },
-        "then": {
-          "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null"
-        }
-      },
+    "when/mcbackup.backupMethod/then/minecraftServer+minecraftServer.rcon.serviceType/else/any": {
+      "else": true,
       "if": {
-        "$ref": "#/definitions/constrains~1mcbackup.backupMethod+mcbackup.backupMethod=null"
+        "$ref": "#/definitions/constrains~1mcbackup.backupMethod@3"
       },
       "then": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1minecraftServer.rcon+minecraftServer.rcon.serviceType+1more"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null"
-            }
-          }
-        ]
+        "$ref": "#/definitions/when~1minecraftServer.rcon.serviceType~1then~1minecraftServer~1else~1any"
       }
     },
     "when/mcbackup.backupMethod/then/minecraftServer.rcon.serviceType/else/any": {
@@ -4055,6 +4311,47 @@
       },
       "then": {
         "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType"
+      }
+    },
+    "when/mcbackup.backupMethod/then/minecraftServer.serviceType/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1mcbackup.backupMethod@3"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1minecraftServer.serviceType"
+      }
+    },
+    "when/mcbackup.backupMethod=rclone/then/mcbackup.rcloneConfig/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@2"
+      }
+    },
+    "when/mcbackup.backupMethod=rclone/then/mcbackup.rcloneConfig/else/mcbackup.backupMethod=restic+mcbackup.resticRepository": {
+      "else": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1mcbackup.backupMethod=restic@2"
+        },
+        "then": {
+          "else": true,
+          "if": {
+            "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@3"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1mcbackup.resticRepository@2"
+          }
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@2"
       }
     },
     "when/mcbackup.rcloneConfigExistingSecret:t/then/minecraftServer+minecraftServer.rcon+minecraftServer.rcon.enabled:t+3more/else/mcbackup+mcbackup.backupMethod+mcbackup.backupMethod=null": {
@@ -4076,22 +4373,22 @@
         "$ref": "#/definitions/when~1minecraftServer.rcon.enabled:t~1then~1minecraftServer+minecraftServer.rcon+minecraftServer.rcon.serviceType+2more~1else~1any"
       }
     },
-    "when/minecraftServer.rcon.enabled:t/then/mcbackup.backupMethod=rclone+mcbackup.backupMethod=restic/else/any": {
+    "when/minecraftServer.rcon.enabled:t/then/mcbackup.backupMethod=rclone+mcbackup.backupMethod=restic+mcbackup.rcloneConfig+1more/else/any": {
       "else": true,
       "if": {
         "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone+mcbackup.backupMethod=restic"
+        "$ref": "#/definitions/when~1mcbackup.backupMethod=rclone~1then~1mcbackup.rcloneConfig~1else~1mcbackup.backupMethod=restic+mcbackup.resticRepository"
       }
     },
-    "when/minecraftServer.rcon.enabled:t/then/mcbackup.backupMethod=rclone/else/any": {
+    "when/minecraftServer.rcon.enabled:t/then/mcbackup.backupMethod=rclone+mcbackup.rcloneConfig/else/any": {
       "else": true,
       "if": {
         "$ref": "#/definitions/constrains~1minecraftServer.rcon.enabled:t@2"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1mcbackup.backupMethod=rclone"
+        "$ref": "#/definitions/when~1mcbackup.backupMethod=rclone~1then~1mcbackup.rcloneConfig~1else~1any"
       }
     },
     "when/minecraftServer.rcon.enabled:t/then/minecraftServer+minecraftServer.rcon+minecraftServer.rcon.serviceType+2more/else/any": {
@@ -4103,6 +4400,68 @@
       },
       "then": {
         "$ref": "#/definitions/when~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null~1then~1minecraftServer+minecraftServer.serviceType~1else~1minecraftServer.rcon@2"
+      }
+    },
+    "when/minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null/then/mcbackup.rcloneConfig+mcbackup.resticRepository+minecraftServer+1more/else/minecraftServer.rcon": {
+      "else": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/when~1minecraftServer.rcon.serviceType~1then~1minecraftServer~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@3"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/when~1minecraftServer.rcon.serviceType~1then~1minecraftServer~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1mcbackup.resticRepository@3"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType"
+            }
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig+mcbackup.resticRepository+minecraftServer+2more"
+      }
+    },
+    "when/minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null/then/mcbackup.rcloneConfig+minecraftServer+minecraftServer.serviceType/else/minecraftServer.rcon": {
+      "else": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/when~1minecraftServer.rcon.serviceType~1then~1minecraftServer~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@3"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig+minecraftServer+minecraftServer.serviceType+1more"
       }
     },
     "when/minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null/then/minecraftServer+minecraftServer.serviceType/else/minecraftServer.rcon": {
@@ -4152,15 +4511,55 @@
         "$ref": "#/definitions/constrains~1minecraftServer.serviceType"
       }
     },
-    "when/minecraftServer.serviceType+minecraftServer.serviceType=null/then/mcbackup.backupMethod/else/minecraftServer.serviceType": {
+    "when/minecraftServer.serviceType+minecraftServer.serviceType=null/then/mcbackup.backupMethod/else/mcbackup.rcloneConfig+mcbackup.resticRepository+minecraftServer.serviceType": {
       "else": {
-        "else": true,
+        "else": {
+          "$ref": "#/definitions/when~1mcbackup.backupMethod~1then~1minecraftServer.serviceType~1else~1any"
+        },
         "if": {
-          "$ref": "#/definitions/constrains~1mcbackup.backupMethod@3"
+          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@3"
         },
         "then": {
-          "$ref": "#/definitions/constrains~1minecraftServer.serviceType"
+          "else": {
+            "$ref": "#/definitions/when~1mcbackup.backupMethod~1then~1minecraftServer.serviceType~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1mcbackup.resticRepository@3"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1mcbackup.backupMethod"
+          }
         }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1mcbackup.backupMethod"
+      }
+    },
+    "when/minecraftServer.serviceType+minecraftServer.serviceType=null/then/mcbackup.backupMethod/else/mcbackup.rcloneConfig+minecraftServer.serviceType": {
+      "else": {
+        "else": {
+          "$ref": "#/definitions/when~1mcbackup.backupMethod~1then~1minecraftServer.serviceType~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1mcbackup.rcloneConfig@3"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1mcbackup.backupMethod"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1mcbackup.backupMethod"
+      }
+    },
+    "when/minecraftServer.serviceType+minecraftServer.serviceType=null/then/mcbackup.backupMethod/else/minecraftServer.serviceType": {
+      "else": {
+        "$ref": "#/definitions/when~1mcbackup.backupMethod~1then~1minecraftServer.serviceType~1else~1any"
       },
       "if": {
         "$ref": "#/definitions/constrains~1minecraftServer.serviceType+minecraftServer.serviceType=null"

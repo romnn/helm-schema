@@ -18,6 +18,51 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "postgresql": {
+            "additionalProperties": {},
+            "description": "Configuration for postgresql subchart\nUses bitnamilegacy images to avoid Bitnami licensing restrictions\nNot recommended for production - use external database instead",
+            "properties": {
+              "fullnameOverride": {
+                "description": "String to fully override common.names.fullname template",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "workers": {
+          "additionalProperties": {},
+          "description": "Airflow Worker Config",
+          "properties": {
+            "celery": {
+              "type": [
+                "array",
+                "null",
+                "object"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "else": {
               "$ref": "#/definitions/when~1postgresql.architecture+postgresql.architecture=null~1then~1postgresql.enabled=false+postgresql.enabled=true+tags.bitnami-common=false+1more~1else~1postgresql+postgresql.architecture"
             },
@@ -126,13 +171,41 @@
       }
     },
     {
+      "additionalProperties": {},
+      "properties": {
+        "workers": {
+          "description": "Airflow Worker Config",
+          "type": [
+            "array",
+            "null",
+            "object"
+          ]
+        }
+      }
+    },
+    {
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+3more"
+            "else": {
+              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1postgresql.enabled=false@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more~1else~1any"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1postgresql.enabled=true"
+                }
+              ]
+            }
           },
           {
-            "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
+            "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
           }
         ]
       },
@@ -143,73 +216,12 @@
             "additionalProperties": {},
             "description": "Configuration for postgresql subchart\nUses bitnamilegacy images to avoid Bitnami licensing restrictions\nNot recommended for production - use external database instead",
             "properties": {
-              "fullnameOverride": {
-                "description": "String to fully override common.names.fullname template",
+              "commonLabels": {
+                "description": "Add labels to all the deployed resources",
                 "type": "string"
               }
             }
           }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations:t"
-          },
-          {
-            "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.architecture+postgresql.architecture=null+3more~1else~1any"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t"
-            }
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations!=null"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "workers": {
-          "additionalProperties": {},
-          "description": "Airflow Worker Config",
-          "properties": {
-            "celery": {
-              "type": [
-                "array",
-                "null",
-                "object"
-              ]
-            }
-          }
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "workers": {
-          "description": "Airflow Worker Config",
-          "type": [
-            "array",
-            "null",
-            "object"
-          ]
         }
       }
     },
@@ -327,196 +339,18 @@
     },
     {
       "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride@2"
-              }
-            ]
+            "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.architecture+postgresql.architecture=null+3more~1else~1any"
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t"
           }
         ]
       },
       "then": {
         "if": {
-          "properties": {
-            "postgresql": {
-              "not": {
-                "enum": [
-                  null
-                ]
-              }
-            }
-          },
-          "required": [
-            "postgresql"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1postgresql.commonAnnotations!=null"
         },
         "then": false
       }
@@ -525,16 +359,28 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t"
+            "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.architecture+postgresql.architecture=null+3more~1else~1any"
           },
           {
-            "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.architecture+postgresql.architecture=null+3more~1else~1any"
+            "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t"
+            }
           }
         ]
       },
       "then": {
         "if": {
-          "$ref": "#/definitions/constrains~1postgresql.commonAnnotations!=null"
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations!=null"
+            }
+          ]
         },
         "then": false
       }
@@ -746,6 +592,202 @@
         ]
       },
       "then": false
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "properties": {
+            "postgresql": {
+              "not": {
+                "enum": [
+                  null
+                ]
+              }
+            }
+          },
+          "required": [
+            "postgresql"
+          ],
+          "type": "object"
+        },
+        "then": false
+      }
     }
   ],
   "definitions": {
@@ -1015,6 +1057,95 @@
         "postgresql"
       ],
       "type": "object"
+    },
+    "constrains/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more": {
+      "allOf": [
+        {
+          "not": {
+            "properties": {
+              "postgresql": {
+                "properties": {
+                  "commonLabels": {
+                    "$ref": "#/definitions/helm-no-template-actions"
+                  }
+                },
+                "required": [
+                  "commonLabels"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "postgresql"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "properties": {
+            "postgresql": {
+              "properties": {
+                "commonLabels": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "commonLabels"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "postgresql"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "properties": {
+              "postgresql": {
+                "allOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "not": {
+                          "properties": {
+                            "commonLabels": {}
+                          },
+                          "required": [
+                            "commonLabels"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      {
+                        "properties": {
+                          "commonLabels": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "commonLabels"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "object"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "postgresql"
+            ],
+            "type": "object"
+          }
+        }
+      ]
     },
     "constrains/postgresql.enabled": {
       "not": {
@@ -1373,6 +1504,40 @@
       ],
       "type": "object"
     },
+    "helm-no-template-actions": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          },
+          "propertyNames": {
+            "not": {
+              "pattern": "\\{\\{"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "not": {
+            "pattern": "\\{\\{"
+          },
+          "type": "string"
+        },
+        {
+          "type": [
+            "null",
+            "boolean",
+            "number"
+          ]
+        },
+        {
+          "items": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          },
+          "type": "array"
+        }
+      ]
+    },
     "t": {
       "anyOf": [
         {
@@ -1506,6 +1671,24 @@
         "then": {
           "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null"
         }
+      }
+    },
+    "when/tags.bitnami-common=false/then/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+          }
+        ]
       }
     },
     "when/tags.bitnami-common=false/then/tags.bitnami-common=true/else/any": {

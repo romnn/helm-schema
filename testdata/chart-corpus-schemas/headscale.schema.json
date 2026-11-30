@@ -4,38 +4,20 @@
   "allOf": [
     {
       "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+3more"
+            "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.architecture+postgresql.architecture=null+3more~1else~1any"
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t"
           }
         ]
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "postgresql": {
-            "additionalProperties": {},
-            "description": "Enable and configure postgresql database subchart under this key.\nFor more options see [postgresql chart documentation](https://github.com/bitnami/charts/tree/main/bitnami/postgresql)",
-            "properties": {
-              "readReplicas": {
-                "type": "object"
-              }
-            }
-          }
-        }
+        "if": {
+          "$ref": "#/definitions/constrains~1postgresql.commonAnnotations!=null"
+        },
+        "then": false
       }
     },
     {
@@ -67,57 +49,88 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configMaps.dns:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global?@3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configMaps.acl:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global?@3"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "else": {
-          "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+1more@2"
+          "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+2more@2"
         },
         "if": {
           "$ref": "#/definitions/constrains~1configMaps.acl:t@2"
         },
         "then": {
           "else": {
-            "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+1more@2"
+            "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+2more@2"
           },
           "if": {
             "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t@2"
           },
           "then": {
             "else": {
-              "$ref": "#/definitions/when~1global.nameOverride:t~1then~1configMaps.acl+configMaps.acl=null+global?~1else~1any"
+              "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global.nameOverride:t+global?"
             },
             "if": {
               "$ref": "#/definitions/constrains~1configMaps.dns:t@2"
             },
             "then": {
               "else": {
-                "$ref": "#/definitions/when~1global.nameOverride:t~1then~1configMaps.acl+configMaps.acl=null+global?~1else~1any"
+                "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global.nameOverride:t+global?"
               },
               "if": {
                 "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
               },
               "then": {
-                "else": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/when~1configMaps.acl+configMaps.acl=null~1then~1configMaps.dns+configMaps.dns=null~1else~1any"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                    }
-                  ]
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1global.nameOverride:t@2"
-                },
-                "then": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/when~1configMaps.acl+configMaps.acl=null~1then~1configMaps.dns+configMaps.dns=null+global?~1else~1any@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                    }
-                  ]
-                }
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/when~1configMaps.acl+configMaps.acl=null~1then~1configMaps.dns+configMaps.dns=null+global?~1else~1any@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global.nameOverride:t@2"
+                  }
+                ]
               }
             }
           }
@@ -126,8 +139,13 @@
       "then": {
         "additionalProperties": {},
         "properties": {
-          "nameOverride": {
-            "type": "string"
+          "global": {
+            "additionalProperties": {},
+            "properties": {
+              "nameOverride": {
+                "type": "string"
+              }
+            }
           }
         }
       }
@@ -299,117 +317,6 @@
       }
     },
     {
-      "if": {
-        "allOf": [
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t"
-            }
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations:t"
-            }
-          },
-          {
-            "else": {
-              "$ref": "#/definitions/when~1postgresql.architecture+postgresql.architecture=null~1then~1postgresql.enabled=false+postgresql.enabled=true+tags.bitnami-common=false+1more~1else~1postgresql+postgresql.architecture"
-            },
-            "if": {
-              "properties": {
-                "postgresql": {
-                  "properties": {
-                    "readReplicas": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "sessionAffinityConfig": {
-                              "$ref": "#/definitions/t"
-                            }
-                          },
-                          "required": [
-                            "sessionAffinityConfig"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "service"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "readReplicas"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "postgresql"
-              ],
-              "type": "object"
-            },
-            "then": {
-              "$ref": "#/definitions/when~1postgresql.architecture+postgresql.architecture=null~1then~1postgresql.enabled=false+postgresql.enabled=true+tags.bitnami-common=false+1more~1else~1postgresql+postgresql.architecture"
-            }
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations!=null"
-            },
-            {
-              "properties": {
-                "postgresql": {
-                  "properties": {
-                    "readReplicas": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "sessionAffinityConfig": {
-                              "not": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            }
-                          },
-                          "required": [
-                            "sessionAffinityConfig"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "service"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "readReplicas"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "postgresql"
-              ],
-              "type": "object"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
       "additionalProperties": {},
       "properties": {
         "postgresql": {
@@ -424,28 +331,28 @@
     {
       "if": {
         "else": {
-          "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+2more@3"
+          "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+2more"
         },
         "if": {
           "$ref": "#/definitions/constrains~1configMaps.acl:t@2"
         },
         "then": {
           "else": {
-            "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+2more@3"
+            "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+2more"
           },
           "if": {
             "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t@2"
           },
           "then": {
             "else": {
-              "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+fullnameOverride:t+global"
+              "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global.fullnameOverride:t+global?"
             },
             "if": {
               "$ref": "#/definitions/constrains~1configMaps.dns:t@2"
             },
             "then": {
               "else": {
-                "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+fullnameOverride:t+global"
+                "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global.fullnameOverride:t+global?"
               },
               "if": {
                 "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
@@ -453,18 +360,10 @@
               "then": {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                    "$ref": "#/definitions/when~1configMaps.acl+configMaps.acl=null~1then~1configMaps.dns+configMaps.dns=null+global?~1else~1any@2"
                   },
                   {
-                    "else": {
-                      "$ref": "#/definitions/when~1configMaps.acl+configMaps.acl=null~1then~1configMaps.dns+configMaps.dns=null~1else~1any"
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1global.fullnameOverride:t@2"
-                    },
-                    "then": {
-                      "$ref": "#/definitions/when~1configMaps.acl+configMaps.acl=null~1then~1configMaps.dns+configMaps.dns=null+global?~1else~1any@2"
-                    }
+                    "$ref": "#/definitions/constrains~1global.fullnameOverride:t@2"
                   }
                 ]
               }
@@ -475,405 +374,10 @@
       "then": {
         "additionalProperties": {},
         "properties": {
-          "fullnameOverride": {
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "not": {
-              "anyOf": [
-                {
-                  "properties": {
-                    "ingress": {
-                      "$ref": "#/definitions/constrains~1main=null"
-                    }
-                  },
-                  "required": [
-                    "ingress"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "not": {
-                    "properties": {
-                      "ingress": {
-                        "$ref": "#/definitions/constrains~1main"
-                      }
-                    },
-                    "required": [
-                      "ingress"
-                    ],
-                    "type": "object"
-                  }
-                }
-              ]
-            }
-          },
-          {
-            "properties": {
-              "ingress": {
-                "properties": {
-                  "main": {
-                    "$ref": "#/definitions/constrains~1configMaps.acl:t~1anyOf~1:t+object"
-                  }
-                },
-                "required": [
-                  "main"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "ingress"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress": {
+          "global": {
             "additionalProperties": {},
             "properties": {
-              "main": {
-                "description": "Enable and configure ingress settings for the chart under this key.",
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "properties": {
-            "postgresql": {
-              "not": {
-                "enum": [
-                  null
-                ]
-              }
-            }
-          },
-          "required": [
-            "postgresql"
-          ],
-          "type": "object"
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.enabled"
-                  },
-                  {
-                    "properties": {
-                      "postgresql": {
-                        "properties": {
-                          "enabled": {
-                            "not": {
-                              "enum": [
-                                false
-                              ]
-                            }
-                          }
-                        },
-                        "required": [
-                          "enabled"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "postgresql"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.enabled"
-                  },
-                  {
-                    "properties": {
-                      "postgresql": {
-                        "properties": {
-                          "enabled": {
-                            "not": {
-                              "enum": [
-                                true
-                              ]
-                            }
-                          }
-                        },
-                        "required": [
-                          "enabled"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "postgresql"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1postgresql.enabled=true"
-          },
-          {
-            "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "postgresql": {
-            "description": "Enable and configure postgresql database subchart under this key.\nFor more options see [postgresql chart documentation](https://github.com/bitnami/charts/tree/main/bitnami/postgresql)",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "configMaps": {
-            "additionalProperties": {},
-            "properties": {
-              "dns": {
-                "additionalProperties": {},
-                "properties": {
-                  "data": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1postgresql.nameOverride:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "postgresql": {
-            "additionalProperties": {},
-            "description": "Enable and configure postgresql database subchart under this key.\nFor more options see [postgresql chart documentation](https://github.com/bitnami/charts/tree/main/bitnami/postgresql)",
-            "properties": {
-              "nameOverride": {
-                "description": "String to partially override common.names.fullname template (will maintain the release name)",
+              "fullnameOverride": {
                 "type": "string"
               }
             }
@@ -908,61 +412,12 @@
             ]
           },
           {
-            "not": {
-              "properties": {
-                "configMaps": {}
-              },
-              "required": [
-                "configMaps"
-              ],
-              "type": "object"
-            }
-          },
-          {
             "allOf": [
               {
                 "anyOf": [
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1configMaps.dns:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t+configMaps.dns"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.fullnameOverride:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1configMaps.dns:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t+configMaps.dns"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.nameOverride:t+nameOverride"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
                         "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t@2"
                       },
                       {
@@ -972,29 +427,48 @@
                         "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null@3"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t+configMaps.dns"
+                        "$ref": "#/definitions/constrains~1global+global.nameOverride:t+nameOverride"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.fullnameOverride:t"
+                        "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t+configMaps.dns"
                       }
                     ]
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t@2"
+                        "$ref": "#/definitions/constrains~1configMaps.dns:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1configMaps.acl:t@2"
+                        "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t+configMaps.dns"
+                        "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null@4"
                       },
                       {
                         "$ref": "#/definitions/constrains~1global+global.nameOverride:t+nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t+configMaps.dns"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1configMaps.dns:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t+global+global.fullnameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t+configMaps.dns"
                       }
                     ]
                   },
@@ -1003,22 +477,31 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1configMaps.dns.data+configMaps.dns.enabled:t"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMaps.acl:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t+global+global.fullnameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t+configMaps.dns"
+                      }
+                    ]
                   }
                 ]
               },
               {
                 "not": {
                   "allOf": [
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1configMaps.acl.data"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t"
-                        }
-                      ]
-                    },
                     {
                       "anyOf": [
                         {
@@ -1032,15 +515,15 @@
                     {
                       "anyOf": [
                         {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+6more"
-                            }
-                          ]
+                          "$ref": "#/definitions/constrains~1configMaps.acl.data"
                         },
+                        {
+                          "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t"
+                        }
+                      ]
+                    },
+                    {
+                      "anyOf": [
                         {
                           "allOf": [
                             {
@@ -1076,20 +559,20 @@
                                                 {
                                                   "allOf": [
                                                     {
-                                                      "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+5more"
+                                                      "$ref": "#/definitions/constrains~1global.fullnameOverride@2"
                                                     },
                                                     {
-                                                      "$ref": "#/definitions/constrains~1global.fullnameOverride"
+                                                      "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+4more"
                                                     }
                                                   ]
                                                 },
                                                 {
                                                   "allOf": [
                                                     {
-                                                      "$ref": "#/definitions/constrains~1global.fullnameOverride@2"
+                                                      "$ref": "#/definitions/constrains~1global.fullnameOverride"
                                                     },
                                                     {
-                                                      "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+4more"
+                                                      "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+5more"
                                                     }
                                                   ]
                                                 }
@@ -1121,23 +604,69 @@
                                                                 {
                                                                   "allOf": [
                                                                     {
-                                                                      "$ref": "#/definitions/constrains~1global.fullnameOverride:t"
-                                                                    },
-                                                                    {
-                                                                      "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t"
-                                                                    },
-                                                                    {
-                                                                      "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+1more"
-                                                                    }
-                                                                  ]
-                                                                },
-                                                                {
-                                                                  "allOf": [
-                                                                    {
                                                                       "$ref": "#/definitions/constrains~1global.fullnameOverride:t@2"
                                                                     },
                                                                     {
                                                                       "anyOf": [
+                                                                        {
+                                                                          "allOf": [
+                                                                            {
+                                                                              "$ref": "#/definitions/constrains~1nameOverride"
+                                                                            },
+                                                                            {
+                                                                              "anyOf": [
+                                                                                {
+                                                                                  "allOf": [
+                                                                                    {
+                                                                                      "$ref": "#/definitions/constrains~1global.nameOverride@2"
+                                                                                    },
+                                                                                    {
+                                                                                      "anyOf": [
+                                                                                        {
+                                                                                          "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+3more"
+                                                                                        },
+                                                                                        {
+                                                                                          "allOf": [
+                                                                                            {
+                                                                                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more@4"
+                                                                                            },
+                                                                                            {
+                                                                                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                                                                                            }
+                                                                                          ]
+                                                                                        }
+                                                                                      ]
+                                                                                    }
+                                                                                  ]
+                                                                                },
+                                                                                {
+                                                                                  "allOf": [
+                                                                                    {
+                                                                                      "$ref": "#/definitions/constrains~1global.nameOverride"
+                                                                                    },
+                                                                                    {
+                                                                                      "anyOf": [
+                                                                                        {
+                                                                                          "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more"
+                                                                                        },
+                                                                                        {
+                                                                                          "allOf": [
+                                                                                            {
+                                                                                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more@5"
+                                                                                            },
+                                                                                            {
+                                                                                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                                                                                            }
+                                                                                          ]
+                                                                                        }
+                                                                                      ]
+                                                                                    }
+                                                                                  ]
+                                                                                }
+                                                                              ]
+                                                                            }
+                                                                          ]
+                                                                        },
                                                                         {
                                                                           "allOf": [
                                                                             {
@@ -1168,67 +697,21 @@
                                                                               ]
                                                                             }
                                                                           ]
-                                                                        },
-                                                                        {
-                                                                          "allOf": [
-                                                                            {
-                                                                              "$ref": "#/definitions/constrains~1nameOverride"
-                                                                            },
-                                                                            {
-                                                                              "anyOf": [
-                                                                                {
-                                                                                  "allOf": [
-                                                                                    {
-                                                                                      "$ref": "#/definitions/constrains~1global.nameOverride@2"
-                                                                                    },
-                                                                                    {
-                                                                                      "anyOf": [
-                                                                                        {
-                                                                                          "allOf": [
-                                                                                            {
-                                                                                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more@4"
-                                                                                            },
-                                                                                            {
-                                                                                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                                                                                            }
-                                                                                          ]
-                                                                                        },
-                                                                                        {
-                                                                                          "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+3more"
-                                                                                        }
-                                                                                      ]
-                                                                                    }
-                                                                                  ]
-                                                                                },
-                                                                                {
-                                                                                  "allOf": [
-                                                                                    {
-                                                                                      "anyOf": [
-                                                                                        {
-                                                                                          "allOf": [
-                                                                                            {
-                                                                                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more@5"
-                                                                                            },
-                                                                                            {
-                                                                                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                                                                                            }
-                                                                                          ]
-                                                                                        },
-                                                                                        {
-                                                                                          "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more"
-                                                                                        }
-                                                                                      ]
-                                                                                    },
-                                                                                    {
-                                                                                      "$ref": "#/definitions/constrains~1global.nameOverride"
-                                                                                    }
-                                                                                  ]
-                                                                                }
-                                                                              ]
-                                                                            }
-                                                                          ]
                                                                         }
                                                                       ]
+                                                                    }
+                                                                  ]
+                                                                },
+                                                                {
+                                                                  "allOf": [
+                                                                    {
+                                                                      "$ref": "#/definitions/constrains~1global.fullnameOverride:t"
+                                                                    },
+                                                                    {
+                                                                      "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t"
+                                                                    },
+                                                                    {
+                                                                      "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+1more"
                                                                     }
                                                                   ]
                                                                 }
@@ -1260,6 +743,16 @@
                                                         {
                                                           "allOf": [
                                                             {
+                                                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+5more"
+                                                            },
+                                                            {
+                                                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                                                            }
+                                                          ]
+                                                        },
+                                                        {
+                                                          "allOf": [
+                                                            {
                                                               "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
                                                             },
                                                             {
@@ -1267,16 +760,6 @@
                                                             },
                                                             {
                                                               "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+1more"
-                                                            }
-                                                          ]
-                                                        },
-                                                        {
-                                                          "allOf": [
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+5more"
-                                                            },
-                                                            {
-                                                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
                                                             }
                                                           ]
                                                         }
@@ -1298,6 +781,16 @@
                               ]
                             }
                           ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+6more"
+                            }
+                          ]
                         }
                       ]
                     }
@@ -1317,6 +810,17 @@
                 }
               }
             ]
+          },
+          {
+            "not": {
+              "properties": {
+                "configMaps": {}
+              },
+              "required": [
+                "configMaps"
+              ],
+              "type": "object"
+            }
           },
           {
             "$ref": "#/definitions/constrains~1persistence"
@@ -1393,7 +897,7 @@
                         "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
                       },
                       "then": {
-                        "$ref": "#/definitions/when~1configMaps.acl+configMaps.acl=null~1then~1configMaps.dns+configMaps.dns=null+global?~1else~1any"
+                        "$ref": "#/definitions/when~1configMaps.acl+configMaps.acl=null~1then~1configMaps.dns+configMaps.dns=null+global?~1else~1any@2"
                       }
                     }
                   }
@@ -1563,55 +1067,34 @@
     },
     {
       "if": {
-        "else": {
-          "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+2more"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1configMaps.acl:t@2"
-        },
-        "then": {
-          "else": {
-            "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+2more"
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+3more"
           },
-          "if": {
-            "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t@2"
-          },
-          "then": {
-            "else": {
-              "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global.nameOverride:t"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1configMaps.dns:t@2"
-            },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global.nameOverride:t"
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
               },
-              "if": {
-                "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
               },
-              "then": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1global.nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/when~1configMaps.acl+configMaps.acl=null~1then~1configMaps.dns+configMaps.dns=null+global?~1else~1any"
-                  }
-                ]
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
               }
-            }
+            ]
           }
-        }
+        ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "global": {
+          "postgresql": {
             "additionalProperties": {},
+            "description": "Enable and configure postgresql database subchart under this key.\nFor more options see [postgresql chart documentation](https://github.com/bitnami/charts/tree/main/bitnami/postgresql)",
             "properties": {
-              "nameOverride": {
-                "type": "string"
+              "readReplicas": {
+                "type": "object"
               }
             }
           }
@@ -1623,29 +1106,416 @@
         "allOf": [
           {
             "not": {
-              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t"
+              "anyOf": [
+                {
+                  "properties": {
+                    "ingress": {
+                      "$ref": "#/definitions/constrains~1main=null"
+                    }
+                  },
+                  "required": [
+                    "ingress"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "not": {
+                    "properties": {
+                      "ingress": {
+                        "$ref": "#/definitions/constrains~1main"
+                      }
+                    },
+                    "required": [
+                      "ingress"
+                    ],
+                    "type": "object"
+                  }
+                }
+              ]
             }
           },
           {
-            "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations:t"
+            "properties": {
+              "ingress": {
+                "properties": {
+                  "main": {
+                    "$ref": "#/definitions/constrains~1configMaps.acl:t~1anyOf~1:t+object"
+                  }
+                },
+                "required": [
+                  "main"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "ingress"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "additionalProperties": {},
+            "properties": {
+              "main": {
+                "description": "Enable and configure ingress settings for the chart under this key.",
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "configMaps": {
+            "additionalProperties": {},
+            "properties": {
+              "dns": {
+                "additionalProperties": {},
+                "properties": {
+                  "data": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+2more@3"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1configMaps.acl:t@2"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+2more@3"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t@2"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+fullnameOverride:t+global"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1configMaps.dns:t@2"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+fullnameOverride:t+global"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                  },
+                  {
+                    "else": {
+                      "$ref": "#/definitions/when~1configMaps.acl+configMaps.acl=null~1then~1configMaps.dns+configMaps.dns=null~1else~1any"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1global.fullnameOverride:t@2"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/when~1configMaps.acl+configMaps.acl=null~1then~1configMaps.dns+configMaps.dns=null+global?~1else~1any"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.architecture+postgresql.architecture=null+3more~1else~1any"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture+postgresql.architecture=null@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride@2"
+              }
+            ]
           }
         ]
       },
       "then": {
         "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations!=null"
+          "properties": {
+            "postgresql": {
+              "not": {
+                "enum": [
+                  null
+                ]
+              }
             }
-          ]
+          },
+          "required": [
+            "postgresql"
+          ],
+          "type": "object"
         },
         "then": false
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1postgresql.nameOverride:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "postgresql": {
+            "additionalProperties": {},
+            "description": "Enable and configure postgresql database subchart under this key.\nFor more options see [postgresql chart documentation](https://github.com/bitnami/charts/tree/main/bitnami/postgresql)",
+            "properties": {
+              "nameOverride": {
+                "description": "String to partially override common.names.fullname template (will maintain the release name)",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "else": {
+              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1postgresql.enabled=false@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more~1else~1any"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1postgresql.enabled=true"
+                }
+              ]
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "postgresql": {
+            "additionalProperties": {},
+            "description": "Enable and configure postgresql database subchart under this key.\nFor more options see [postgresql chart documentation](https://github.com/bitnami/charts/tree/main/bitnami/postgresql)",
+            "properties": {
+              "commonLabels": {
+                "description": "Add labels to all the deployed resources",
+                "type": "string"
+              }
+            }
+          }
+        }
       }
     },
     {
@@ -1675,16 +1545,206 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t"
+            "not": {
+              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t"
+            }
           },
           {
             "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.architecture+postgresql.architecture=null+3more~1else~1any"
+          },
+          {
+            "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations:t"
           }
         ]
       },
       "then": {
         "if": {
-          "$ref": "#/definitions/constrains~1postgresql.commonAnnotations!=null"
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations!=null"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+1more@2"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1configMaps.acl:t@2"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+1more@2"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t@2"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/when~1global.nameOverride:t~1then~1configMaps.acl+configMaps.acl=null+global?~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1configMaps.dns:t@2"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/when~1global.nameOverride:t~1then~1configMaps.acl+configMaps.acl=null+global?~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
+              },
+              "then": {
+                "else": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/when~1configMaps.acl+configMaps.acl=null~1then~1configMaps.dns+configMaps.dns=null~1else~1any"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                    }
+                  ]
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1global.nameOverride:t@2"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/when~1configMaps.acl+configMaps.acl=null~1then~1configMaps.dns+configMaps.dns=null+global?~1else~1any"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t"
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations:t"
+            }
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/when~1postgresql.architecture+postgresql.architecture=null~1then~1postgresql.enabled=false+postgresql.enabled=true+tags.bitnami-common=false+1more~1else~1postgresql+postgresql.architecture"
+            },
+            "if": {
+              "properties": {
+                "postgresql": {
+                  "properties": {
+                    "readReplicas": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "sessionAffinityConfig": {
+                              "$ref": "#/definitions/t"
+                            }
+                          },
+                          "required": [
+                            "sessionAffinityConfig"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "service"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "readReplicas"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "postgresql"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "$ref": "#/definitions/when~1postgresql.architecture+postgresql.architecture=null~1then~1postgresql.enabled=false+postgresql.enabled=true+tags.bitnami-common=false+1more~1else~1postgresql+postgresql.architecture"
+            }
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations!=null"
+            },
+            {
+              "properties": {
+                "postgresql": {
+                  "properties": {
+                    "readReplicas": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "sessionAffinityConfig": {
+                              "not": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "sessionAffinityConfig"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "service"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "readReplicas"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "postgresql"
+              ],
+              "type": "object"
+            }
+          ]
         },
         "then": false
       }
@@ -1695,99 +1755,81 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t@2"
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.enabled"
+                  },
+                  {
+                    "properties": {
+                      "postgresql": {
+                        "properties": {
+                          "enabled": {
+                            "not": {
+                              "enum": [
+                                false
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "enabled"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "postgresql"
+                    ],
+                    "type": "object"
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1configMaps.acl:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global?@3"
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.enabled"
+                  },
+                  {
+                    "properties": {
+                      "postgresql": {
+                        "properties": {
+                          "enabled": {
+                            "not": {
+                              "enum": [
+                                true
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "enabled"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "postgresql"
+                    ],
+                    "type": "object"
+                  }
+                ]
               }
             ]
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configMaps.dns:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global?@3"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1postgresql.enabled=true"
+          },
+          {
+            "$ref": "#/definitions/constrains~1postgresql.enabled=false"
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "global": {
+          "postgresql": {
+            "description": "Enable and configure postgresql database subchart under this key.\nFor more options see [postgresql chart documentation](https://github.com/bitnami/charts/tree/main/bitnami/postgresql)",
             "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+2more@2"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1configMaps.acl:t@2"
-        },
-        "then": {
-          "else": {
-            "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+2more@2"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t@2"
-          },
-          "then": {
-            "else": {
-              "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global.fullnameOverride:t"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1configMaps.dns:t@2"
-            },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global.fullnameOverride:t"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
-              },
-              "then": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1global.fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/when~1configMaps.acl+configMaps.acl=null~1then~1configMaps.dns+configMaps.dns=null+global?~1else~1any"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
-            "additionalProperties": {},
-            "properties": {
-              "fullnameOverride": {
-                "type": "string"
-              }
-            }
           }
         }
       }
@@ -1820,11 +1862,6 @@
             {
               "anyOf": [
                 {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1configMaps.acl:t@2"
-                  }
-                },
-                {
                   "allOf": [
                     {
                       "$ref": "#/definitions/constrains~1configMaps.acl:t"
@@ -1833,6 +1870,11 @@
                       "$ref": "#/definitions/constrains~1configMaps.acl.enabled:t"
                     }
                   ]
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1configMaps.acl:t@2"
+                  }
                 }
               ]
             },
@@ -1911,20 +1953,20 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1global.nameOverride:t@2"
+              "$ref": "#/definitions/constrains~1global.nameOverride:t"
             },
             {
-              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+1more"
+              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+2more@4"
             }
           ]
         },
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1global.nameOverride:t"
+              "$ref": "#/definitions/constrains~1global.nameOverride:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+2more@4"
+              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+1more"
             }
           ]
         }
@@ -2002,9 +2044,6 @@
                     {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+2more"
-                        },
-                        {
                           "allOf": [
                             {
                               "$ref": "#/definitions/constrains~1nameOverride:t"
@@ -2013,6 +2052,9 @@
                               "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+2more@3"
                             }
                           ]
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+2more"
                         }
                       ]
                     }
@@ -2046,16 +2088,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1global.fullnameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+4more"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1global.fullnameOverride:t@2"
             },
             {
@@ -2068,9 +2100,6 @@
                     {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+2more"
-                        },
-                        {
                           "allOf": [
                             {
                               "$ref": "#/definitions/constrains~1nameOverride:t"
@@ -2079,6 +2108,9 @@
                               "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+2more@2"
                             }
                           ]
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+2more"
                         }
                       ]
                     }
@@ -2095,6 +2127,16 @@
                   ]
                 }
               ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1global.fullnameOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+4more"
             }
           ]
         }
@@ -2119,20 +2161,20 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+1more"
+                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+5more"
                             }
                           ]
                         },
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+5more"
+                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+1more"
                             }
                           ]
                         }
@@ -2147,6 +2189,16 @@
                     },
                     {
                       "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+4more"
+                            }
+                          ]
+                        },
                         {
                           "allOf": [
                             {
@@ -2171,37 +2223,6 @@
                                     },
                                     {
                                       "anyOf": [
-                                        {
-                                          "allOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1nameOverride@2"
-                                            },
-                                            {
-                                              "anyOf": [
-                                                {
-                                                  "allOf": [
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1global.nameOverride@2"
-                                                    },
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+2more@4"
-                                                    }
-                                                  ]
-                                                },
-                                                {
-                                                  "allOf": [
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1global.nameOverride"
-                                                    },
-                                                    {
-                                                      "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+2more@5"
-                                                    }
-                                                  ]
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        },
                                         {
                                           "allOf": [
                                             {
@@ -2260,22 +2281,43 @@
                                               ]
                                             }
                                           ]
+                                        },
+                                        {
+                                          "allOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1nameOverride@2"
+                                            },
+                                            {
+                                              "anyOf": [
+                                                {
+                                                  "allOf": [
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1global.nameOverride"
+                                                    },
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+2more@5"
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "allOf": [
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1global.nameOverride@2"
+                                                    },
+                                                    {
+                                                      "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+2more@4"
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
                                         }
                                       ]
                                     }
                                   ]
                                 }
                               ]
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+4more"
                             }
                           ]
                         }
@@ -2297,20 +2339,20 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1global.fullnameOverride"
+                      "$ref": "#/definitions/constrains~1global.fullnameOverride@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+5more"
+                      "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+4more"
                     }
                   ]
                 },
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1global.fullnameOverride@2"
+                      "$ref": "#/definitions/constrains~1global.fullnameOverride"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+4more"
+                      "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+5more"
                     }
                   ]
                 }
@@ -2395,6 +2437,16 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1global.nameOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more@4"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1global.nameOverride:t@2"
             },
             {
@@ -2402,16 +2454,6 @@
             },
             {
               "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl.enabled:t+configMaps.acl:t+1more"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1global.nameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more@4"
             }
           ]
         }
@@ -2492,17 +2534,17 @@
                     {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more"
-                        },
-                        {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more@3"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more@3"
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
                             }
                           ]
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more"
                         }
                       ]
                     }
@@ -2553,24 +2595,24 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1nameOverride"
-                    },
-                    {
                       "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more"
-                        },
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more@2"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more@2"
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
                             }
                           ]
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+2more"
                         }
                       ]
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride"
                     }
                   ]
                 }
@@ -2581,10 +2623,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1global.fullnameOverride:t"
+              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+4more"
             },
             {
-              "$ref": "#/definitions/constrains~1configMaps+configMaps.acl+configMaps.acl:t+configMaps.acl=null+4more"
+              "$ref": "#/definitions/constrains~1global.fullnameOverride:t"
             }
           ]
         }
@@ -2652,44 +2694,32 @@
             "$ref": "#/definitions/constrains~1global.fullnameOverride:t@2"
           },
           "then": {
-            "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global?@2"
+            "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global?"
           }
         }
       ]
     },
-    "constrains/configMaps.acl+configMaps.acl=null+global.fullnameOverride:t": {
+    "constrains/configMaps.acl+configMaps.acl=null+global.fullnameOverride:t+global?": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1global.fullnameOverride:t@2"
+          "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global?@3"
         },
         {
-          "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global?@3"
+          "$ref": "#/definitions/constrains~1global.fullnameOverride:t@2"
         }
       ]
     },
-    "constrains/configMaps.acl+configMaps.acl=null+global.nameOverride:t": {
+    "constrains/configMaps.acl+configMaps.acl=null+global.nameOverride:t+global?": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1global.nameOverride:t@2"
+          "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global?@3"
         },
         {
-          "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global?@3"
+          "$ref": "#/definitions/constrains~1global.nameOverride:t@2"
         }
       ]
     },
     "constrains/configMaps.acl+configMaps.acl=null+global?": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1global?"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null@2"
-          }
-        }
-      ]
-    },
-    "constrains/configMaps.acl+configMaps.acl=null+global?@2": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global?@4"
@@ -2701,15 +2731,27 @@
         }
       ]
     },
-    "constrains/configMaps.acl+configMaps.acl=null+global?@3": {
+    "constrains/configMaps.acl+configMaps.acl=null+global?@2": {
       "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1global?"
+        },
         {
           "not": {
             "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null@2"
           }
+        }
+      ]
+    },
+    "constrains/configMaps.acl+configMaps.acl=null+global?@3": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global?@2"
         },
         {
-          "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global?"
+          "not": {
+            "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null@2"
+          }
         }
       ]
     },
@@ -2942,23 +2984,23 @@
           "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null+global?@4"
         },
         {
-          "$ref": "#/definitions/constrains~1global.nameOverride:t@2"
+          "$ref": "#/definitions/constrains~1global.fullnameOverride:t@2"
         }
       ]
     },
     "constrains/configMaps.dns+configMaps.dns.enabled:t+configMaps.dns:t+configMaps.dns=null+2more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null+global?@4"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global.fullnameOverride:t@2"
+          "$ref": "#/definitions/constrains~1configMaps.dns:t@2"
         },
         {
           "$ref": "#/definitions/constrains~1configMaps.dns.enabled:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1configMaps.dns:t@2"
+          "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null+global?@4"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global.nameOverride:t@2"
         }
       ]
     },
@@ -3228,38 +3270,14 @@
         "$ref": "#/definitions/constrains~1fullnameOverride@2"
       }
     },
-    "constrains/fullnameOverride+global+global.fullnameOverride:t": {
+    "constrains/fullnameOverride:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+      }
+    },
+    "constrains/fullnameOverride:t+global+global.fullnameOverride": {
       "not": {
         "allOf": [
-          {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              }
-            ]
-          },
           {
             "anyOf": [
               {
@@ -3282,16 +3300,26 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride@2"
               },
               {
+                "$ref": "#/definitions/constrains~1global.fullnameOverride@2"
+              },
+              {
                 "$ref": "#/definitions/constrains~1global.fullnameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.fullnameOverride"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.fullnameOverride:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global?@3"
               }
             ]
           },
@@ -3313,13 +3341,27 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
               }
             ]
+          },
+          {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global?@3"
+              }
+            ]
           }
         ]
-      }
-    },
-    "constrains/fullnameOverride:t": {
-      "not": {
-        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
       }
     },
     "constrains/fullnameOverride:t@2": {
@@ -3347,6 +3389,41 @@
     "constrains/global+global.nameOverride:t+nameOverride": {
       "not": {
         "allOf": [
+          {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.nameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              }
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1global.nameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global?@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              }
+            ]
+          },
           {
             "anyOf": [
               {
@@ -3389,41 +3466,6 @@
               },
               {
                 "$ref": "#/definitions/constrains~1global.nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
-              }
-            ]
-          },
-          {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1global.nameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global?@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.nameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.nameOverride:t"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t"
@@ -3884,6 +3926,95 @@
       ],
       "type": "object"
     },
+    "constrains/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more": {
+      "allOf": [
+        {
+          "not": {
+            "properties": {
+              "postgresql": {
+                "properties": {
+                  "commonLabels": {
+                    "$ref": "#/definitions/helm-no-template-actions"
+                  }
+                },
+                "required": [
+                  "commonLabels"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "postgresql"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "properties": {
+            "postgresql": {
+              "properties": {
+                "commonLabels": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "commonLabels"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "postgresql"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "properties": {
+              "postgresql": {
+                "allOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "not": {
+                          "properties": {
+                            "commonLabels": {}
+                          },
+                          "required": [
+                            "commonLabels"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      {
+                        "properties": {
+                          "commonLabels": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "commonLabels"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "object"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "postgresql"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
     "constrains/postgresql.enabled": {
       "not": {
         "properties": {
@@ -4142,6 +4273,40 @@
       ],
       "type": "object"
     },
+    "helm-no-template-actions": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          },
+          "propertyNames": {
+            "not": {
+              "pattern": "\\{\\{"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "not": {
+            "pattern": "\\{\\{"
+          },
+          "type": "string"
+        },
+        {
+          "type": [
+            "null",
+            "boolean",
+            "number"
+          ]
+        },
+        {
+          "items": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          },
+          "type": "array"
+        }
+      ]
+    },
     "t": {
       "anyOf": [
         {
@@ -4171,33 +4336,6 @@
       "else": {
         "else": {
           "else": {
-            "$ref": "#/definitions/constrains~1global?"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null@2"
-          },
-          "then": {
-            "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null+global?@3"
-          }
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null@3"
-        },
-        "then": {
-          "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global?"
-        }
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null@2"
-      },
-      "then": {
-        "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null+global?@4"
-      }
-    },
-    "when/configMaps.acl+configMaps.acl=null/then/configMaps.dns+configMaps.dns=null+global?/else/any@2": {
-      "else": {
-        "else": {
-          "else": {
             "$ref": "#/definitions/constrains~1global?@2"
           },
           "if": {
@@ -4219,6 +4357,33 @@
       },
       "then": {
         "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null+global?@2"
+      }
+    },
+    "when/configMaps.acl+configMaps.acl=null/then/configMaps.dns+configMaps.dns=null+global?/else/any@2": {
+      "else": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/constrains~1global?"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null+global?@3"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null@3"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global?@2"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1configMaps.dns+configMaps.dns=null+global?@4"
       }
     },
     "when/configMaps.acl+configMaps.acl=null/then/configMaps.dns+configMaps.dns=null/else/any": {
@@ -4301,7 +4466,7 @@
       "then": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global?@2"
+            "$ref": "#/definitions/constrains~1configMaps.acl+configMaps.acl=null+global?"
           },
           {
             "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -4417,6 +4582,24 @@
         "then": {
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture+postgresql.architecture=null"
         }
+      }
+    },
+    "when/tags.bitnami-common=false/then/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+          }
+        ]
       }
     },
     "when/tags.bitnami-common=false/then/tags.bitnami-common=true/else/any": {

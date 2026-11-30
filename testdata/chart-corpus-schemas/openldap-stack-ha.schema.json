@@ -6,6 +6,73 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+2more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "additionalProperties": {},
+                "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
+                "properties": {
+                  "sslLdapPort": {
+                    "$ref": "#/definitions/values~1anyOf~1integer:int32;the-port-that-will+string;pattern-0-1-9+string;pattern-r-n"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
+                "required": [
+                  "sslLdapPort"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "additionalProperties": {},
+                "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
+                "properties": {
+                  "sslLdapPort": {
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "$ref": "#/definitions/constrains~1phpldapadmin.fullnameOverride:t"
           },
           {
@@ -52,238 +119,6 @@
             }
           }
         }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
-          },
-          {
-            "properties": {
-              "global": {
-                "properties": {
-                  "ldapPort": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "ldapPort"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "global"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
-            "additionalProperties": {},
-            "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
-            "properties": {
-              "ldapPort": {
-                "$ref": "#/definitions/values~1allOf~1not~1object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/when~1global:t~1then~1service.enableLdapPort:t+service.enableSslLdapPort:t+tags.bitnami-common=false+1more~1else~1any"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
-          },
-          {
-            "allOf": [
-              {
-                "properties": {
-                  "global": {
-                    "anyOf": [
-                      {
-                        "type": "object"
-                      },
-                      {
-                        "$ref": "#/definitions/t"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "global"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
-            "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false+phpldapadmin.initContainers:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.ldapDomain"
-          },
-          {
-            "$ref": "#/definitions/constrains~1phpldapadmin.global.ldapDomain"
-          },
-          {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false@2"
-              },
-              {
-                "not": {
-                  "anyOf": [
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1global.ldapDomain!=null"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global.ldapDomain?"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global.ldapDomain@3"
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "properties": {
-                            "phpldapadmin": {
-                              "$ref": "#/definitions/constrains~1global.ldapDomain@3"
-                            }
-                          },
-                          "required": [
-                            "phpldapadmin"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "anyOf": [
-                            {
-                              "not": {
-                                "properties": {
-                                  "global": {
-                                    "properties": {
-                                      "ldapDomain": {}
-                                    },
-                                    "required": [
-                                      "ldapDomain"
-                                    ],
-                                    "type": "object"
-                                  }
-                                },
-                                "required": [
-                                  "global"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            {
-                              "not": {
-                                "$ref": "#/definitions/constrains~1global.ldapDomain?"
-                              }
-                            },
-                            {
-                              "properties": {
-                                "global": {
-                                  "properties": {
-                                    "ldapDomain": {
-                                      "enum": [
-                                        null
-                                      ]
-                                    }
-                                  },
-                                  "required": [
-                                    "ldapDomain"
-                                  ],
-                                  "type": "object"
-                                }
-                              },
-                              "required": [
-                                "global"
-                              ],
-                              "type": "object"
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "properties": {
-                "phpldapadmin": {
-                  "$ref": "#/definitions/constrains~1global.ldapDomain!=null"
-                }
-              },
-              "required": [
-                "phpldapadmin"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1phpldapadmin.initContainers!=null"
-            }
-          ]
-        },
-        "then": false
       }
     },
     {
@@ -497,64 +332,103 @@
             "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+2more@2"
-          },
-          {
             "$ref": "#/definitions/constrains~1fullnameOverride"
           },
           {
-            "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
+            "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
           },
           {
-            "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
+            "properties": {
+              "global": {
+                "properties": {
+                  "ldapPort": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "ldapPort"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "global"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
           }
         ]
       },
       "then": {
-        "allOf": [
-          {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
             "additionalProperties": {},
+            "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
             "properties": {
-              "global": {
-                "additionalProperties": {},
-                "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
-                "properties": {
-                  "sslLdapPort": {
-                    "$ref": "#/definitions/values~1anyOf~1integer:int32;the-port-that-will+string;pattern-0-1-9+string;pattern-r-n"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "global": {
-                "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
-                "required": [
-                  "sslLdapPort"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "global": {
-                "additionalProperties": {},
-                "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
-                "properties": {
-                  "sslLdapPort": {
-                    "not": {
-                      "type": "null"
-                    }
-                  }
-                }
+              "ldapPort": {
+                "$ref": "#/definitions/values~1not~1array"
               }
             }
           }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              }
+            ]
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/when~1phpldapadmin.service.type+phpldapadmin.service.type=null~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1phpldapadmin+phpldapadmin.service.type"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1phpldapadmin.enabled=true@2"
+                },
+                {
+                  "$ref": "#/definitions/when~1phpldapadmin.service.type+phpldapadmin.service.type=null~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1phpldapadmin+phpldapadmin.service.type"
+                }
+              ]
+            }
+          }
         ]
+      },
+      "then": {
+        "if": {
+          "properties": {
+            "phpldapadmin": {
+              "not": {
+                "enum": [
+                  null
+                ]
+              }
+            }
+          },
+          "required": [
+            "phpldapadmin"
+          ],
+          "type": "object"
+        },
+        "then": false
       }
     },
     {
@@ -634,53 +508,40 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
-          },
-          {
-            "properties": {
-              "global": {
-                "properties": {
-                  "ldapPort": {
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "ldapPort"
-                ],
-                "type": "object"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ltb-passwd.image+ltb-passwd.image=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
               }
-            },
-            "required": [
-              "global"
-            ],
-            "type": "object"
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ltb-passwd.image+ltb-passwd.image=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false+ltb-passwd.enabled=true+ltb-passwd.initContainers:t+2more"
+              }
+            ]
           }
         ]
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
-            "additionalProperties": {},
-            "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
-            "properties": {
-              "ldapPort": {
-                "$ref": "#/definitions/values~1not~1array"
-              }
-            }
-          }
-        }
+        "if": {
+          "$ref": "#/definitions/constrains~1ltb-passwd.initContainers!=null"
+        },
+        "then": false
       }
     },
     {
@@ -828,37 +689,36 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false+phpldapadmin.enabled=true+3more"
+            "$ref": "#/definitions/when~1global:t~1then~1service.enableLdapPort:t+service.enableSslLdapPort:t+tags.bitnami-common=false+1more~1else~1any"
           },
           {
-            "$ref": "#/definitions/when~1phpldapadmin.enabled=false~1then~1phpldapadmin+phpldapadmin.enabled=true+phpldapadmin.image+3more~1else~1any"
+            "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.image+phpldapadmin.image=null"
+                "properties": {
+                  "global": {
+                    "anyOf": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "$ref": "#/definitions/t"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "global"
+                ],
+                "type": "object"
               },
               {
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.image+phpldapadmin.image=null@2"
               }
             ]
           }
@@ -867,15 +727,9 @@
       "then": {
         "additionalProperties": {},
         "properties": {
-          "phpldapadmin": {
-            "additionalProperties": {},
-            "description": "phpldapadmin\nFor more parameters check following file: ./charts/phpldapadmin/values.yaml",
-            "properties": {
-              "image": {
-                "description": "Set default image, imageTag, and imagePullPolicy. mode is used to indicate the",
-                "type": "object"
-              }
-            }
+          "global": {
+            "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
+            "type": "object"
           }
         }
       }
@@ -933,6 +787,106 @@
             "object"
           ]
         }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
+          },
+          {
+            "properties": {
+              "global": {
+                "properties": {
+                  "ldapPort": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "ldapPort"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "global"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "additionalProperties": {},
+            "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
+            "properties": {
+              "ldapPort": {
+                "$ref": "#/definitions/values~1allOf~1not~1object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "not": {
+              "properties": {
+                "ltb-passwd": {
+                  "$ref": "#/definitions/constrains~1global.ldapDomain@2"
+                }
+              },
+              "required": [
+                "ltb-passwd"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global.ldapDomain"
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "properties": {
+            "ltb-passwd": {
+              "not": {
+                "enum": [
+                  null
+                ]
+              }
+            }
+          },
+          "required": [
+            "ltb-passwd"
+          ],
+          "type": "object"
+        },
+        "then": false
       }
     },
     {
@@ -1591,103 +1545,155 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
+            "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false+phpldapadmin.enabled=true+3more"
           },
           {
-            "$ref": "#/definitions/constrains~1phpldapadmin.enabled+phpldapadmin.enabled!=false+phpldapadmin.enabled!=true+1more"
+            "$ref": "#/definitions/when~1phpldapadmin.enabled=false~1then~1phpldapadmin+phpldapadmin.enabled=true+phpldapadmin.image+3more~1else~1any"
           },
           {
-            "anyOf": [
+            "allOf": [
               {
-                "properties": {
-                  "phpldapadmin": {
-                    "enum": [
-                      null
-                    ]
-                  }
-                },
-                "required": [
-                  "phpldapadmin"
-                ],
+                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.image+phpldapadmin.image=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.image+phpldapadmin.image=null@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "phpldapadmin": {
+            "additionalProperties": {},
+            "description": "phpldapadmin\nFor more parameters check following file: ./charts/phpldapadmin/values.yaml",
+            "properties": {
+              "image": {
+                "description": "Set default image, imageTag, and imagePullPolicy. mode is used to indicate the",
                 "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more"
               },
               {
                 "not": {
-                  "properties": {
-                    "phpldapadmin": {}
-                  },
-                  "required": [
-                    "phpldapadmin"
-                  ],
-                  "type": "object"
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
+                    },
+                    {
+                      "not": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more@2"
+                          }
+                        ]
+                      }
+                    }
+                  ]
                 }
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more@2"
               }
             ]
           },
           {
-            "anyOf": [
+            "allOf": [
               {
-                "allOf": [
+                "anyOf": [
                   {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1phpldapadmin.service.type@3"
-                    }
-                  },
-                  {
-                    "anyOf": [
+                    "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1phpldapadmin.service.type"
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@8"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            }
+                          ]
+                        }
                       },
                       {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1phpldapadmin.service.type@4"
-                          },
-                          {
-                            "not": {
-                              "properties": {
-                                "phpldapadmin": {
-                                  "properties": {
-                                    "service": {
-                                      "type": "object"
-                                    }
-                                  },
-                                  "required": [
-                                    "service"
-                                  ],
-                                  "type": "object"
-                                }
-                              },
-                              "required": [
-                                "phpldapadmin"
-                              ],
-                              "type": "object"
-                            }
-                          }
-                        ]
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
                       }
                     ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+17more"
                   }
                 ]
               },
               {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1phpldapadmin.service.type@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1phpldapadmin.service.type"
-                  }
-                ]
+                "not": {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+17more"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
+                    }
+                  ]
+                }
               }
             ]
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1phpldapadmin.ingress.enabled:t"
-            }
           }
         ]
       },
@@ -1698,72 +1704,9 @@
               "$ref": "#/definitions/constrains~1phpldapadmin.initContainers!=null"
             },
             {
-              "properties": {
-                "phpldapadmin": {
-                  "$ref": "#/definitions/constrains~1service.type!=null"
-                }
-              },
-              "required": [
-                "phpldapadmin"
-              ],
-              "type": "object"
+              "$ref": "#/definitions/constrains~1ltb-passwd.initContainers!=null"
             }
           ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              }
-            ]
-          },
-          {
-            "else": {
-              "$ref": "#/definitions/when~1phpldapadmin.service.type+phpldapadmin.service.type=null~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1phpldapadmin+phpldapadmin.service.type"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false@2"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1phpldapadmin.enabled=true@2"
-                },
-                {
-                  "$ref": "#/definitions/when~1phpldapadmin.service.type+phpldapadmin.service.type=null~1then~1tags.bitnami-common=false+tags.bitnami-common=true~1else~1phpldapadmin+phpldapadmin.service.type"
-                }
-              ]
-            }
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "properties": {
-            "phpldapadmin": {
-              "not": {
-                "enum": [
-                  null
-                ]
-              }
-            }
-          },
-          "required": [
-            "phpldapadmin"
-          ],
-          "type": "object"
         },
         "then": false
       }
@@ -1959,52 +1902,77 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1global.ldapDomain"
+            "properties": {
+              "service": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global=null"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
+                  }
+                ]
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global=null"
+              },
+              {
+                "$ref": "#/definitions/when~1global:t~1then~1service.enableLdapPort:t+service.enableSslLdapPort:t+tags.bitnami-common=false+1more~1else~1any"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
           },
           {
             "not": {
               "properties": {
-                "ltb-passwd": {
-                  "$ref": "#/definitions/constrains~1global.ldapDomain@2"
-                }
+                "service": {}
               },
               "required": [
-                "ltb-passwd"
+                "service"
               ],
               "type": "object"
             }
           }
         ]
       },
-      "then": {
-        "if": {
-          "properties": {
-            "ltb-passwd": {
-              "not": {
-                "enum": [
-                  null
-                ]
-              }
-            }
-          },
-          "required": [
-            "ltb-passwd"
-          ],
-          "type": "object"
-        },
-        "then": false
-      }
+      "then": false
     },
     {
       "if": {
@@ -2031,6 +1999,60 @@
             "properties": {
               "nameOverride": {
                 "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+2more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
+          },
+          {
+            "properties": {
+              "global": {
+                "properties": {
+                  "sslLdapPort": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "sslLdapPort"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "global"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "additionalProperties": {},
+            "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
+            "properties": {
+              "sslLdapPort": {
+                "$ref": "#/definitions/values~1allOf~1not~1object"
               }
             }
           }
@@ -2155,152 +2177,66 @@
     },
     {
       "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ltb-passwd.image+ltb-passwd.image=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ltb-passwd.image+ltb-passwd.image=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false+ltb-passwd.enabled=true+ltb-passwd.initContainers:t+2more"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1fullnameOverride"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
           }
         ]
       },
       "then": {
-        "if": {
-          "$ref": "#/definitions/constrains~1ltb-passwd.initContainers!=null"
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
-                    },
-                    {
-                      "not": {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+19more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+19more"
-                          }
-                        ]
-                      }
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "additionalProperties": {},
+                "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
+                "properties": {
+                  "ldapPort": {
+                    "not": {
+                      "type": "null"
                     }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+19more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+19more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@8"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                        }
-                      }
-                    ]
                   }
-                ]
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
-                    }
-                  ]
                 }
               }
-            ]
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
+                "required": [
+                  "ldapPort"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "additionalProperties": {},
+                "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
+                "properties": {
+                  "ldapPort": {
+                    "$ref": "#/definitions/values~1anyOf~1integer:int32;the-port-that-will+string;pattern-0-1-9+string;pattern-r-n"
+                  }
+                }
+              }
+            }
           }
         ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1phpldapadmin.initContainers!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ltb-passwd.initContainers!=null"
-            }
-          ]
-        },
-        "then": false
       }
     },
     {
@@ -2386,66 +2322,57 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+            "$ref": "#/definitions/when~1ltb-passwd.enabled=false~1then~1ltb-passwd+ltb-passwd.enabled=true+ltb-passwd.image+ltb-passwd.image=null+2more~1else~1any"
           },
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ltb-passwd.image+ltb-passwd.image=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ltb-passwd.image+ltb-passwd.image=null@2"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
+            "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false+ltb-passwd.enabled=true+ltb-passwd.initContainers:t+2more"
           }
         ]
       },
       "then": {
-        "allOf": [
-          {
+        "additionalProperties": {},
+        "properties": {
+          "ltb-passwd": {
             "additionalProperties": {},
+            "description": "ltb-passwd\nFor more parameters check following file: ./charts/ltb-passwd/values.yaml",
             "properties": {
-              "global": {
-                "additionalProperties": {},
-                "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
-                "properties": {
-                  "ldapPort": {
-                    "not": {
-                      "type": "null"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "global": {
-                "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
-                "required": [
-                  "ldapPort"
-                ],
+              "image": {
                 "type": "object"
               }
             }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "global": {
-                "additionalProperties": {},
-                "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
-                "properties": {
-                  "ldapPort": {
-                    "$ref": "#/definitions/values~1anyOf~1integer:int32;the-port-that-will+string;pattern-0-1-9+string;pattern-r-n"
-                  }
-                }
-              }
-            }
           }
-        ]
+        }
       }
     },
     {
@@ -2523,36 +2450,6 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/when~1phpldapadmin.enabled=false~1then~1phpldapadmin+phpldapadmin.enabled=true+phpldapadmin.image+3more~1else~1any"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "phpldapadmin": {
-            "additionalProperties": {},
-            "description": "phpldapadmin\nFor more parameters check following file: ./charts/phpldapadmin/values.yaml",
-            "properties": {
-              "image": {
-                "additionalProperties": {},
-                "description": "Set default image, imageTag, and imagePullPolicy. mode is used to indicate the",
-                "properties": {
-                  "pullSecrets": {
-                    "type": [
-                      "array",
-                      "integer",
-                      "null",
-                      "object"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
@@ -2586,7 +2483,7 @@
             "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
           },
           {
-            "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
+            "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
           }
         ]
       },
@@ -2603,6 +2500,168 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1phpldapadmin.enabled=false~1then~1phpldapadmin+phpldapadmin.enabled=true+phpldapadmin.image+3more~1else~1any"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "phpldapadmin": {
+            "additionalProperties": {},
+            "description": "phpldapadmin\nFor more parameters check following file: ./charts/phpldapadmin/values.yaml",
+            "properties": {
+              "image": {
+                "additionalProperties": {},
+                "description": "Set default image, imageTag, and imagePullPolicy. mode is used to indicate the",
+                "properties": {
+                  "pullSecrets": {
+                    "type": [
+                      "array",
+                      "integer",
+                      "null",
+                      "object"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
+          },
+          {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false@2"
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "allOf": [
+                        {
+                          "properties": {
+                            "phpldapadmin": {
+                              "$ref": "#/definitions/constrains~1global.ldapDomain@3"
+                            }
+                          },
+                          "required": [
+                            "phpldapadmin"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "not": {
+                                "properties": {
+                                  "global": {
+                                    "properties": {
+                                      "ldapDomain": {}
+                                    },
+                                    "required": [
+                                      "ldapDomain"
+                                    ],
+                                    "type": "object"
+                                  }
+                                },
+                                "required": [
+                                  "global"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1global.ldapDomain?"
+                              }
+                            },
+                            {
+                              "properties": {
+                                "global": {
+                                  "properties": {
+                                    "ldapDomain": {
+                                      "enum": [
+                                        null
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "ldapDomain"
+                                  ],
+                                  "type": "object"
+                                }
+                              },
+                              "required": [
+                                "global"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1global.ldapDomain!=null"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global.ldapDomain?"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global.ldapDomain@3"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1phpldapadmin.global.ldapDomain"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global.ldapDomain"
+          },
+          {
+            "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false+phpldapadmin.initContainers:t"
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "properties": {
+                "phpldapadmin": {
+                  "$ref": "#/definitions/constrains~1global.ldapDomain!=null"
+                }
+              },
+              "required": [
+                "phpldapadmin"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1phpldapadmin.initContainers!=null"
+            }
+          ]
+        },
+        "then": false
       }
     },
     {
@@ -2706,56 +2765,78 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+2more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
-          },
-          {
-            "properties": {
-              "global": {
-                "properties": {
-                  "sslLdapPort": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "sslLdapPort"
-                ],
-                "type": "object"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.global.ldapDomain"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.ldapDomain"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false+phpldapadmin.initContainers:t"
               }
-            },
-            "required": [
-              "global"
-            ],
-            "type": "object"
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.image+phpldapadmin.image=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.global.ldapDomain"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.ldapDomain"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false+phpldapadmin.initContainers:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.image+phpldapadmin.image=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false+phpldapadmin.enabled=true+3more"
+              }
+            ]
           }
         ]
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
-            "additionalProperties": {},
-            "description": "Global Docker image parameters\nPlease, note that this will override the image parameters, including dependencies, configured to use the global value\nCurrent available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass",
-            "properties": {
-              "sslLdapPort": {
-                "$ref": "#/definitions/values~1allOf~1not~1object"
-              }
-            }
-          }
-        }
+        "if": {
+          "$ref": "#/definitions/constrains~1phpldapadmin.initContainers!=null"
+        },
+        "then": false
       }
     },
     {
@@ -2796,68 +2877,145 @@
     },
     {
       "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
+            "properties": {
+              "commonLabels": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "commonLabels"
+            ],
+            "type": "object"
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "commonLabels": {
+            "description": "Labels to add to all deployed objects",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1phpldapadmin.enabled+phpldapadmin.enabled!=false+phpldapadmin.enabled!=true+1more"
+          },
+          {
+            "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
+                "properties": {
+                  "phpldapadmin": {
+                    "enum": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "phpldapadmin"
+                ],
+                "type": "object"
               },
               {
-                "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false+phpldapadmin.initContainers:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.ldapDomain"
-              },
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.global.ldapDomain"
+                "not": {
+                  "properties": {
+                    "phpldapadmin": {}
+                  },
+                  "required": [
+                    "phpldapadmin"
+                  ],
+                  "type": "object"
+                }
               }
             ]
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.image+phpldapadmin.image=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              }
-            ]
+            "not": {
+              "$ref": "#/definitions/constrains~1phpldapadmin.ingress.enabled:t"
+            }
           },
           {
-            "allOf": [
+            "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1phpldapadmin.service.type@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1phpldapadmin.service.type"
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false+phpldapadmin.initContainers:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.ldapDomain"
-              },
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.global.ldapDomain"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.image+phpldapadmin.image=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false+phpldapadmin.enabled=true+3more"
+                "allOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1phpldapadmin.service.type"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1phpldapadmin.service.type@4"
+                          },
+                          {
+                            "not": {
+                              "properties": {
+                                "phpldapadmin": {
+                                  "properties": {
+                                    "service": {
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "service"
+                                  ],
+                                  "type": "object"
+                                }
+                              },
+                              "required": [
+                                "phpldapadmin"
+                              ],
+                              "type": "object"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1phpldapadmin.service.type@3"
+                    }
+                  }
+                ]
               }
             ]
           }
@@ -2865,142 +3023,86 @@
       },
       "then": {
         "if": {
-          "$ref": "#/definitions/constrains~1phpldapadmin.initContainers!=null"
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "properties": {
-              "service": {
-                "enum": [
-                  null
-                ]
-              }
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1phpldapadmin.initContainers!=null"
             },
-            "required": [
-              "service"
-            ],
-            "type": "object"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global=null"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global=null"
-              },
-              {
-                "$ref": "#/definitions/when~1global:t~1then~1service.enableLdapPort:t+service.enableSslLdapPort:t+tags.bitnami-common=false+1more~1else~1any"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "not": {
+            {
               "properties": {
-                "service": {}
+                "phpldapadmin": {
+                  "$ref": "#/definitions/constrains~1service.type!=null"
+                }
               },
               "required": [
-                "service"
+                "phpldapadmin"
               ],
               "type": "object"
             }
-          }
-        ]
-      },
-      "then": false
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false+ltb-passwd.enabled=true+ltb-passwd.initContainers:t+2more"
-          },
-          {
-            "$ref": "#/definitions/when~1ltb-passwd.enabled=false~1then~1ltb-passwd+ltb-passwd.enabled=true+ltb-passwd.image+ltb-passwd.image=null+2more~1else~1any"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ltb-passwd.image+ltb-passwd.image=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ltb-passwd.image+ltb-passwd.image=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ltb-passwd": {
-            "additionalProperties": {},
-            "description": "ltb-passwd\nFor more parameters check following file: ./charts/ltb-passwd/values.yaml",
-            "properties": {
-              "image": {
-                "type": "object"
-              }
-            }
-          }
-        }
+          ]
+        },
+        "then": false
       }
     }
   ],
   "definitions": {
+    "constrains/commonLabels+commonLabels:helm-no-template-actions+commonLabels=null": {
+      "allOf": [
+        {
+          "not": {
+            "anyOf": [
+              {
+                "not": {
+                  "properties": {
+                    "commonLabels": {}
+                  },
+                  "required": [
+                    "commonLabels"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "properties": {
+                  "commonLabels": {
+                    "enum": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "commonLabels"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        {
+          "properties": {
+            "commonLabels": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "commonLabels"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "properties": {
+              "commonLabels": {
+                "$ref": "#/definitions/helm-no-template-actions"
+              }
+            },
+            "required": [
+              "commonLabels"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
     "constrains/enabled": {
       "properties": {
         "enabled": {}
@@ -3127,42 +3229,8 @@
         }
       ]
     },
-    "constrains/fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more": {
+    "constrains/fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+17more": {
       "allOf": [
-        {
-          "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+global+global.ldapPort+global.ldapPort=false+10more@2"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+17more@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+9more@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                }
-              ]
-            }
-          ]
-        },
         {
           "not": {
             "anyOf": [
@@ -3170,7 +3238,7 @@
                 "allOf": [
                   {
                     "not": {
-                      "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+9more@2"
+                      "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+8more"
                     }
                   },
                   {
@@ -3182,7 +3250,7 @@
                 "allOf": [
                   {
                     "not": {
-                      "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+17more@2"
+                      "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+16more@2"
                     }
                   },
                   {
@@ -3197,67 +3265,101 @@
                   },
                   {
                     "not": {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+global+global.ldapPort+global.ldapPort=false+10more@2"
+                      "$ref": "#/definitions/constrains~1fullnameOverride+global+global.ldapPort+global.ldapPort=false+9more@2"
                     }
                   }
                 ]
               }
             ]
           }
+        },
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+8more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+16more@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride+global+global.ldapPort+global.ldapPort=false+9more@2"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
-    "constrains/fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+19more": {
+    "constrains/fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more": {
       "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+8more@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1readOnlyReplicaCount"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+16more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1readOnlyReplicaCount"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+            }
+          ]
+        },
         {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1readOnlyReplicaCount"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+global+global.ldapPort+global.ldapPort=false+10more"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+17more"
+              "$ref": "#/definitions/constrains~1fullnameOverride+global+global.ldapPort+global.ldapPort=false+9more"
             },
             {
               "$ref": "#/definitions/constrains~1readOnlyReplicaCount"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+9more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1readOnlyReplicaCount"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
             }
           ]
         }
       ]
     },
-    "constrains/fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+19more@2": {
+    "constrains/fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more@2": {
       "not": {
         "anyOf": [
           {
             "allOf": [
               {
                 "not": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+9more"
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+8more@2"
                 }
               },
               {
@@ -3272,7 +3374,7 @@
             "allOf": [
               {
                 "not": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+17more"
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+16more"
                 }
               },
               {
@@ -3294,19 +3396,19 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1readOnlyReplicaCount"
+                "not": {
+                  "$ref": "#/definitions/constrains~1fullnameOverride+global+global.ldapPort+global.ldapPort=false+9more"
+                }
               },
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+global+global.ldapPort+global.ldapPort=false+10more"
-                }
+                "$ref": "#/definitions/constrains~1readOnlyReplicaCount"
               }
             ]
           }
         ]
       }
     },
-    "constrains/fullnameOverride+global+global.ldapPort+global.ldapPort=false+10more": {
+    "constrains/fullnameOverride+global+global.ldapPort+global.ldapPort=false+9more": {
       "anyOf": [
         {
           "allOf": [
@@ -3317,13 +3419,13 @@
               "$ref": "#/definitions/constrains~1fullnameOverride"
             },
             {
-              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
-            },
-            {
               "$ref": "#/definitions/constrains~1global+global.sslLdapPort@2"
             },
             {
               "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+2more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
             }
           ]
         },
@@ -3336,16 +3438,16 @@
               "$ref": "#/definitions/constrains~1serviceReadOnly.headlessEnableLdapPort:t"
             },
             {
-              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
             }
           ]
         }
       ]
     },
-    "constrains/fullnameOverride+global+global.ldapPort+global.ldapPort=false+10more@2": {
+    "constrains/fullnameOverride+global+global.ldapPort+global.ldapPort=false+9more@2": {
       "anyOf": [
         {
           "allOf": [
@@ -3359,10 +3461,10 @@
               "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
             },
             {
-              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
+              "$ref": "#/definitions/constrains~1global+global.sslLdapPort@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.sslLdapPort@2"
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
             }
           ]
         },
@@ -3375,10 +3477,10 @@
               "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
             },
             {
-              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
             }
           ]
         }
@@ -3454,7 +3556,7 @@
         }
       ]
     },
-    "constrains/global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+17more": {
+    "constrains/global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+16more": {
       "anyOf": [
         {
           "allOf": [
@@ -3462,7 +3564,7 @@
               "$ref": "#/definitions/constrains~1serviceReadOnly.headlessEnableSslLdapPort:t"
             },
             {
-              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
             },
             {
               "$ref": "#/definitions/constrains~1global+global.sslLdapPort@2"
@@ -3471,7 +3573,7 @@
               "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+2more"
             },
             {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
             },
             {
               "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.initContainers:t+phpldapadmin+phpldapadmin.enabled+3more"
@@ -3484,13 +3586,13 @@
               "$ref": "#/definitions/constrains~1serviceReadOnly.headlessEnableLdapPort:t"
             },
             {
-              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
             },
             {
               "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
             },
             {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
             },
             {
               "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.initContainers:t+phpldapadmin+phpldapadmin.enabled+3more"
@@ -3499,7 +3601,7 @@
         }
       ]
     },
-    "constrains/global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+17more@2": {
+    "constrains/global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+16more@2": {
       "anyOf": [
         {
           "allOf": [
@@ -3510,13 +3612,13 @@
               "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
             },
             {
-              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
             },
             {
               "$ref": "#/definitions/constrains~1global+global.sslLdapPort@2"
             },
             {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
             },
             {
               "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.initContainers:t+phpldapadmin+phpldapadmin.enabled+3more"
@@ -3529,13 +3631,13 @@
               "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
             },
             {
-              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
             },
             {
               "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
             },
             {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
             },
             {
               "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.initContainers:t+phpldapadmin+phpldapadmin.enabled+3more"
@@ -3568,54 +3670,8 @@
         }
       ]
     },
-    "constrains/global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+9more": {
+    "constrains/global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+8more": {
       "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1serviceReadOnly.headlessEnableSslLdapPort:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.sslLdapPort@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+2more"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1serviceReadOnly.headlessEnableLdapPort:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
-            }
-          ]
-        }
-      ]
-    },
-    "constrains/global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+9more@2": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
-            }
-          ]
-        },
         {
           "allOf": [
             {
@@ -3625,10 +3681,56 @@
               "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
             },
             {
-              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more"
+              "$ref": "#/definitions/constrains~1global+global.sslLdapPort@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+8more@2": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceReadOnly.headlessEnableLdapPort:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceReadOnly.headlessEnableSslLdapPort:t"
             },
             {
               "$ref": "#/definitions/constrains~1global+global.sslLdapPort@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+2more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
             }
           ]
         }
@@ -5074,7 +5176,7 @@
                 "global": {
                   "properties": {
                     "sslLdapPort": {
-                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@5"
+                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@2"
                     }
                   },
                   "required": [
@@ -5100,7 +5202,7 @@
                 "global": {
                   "properties": {
                     "sslLdapPort": {
-                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@2"
+                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@5"
                     }
                   },
                   "required": [
@@ -5676,74 +5778,6 @@
       ],
       "type": "object"
     },
-    "constrains/ltb-passwd+ltb-passwd.enabled=false+ltb-passwd.enabled=true+phpldapadmin+1more": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ltb-passwd.enabled=true"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1phpldapadmin.enabled=true"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1phpldapadmin.enabled=true"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ltb-passwd.enabled=true"
-            }
-          ]
-        }
-      ]
-    },
     "constrains/ltb-passwd+ltb-passwd.image+ltb-passwd.image=null+tags.bitnami-common=false+1more": {
       "allOf": [
         {
@@ -5795,6 +5829,16 @@
                   {
                     "allOf": [
                       {
+                        "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1ltb-passwd.enabled+ltb-passwd.enabled!=false+ltb-passwd.enabled!=true+1more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
                         "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t@2"
                       },
                       {
@@ -5818,16 +5862,6 @@
                             ]
                           }
                         ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1ltb-passwd.enabled+ltb-passwd.enabled!=false+ltb-passwd.enabled!=true+1more"
                       }
                     ]
                   }
@@ -6190,6 +6224,74 @@
         },
         {
           "$ref": "#/definitions/constrains~1ltb-passwd.service.type"
+        }
+      ]
+    },
+    "constrains/ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1phpldapadmin.enabled=true"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd.enabled=true"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd.enabled=false@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1phpldapadmin.enabled=false@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd.enabled=true"
+            },
+            {
+              "$ref": "#/definitions/constrains~1phpldapadmin.enabled=true"
+            }
+          ]
         }
       ]
     },
@@ -8263,6 +8365,36 @@
         }
       ]
     },
+    "helm-no-template-actions": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          },
+          "propertyNames": {
+            "not": {
+              "pattern": "\\{\\{"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "not": {
+            "pattern": "\\{\\{"
+          },
+          "type": "string"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
+        },
+        {
+          "items": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          },
+          "type": "array"
+        }
+      ]
+    },
     "t": {
       "anyOf": [
         {
@@ -8608,7 +8740,13 @@
                 "$ref": "#/definitions/constrains~1ingress+ingress=null"
               },
               {
-                "$ref": "#/definitions/constrains~1enabled=false"
+                "else": true,
+                "if": {
+                  "$ref": "#/definitions/constrains~1enabled=false@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1enabled=true"
+                }
               }
             ]
           },
@@ -8621,13 +8759,7 @@
                 "$ref": "#/definitions/constrains~1ingress+ingress=null"
               },
               {
-                "else": true,
-                "if": {
-                  "$ref": "#/definitions/constrains~1enabled=false@2"
-                },
-                "then": {
-                  "$ref": "#/definitions/constrains~1enabled=true"
-                }
+                "$ref": "#/definitions/constrains~1enabled=false"
               }
             ]
           }
@@ -9065,226 +9197,19 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride"
               },
               {
-                "$ref": "#/definitions/constrains~1service.type@9"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled=false"
-              }
-            ]
-          },
-          "then": {
-            "additionalProperties": {},
-            "properties": {
-              "service": {
-                "additionalProperties": {},
-                "description": "Expose the pgAdmin service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
-                "properties": {
-                  "type": {
-                    "$ref": "#/definitions/values~1not~1array"
-                  }
-                }
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
-              },
-              {
                 "$ref": "#/definitions/constrains~1enabled=false"
               },
               {
                 "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+4more"
               },
               {
-                "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-              }
-            ]
-          },
-          "then": {
-            "additionalProperties": {},
-            "properties": {
-              "service": {
-                "additionalProperties": {},
-                "description": "Expose the pgAdmin service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
-                "properties": {
-                  "loadBalancerSourceRanges": {
-                    "anyOf": [
-                      {
-                        "not": {
-                          "$ref": "#/definitions/helm-marker-free"
-                        }
-                      },
-                      {
-                        "description": "If specified and supported by the platform, this will restrict traffic through the cloud-provider load-balancer will be restricted to the specified client IPs. This field will be ignored if the cloud-provider does not support the feature.\" More info: https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/",
-                        "items": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "type": [
-                          "array",
-                          "null"
-                        ]
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/t"
-                        }
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled=false"
-              }
-            ]
-          },
-          "then": {
-            "additionalProperties": {},
-            "properties": {
-              "service": {
-                "additionalProperties": {},
-                "description": "Expose the pgAdmin service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
-                "properties": {
-                  "type": {
-                    "$ref": "#/definitions/values~1anyOf~1null;type-determines-how-the+object+string+string;pattern-a-za-z0-9-t+4more"
-                  }
-                }
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "properties": {
-                  "service": {
-                    "properties": {
-                      "loadBalancerIP": {
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "loadBalancerIP"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "service"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-              },
-              {
                 "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
               },
               {
                 "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
               },
               {
-                "$ref": "#/definitions/constrains~1enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-              }
-            ]
-          },
-          "then": {
-            "additionalProperties": {},
-            "properties": {
-              "service": {
-                "additionalProperties": {},
-                "description": "Expose the pgAdmin service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
-                "properties": {
-                  "loadBalancerIP": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/values~1not~1object@2"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/t"
-                        }
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
                 "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+4more"
               }
             ]
           },
@@ -9318,95 +9243,13 @@
           "if": {
             "allOf": [
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1initContainers:t"
-                }
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1ingress.enabled:t"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service.type@8"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1service.type@8"
-                        }
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1service.type"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "not": {
-                                  "properties": {
-                                    "service": {
-                                      "type": "object"
-                                    }
-                                  },
-                                  "required": [
-                                    "service"
-                                  ],
-                                  "type": "object"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1service.type@13"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          "then": {
-            "if": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1initContainers!=null"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1service.type!=null"
-                }
-              ]
-            },
-            "then": false
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride"
               },
               {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                "$ref": "#/definitions/constrains~1enabled=false"
               },
               {
                 "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
@@ -9415,7 +9258,7 @@
                 "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
               },
               {
-                "$ref": "#/definitions/constrains~1enabled=false"
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
               },
               {
                 "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
@@ -9518,13 +9361,22 @@
           "if": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-0"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+4more"
+                "$ref": "#/definitions/constrains~1fullnameOverride"
               },
               {
-                "$ref": "#/definitions/constrains~1service.port"
+                "$ref": "#/definitions/constrains~1service.type@9"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
               }
             ]
           },
@@ -9535,14 +9387,8 @@
                 "additionalProperties": {},
                 "description": "Expose the pgAdmin service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
                 "properties": {
-                  "port": {
-                    "description": "name: phpldapadmin",
-                    "not": {
-                      "items": {
-                        "$ref": "#/definitions/values~1anyOf~1array+null,boolean,number+object+string"
-                      },
-                      "type": "array"
-                    }
+                  "type": {
+                    "$ref": "#/definitions/values~1not~1array"
                   }
                 }
               }
@@ -9559,10 +9405,45 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride"
               },
               {
+                "$ref": "#/definitions/constrains~1enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
+              },
+              {
                 "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+              }
+            ]
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "service": {
+                "additionalProperties": {},
+                "description": "Expose the pgAdmin service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
+                "properties": {
+                  "type": {
+                    "$ref": "#/definitions/values~1anyOf~1null;type-determines-how-the+object+string+string;pattern-a-za-z0-9-t+4more"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
               },
               {
                 "$ref": "#/definitions/constrains~1enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
               }
             ]
           },
@@ -9606,75 +9487,85 @@
           }
         },
         {
-          "$ref": "#/definitions/when~1enabled=false+enabled=true+ingress+ingress=null~1then~1fail"
-        },
-        {
           "if": {
             "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "properties": {
-                  "service": {
-                    "properties": {
-                      "loadBalancerIP": {
-                        "type": "array"
-                      }
-                    },
-                    "required": [
-                      "loadBalancerIP"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "service"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
-              },
               {
                 "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
               },
               {
-                "$ref": "#/definitions/constrains~1enabled=false"
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1service.type"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "not": {
+                                  "properties": {
+                                    "service": {
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "service"
+                                  ],
+                                  "type": "object"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1service.type@13"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1service.type@8"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service.type@8"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type"
+                      }
+                    ]
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+                "not": {
+                  "$ref": "#/definitions/constrains~1initContainers:t"
+                }
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1ingress.enabled:t"
+                }
               }
             ]
           },
           "then": {
-            "additionalProperties": {},
-            "properties": {
-              "service": {
-                "additionalProperties": {},
-                "description": "Expose the pgAdmin service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
-                "properties": {
-                  "loadBalancerIP": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/values~1not~1array"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/t"
-                        }
-                      }
-                    ]
-                  }
+            "if": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1initContainers!=null"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1service.type!=null"
                 }
-              }
-            }
+              ]
+            },
+            "then": false
           }
         },
         {
@@ -9724,13 +9615,254 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride"
               },
               {
+                "$ref": "#/definitions/constrains~1enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
+              },
+              {
                 "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+              }
+            ]
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "service": {
+                "additionalProperties": {},
+                "description": "Expose the pgAdmin service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
+                "properties": {
+                  "loadBalancerSourceRanges": {
+                    "anyOf": [
+                      {
+                        "not": {
+                          "$ref": "#/definitions/helm-marker-free"
+                        }
+                      },
+                      {
+                        "description": "If specified and supported by the platform, this will restrict traffic through the cloud-provider load-balancer will be restricted to the specified client IPs. This field will be ignored if the cloud-provider does not support the feature.\" More info: https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/",
+                        "items": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "type": [
+                          "array",
+                          "null"
+                        ]
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/t"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "$ref": "#/definitions/when~1enabled=false+enabled=true+ingress+ingress=null~1then~1fail"
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service+service.loadBalancerIP+service.loadBalancerIP:t+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.port"
+              }
+            ]
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "service": {
+                "additionalProperties": {},
+                "description": "Expose the pgAdmin service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
+                "properties": {
+                  "port": {
+                    "description": "name: phpldapadmin",
+                    "not": {
+                      "items": {
+                        "$ref": "#/definitions/values~1anyOf~1array+null,boolean,number+object+string"
+                      },
+                      "type": "array"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "properties": {
+                  "service": {
+                    "properties": {
+                      "loadBalancerIP": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "loadBalancerIP"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "service"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
               },
               {
                 "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
               },
               {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+              }
+            ]
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "service": {
+                "additionalProperties": {},
+                "description": "Expose the pgAdmin service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
+                "properties": {
+                  "loadBalancerIP": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/values~1not~1object@2"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/t"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "properties": {
+                  "service": {
+                    "properties": {
+                      "loadBalancerIP": {
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "loadBalancerIP"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "service"
+                ],
+                "type": "object"
+              },
+              {
                 "$ref": "#/definitions/constrains~1enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service+service.type+service.type=false+service.type=null+service.type=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+              }
+            ]
+          },
+          "then": {
+            "additionalProperties": {},
+            "properties": {
+              "service": {
+                "additionalProperties": {},
+                "description": "Expose the pgAdmin service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
+                "properties": {
+                  "loadBalancerIP": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/values~1not~1array"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/t"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
               },
               {
                 "$ref": "#/definitions/constrains~1service.type@12"

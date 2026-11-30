@@ -4,569 +4,18 @@
   "allOf": [
     {
       "if": {
-        "$ref": "#/definitions/constrains~1ingress+metrics+metrics.enabled:t+metrics.serviceMonitor"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceAccount": {
-            "description": "Pods Service Account\nref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1ingress.enabled:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "metrics": {
-            "description": "nacos 自带 metrics",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
-            "anyOf": [
-              {
-                "not": {
-                  "properties": {
-                    "ingress": {
-                      "properties": {
-                        "secrets": {}
-                      },
-                      "required": [
-                        "secrets"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "ingress"
-                  ],
-                  "type": "object"
-                }
-              },
-              {
-                "properties": {
-                  "ingress": {
-                    "properties": {
-                      "secrets": {
-                        "maxItems": 1,
-                        "maxProperties": 1
-                      }
-                    },
-                    "required": [
-                      "secrets"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "ingress"
-                ],
-                "type": "object"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ingress.secrets:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress": {
-            "additionalProperties": {},
-            "description": "Configure the ingress resource that allows you to access the\nref: https://kubernetes.io/docs/user-guide/ingress/",
-            "properties": {
-              "secrets": {
-                "anyOf": [
-                  {
-                    "additionalProperties": {
-                      "type": "object"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "items": {
-                      "type": "object"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "If you're providing your own certificates, please use this to add the certificates as secrets\nkey and certificate are expected in PEM format\nname should line up with a secretName set further up\nIf it is not set and you're using cert-manager, this is unneeded, as it will create a secret for you with valid certificates\nIf it is not set and you're NOT using cert-manager either, self-signed certificates will be created valid for 365 days\nIt is also possible to create and manage the certificates outside of this helm chart\nPlease see README.md for more information\nExample\nsecrets:\n- name: chart-example.local-tls\nkey: \"\"\ncertificate: \"\""
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1mysql.architecture=replication+mysql.enabled=false+mysql.enabled=true+2more"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture=replication@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "mysql": {
-            "additionalProperties": {},
-            "properties": {
-              "secondary": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1mysql.architecture=replication+mysql.enabled=false+mysql.enabled=true+2more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1mysql.namespaceOverride:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "mysql": {
-            "additionalProperties": {},
-            "properties": {
-              "namespaceOverride": {
-                "description": "String to fully override common.names.namespace",
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture=replication+mysql.enabled=false+mysql.enabled=true+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.secondary+mysql.secondary=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture=replication@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.secondary+mysql.secondary=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-9"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.nameOverride@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.nameOverride@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-9"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.nameOverride@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.nameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.nameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-10"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture=replication@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.nameOverride@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture=replication@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1mysql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture=replication"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.nameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.nameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1mysql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture=replication@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1mysql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mysql.architecture=replication"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "properties": {
-            "mysql": {
-              "not": {
-                "enum": [
-                  null
-                ]
-              }
+            "not": {
+              "$ref": "#/definitions/constrains~1mysql.commonAnnotations:t"
             }
           },
-          "required": [
-            "mysql"
-          ],
-          "type": "object"
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress": {
-            "additionalProperties": {},
-            "description": "Configure the ingress resource that allows you to access the\nref: https://kubernetes.io/docs/user-guide/ingress/",
-            "properties": {
-              "hostname": {
-                "description": "Default host for the ingress resource",
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
           {
             "else": {
               "$ref": "#/definitions/constrains~1mysql.architecture=replication+mysql.enabled=false+mysql.enabled=true+2more"
             },
             "if": {
-              "properties": {
-                "mysql": {
-                  "properties": {
-                    "commonLabels": {
-                      "$ref": "#/definitions/t"
-                    }
-                  },
-                  "required": [
-                    "commonLabels"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "mysql"
-              ],
-              "type": "object"
+              "$ref": "#/definitions/constrains~1mysql.commonLabels:t"
             },
             "then": {
               "allOf": [
@@ -575,7 +24,7 @@
                 },
                 {
                   "else": {
-                    "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1mysql.commonLabels+mysql.commonLabels=null+tags.bitnami-common=true~1else~1any"
+                    "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1mysql+mysql.commonLabels+mysql.commonLabels:helm-no-template-actions+2more~1else~1any"
                   },
                   "if": {
                     "$ref": "#/definitions/constrains~1mysql.enabled=false@2"
@@ -583,20 +32,15 @@
                   "then": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1mysql.commonLabels+mysql.commonLabels=null+tags.bitnami-common=true~1else~1any"
+                        "$ref": "#/definitions/constrains~1mysql.enabled=true"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1mysql.enabled=true"
+                        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1mysql+mysql.commonLabels+mysql.commonLabels:helm-no-template-actions+2more~1else~1any"
                       }
                     ]
                   }
                 }
               ]
-            }
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1mysql.commonAnnotations:t"
             }
           }
         ]
@@ -623,83 +67,27 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1mysql.enabled=false"
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "mysql": {
-                        "properties": {
-                          "enabled": {
-                            "not": {
-                              "enum": [
-                                true
-                              ]
-                            }
-                          }
-                        },
-                        "required": [
-                          "enabled"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "mysql"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1mysql.enabled"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "mysql": {
-                        "properties": {
-                          "enabled": {
-                            "not": {
-                              "enum": [
-                                false
-                              ]
-                            }
-                          }
-                        },
-                        "required": [
-                          "enabled"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "mysql"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1mysql.enabled"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1mysql.enabled=true"
-          }
-        ]
+        "$ref": "#/definitions/constrains~1ingress+metrics+metrics.enabled:t+metrics.serviceMonitor"
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "mysql": {
+          "serviceAccount": {
+            "description": "Pods Service Account\nref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress.enabled:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "metrics": {
+            "description": "nacos 自带 metrics",
             "type": "object"
           }
         }
@@ -866,10 +254,53 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1ingress.secrets:t@2"
+            "anyOf": [
+              {
+                "not": {
+                  "properties": {
+                    "ingress": {
+                      "properties": {
+                        "secrets": {}
+                      },
+                      "required": [
+                        "secrets"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "ingress"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "properties": {
+                  "ingress": {
+                    "properties": {
+                      "secrets": {
+                        "maxItems": 1,
+                        "maxProperties": 1
+                      }
+                    },
+                    "required": [
+                      "secrets"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "ingress"
+                ],
+                "type": "object"
+              }
+            ]
           },
           {
             "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress.secrets:t@2"
           }
         ]
       },
@@ -881,13 +312,28 @@
             "description": "Configure the ingress resource that allows you to access the\nref: https://kubernetes.io/docs/user-guide/ingress/",
             "properties": {
               "secrets": {
-                "description": "If you're providing your own certificates, please use this to add the certificates as secrets\nkey and certificate are expected in PEM format\nname should line up with a secretName set further up\nIf it is not set and you're using cert-manager, this is unneeded, as it will create a secret for you with valid certificates\nIf it is not set and you're NOT using cert-manager either, self-signed certificates will be created valid for 365 days\nIt is also possible to create and manage the certificates outside of this helm chart\nPlease see README.md for more information\nExample\nsecrets:\n- name: chart-example.local-tls\nkey: \"\"\ncertificate: \"\"",
-                "type": [
-                  "array",
-                  "integer",
-                  "null",
-                  "object"
-                ]
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "items": {
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "If you're providing your own certificates, please use this to add the certificates as secrets\nkey and certificate are expected in PEM format\nname should line up with a secretName set further up\nIf it is not set and you're using cert-manager, this is unneeded, as it will create a secret for you with valid certificates\nIf it is not set and you're NOT using cert-manager either, self-signed certificates will be created valid for 365 days\nIt is also possible to create and manage the certificates outside of this helm chart\nPlease see README.md for more information\nExample\nsecrets:\n- name: chart-example.local-tls\nkey: \"\"\ncertificate: \"\""
               }
             }
           }
@@ -896,62 +342,22 @@
     },
     {
       "if": {
-        "else": {
-          "$ref": "#/definitions/when~1mysql.architecture+mysql.architecture=null~1then~1mysql.enabled=false+mysql.enabled=true+tags.bitnami-common=false+1more~1else~1mysql+mysql.architecture"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1mysql.commonAnnotations:t"
-        },
-        "then": {
-          "$ref": "#/definitions/when~1mysql.architecture+mysql.architecture=null~1then~1mysql.enabled=false+mysql.enabled=true+tags.bitnami-common=false+1more~1else~1mysql+mysql.architecture"
-        }
-      },
-      "then": {
-        "if": {
-          "properties": {
-            "mysql": {
-              "properties": {
-                "commonAnnotations": {
-                  "not": {
-                    "enum": [
-                      null
-                    ]
-                  }
-                }
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
               },
-              "required": [
-                "commonAnnotations"
-              ],
-              "type": "object"
-            }
+              {
+                "$ref": "#/definitions/constrains~1mysql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture=replication@2"
+              }
+            ]
           },
-          "required": [
-            "mysql"
-          ],
-          "type": "object"
-        },
-        "then": false
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "mysql": {
-          "type": [
-            "null",
-            "object"
-          ]
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
           {
             "$ref": "#/definitions/constrains~1mysql.architecture=replication+mysql.enabled=false+mysql.enabled=true+2more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1mysql.fullnameOverride:t@2"
           }
         ]
       },
@@ -961,28 +367,7 @@
           "mysql": {
             "additionalProperties": {},
             "properties": {
-              "fullnameOverride": {
-                "description": "String to fully override common.names.fullname template",
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1ingress+metrics+metrics.enabled:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "metrics": {
-            "additionalProperties": {},
-            "description": "nacos 自带 metrics",
-            "properties": {
-              "serviceMonitor": {
-                "description": "Prometheus Operator ServiceMonitor configuration",
+              "secondary": {
                 "type": "object"
               }
             }
@@ -1179,15 +564,18 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
               },
               {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
                 "not": {
-                  "$ref": "#/definitions/constrains~1fullnameOverride"
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
                 }
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
               }
             ]
           },
@@ -1197,17 +585,14 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
               },
               {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
                 "not": {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                  "$ref": "#/definitions/constrains~1fullnameOverride"
                 }
               }
             ]
@@ -1227,10 +612,10 @@
                 "$ref": "#/definitions/constrains~1nameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1nameOverride"
+                "$ref": "#/definitions/constrains~1ingress.secrets:t"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress.secrets:t"
+                "$ref": "#/definitions/constrains~1nameOverride"
               },
               {
                 "$ref": "#/definitions/constrains~1ingress.tls:t"
@@ -1283,12 +668,655 @@
     },
     {
       "if": {
-        "allOf": [
+        "$ref": "#/definitions/constrains~1ingress+metrics+metrics.enabled:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "metrics": {
+            "additionalProperties": {},
+            "description": "nacos 自带 metrics",
+            "properties": {
+              "serviceMonitor": {
+                "description": "Prometheus Operator ServiceMonitor configuration",
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1mysql.architecture=replication+mysql.enabled=false+mysql.enabled=true+2more"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1mysql.secondary+mysql.secondary=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture=replication+mysql.enabled=false+mysql.enabled=true+2more"
+              }
+            ]
           },
           {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture=replication@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.secondary+mysql.secondary=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-9"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.nameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture=replication@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-10"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-6"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.nameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1mysql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture=replication"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture=replication@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1mysql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture=replication@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.nameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.nameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-9"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1mysql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mysql.architecture=replication"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "properties": {
+            "mysql": {
+              "not": {
+                "enum": [
+                  null
+                ]
+              }
+            }
+          },
+          "required": [
+            "mysql"
+          ],
+          "type": "object"
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "additionalProperties": {},
+            "description": "Configure the ingress resource that allows you to access the\nref: https://kubernetes.io/docs/user-guide/ingress/",
+            "properties": {
+              "hostname": {
+                "description": "Default host for the ingress resource",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mysql.namespaceOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1mysql.architecture=replication+mysql.enabled=false+mysql.enabled=true+2more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "mysql": {
+            "additionalProperties": {},
+            "properties": {
+              "namespaceOverride": {
+                "description": "String to fully override common.names.namespace",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1mysql.enabled=false"
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "mysql": {
+                        "properties": {
+                          "enabled": {
+                            "not": {
+                              "enum": [
+                                true
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "enabled"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "mysql"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1mysql.enabled"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "mysql": {
+                        "properties": {
+                          "enabled": {
+                            "not": {
+                              "enum": [
+                                false
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "enabled"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "mysql"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1mysql.enabled"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1mysql.enabled=true"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "mysql": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1ingress.secrets:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "additionalProperties": {},
+            "description": "Configure the ingress resource that allows you to access the\nref: https://kubernetes.io/docs/user-guide/ingress/",
+            "properties": {
+              "secrets": {
+                "description": "If you're providing your own certificates, please use this to add the certificates as secrets\nkey and certificate are expected in PEM format\nname should line up with a secretName set further up\nIf it is not set and you're using cert-manager, this is unneeded, as it will create a secret for you with valid certificates\nIf it is not set and you're NOT using cert-manager either, self-signed certificates will be created valid for 365 days\nIt is also possible to create and manage the certificates outside of this helm chart\nPlease see README.md for more information\nExample\nsecrets:\n- name: chart-example.local-tls\nkey: \"\"\ncertificate: \"\"",
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "mysql": {
+          "type": [
+            "null",
+            "object"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mysql.architecture=replication@2"
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1mysql+mysql.commonLabels+mysql.commonLabels:helm-no-template-actions+2more~1else~1any@2"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1mysql.enabled=false@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1mysql+mysql.commonLabels+mysql.commonLabels:helm-no-template-actions+2more~1else~1any@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1mysql.enabled=true"
+                }
+              ]
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1mysql.commonLabels:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "mysql": {
+            "additionalProperties": {},
+            "properties": {
+              "commonLabels": {
+                "description": "Common labels to add to all MySQL resources (sub-charts are not considered). Evaluated as a template",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mysql.fullnameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1mysql.architecture=replication+mysql.enabled=false+mysql.enabled=true+2more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "mysql": {
+            "additionalProperties": {},
+            "properties": {
+              "fullnameOverride": {
+                "description": "String to fully override common.names.fullname template",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/when~1mysql.architecture+mysql.architecture=null~1then~1mysql.enabled=false+mysql.enabled=true+tags.bitnami-common=false+1more~1else~1mysql+mysql.architecture"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1mysql.commonAnnotations:t"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1mysql.architecture+mysql.architecture=null~1then~1mysql.enabled=false+mysql.enabled=true+tags.bitnami-common=false+1more~1else~1mysql+mysql.architecture"
+        }
+      },
+      "then": {
+        "if": {
+          "properties": {
+            "mysql": {
+              "properties": {
+                "commonAnnotations": {
+                  "not": {
+                    "enum": [
+                      null
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "commonAnnotations"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "mysql"
+          ],
+          "type": "object"
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "$ref": "#/definitions/constrains~1mysql.nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1mysql.architecture=replication+mysql.enabled=false+mysql.enabled=true+2more"
           }
         ]
       },
@@ -1429,29 +1457,20 @@
     "constrains/group-0": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-10"
+          "$ref": "#/definitions/constrains~1mysql.architecture@2"
         },
         {
-          "$ref": "#/definitions/constrains~1mysql.namespaceOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1mysql.namespaceOverride:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@3"
+          "$ref": "#/definitions/constrains~1mysql.fullnameOverride:t"
         }
       ]
     },
     "constrains/group-1": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-10"
+          "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@4"
         },
         {
-          "$ref": "#/definitions/constrains~1mysql.namespaceOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1mysql.namespaceOverride:t"
+          "$ref": "#/definitions/constrains~1mysql.fullnameOverride:t"
         }
       ]
     },
@@ -1474,20 +1493,26 @@
     "constrains/group-2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1mysql.architecture@2"
+          "$ref": "#/definitions/constrains~1group-10"
         },
         {
-          "$ref": "#/definitions/constrains~1mysql.fullnameOverride:t"
+          "$ref": "#/definitions/constrains~1mysql.namespaceOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mysql.namespaceOverride:t"
         }
       ]
     },
     "constrains/group-3": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@4"
+          "$ref": "#/definitions/constrains~1group-10"
         },
         {
-          "$ref": "#/definitions/constrains~1mysql.fullnameOverride:t"
+          "$ref": "#/definitions/constrains~1mysql.nameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@3"
         }
       ]
     },
@@ -1498,12 +1523,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1mysql.nameOverride:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1mysql.namespaceOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1mysql.namespaceOverride:t"
         }
       ]
     },
@@ -1511,9 +1530,6 @@
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1group-10"
-        },
-        {
-          "$ref": "#/definitions/constrains~1mysql.nameOverride:t@2"
         },
         {
           "$ref": "#/definitions/constrains~1mysql.namespaceOverride"
@@ -1529,10 +1545,10 @@
     "constrains/group-6": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1mysql.architecture@2"
+          "$ref": "#/definitions/constrains~1mysql.fullnameOverride:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1mysql.fullnameOverride:t@2"
+          "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@4"
         }
       ]
     },
@@ -1545,17 +1561,20 @@
           "$ref": "#/definitions/constrains~1mysql.nameOverride:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@3"
+          "$ref": "#/definitions/constrains~1mysql.namespaceOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mysql.namespaceOverride:t"
         }
       ]
     },
     "constrains/group-8": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1mysql.fullnameOverride:t@2"
+          "$ref": "#/definitions/constrains~1mysql.architecture@2"
         },
         {
-          "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@4"
+          "$ref": "#/definitions/constrains~1mysql.fullnameOverride:t@2"
         }
       ]
     },
@@ -1566,6 +1585,15 @@
         },
         {
           "$ref": "#/definitions/constrains~1mysql.nameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mysql.namespaceOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mysql.namespaceOverride:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1mysql.architecture+mysql.architecture=null@3"
         }
       ]
     },
@@ -1798,6 +1826,23 @@
         }
       ]
     },
+    "constrains/mysql+mysql.commonLabels+mysql.commonLabels:helm-no-template-actions+1more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.commonLabels=null"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1mysql.commonLabels:helm-no-template-actions@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1mysql.commonLabels"
+        }
+      ]
+    },
     "constrains/mysql.architecture": {
       "not": {
         "$ref": "#/definitions/constrains~1mysql.architecture@2"
@@ -1900,10 +1945,10 @@
           "then": {
             "allOf": [
               {
-                "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+                "$ref": "#/definitions/constrains~1mysql.enabled=true"
               },
               {
-                "$ref": "#/definitions/constrains~1mysql.enabled=true"
+                "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
               }
             ]
           }
@@ -1969,6 +2014,25 @@
       ],
       "type": "object"
     },
+    "constrains/mysql.commonLabels": {
+      "properties": {
+        "mysql": {
+          "properties": {
+            "commonLabels": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "commonLabels"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "mysql"
+      ],
+      "type": "object"
+    },
     "constrains/mysql.commonLabels+mysql.commonLabels=null": {
       "properties": {
         "mysql": {
@@ -2005,6 +2069,47 @@
               "type": "object"
             }
           ]
+        }
+      },
+      "required": [
+        "mysql"
+      ],
+      "type": "object"
+    },
+    "constrains/mysql.commonLabels:helm-no-template-actions": {
+      "$ref": "#/definitions/constrains~1mysql.commonLabels:helm-no-template-actions@2"
+    },
+    "constrains/mysql.commonLabels:helm-no-template-actions@2": {
+      "properties": {
+        "mysql": {
+          "properties": {
+            "commonLabels": {
+              "$ref": "#/definitions/helm-no-template-actions"
+            }
+          },
+          "required": [
+            "commonLabels"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "mysql"
+      ],
+      "type": "object"
+    },
+    "constrains/mysql.commonLabels:t": {
+      "properties": {
+        "mysql": {
+          "properties": {
+            "commonLabels": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "commonLabels"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -2270,10 +2375,10 @@
     "constrains/nameOverride:t+tags.bitnami-common=false+tags.bitnami-common=true": {
       "allOf": [
         {
-          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+          "$ref": "#/definitions/constrains~1nameOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1nameOverride:t"
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
         }
       ]
     },
@@ -2380,6 +2485,40 @@
       ],
       "type": "object"
     },
+    "helm-no-template-actions": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          },
+          "propertyNames": {
+            "not": {
+              "pattern": "\\{\\{"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "not": {
+            "pattern": "\\{\\{"
+          },
+          "type": "string"
+        },
+        {
+          "type": [
+            "null",
+            "boolean",
+            "number"
+          ]
+        },
+        {
+          "items": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          },
+          "type": "array"
+        }
+      ]
+    },
     "t": {
       "anyOf": [
         {
@@ -2446,6 +2585,46 @@
         }
       }
     },
+    "when/mysql.commonLabels+mysql.commonLabels=null/then/any/else/mysql+mysql.commonLabels+mysql.commonLabels:helm-no-template-actions": {
+      "else": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/constrains~1mysql.commonLabels:helm-no-template-actions"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1mysql.commonLabels"
+          },
+          "then": true
+        },
+        "if": {
+          "properties": {
+            "mysql": {
+              "properties": {
+                "commonLabels": {
+                  "pattern": "\\{\\{",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "commonLabels"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "mysql"
+          ],
+          "type": "object"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1mysql.commonLabels:helm-no-template-actions"
+        }
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.commonLabels=null"
+      },
+      "then": true
+    },
     "when/serviceAccount.create:t/then/serviceAccount+tags.bitnami-common=false+tags.bitnami-common=true/else/any": {
       "else": {
         "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
@@ -2501,9 +2680,9 @@
         }
       }
     },
-    "when/tags.bitnami-common=false/then/mysql.commonLabels+mysql.commonLabels=null+tags.bitnami-common=true/else/any": {
+    "when/tags.bitnami-common=false/then/mysql+mysql.commonLabels+mysql.commonLabels:helm-no-template-actions+2more/else/any": {
       "else": {
-        "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.commonLabels=null"
+        "$ref": "#/definitions/when~1mysql.commonLabels+mysql.commonLabels=null~1then~1any~1else~1mysql+mysql.commonLabels+mysql.commonLabels:helm-no-template-actions"
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
@@ -2511,7 +2690,25 @@
       "then": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1mysql.commonLabels+mysql.commonLabels=null"
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+          },
+          {
+            "$ref": "#/definitions/when~1mysql.commonLabels+mysql.commonLabels=null~1then~1any~1else~1mysql+mysql.commonLabels+mysql.commonLabels:helm-no-template-actions"
+          }
+        ]
+      }
+    },
+    "when/tags.bitnami-common=false/then/mysql+mysql.commonLabels+mysql.commonLabels:helm-no-template-actions+2more/else/any@2": {
+      "else": {
+        "$ref": "#/definitions/constrains~1mysql+mysql.commonLabels+mysql.commonLabels:helm-no-template-actions+1more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mysql+mysql.commonLabels+mysql.commonLabels:helm-no-template-actions+1more"
           },
           {
             "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"

@@ -73,24 +73,6 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+metrics+mode=distributed"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "metrics": {
-            "additionalProperties": {},
-            "properties": {
-              "serviceMonitor": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "else": {
           "else": {
             "allOf": [
@@ -177,110 +159,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1buckets:t"
-          },
-          {
-            "properties": {
-              "buckets": {
-                "$ref": "#/definitions/helm-no-template-actions"
-              }
-            },
-            "required": [
-              "buckets"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1mode=distributed@4"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "buckets": {
-                "anyOf": [
-                  {
-                    "additionalProperties": {
-                      "type": "object"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "items": {
-                      "type": "object"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "List of buckets to be created after minio install\nName of the bucket\n- name: bucket1\nPolicy to be set on the\nbucket [none|download|upload|public]\npolicy: none\nPurge if bucket exists already\npurge: false\nset versioning for\nbucket [true|false]\nversioning: false # remove this key if you do not want versioning feature\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false\n- name: bucket2\npolicy: none\npurge: false\nversioning: true\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "buckets": {
-                "anyOf": [
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "additionalProperties": {
-                      "properties": {
-                        "name": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "name"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "items": {
-                      "properties": {
-                        "name": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "name"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
-                ],
-                "description": "List of buckets to be created after minio install\nName of the bucket\n- name: bucket1\nPolicy to be set on the\nbucket [none|download|upload|public]\npolicy: none\nPurge if bucket exists already\npurge: false\nset versioning for\nbucket [true|false]\nversioning: false # remove this key if you do not want versioning feature\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false\n- name: bucket2\npolicy: none\npurge: false\nversioning: true\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
         "$ref": "#/definitions/constrains~1mode=distributed@4"
       },
       "then": {
@@ -305,6 +183,112 @@
             "type": "string"
           }
         }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1buckets:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed@4"
+          },
+          {
+            "properties": {
+              "buckets": {
+                "$ref": "#/definitions/helm-no-template-actions"
+              }
+            },
+            "required": [
+              "buckets"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "buckets": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "items": {
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "List of buckets to be created after minio install\nName of the bucket\n- name: bucket1\nPolicy to be set on the\nbucket [none|download|upload|public]\npolicy: none\nPurge if bucket exists already\npurge: false\nset versioning for\nbucket [true|false]\nversioning: false # remove this key if you do not want versioning feature\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false\n- name: bucket2\npolicy: none\npurge: false\nversioning: true\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "buckets": {
+                "anyOf": [
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "additionalProperties": {
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "items": {
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                ],
+                "description": "List of buckets to be created after minio install\nName of the bucket\n- name: bucket1\nPolicy to be set on the\nbucket [none|download|upload|public]\npolicy: none\nPurge if bucket exists already\npurge: false\nset versioning for\nbucket [true|false]\nversioning: false # remove this key if you do not want versioning feature\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false\n- name: bucket2\npolicy: none\npurge: false\nversioning: true\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false"
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -354,80 +338,6 @@
             }
           }
         }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1existingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mode=distributed@4"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1existingSecret:t+ignoreChartChecksums:t+mode=distributed+persistence+2more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "etcd": {
-            "description": "ETCD settings: https://github.com/minio/minio/blob/master/docs/sts/etcd.md\nDefine endpoints to enable this section.",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1mode=distributed@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "environment": {
-                "description": "Use this field to add environment variables relevant to MinIO server. These fields will be passed on to MinIO container(s)\nwhen Chart is deployed\nPlease refer for comprehensive list https://min.io/docs/minio/linux/reference/minio-server/minio-server.html\nMINIO_SUBNET_LICENSE: \"License key obtained from https://subnet.min.io\"\nMINIO_BROWSER: \"off\"",
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraArgs": {
-                "description": "Additional arguments to pass to minio binary\nexample for enabling FTP:\n- --ftp=\\\"address=:8021\\\"\n- --ftp=\\\"passive-port-range=10000-10010\\\"",
-                "type": [
-                  "array",
-                  "integer",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        ]
       }
     },
     {
@@ -592,6 +502,18 @@
           {
             "allOf": [
               {
+                "not": {
+                  "$ref": "#/definitions/constrains~1mode+mode=null@2"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1mode"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "anyOf": [
                   {
                     "not": {
@@ -611,10 +533,10 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1existingSecret:t"
+                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t"
               },
               {
-                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t"
+                "$ref": "#/definitions/constrains~1existingSecret:t"
               },
               {
                 "$ref": "#/definitions/constrains~1mode=distributed@4"
@@ -691,18 +613,6 @@
                     }
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1mode+mode=null@2"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1mode"
               }
             ]
           },
@@ -866,135 +776,21 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
                 "$ref": "#/definitions/constrains~1mode=distributed"
               },
               {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tls"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+tls.enabled"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1nameOverride:t"
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1nameOverride"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1nameOverride@2"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+tls.enabled"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1buckets:t"
-                                }
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1buckets:t"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1nameOverride@2"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1nameOverride"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                                          },
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1fullnameOverride"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1nameOverride:t"
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1tls"
-                    }
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1nameOverride"
               },
               {
-                "$ref": "#/definitions/constrains~1mode=distributed+service+service.type+service.type=null"
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               }
             ]
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1mode=distributed+service+service.type+service.type=null"
-            }
           },
           {
             "allOf": [
@@ -1046,21 +842,135 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
                 "$ref": "#/definitions/constrains~1mode=distributed"
               },
               {
-                "$ref": "#/definitions/constrains~1nameOverride"
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tls"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1nameOverride@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+tls.enabled"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+tls.enabled"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1nameOverride:t"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1nameOverride"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1buckets:t"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1buckets:t"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1nameOverride:t"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1fullnameOverride"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1nameOverride"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1nameOverride@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1tls"
+                    }
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                "$ref": "#/definitions/constrains~1mode=distributed+service+service.type+service.type=null"
               }
             ]
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1mode=distributed+service+service.type+service.type=null"
+            }
           },
           {
             "else": {
@@ -1284,6 +1194,80 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1existingSecret:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mode=distributed@4"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1existingSecret:t+ignoreChartChecksums:t+mode=distributed+persistence+2more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "etcd": {
+            "description": "ETCD settings: https://github.com/minio/minio/blob/master/docs/sts/etcd.md\nDefine endpoints to enable this section.",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "environment": {
+                "description": "Use this field to add environment variables relevant to MinIO server. These fields will be passed on to MinIO container(s)\nwhen Chart is deployed\nPlease refer for comprehensive list https://min.io/docs/minio/linux/reference/minio-server/minio-server.html\nMINIO_SUBNET_LICENSE: \"License key obtained from https://subnet.min.io\"\nMINIO_BROWSER: \"off\"",
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraArgs": {
+                "description": "Additional arguments to pass to minio binary\nexample for enabling FTP:\n- --ftp=\\\"address=:8021\\\"\n- --ftp=\\\"passive-port-range=10000-10010\\\"",
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "else": {
           "else": {
             "allOf": [
@@ -1478,6 +1462,41 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+mode=distributed@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "serviceAccount": {
+                "description": "Specify the service account to use for the MinIO pods. If 'create' is set to 'false'\nand 'name' is left unspecified, the account 'default' will be used.",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "securityContext": {
+                "description": "Add stateful containers to have security context, if enabled MinIO will run as this\nuser and group NOTE: securityContext is only enabled if persistence.enabled=true",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "metrics": {
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+1more~1else~1customCommands:t+policies+policies:t+svcaccts:t+users:t"
       },
       "then": {
@@ -1610,41 +1629,6 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+mode=distributed@2"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "serviceAccount": {
-                "description": "Specify the service account to use for the MinIO pods. If 'create' is set to 'false'\nand 'name' is left unspecified, the account 'default' will be used.",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "securityContext": {
-                "description": "Add stateful containers to have security context, if enabled MinIO will run as this\nuser and group NOTE: securityContext is only enabled if persistence.enabled=true",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "metrics": {
-                "type": "object"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
@@ -1675,6 +1659,24 @@
             }
           }
         ]
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+metrics+mode=distributed"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "metrics": {
+            "additionalProperties": {},
+            "properties": {
+              "serviceMonitor": {
+                "type": "object"
+              }
+            }
+          }
+        }
       }
     },
     {

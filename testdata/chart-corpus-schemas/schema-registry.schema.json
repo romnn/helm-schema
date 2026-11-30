@@ -4,6 +4,88 @@
   "allOf": [
     {
       "if": {
+        "anyOf": [
+          {
+            "else": {
+              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1kafka+tags.bitnami-common=true~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1ingress.enabled:t"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "else": {
+                    "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1kafka+tags.bitnami-common=true~1else~1any"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1ingress.selfSigned:t"
+                  },
+                  "then": {
+                    "else": {
+                      "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1kafka+tags.bitnami-common=true~1else~1any"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1ingress.tls:t"
+                    },
+                    "then": {
+                      "else": {
+                        "$ref": "#/definitions/constrains~1ingress+kafka"
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+                      },
+                      "then": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1ingress+kafka"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1ingress.secrets:t@2"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1kafka.enabled=true@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1kafka.enabled=false"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "kafka": {
+            "description": "Kafka chart configuration\nFor information about these parameters, refer to:\nhttps://github.com/bitnami/charts/blob/main/bitnami/kafka/values.yaml",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
@@ -17,127 +99,7 @@
           {
             "anyOf": [
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1kafka.commonAnnotations@2"
-                }
-              },
-              {
                 "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.commonAnnotations@2"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1kafka.commonAnnotations"
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1kafka.commonAnnotations@3"
-                          },
-                          {
-                            "anyOf": [
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t@2"
-                                  },
-                                  {
-                                    "anyOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1kafka.serviceAccount.annotations:t@2"
-                                      },
-                                      {
-                                        "allOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1kafka.serviceAccount.annotations:t@3"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1kafka.serviceAccount+kafka.serviceAccount.create:t"
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1kafka.serviceAccount+kafka.serviceAccount.create:t"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t@3"
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t+kafka.serviceAccount.annotations:t+1more"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1kafka.commonAnnotations"
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1kafka.commonAnnotations@3"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t+kafka.serviceAccount.annotations:t+1more"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.commonLabels@2"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1kafka.commonLabels:helm-no-template-actions@2"
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1kafka.commonLabels+kafka.commonLabels:helm-no-template-actions+1more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@2"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1kafka.commonLabels+kafka.commonLabels=null@2"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1kafka.commonLabels@2"
-                    }
-                  },
                   {
                     "anyOf": [
                       {
@@ -171,6 +133,126 @@
                         "$ref": "#/definitions/constrains~1kafka.commonLabels+kafka.commonLabels=null@2"
                       }
                     ]
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1kafka.commonLabels@2"
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.commonLabels@2"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1kafka.commonLabels:helm-no-template-actions@2"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1kafka.commonLabels+kafka.commonLabels:helm-no-template-actions+1more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@2"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1kafka.commonLabels+kafka.commonLabels=null@2"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1kafka.commonAnnotations@2"
+                }
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.commonAnnotations@2"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1kafka.commonAnnotations"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1kafka.commonAnnotations@3"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t+kafka.serviceAccount.annotations:t+1more"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1kafka.commonAnnotations@3"
+                          },
+                          {
+                            "anyOf": [
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1kafka.serviceAccount+kafka.serviceAccount.create:t"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t@3"
+                                  }
+                                ]
+                              },
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t@2"
+                                  },
+                                  {
+                                    "anyOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1kafka.serviceAccount.annotations:t@2"
+                                      },
+                                      {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1kafka.serviceAccount.annotations:t@3"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1kafka.serviceAccount+kafka.serviceAccount.create:t"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t+kafka.serviceAccount.annotations:t+1more"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1kafka.commonAnnotations"
+                      }
+                    ]
                   }
                 ]
               }
@@ -196,6 +278,112 @@
           ]
         },
         "then": false
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t"
+                }
+              },
+              {
+                "else": {
+                  "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.serviceAccount.create:t+tags.bitnami-common=false"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1kafka.serviceAccount.annotations:t"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.serviceAccount.create:t+tags.bitnami-common=false"
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t"
+                }
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1kafka.serviceAccount.annotations:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.serviceAccount.create:t+tags.bitnami-common=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.serviceAccount.create:t+tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1kafka.serviceAccount.annotations:t"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1kafka.commonAnnotations!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1kafka.serviceAccount.create!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1kafka.serviceAccount.annotations!=null"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "additionalProperties": {},
+            "description": "Configure the ingress resource that allows you to access Schema Registry",
+            "properties": {
+              "hostname": {
+                "description": "Default host for the ingress record",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "kafka": {
+          "description": "Kafka chart configuration\nFor information about these parameters, refer to:\nhttps://github.com/bitnami/charts/blob/main/bitnami/kafka/values.yaml",
+          "type": [
+            "null",
+            "object"
+          ]
+        }
       }
     },
     {
@@ -384,38 +572,6 @@
         ]
       },
       "then": false
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress": {
-            "additionalProperties": {},
-            "description": "Configure the ingress resource that allows you to access Schema Registry",
-            "properties": {
-              "hostname": {
-                "description": "Default host for the ingress record",
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "kafka": {
-          "description": "Kafka chart configuration\nFor information about these parameters, refer to:\nhttps://github.com/bitnami/charts/blob/main/bitnami/kafka/values.yaml",
-          "type": [
-            "null",
-            "object"
-          ]
-        }
-      }
     },
     {
       "if": {
@@ -646,6 +802,48 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1kafka+kafka.commonLabels+kafka.commonLabels:helm-no-template-actions+1more"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1kafka.enabled=false@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1kafka.enabled=true@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1kafka+kafka.commonLabels+kafka.commonLabels:helm-no-template-actions+1more"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "kafka": {
+            "additionalProperties": {},
+            "description": "Kafka chart configuration\nFor information about these parameters, refer to:\nhttps://github.com/bitnami/charts/blob/main/bitnami/kafka/values.yaml",
+            "properties": {
+              "commonLabels": {
+                "description": "Labels to add to all deployed objects",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -868,61 +1066,289 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/when~1kafka.enabled=false~1then~1kafka.enabled=true~1else~1any"
-          },
-          {
-            "$ref": "#/definitions/constrains~1kafka.enabled=false"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "kafka": {
-            "additionalProperties": {},
-            "description": "Kafka chart configuration\nFor information about these parameters, refer to:\nhttps://github.com/bitnami/charts/blob/main/bitnami/kafka/values.yaml",
-            "properties": {
-              "serviceAccount": {
-                "description": "ServiceAccount for Kafka\nref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t+2more~1else~1any"
-      },
-      "then": {
         "allOf": [
           {
-            "additionalProperties": {},
-            "properties": {
-              "externalKafka": {
-                "description": "External Kafka Configuration\nAll of these values are only used when kafka.enabled is set to false",
-                "type": "object"
-              }
+            "not": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1kafka.commonLabels+kafka.commonLabels:helm-no-template-actions+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1kafka.fullnameOverride+kafka.fullnameOverride:t+kafka.nameOverride+7more"
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1kafka.commonLabels+kafka.commonLabels:helm-no-template-actions+1more@2"
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1kafka.commonLabels@3"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1kafka.fullnameOverride+kafka.fullnameOverride:t+kafka.nameOverride+7more"
+                                }
+                              ]
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1kafka.commonLabels"
+                                },
+                                {
+                                  "anyOf": [
+                                    {
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1kafka.namespaceOverride"
+                                        },
+                                        {
+                                          "anyOf": [
+                                            {
+                                              "$ref": "#/definitions/constrains~1kafka.namespaceOverride:t+kafka.serviceAccount.create:t"
+                                            },
+                                            {
+                                              "allOf": [
+                                                {
+                                                  "$ref": "#/definitions/constrains~1kafka.namespaceOverride:t"
+                                                },
+                                                {
+                                                  "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true+8more"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1kafka.namespaceOverride@2"
+                                        },
+                                        {
+                                          "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true+8more"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "not": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t+kafka.serviceAccount.name:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.serviceAccount+kafka.serviceAccount.create:t+2more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.serviceAccount+kafka.serviceAccount.create:t+2more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.enabled=true+kafka.serviceAccount+3more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.enabled=true+kafka.serviceAccount+3more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.enabled=true+kafka.serviceAccount.create:t+1more"
+                      }
+                    ]
+                  }
+                }
+              ]
             }
           },
           {
-            "additionalProperties": {},
-            "properties": {
-              "externalKafka": {
-                "additionalProperties": {},
-                "description": "External Kafka Configuration\nAll of these values are only used when kafka.enabled is set to false",
-                "properties": {
-                  "listener": {
-                    "type": "object"
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.fullnameOverride:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.fullnameOverride"
                   }
-                }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
+                  },
+                  {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1kafka.namespaceOverride@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1kafka.namespaceOverride:t"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.nameOverride+kafka.nameOverride:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.fullnameOverride:t"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.nameOverride+kafka.nameOverride:t"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true+3more@2"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t+kafka.serviceAccount.name:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.serviceAccount+kafka.serviceAccount.create:t+2more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.serviceAccount+kafka.serviceAccount.create:t+2more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.enabled=true+kafka.serviceAccount+3more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.enabled=true+kafka.serviceAccount+3more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.enabled=true+kafka.serviceAccount.create:t+1more"
+                  }
+                ]
               }
-            }
+            ]
           }
         ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1kafka.serviceAccount.create!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1kafka.commonLabels!=null"
+            },
+            {
+              "properties": {
+                "kafka": {
+                  "properties": {
+                    "serviceAccount": {
+                      "properties": {
+                        "name": {
+                          "not": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "serviceAccount"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "kafka"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "then": false
       }
     },
     {
@@ -954,45 +1380,6 @@
             "type": "string"
           }
         }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.serviceAccount.create:t+tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.serviceAccount.create:t+tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1kafka.commonAnnotations!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1kafka.serviceAccount.create!=null"
-            }
-          ]
-        },
-        "then": false
       }
     },
     {
@@ -1087,6 +1474,45 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.serviceAccount.create:t+tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.serviceAccount.create:t+tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1kafka.commonAnnotations!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1kafka.serviceAccount.create!=null"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1fullnameOverride:t"
@@ -1108,431 +1534,9 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.fullnameOverride"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.nameOverride+kafka.nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true+3more@2"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
-                  },
-                  {
-                    "not": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1kafka.namespaceOverride@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1kafka.namespaceOverride:t"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.nameOverride+kafka.nameOverride:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t+kafka.serviceAccount.name:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.serviceAccount+kafka.serviceAccount.create:t+2more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.serviceAccount+kafka.serviceAccount.create:t+2more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.enabled=true+kafka.serviceAccount+3more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.enabled=true+kafka.serviceAccount+3more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.enabled=true+kafka.serviceAccount.create:t+1more"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "not": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true"
-                },
-                {
-                  "not": {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t+kafka.serviceAccount.name:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.serviceAccount+kafka.serviceAccount.create:t+2more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.serviceAccount+kafka.serviceAccount.create:t+2more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.enabled=true+kafka.serviceAccount+3more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1kafka+kafka.enabled=false+kafka.enabled=true+kafka.serviceAccount+3more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.enabled=true+kafka.serviceAccount.create:t+1more"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "anyOf": [
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1kafka.commonLabels+kafka.commonLabels:helm-no-template-actions+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1kafka.fullnameOverride+kafka.fullnameOverride:t+kafka.nameOverride+7more"
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1kafka.commonLabels+kafka.commonLabels:helm-no-template-actions+1more@2"
-                        },
-                        {
-                          "anyOf": [
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1kafka.commonLabels@3"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1kafka.fullnameOverride+kafka.fullnameOverride:t+kafka.nameOverride+7more"
-                                }
-                              ]
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1kafka.commonLabels"
-                                },
-                                {
-                                  "anyOf": [
-                                    {
-                                      "allOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1kafka.namespaceOverride"
-                                        },
-                                        {
-                                          "anyOf": [
-                                            {
-                                              "$ref": "#/definitions/constrains~1kafka.namespaceOverride:t+kafka.serviceAccount.create:t"
-                                            },
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "$ref": "#/definitions/constrains~1kafka.namespaceOverride:t"
-                                                },
-                                                {
-                                                  "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true+8more"
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    },
-                                    {
-                                      "allOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1kafka.namespaceOverride@2"
-                                        },
-                                        {
-                                          "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true+8more"
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1kafka.serviceAccount.create!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1kafka.commonLabels!=null"
-            },
-            {
-              "properties": {
-                "kafka": {
-                  "properties": {
-                    "serviceAccount": {
-                      "properties": {
-                        "name": {
-                          "not": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        }
-                      },
-                      "required": [
-                        "name"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "serviceAccount"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "kafka"
-              ],
-              "type": "object"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
         "anyOf": [
           {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t"
-                }
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1kafka.serviceAccount.annotations:t"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.serviceAccount.create:t+tags.bitnami-common=false@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1kafka.serviceAccount.annotations:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.serviceAccount.create:t+tags.bitnami-common=false@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t"
-                }
-              },
-              {
-                "else": {
-                  "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.serviceAccount.create:t+tags.bitnami-common=false"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1kafka.serviceAccount.annotations:t"
-                },
-                "then": {
-                  "$ref": "#/definitions/constrains~1kafka.enabled=false+kafka.serviceAccount.create:t+tags.bitnami-common=false"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1kafka.commonAnnotations!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1kafka.serviceAccount.create!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1kafka.serviceAccount.annotations!=null"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "else": {
-              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1kafka+tags.bitnami-common=true~1else~1any"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1ingress.enabled:t"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "else": {
-                    "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1kafka+tags.bitnami-common=true~1else~1any"
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1ingress.selfSigned:t"
-                  },
-                  "then": {
-                    "else": {
-                      "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1kafka+tags.bitnami-common=true~1else~1any"
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1ingress.tls:t"
-                    },
-                    "then": {
-                      "else": {
-                        "$ref": "#/definitions/constrains~1ingress+kafka"
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-                      },
-                      "then": {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1ingress+kafka"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                },
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1ingress.secrets:t@2"
-                  }
-                }
-              ]
-            }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1kafka.enabled=true@2"
+            "$ref": "#/definitions/when~1kafka.enabled=false~1then~1kafka.enabled=true~1else~1any"
           },
           {
             "$ref": "#/definitions/constrains~1kafka.enabled=false"
@@ -1543,10 +1547,48 @@
         "additionalProperties": {},
         "properties": {
           "kafka": {
+            "additionalProperties": {},
             "description": "Kafka chart configuration\nFor information about these parameters, refer to:\nhttps://github.com/bitnami/charts/blob/main/bitnami/kafka/values.yaml",
-            "type": "object"
+            "properties": {
+              "serviceAccount": {
+                "description": "ServiceAccount for Kafka\nref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+                "type": "object"
+              }
+            }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t+2more~1else~1any"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "externalKafka": {
+                "description": "External Kafka Configuration\nAll of these values are only used when kafka.enabled is set to false",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "externalKafka": {
+                "additionalProperties": {},
+                "description": "External Kafka Configuration\nAll of these values are only used when kafka.enabled is set to false",
+                "properties": {
+                  "listener": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -2030,9 +2072,6 @@
                         "$ref": "#/definitions/constrains~1kafka.serviceAccount.annotations:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1kafka.commonLabels:helm-no-template-actions"
-                      },
-                      {
                         "not": {
                           "properties": {
                             "kafka": {
@@ -2059,6 +2098,9 @@
                       },
                       {
                         "$ref": "#/definitions/constrains~1kafka.commonLabels"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1kafka.commonLabels:helm-no-template-actions"
                       },
                       {
                         "$ref": "#/definitions/constrains~1kafka.nameOverride:t@2"
@@ -2090,10 +2132,10 @@
                         "$ref": "#/definitions/constrains~1kafka.serviceAccount.annotations:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1kafka.commonLabels:helm-no-template-actions"
+                        "$ref": "#/definitions/constrains~1kafka.commonLabels"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1kafka.commonLabels"
+                        "$ref": "#/definitions/constrains~1kafka.commonLabels:helm-no-template-actions"
                       }
                     ]
                   },
@@ -2109,6 +2151,21 @@
           }
         ]
       }
+    },
+    "constrains/kafka+kafka.commonLabels+kafka.commonLabels:helm-no-template-actions+1more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1kafka.commonLabels+kafka.commonLabels=null@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1kafka.commonLabels:helm-no-template-actions"
+        },
+        {
+          "$ref": "#/definitions/constrains~1kafka.commonLabels@3"
+        }
+      ]
     },
     "constrains/kafka+kafka.enabled=false+kafka.enabled=true+kafka.serviceAccount+3more": {
       "anyOf": [
@@ -2222,16 +2279,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t@3"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t@2"
             },
             {
@@ -2250,6 +2297,16 @@
                   ]
                 }
               ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1kafka.commonAnnotations:t@3"
             }
           ]
         }
@@ -2543,33 +2600,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-            },
-            {
-              "$ref": "#/definitions/constrains~1kafka.enabled=true@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1kafka.enabled=true@2"
-            },
-            {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1tags.bitnami-common"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=true"
             },
             {
@@ -2597,6 +2627,33 @@
             },
             {
               "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1kafka.enabled=true@2"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+            },
+            {
+              "$ref": "#/definitions/constrains~1kafka.enabled=true@2"
             }
           ]
         }
@@ -2632,6 +2689,16 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1kafka.fullnameOverride@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true+4more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1kafka.fullnameOverride"
             },
             {
@@ -2650,16 +2717,6 @@
                   ]
                 }
               ]
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1kafka.fullnameOverride@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1kafka.enabled+kafka.enabled!=false+kafka.enabled!=true+kafka.enabled=true+4more"
             }
           ]
         }
@@ -2754,23 +2811,23 @@
           "$ref": "#/definitions/constrains~1kafka.enabled=true@2"
         },
         {
-          "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@2"
-        },
-        {
           "$ref": "#/definitions/constrains~1kafka.enabled=false"
         },
         {
           "$ref": "#/definitions/constrains~1kafka.serviceAccount.name:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t@2"
         }
       ]
     },
     "constrains/kafka.enabled=false+kafka.serviceAccount.create:t+tags.bitnami-common=false": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1kafka.enabled=false+tags.bitnami-common=false"
+          "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t"
         },
         {
-          "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t"
+          "$ref": "#/definitions/constrains~1kafka.enabled=false+tags.bitnami-common=false"
         }
       ]
     },
@@ -2913,10 +2970,10 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1kafka.fullnameOverride+kafka.fullnameOverride:t+kafka.nameOverride+5more"
+                      "$ref": "#/definitions/constrains~1kafka.namespaceOverride:t"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1kafka.namespaceOverride:t"
+                      "$ref": "#/definitions/constrains~1kafka.fullnameOverride+kafka.fullnameOverride:t+kafka.nameOverride+5more"
                     }
                   ]
                 }
@@ -2931,34 +2988,34 @@
         {
           "allOf": [
             {
-              "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1kafka.fullnameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t+tags.bitnami-common+tags.bitnami-common!=false+1more"
-                    }
-                  ]
-                },
-                {
-                  "$ref": "#/definitions/constrains~1kafka.fullnameOverride:t+kafka.serviceAccount.create:t"
-                }
-              ]
+              "$ref": "#/definitions/constrains~1kafka.fullnameOverride@2"
             },
             {
-              "$ref": "#/definitions/constrains~1kafka.fullnameOverride"
+              "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t+tags.bitnami-common+tags.bitnami-common!=false+1more"
             }
           ]
         },
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1kafka.fullnameOverride@2"
+              "$ref": "#/definitions/constrains~1kafka.fullnameOverride"
             },
             {
-              "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t+tags.bitnami-common+tags.bitnami-common!=false+1more"
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1kafka.fullnameOverride:t+kafka.serviceAccount.create:t"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1kafka.serviceAccount.create:t+tags.bitnami-common+tags.bitnami-common!=false+1more"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1kafka.fullnameOverride:t"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }

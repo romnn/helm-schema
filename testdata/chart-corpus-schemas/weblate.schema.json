@@ -7,100 +7,85 @@
         "$ref": "#/definitions/constrains~1extraSecretConfig:t"
       },
       "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "ingress": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "pdb": {
-                "description": "Create Pod disruption budget",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "persistence": {
-                "type": "object"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.enabled=false+postgresql.enabled=true+redis+7more~1else~1any"
-      },
-      "then": {
         "additionalProperties": {},
         "properties": {
-          "postgresql": {
-            "additionalProperties": {},
-            "properties": {
-              "passwordUpdateJob": {
-                "type": "object"
-              }
-            }
+          "extraObjects": {
+            "description": "If you need to specify additional Kubernetes resources\n- apiVersion: velero.io/v1\nkind: Schedule\nmetadata:\nname: weblate-backup\nspec:\nschedule: \"0 2 * * *\"\ntemplate:\nincludedNamespaces:\n- weblate",
+            "type": [
+              "array",
+              "integer",
+              "null",
+              "object"
+            ]
           }
         }
       }
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1extraSecretConfig:t@2"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1existingSecret:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis"
+              }
+            ]
           },
           {
-            "properties": {
-              "extraSecretConfig": {
-                "$ref": "#/definitions/helm-no-template-actions"
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.architecture=replication+redis.enabled=false+tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
               }
-            },
-            "required": [
-              "extraSecretConfig"
-            ],
-            "type": "object"
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.enabled=false+tags.bitnami-common=false"
+              }
+            ]
           }
         ]
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "extraSecretConfig": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "maximum": 0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              },
-              {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
-              }
-            ],
-            "description": "extraSecretConfig -- Same as `extraConfig`, but created as secrets. Values will be evaluated as Helm templates"
+        "if": {
+          "$ref": "#/definitions/constrains~1redis!=null"
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1existingSecret:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1postgresql"
           }
-        }
+        ]
+      },
+      "then": {
+        "if": {
+          "$ref": "#/definitions/constrains~1postgresql!=null"
+        },
+        "then": false
       }
     },
     {
@@ -112,165 +97,6 @@
             "object"
           ]
         }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "else": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1redis.enabled=false"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1redis.sentinel.service.type+redis.sentinel.service.type=null+1more"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1redis.sentinel.service.type=NodePort"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1redis.architecture+redis.architecture=null"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1redis.architecture=replication"
-                    }
-                  ]
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-                },
-                "then": {
-                  "allOf": [
-                    {
-                      "else": {
-                        "$ref": "#/definitions/constrains~1redis.enabled=false+redis.sentinel.service.type+3more@2"
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1redis.architecture+redis.architecture=null"
-                      },
-                      "then": {
-                        "$ref": "#/definitions/constrains~1redis.enabled=false+redis.sentinel.service.type+3more@2"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1redis.architecture=replication"
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "else": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1redis.enabled=false"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1redis.sentinel.service.type=NodePort"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1redis.sentinel.service.type+redis.sentinel.service.type=null+1more@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1redis.architecture+redis.architecture=null"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1redis.architecture=replication"
-                    }
-                  ]
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-                },
-                "then": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1redis.architecture=replication"
-                    },
-                    {
-                      "else": {
-                        "$ref": "#/definitions/constrains~1redis.enabled=false+redis.sentinel.service.type+3more"
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1redis.architecture+redis.architecture=null"
-                      },
-                      "then": {
-                        "$ref": "#/definitions/constrains~1redis.enabled=false+redis.sentinel.service.type+3more"
-                      }
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "properties": {
-                "redis": {
-                  "properties": {
-                    "sentinel": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "type": {
-                              "not": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            }
-                          },
-                          "required": [
-                            "type"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "service"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "sentinel"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "redis"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql!=null"
-            }
-          ]
-        },
-        "then": false
       }
     },
     {
@@ -311,386 +137,60 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1extraSecretConfig:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "extraObjects": {
-            "description": "If you need to specify additional Kubernetes resources\n- apiVersion: velero.io/v1\nkind: Schedule\nmetadata:\nname: weblate-backup\nspec:\nschedule: \"0 2 * * *\"\ntemplate:\nincludedNamespaces:\n- weblate",
-            "type": [
-              "array",
-              "integer",
-              "null",
-              "object"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1existingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.postgresPassword:t"
           },
           {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
-                }
+            "else": {
+              "else": {
+                "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more~1else~1any"
               },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1redis.architecture=replication@2"
-                }
+              "if": {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false@2"
               },
-              {
-                "$ref": "#/definitions/constrains~1redis.enabled=false+tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.enabled=false+tags.bitnami-common=false@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "$ref": "#/definitions/constrains~1redis!=null"
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "properties": {
-                  "postgresql": {
-                    "allOf": [
-                      {
-                        "type": "object"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "properties": {
-                              "auth": {
-                                "properties": {
-                                  "secretKeys": {
-                                    "enum": [
-                                      null
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "secretKeys"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "auth"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "not": {
-                              "properties": {
-                                "auth": {
-                                  "properties": {
-                                    "secretKeys": {}
-                                  },
-                                  "required": [
-                                    "secretKeys"
-                                  ],
-                                  "type": "object"
-                                }
-                              },
-                              "required": [
-                                "auth"
-                              ],
-                              "type": "object"
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "postgresql"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.auth+postgresql.enabled=false+postgresql.enabled=true+12more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "properties": {
-                  "postgresql": {
-                    "allOf": [
-                      {
-                        "type": "object"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "properties": {
-                                "auth": {}
-                              },
-                              "required": [
-                                "auth"
-                              ],
-                              "type": "object"
-                            }
-                          },
-                          {
-                            "properties": {
-                              "auth": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            },
-                            "required": [
-                              "auth"
-                            ],
-                            "type": "object"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "postgresql"
-                ],
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false+postgresql.enabled=true+10more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "properties": {
-                "redis": {
-                  "properties": {
-                    "commonLabels": {
-                      "not": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    }
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more~1else~1any"
                   },
-                  "required": [
-                    "commonLabels"
-                  ],
-                  "type": "object"
-                }
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.enabled=true"
+                  }
+                ]
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@2"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/when~1redis.architecture=replication~1then~1postgresql+postgresql.commonLabels+8more~1else~1any"
               },
-              "required": [
-                "redis"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql!=null"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1postgresql.enabled=false+postgresql.enabled=true+10more"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "postgresql": {
-                "additionalProperties": {},
-                "properties": {
-                  "auth": {
-                    "description": "Authentication parameters\nref: https://github.com/bitnami/containers/tree/main/bitnami/postgresql#setting-the-root-password-on-first-run\nref: https://github.com/bitnami/containers/tree/main/bitnami/postgresql#creating-a-database-on-first-run\nref: https://github.com/bitnami/containers/tree/main/bitnami/postgresql#creating-a-database-user-on-first-run",
-                    "type": "object"
+              "if": {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false@2"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/when~1redis.architecture=replication~1then~1postgresql+postgresql.commonLabels+8more~1else~1any"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.enabled=true"
                   }
-                }
+                ]
               }
             }
           },
           {
-            "additionalProperties": {},
-            "properties": {
-              "postgresql": {
-                "additionalProperties": {},
-                "properties": {
-                  "passwordUpdateJob": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "previousPasswords": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
+            "not": {
+              "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.existingSecret:t"
             }
+          },
+          {
+            "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t"
           }
         ]
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1existingSecret:t"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "adminPassword": {
-                "description": "adminPassword -- Password of Admin Account",
-                "type": "string"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "emailUser": {
-                "description": "emailUser -- User name for sending emails",
-                "type": "string"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "adminUser": {
-                "description": "adminUser -- Name of Admin Account",
-                "type": "string"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "emailPassword": {
-                "description": "emailPassword -- Password for sending emails",
-                "type": "string"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "gatewayApi": {
-            "additionalProperties": {},
-            "description": "Gateway API configuration\nRequires the Gateway API CRDs to be installed in the cluster",
-            "properties": {
-              "tlsRoute": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "redis": {
-          "additionalProperties": {},
-          "properties": {
-            "common": {
-              "type": "object"
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1postgresql.enabled=false+postgresql.enabled=true+postgresql.passwordUpdateJob+9more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.nameOverride:t"
-            }
-          ]
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
-        },
-        "then": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1postgresql.nameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t"
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.existingSecret:t"
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.postgresPassword:t"
-            },
-            {
-              "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.enabled=false+postgresql.enabled=true+redis+7more~1else~1any@2"
-            }
-          ]
-        }
       },
       "then": {
         "additionalProperties": {},
@@ -698,74 +198,9 @@
           "postgresql": {
             "additionalProperties": {},
             "properties": {
-              "nameOverride": {
-                "description": "String to partially override common.names.fullname template (will maintain the release name)",
+              "commonLabels": {
+                "description": "Add labels to all the deployed resources",
                 "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "redis": {
-          "type": [
-            "null",
-            "object"
-          ]
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1extraSecretConfig:t@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "extraSecretConfig": {
-            "description": "extraSecretConfig -- Same as `extraConfig`, but created as secrets. Values will be evaluated as Helm templates",
-            "type": [
-              "array",
-              "null",
-              "object"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/when~1extraSecretConfig:t~1then~1gatewayApi.enabled:t+gatewayApi.tlsRoute.create:t+1more~1else~1gatewayApi+gatewayApi.gateway+gatewayApi.httpRoute"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.parentRefs:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "gatewayApi": {
-            "additionalProperties": {},
-            "description": "Gateway API configuration\nRequires the Gateway API CRDs to be installed in the cluster",
-            "properties": {
-              "gateway": {
-                "type": "object"
               }
             }
           }
@@ -787,209 +222,6 @@
               "serviceAccount"
             ],
             "type": "object"
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.create:t+serviceAccount.name+serviceAccount.name:t"
-                      }
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1nameOverride@2"
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1nameOverride:t"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1nameOverride"
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride"
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                            }
-                          ]
-                        },
-                        {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
-                          }
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
-                            },
-                            {
-                              "not": {
-                                "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.create:t+serviceAccount.name+serviceAccount.name:t"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
           },
           {
             "allOf": [
@@ -1032,7 +264,7 @@
                 "$ref": "#/definitions/constrains~1existingSecret:t"
               },
               {
-                "$ref": "#/definitions/constrains~1emailPassword"
+                "$ref": "#/definitions/constrains~1adminUser"
               }
             ]
           },
@@ -1042,7 +274,7 @@
                 "$ref": "#/definitions/constrains~1existingSecret:t"
               },
               {
-                "$ref": "#/definitions/constrains~1emailUser"
+                "$ref": "#/definitions/constrains~1emailPassword"
               }
             ]
           },
@@ -1062,7 +294,7 @@
                 "$ref": "#/definitions/constrains~1existingSecret:t"
               },
               {
-                "$ref": "#/definitions/constrains~1adminUser"
+                "$ref": "#/definitions/constrains~1emailUser"
               }
             ]
           },
@@ -1273,6 +505,209 @@
           {
             "allOf": [
               {
+                "not": {
+                  "allOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
+                            },
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
+                          }
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.create:t+serviceAccount.name+serviceAccount.name:t"
+                      }
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride@2"
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1nameOverride:t"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1nameOverride"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.create:t+serviceAccount.name+serviceAccount.name:t"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1existingSecret:t"
               },
               {
@@ -1304,6 +739,148 @@
                 ]
               }
             ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1existingSecret:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "emailUser": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "emailUser"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "emailUser": {}
+                      },
+                      "required": [
+                        "emailUser"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "service": {}
+              },
+              "required": [
+                "service"
+              ],
+              "type": "object"
+            }
           },
           {
             "allOf": [
@@ -1347,30 +924,6 @@
                   "persistence"
                 ],
                 "type": "object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1extraSecretConfig:t"
-              },
-              {
-                "not": {
-                  "properties": {
-                    "persistence": {
-                      "properties": {
-                        "storageClass": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "storageClass"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "persistence"
-                  ],
-                  "type": "object"
-                }
               },
               {
                 "not": {
@@ -1438,150 +991,32 @@
                     }
                   ]
                 }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1existingSecret:t"
               },
               {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "emailUser": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "emailUser"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
+                "not": {
+                  "properties": {
+                    "persistence": {
                       "properties": {
-                        "emailUser": {}
+                        "storageClass": {
+                          "type": "string"
+                        }
                       },
                       "required": [
-                        "emailUser"
+                        "storageClass"
                       ],
                       "type": "object"
                     }
-                  }
-                ]
+                  },
+                  "required": [
+                    "persistence"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1extraSecretConfig:t"
               }
             ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "service": {}
-              },
-              "required": [
-                "service"
-              ],
-              "type": "object"
-            }
           },
           {
             "allOf": [
@@ -1682,6 +1117,566 @@
         ]
       },
       "then": false
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1postgresql.enabled=false+postgresql.enabled=true+11more@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "postgresql": {
+            "additionalProperties": {},
+            "properties": {
+              "fullnameOverride": {
+                "description": "String to fully override common.names.fullname template",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1existingSecret:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "adminPassword": {
+                "description": "adminPassword -- Password of Admin Account",
+                "type": "string"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "emailUser": {
+                "description": "emailUser -- User name for sending emails",
+                "type": "string"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "adminUser": {
+                "description": "adminUser -- Name of Admin Account",
+                "type": "string"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "emailPassword": {
+                "description": "emailPassword -- Password for sending emails",
+                "type": "string"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "gatewayApi": {
+            "additionalProperties": {},
+            "description": "Gateway API configuration\nRequires the Gateway API CRDs to be installed in the cluster",
+            "properties": {
+              "tlsRoute": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "redis": {
+          "additionalProperties": {},
+          "properties": {
+            "common": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1postgresql.enabled=false+postgresql.enabled=true+11more"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "postgresql": {
+                "additionalProperties": {},
+                "properties": {
+                  "auth": {
+                    "description": "Authentication parameters\nref: https://github.com/bitnami/containers/tree/main/bitnami/postgresql#setting-the-root-password-on-first-run\nref: https://github.com/bitnami/containers/tree/main/bitnami/postgresql#creating-a-database-on-first-run\nref: https://github.com/bitnami/containers/tree/main/bitnami/postgresql#creating-a-database-user-on-first-run",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "postgresql": {
+                "additionalProperties": {},
+                "properties": {
+                  "passwordUpdateJob": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "previousPasswords": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1extraSecretConfig:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "pdb": {
+                "description": "Create Pod disruption budget",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "persistence": {
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "redis": {
+          "type": [
+            "null",
+            "object"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1extraSecretConfig:t+gatewayApi+gatewayApi.enabled:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "gatewayApi": {
+            "additionalProperties": {},
+            "description": "Gateway API configuration\nRequires the Gateway API CRDs to be installed in the cluster",
+            "properties": {
+              "httpRoute": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1extraSecretConfig:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "extraSecretConfig": {
+            "description": "extraSecretConfig -- Same as `extraConfig`, but created as secrets. Values will be evaluated as Helm templates",
+            "type": [
+              "array",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "postgresql": {
+                "properties": {
+                  "namespaceOverride": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "namespaceOverride"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "postgresql"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1postgresql.enabled=false+postgresql.enabled=true+11more@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "postgresql": {
+            "additionalProperties": {},
+            "properties": {
+              "namespaceOverride": {
+                "description": "String to fully override common.names.namespace",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/when~1extraSecretConfig:t~1then~1gatewayApi.enabled:t+gatewayApi.tlsRoute.create:t+1more~1else~1gatewayApi+gatewayApi.gateway+gatewayApi.httpRoute"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.parentRefs:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1gatewayApi.tlsRoute.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1gatewayApi.enabled:t"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "gatewayApi": {
+            "additionalProperties": {},
+            "description": "Gateway API configuration\nRequires the Gateway API CRDs to be installed in the cluster",
+            "properties": {
+              "gateway": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1postgresql.nameOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.enabled=false+postgresql.enabled=true+11more@2"
+            }
+          ]
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1postgresql.nameOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.existingSecret:t"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.postgresPassword:t"
+            },
+            {
+              "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.enabled=false+postgresql.enabled=true+redis+8more~1else~1any@2"
+            }
+          ]
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "postgresql": {
+            "additionalProperties": {},
+            "properties": {
+              "nameOverride": {
+                "description": "String to partially override common.names.fullname template (will maintain the release name)",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "postgresql": {
+                    "allOf": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "properties": {
+                              "auth": {
+                                "properties": {
+                                  "secretKeys": {
+                                    "enum": [
+                                      null
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "secretKeys"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "auth"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "not": {
+                              "properties": {
+                                "auth": {
+                                  "properties": {
+                                    "secretKeys": {}
+                                  },
+                                  "required": [
+                                    "secretKeys"
+                                  ],
+                                  "type": "object"
+                                }
+                              },
+                              "required": [
+                                "auth"
+                              ],
+                              "type": "object"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "postgresql"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.auth+postgresql.enabled=false+postgresql.enabled=true+13more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "postgresql": {
+                    "allOf": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "properties": {
+                                "auth": {}
+                              },
+                              "required": [
+                                "auth"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          {
+                            "properties": {
+                              "auth": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            },
+                            "required": [
+                              "auth"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "postgresql"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false+postgresql.enabled=true+11more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "properties": {
+                "redis": {
+                  "properties": {
+                    "commonLabels": {
+                      "not": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "commonLabels"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "redis"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql!=null"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1extraSecretConfig:t@2"
+          },
+          {
+            "properties": {
+              "extraSecretConfig": {
+                "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions~1:helm-no-template-actions"
+              }
+            },
+            "required": [
+              "extraSecretConfig"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "extraSecretConfig": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "maximum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            ],
+            "description": "extraSecretConfig -- Same as `extraConfig`, but created as secrets. Values will be evaluated as Helm templates"
+          }
+        }
+      }
     },
     {
       "if": {
@@ -1903,6 +1898,12 @@
                     "$ref": "#/definitions/constrains~1existingSecret:t@2"
                   },
                   {
+                    "$ref": "#/definitions/constrains~1emailUser"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql"
+                  },
+                  {
                     "$ref": "#/definitions/constrains~1adminPassword"
                   },
                   {
@@ -1910,12 +1911,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1emailPassword"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1emailUser"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql"
                   },
                   {
                     "$ref": "#/definitions/constrains~1redis"
@@ -1975,20 +1970,11 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+                "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
               },
               {
                 "else": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1redis.architecture=replication"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1redis.enabled=false+tags.bitnami-common=false@2"
-                    }
-                  ]
+                  "$ref": "#/definitions/constrains~1redis.architecture=replication+redis.enabled=false+tags.bitnami-common=false"
                 },
                 "if": {
                   "$ref": "#/definitions/constrains~1postgresql.enabled=false"
@@ -2001,21 +1987,13 @@
                       }
                     },
                     {
-                      "else": {
-                        "$ref": "#/definitions/constrains~1redis.enabled=false+tags.bitnami-common=false"
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1redis.architecture+redis.architecture=null"
-                      },
-                      "then": {
-                        "$ref": "#/definitions/constrains~1redis.enabled=false+tags.bitnami-common=false"
-                      }
+                      "$ref": "#/definitions/constrains~1redis.enabled=false+tags.bitnami-common=false"
                     }
                   ]
                 }
               },
               {
-                "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
+                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
               }
             ]
           }
@@ -2037,32 +2015,7 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1existingSecret:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1postgresql"
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "$ref": "#/definitions/constrains~1postgresql!=null"
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1postgresql.enabled=false+postgresql.enabled=true+postgresql.passwordUpdateJob+9more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
-          }
-        ]
+        "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.enabled=false+postgresql.enabled=true+redis+8more~1else~1any"
       },
       "then": {
         "additionalProperties": {},
@@ -2070,27 +2023,7 @@
           "postgresql": {
             "additionalProperties": {},
             "properties": {
-              "fullnameOverride": {
-                "description": "String to fully override common.names.fullname template",
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1extraSecretConfig:t+gatewayApi+gatewayApi.enabled:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "gatewayApi": {
-            "additionalProperties": {},
-            "description": "Gateway API configuration\nRequires the Gateway API CRDs to be installed in the cluster",
-            "properties": {
-              "httpRoute": {
+              "passwordUpdateJob": {
                 "type": "object"
               }
             }
@@ -2100,62 +2033,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1postgresql.enabled=false+postgresql.enabled=true+postgresql.passwordUpdateJob+9more"
-          },
-          {
-            "properties": {
-              "postgresql": {
-                "properties": {
-                  "namespaceOverride": {
-                    "$ref": "#/definitions/t"
-                  }
-                },
-                "required": [
-                  "namespaceOverride"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "postgresql"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "postgresql": {
-            "additionalProperties": {},
-            "properties": {
-              "namespaceOverride": {
-                "description": "String to fully override common.names.namespace",
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1postgresql.auth+postgresql.enabled=false+postgresql.enabled=true+12more"
+        "$ref": "#/definitions/constrains~1postgresql.auth+postgresql.enabled=false+postgresql.enabled=true+13more"
       },
       "then": {
         "additionalProperties": {},
@@ -2173,6 +2051,19 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "type": "string"
           }
         }
       }
@@ -2249,6 +2140,115 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "else": {
+                  "$ref": "#/definitions/constrains~1redis.enabled=false+redis.sentinel.service.type+3more@2"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1redis.architecture+redis.architecture=null"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1redis.enabled=false+redis.sentinel.service.type+3more@2"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.architecture=replication"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "else": {
+                  "$ref": "#/definitions/constrains~1redis.enabled=false+redis.sentinel.service.type+3more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1redis.architecture+redis.architecture=null"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1redis.enabled=false+redis.sentinel.service.type+3more"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.architecture=replication"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "properties": {
+                "redis": {
+                  "properties": {
+                    "sentinel": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "type": {
+                              "not": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "service"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "sentinel"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "redis"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql!=null"
+            }
+          ]
+        },
+        "then": false
+      }
     }
   ],
   "definitions": {
@@ -2277,6 +2277,66 @@
         ],
         "type": "object"
       }
+    },
+    "constrains/commonLabels": {
+      "properties": {
+        "commonLabels": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "commonLabels"
+      ],
+      "type": "object"
+    },
+    "constrains/commonLabels+commonLabels=null": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "not": {
+                "properties": {
+                  "commonLabels": {}
+                },
+                "required": [
+                  "commonLabels"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "properties": {
+                "commonLabels": {
+                  "enum": [
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "commonLabels"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "type": "object"
+        }
+      ]
+    },
+    "constrains/commonLabels:helm-no-template-actions": {
+      "properties": {
+        "commonLabels": {
+          "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions~1:helm-no-template-actions"
+        }
+      },
+      "required": [
+        "commonLabels"
+      ],
+      "type": "object"
+    },
+    "constrains/commonLabels:helm-no-template-actions/:helm-no-template-actions": {
+      "$ref": "#/definitions/helm-no-template-actions"
     },
     "constrains/create:t": {
       "properties": {
@@ -2685,10 +2745,58 @@
       ],
       "type": "object"
     },
+    "constrains/postgresql+postgresql.commonLabels+4more": {
+      "allOf": [
+        {
+          "else": {
+            "else": {
+              "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1redis.commonLabels@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "else": {
+                    "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1redis.commonLabels"
+                  },
+                  "then": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1redis.commonLabels:helm-no-template-actions"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions@2"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "$ref": "#/definitions/constrains~1postgresql.commonLabels"
+                }
+              ]
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1redis.commonLabels+redis.commonLabels=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels=null"
+        }
+      ]
+    },
     "constrains/postgresql.auth": {
       "$ref": "#/definitions/constrains~1postgresql.auth@2"
     },
-    "constrains/postgresql.auth+postgresql.enabled=false+postgresql.enabled=true+12more": {
+    "constrains/postgresql.auth+postgresql.enabled=false+postgresql.enabled=true+13more": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t"
@@ -2702,7 +2810,7 @@
                 }
               },
               {
-                "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.auth+postgresql.enabled=false+postgresql.enabled=true+redis+7more~1else~1any"
+                "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.auth+postgresql.enabled=false+postgresql.enabled=true+redis+8more~1else~1any"
               }
             ]
           },
@@ -2710,7 +2818,7 @@
             "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.existingSecret:t"
           },
           "then": {
-            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.auth+postgresql.enabled=false+postgresql.enabled=true+redis+7more~1else~1any"
+            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.auth+postgresql.enabled=false+postgresql.enabled=true+redis+8more~1else~1any"
           }
         }
       ]
@@ -2734,6 +2842,66 @@
       ],
       "type": "object"
     },
+    "constrains/postgresql.commonLabels": {
+      "properties": {
+        "postgresql": {
+          "$ref": "#/definitions/constrains~1commonLabels"
+        }
+      },
+      "required": [
+        "postgresql"
+      ],
+      "type": "object"
+    },
+    "constrains/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions"
+        },
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels"
+        }
+      ]
+    },
+    "constrains/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions"
+        },
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels=null"
+        }
+      ]
+    },
+    "constrains/postgresql.commonLabels+postgresql.commonLabels=null": {
+      "not": {
+        "properties": {
+          "postgresql": {
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+          }
+        },
+        "required": [
+          "postgresql"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/postgresql.commonLabels:helm-no-template-actions": {
+      "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions@2"
+    },
+    "constrains/postgresql.commonLabels:helm-no-template-actions@2": {
+      "not": {
+        "properties": {
+          "postgresql": {
+            "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+          }
+        },
+        "required": [
+          "postgresql"
+        ],
+        "type": "object"
+      }
+    },
     "constrains/postgresql.enabled": {
       "not": {
         "properties": {
@@ -2756,23 +2924,23 @@
     "constrains/postgresql.enabled=false": {
       "$ref": "#/definitions/constrains~1postgresql.enabled=false@2"
     },
-    "constrains/postgresql.enabled=false+postgresql.enabled=true+10more": {
+    "constrains/postgresql.enabled=false+postgresql.enabled=true+11more": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t"
         },
         {
-          "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.enabled=false+postgresql.enabled=true+redis+7more~1else~1any"
+          "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.enabled=false+postgresql.enabled=true+redis+8more~1else~1any"
         }
       ]
     },
-    "constrains/postgresql.enabled=false+postgresql.enabled=true+postgresql.passwordUpdateJob+9more": {
+    "constrains/postgresql.enabled=false+postgresql.enabled=true+11more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.enabled=false+postgresql.enabled=true+redis+7more~1else~1any@2"
+          "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t"
+          "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.enabled=false+postgresql.enabled=true+redis+8more~1else~1any@2"
         }
       ]
     },
@@ -2996,6 +3164,18 @@
     "constrains/redis.architecture=replication": {
       "$ref": "#/definitions/constrains~1redis.architecture=replication@2"
     },
+    "constrains/redis.architecture=replication+redis.enabled=false+tags.bitnami-common=false": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1redis.architecture=replication@2"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1redis.enabled=false+tags.bitnami-common=false"
+        }
+      ]
+    },
     "constrains/redis.architecture=replication@2": {
       "properties": {
         "redis": {
@@ -3018,62 +3198,51 @@
       "type": "object"
     },
     "constrains/redis.commonLabels": {
-      "not": {
-        "properties": {
-          "redis": {
-            "properties": {
-              "commonLabels": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "commonLabels"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "redis"
-        ],
-        "type": "object"
-      }
+      "properties": {
+        "redis": {
+          "$ref": "#/definitions/constrains~1commonLabels"
+        }
+      },
+      "required": [
+        "redis"
+      ],
+      "type": "object"
     },
     "constrains/redis.commonLabels+redis.commonLabels=null": {
       "properties": {
         "redis": {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "not": {
-                    "properties": {
-                      "commonLabels": {}
-                    },
-                    "required": [
-                      "commonLabels"
-                    ],
-                    "type": "object"
-                  }
-                },
-                {
-                  "properties": {
-                    "commonLabels": {
-                      "enum": [
-                        null
-                      ]
-                    }
-                  },
-                  "required": [
-                    "commonLabels"
-                  ],
-                  "type": "object"
-                }
-              ]
-            },
-            {
-              "type": "object"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+        }
+      },
+      "required": [
+        "redis"
+      ],
+      "type": "object"
+    },
+    "constrains/redis.commonLabels:helm-no-template-actions": {
+      "properties": {
+        "redis": {
+          "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+        }
+      },
+      "required": [
+        "redis"
+      ],
+      "type": "object"
+    },
+    "constrains/redis.commonLabels@2": {
+      "properties": {
+        "redis": {
+          "properties": {
+            "commonLabels": {
+              "pattern": "\\{\\{",
+              "type": "string"
             }
-          ]
+          },
+          "required": [
+            "commonLabels"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -3101,14 +3270,14 @@
       }
     },
     "constrains/redis.enabled=false": {
-      "not": {
-        "$ref": "#/definitions/constrains~1redis.enabled=false@2"
-      }
+      "$ref": "#/definitions/constrains~1redis.enabled=false@2"
     },
     "constrains/redis.enabled=false+redis.sentinel.service.type+3more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1redis.enabled=false"
+          "not": {
+            "$ref": "#/definitions/constrains~1redis.enabled=false"
+          }
         },
         {
           "else": {
@@ -3126,7 +3295,9 @@
     "constrains/redis.enabled=false+redis.sentinel.service.type+3more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1redis.enabled=false"
+          "not": {
+            "$ref": "#/definitions/constrains~1redis.enabled=false"
+          }
         },
         {
           "else": {
@@ -3142,16 +3313,6 @@
       ]
     },
     "constrains/redis.enabled=false+tags.bitnami-common=false": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1redis.enabled=false"
-        },
-        {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-        }
-      ]
-    },
-    "constrains/redis.enabled=false+tags.bitnami-common=false@2": {
       "allOf": [
         {
           "not": {
@@ -3349,10 +3510,10 @@
     "constrains/redis.sentinel.service.type+redis.sentinel.service.type=null+1more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+          "$ref": "#/definitions/constrains~1redis.sentinel.service.type+redis.sentinel.service.type=null"
         },
         {
-          "$ref": "#/definitions/constrains~1redis.sentinel.service.type+redis.sentinel.service.type=null"
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
         }
       ]
     },
@@ -4804,7 +4965,7 @@
       "anyOf": [
         {
           "additionalProperties": {
-            "$ref": "#/definitions/helm-no-template-actions"
+            "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions~1:helm-no-template-actions"
           },
           "propertyNames": {
             "not": {
@@ -4824,7 +4985,7 @@
         },
         {
           "items": {
-            "$ref": "#/definitions/helm-no-template-actions"
+            "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions~1:helm-no-template-actions"
           },
           "type": "array"
         }
@@ -5012,7 +5173,34 @@
         ]
       }
     },
-    "when/redis.architecture=replication/then/postgresql.auth+redis+redis.commonLabels+redis.commonLabels=null+4more/else/any": {
+    "when/redis.architecture=replication/then/postgresql+postgresql.commonLabels+8more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more~1else~1any"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1redis.architecture=replication@2"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+5more~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1redis.enabled=false@2"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1redis.enabled=true"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+5more~1else~1any"
+          }
+        }
+      }
+    },
+    "when/redis.architecture=replication/then/postgresql.auth+redis+redis.commonLabels+6more/else/any": {
       "else": {
         "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.auth+tags.bitnami-common=true~1else~1any"
       },
@@ -5021,7 +5209,7 @@
       },
       "then": {
         "else": {
-          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.auth+redis+redis.commonLabels+redis.commonLabels=null+1more~1else~1any"
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.auth+redis+redis.commonLabels+3more~1else~1any"
         },
         "if": {
           "$ref": "#/definitions/constrains~1redis.enabled=false@2"
@@ -5034,19 +5222,19 @@
             "$ref": "#/definitions/constrains~1redis.enabled=true"
           },
           "then": {
-            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.auth+redis+redis.commonLabels+redis.commonLabels=null+1more~1else~1any"
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.auth+redis+redis.commonLabels+3more~1else~1any"
           }
         }
       }
     },
-    "when/redis.architecture=replication/then/redis+redis.commonLabels+redis.commonLabels=null+redis.enabled=false+3more/else/any": {
+    "when/redis.architecture=replication/then/redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+5more/else/any": {
       "else": true,
       "if": {
         "$ref": "#/definitions/constrains~1redis.architecture=replication@2"
       },
       "then": {
         "else": {
-          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1redis+redis.commonLabels+redis.commonLabels=null+tags.bitnami-common=true~1else~1any"
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+2more~1else~1any"
         },
         "if": {
           "$ref": "#/definitions/constrains~1redis.enabled=false@2"
@@ -5057,12 +5245,12 @@
             "$ref": "#/definitions/constrains~1redis.enabled=true"
           },
           "then": {
-            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1redis+redis.commonLabels+redis.commonLabels=null+tags.bitnami-common=true~1else~1any"
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+2more~1else~1any"
           }
         }
       }
     },
-    "when/redis.architecture=replication/then/redis+redis.commonLabels+redis.commonLabels=null+redis.enabled=false+3more/else/any@2": {
+    "when/redis.architecture=replication/then/redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+5more/else/any@2": {
       "else": {
         "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
       },
@@ -5071,7 +5259,7 @@
       },
       "then": {
         "else": {
-          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1redis+redis.commonLabels+redis.commonLabels=null+tags.bitnami-common=true~1else~1any"
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+2more~1else~1any"
         },
         "if": {
           "$ref": "#/definitions/constrains~1redis.enabled=false@2"
@@ -5084,7 +5272,7 @@
             "$ref": "#/definitions/constrains~1redis.enabled=true"
           },
           "then": {
-            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1redis+redis.commonLabels+redis.commonLabels=null+tags.bitnami-common=true~1else~1any"
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+2more~1else~1any"
           }
         }
       }
@@ -5112,25 +5300,39 @@
         ]
       }
     },
-    "when/redis.commonLabels+redis.commonLabels=null/then/any/else/redis.commonLabels": {
+    "when/redis.commonLabels+redis.commonLabels=null/then/any/else/redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions": {
       "else": {
-        "$ref": "#/definitions/constrains~1redis.commonLabels"
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1redis.commonLabels@2"
+        },
+        "then": {
+          "$ref": "#/definitions/when~1redis.commonLabels~1then~1redis.commonLabels:helm-no-template-actions~1else~1any"
+        }
       },
       "if": {
         "$ref": "#/definitions/constrains~1redis.commonLabels+redis.commonLabels=null"
       },
       "then": true
     },
-    "when/redis.commonLabels+redis.commonLabels=null/then/postgresql.auth/else/redis.commonLabels": {
+    "when/redis.commonLabels+redis.commonLabels=null/then/postgresql.auth/else/redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions": {
       "else": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1redis.commonLabels"
-          },
-          {
-            "$ref": "#/definitions/constrains~1postgresql.auth@2"
-          }
-        ]
+        "else": {
+          "$ref": "#/definitions/constrains~1postgresql.auth"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1redis.commonLabels@2"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/when~1redis.commonLabels~1then~1redis.commonLabels:helm-no-template-actions~1else~1any"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.auth@2"
+            }
+          ]
+        }
       },
       "if": {
         "$ref": "#/definitions/constrains~1redis.commonLabels+redis.commonLabels=null"
@@ -5139,7 +5341,16 @@
         "$ref": "#/definitions/constrains~1postgresql.auth"
       }
     },
-    "when/redis.sentinel.enabled:t/then/postgresql.auth+postgresql.enabled=false+postgresql.enabled=true+redis+7more/else/any": {
+    "when/redis.commonLabels/then/redis.commonLabels:helm-no-template-actions/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1redis.commonLabels"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1redis.commonLabels:helm-no-template-actions"
+      }
+    },
+    "when/redis.sentinel.enabled:t/then/postgresql.auth+postgresql.enabled=false+postgresql.enabled=true+redis+8more/else/any": {
       "else": {
         "else": {
           "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.auth+tags.bitnami-common=true~1else~1any"
@@ -5163,7 +5374,7 @@
       },
       "then": {
         "else": {
-          "$ref": "#/definitions/when~1redis.architecture=replication~1then~1postgresql.auth+redis+redis.commonLabels+redis.commonLabels=null+4more~1else~1any"
+          "$ref": "#/definitions/when~1redis.architecture=replication~1then~1postgresql.auth+redis+redis.commonLabels+6more~1else~1any"
         },
         "if": {
           "$ref": "#/definitions/constrains~1postgresql.enabled=false@2"
@@ -5174,13 +5385,13 @@
               "$ref": "#/definitions/constrains~1postgresql.enabled=true"
             },
             {
-              "$ref": "#/definitions/when~1redis.architecture=replication~1then~1postgresql.auth+redis+redis.commonLabels+redis.commonLabels=null+4more~1else~1any"
+              "$ref": "#/definitions/when~1redis.architecture=replication~1then~1postgresql.auth+redis+redis.commonLabels+6more~1else~1any"
             }
           ]
         }
       }
     },
-    "when/redis.sentinel.enabled:t/then/postgresql.enabled=false+postgresql.enabled=true+redis+7more/else/any": {
+    "when/redis.sentinel.enabled:t/then/postgresql.enabled=false+postgresql.enabled=true+redis+8more/else/any": {
       "else": {
         "else": true,
         "if": {
@@ -5195,7 +5406,7 @@
       },
       "then": {
         "else": {
-          "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels=null+redis.enabled=false+3more~1else~1any"
+          "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+5more~1else~1any"
         },
         "if": {
           "$ref": "#/definitions/constrains~1postgresql.enabled=false@2"
@@ -5203,16 +5414,16 @@
         "then": {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1postgresql.enabled=true"
+              "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+5more~1else~1any"
             },
             {
-              "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels=null+redis.enabled=false+3more~1else~1any"
+              "$ref": "#/definitions/constrains~1postgresql.enabled=true"
             }
           ]
         }
       }
     },
-    "when/redis.sentinel.enabled:t/then/postgresql.enabled=false+postgresql.enabled=true+redis+7more/else/any@2": {
+    "when/redis.sentinel.enabled:t/then/postgresql.enabled=false+postgresql.enabled=true+redis+8more/else/any@2": {
       "else": {
         "else": {
           "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
@@ -5223,10 +5434,10 @@
         "then": {
           "allOf": [
             {
-              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+              "$ref": "#/definitions/constrains~1postgresql.enabled=true"
             },
             {
-              "$ref": "#/definitions/constrains~1postgresql.enabled=true"
+              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
             }
           ]
         }
@@ -5236,7 +5447,7 @@
       },
       "then": {
         "else": {
-          "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels=null+redis.enabled=false+3more~1else~1any@2"
+          "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+5more~1else~1any@2"
         },
         "if": {
           "$ref": "#/definitions/constrains~1postgresql.enabled=false@2"
@@ -5244,18 +5455,36 @@
         "then": {
           "allOf": [
             {
-              "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels=null+redis.enabled=false+3more~1else~1any@2"
+              "$ref": "#/definitions/constrains~1postgresql.enabled=true"
             },
             {
-              "$ref": "#/definitions/constrains~1postgresql.enabled=true"
+              "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+5more~1else~1any@2"
             }
           ]
         }
       }
     },
-    "when/tags.bitnami-common=false/then/postgresql.auth+redis+redis.commonLabels+redis.commonLabels=null+1more/else/any": {
+    "when/tags.bitnami-common=false/then/postgresql+postgresql.commonLabels+5more/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1postgresql.auth~1else~1redis.commonLabels"
+        "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+4more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+          }
+        ]
+      }
+    },
+    "when/tags.bitnami-common=false/then/postgresql.auth+redis+redis.commonLabels+3more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1postgresql.auth~1else~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions"
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
@@ -5266,7 +5495,7 @@
             "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
           },
           {
-            "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1postgresql.auth~1else~1redis.commonLabels"
+            "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1postgresql.auth~1else~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions"
           }
         ]
       }
@@ -5289,9 +5518,9 @@
         ]
       }
     },
-    "when/tags.bitnami-common=false/then/redis+redis.commonLabels+redis.commonLabels=null+tags.bitnami-common=true/else/any": {
+    "when/tags.bitnami-common=false/then/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1any~1else~1redis.commonLabels"
+        "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more"
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
@@ -5299,7 +5528,25 @@
       "then": {
         "allOf": [
           {
-            "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1any~1else~1redis.commonLabels"
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+          }
+        ]
+      }
+    },
+    "when/tags.bitnami-common=false/then/redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+2more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1any~1else~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1any~1else~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions"
           },
           {
             "$ref": "#/definitions/constrains~1tags.bitnami-common=true"

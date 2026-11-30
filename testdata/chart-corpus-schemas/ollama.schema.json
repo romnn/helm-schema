@@ -6,10 +6,10 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/when~1knative.enabled:t~1then~1any~1else~1ollama"
+            "$ref": "#/definitions/constrains~1knative.enabled:t+ollama.gpu+ollama.gpu.type:t+ollama.gpu.type=nvidia"
           },
           {
-            "$ref": "#/definitions/constrains~1knative.enabled:t+ollama.gpu+ollama.gpu.type:t+ollama.gpu.type=nvidia"
+            "$ref": "#/definitions/when~1knative.enabled:t~1then~1any~1else~1ollama+ollama.gpu+resources+resources:t"
           }
         ]
       },
@@ -17,8 +17,13 @@
         "additionalProperties": {},
         "properties": {
           "ollama": {
+            "additionalProperties": {},
             "description": "Ollama parameters",
-            "type": "object"
+            "properties": {
+              "gpu": {
+                "type": "object"
+              }
+            }
           }
         }
       }
@@ -40,6 +45,46 @@
                   "enabled": {
                     "description": "Enable GPU integration",
                     "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1ollama+ollama.models+resources+resources:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ollama.models.pull:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1knative.enabled:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ollama": {
+            "additionalProperties": {},
+            "description": "Ollama parameters",
+            "properties": {
+              "models": {
+                "additionalProperties": {},
+                "properties": {
+                  "pull": {
+                    "description": "List of models to pull at container startup\nThe more you add, the longer the container will take to start if models are not present\npull:\n- llama2\n- mistral",
+                    "type": [
+                      "array",
+                      "integer",
+                      "null",
+                      "object"
+                    ]
                   }
                 }
               }
@@ -96,66 +141,9 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/when~1knative.enabled:t~1then~1ollama.models.create:t+ollama.models.pull:t+ollama.models.run:t+resources+2more~1else~1any"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "description": "Configure Service",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1ollama"
-          },
-          {
-            "$ref": "#/definitions/constrains~1resources"
-          },
-          {
-            "not": {
-              "properties": {
-                "ollama": {
-                  "properties": {
-                    "models": {
-                      "properties": {
-                        "pull": {
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "pull"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "models"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "ollama"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1ollama.models"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1resources:t"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1ollama.models.pull:t@2"
+            "$ref": "#/definitions/when~1knative.enabled:t~1then~1any~1else~1persistentVolume"
           },
           {
             "$ref": "#/definitions/constrains~1knative.enabled:t@2"
@@ -165,45 +153,9 @@
       "then": {
         "additionalProperties": {},
         "properties": {
-          "ollama": {
-            "additionalProperties": {},
-            "description": "Ollama parameters",
-            "properties": {
-              "models": {
-                "additionalProperties": {},
-                "properties": {
-                  "pull": {
-                    "description": "List of models to pull at container startup\nThe more you add, the longer the container will take to start if models are not present\npull:\n- llama2\n- mistral",
-                    "type": [
-                      "array",
-                      "integer",
-                      "null",
-                      "object"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1knative.enabled:t+service"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "additionalProperties": {},
-            "description": "Configure Service",
-            "properties": {
-              "type": {
-                "description": "Service type",
-                "type": "string"
-              }
-            }
+          "persistentVolume": {
+            "description": "Enable persistence using Persistent Volume Claims\nref: https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+            "type": "object"
           }
         }
       }
@@ -212,47 +164,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1ollama"
-          },
-          {
-            "not": {
-              "properties": {
-                "ollama": {
-                  "properties": {
-                    "models": {
-                      "properties": {
-                        "run": {
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "run"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "models"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "ollama"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1resources"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ollama.models"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1resources:t"
-            }
+            "$ref": "#/definitions/constrains~1ollama+ollama.models+resources+resources:t"
           },
           {
             "$ref": "#/definitions/constrains~1ollama.models.run:t@2"
@@ -292,6 +204,108 @@
       "if": {
         "anyOf": [
           {
+            "$ref": "#/definitions/when~1knative.enabled:t~1then~1any~1else~1ollama"
+          },
+          {
+            "$ref": "#/definitions/constrains~1knative.enabled:t+ollama.gpu+ollama.gpu.type:t+ollama.gpu.type=nvidia"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ollama": {
+            "description": "Ollama parameters",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1knative.enabled:t+service"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "additionalProperties": {},
+            "description": "Configure Service",
+            "properties": {
+              "type": {
+                "description": "Service type",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/when~1knative.enabled:t~1then~1ingress+ollama.models.create:t+ollama.models.pull:t+ollama.models.run:t+2more~1else~1any"
+          },
+          {
+            "properties": {
+              "ingress": {
+                "properties": {
+                  "tls": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "tls"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "ingress"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "additionalProperties": {},
+            "description": "Configure the ingress resource that allows you to access the",
+            "properties": {
+              "tls": {
+                "description": "The tls configuration for hostnames to be covered with this ingress record.\n- secretName: chart-example-tls\nhosts:\n- chart-example.local",
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1knative.enabled:t~1then~1any~1else~1persistentVolume"
+              },
+              {
+                "$ref": "#/definitions/constrains~1persistentVolume+persistentVolume=null"
+              }
+            ]
+          },
+          {
             "$ref": "#/definitions/constrains~1serviceAccount=null"
           },
           {
@@ -301,6 +315,168 @@
               },
               {
                 "$ref": "#/definitions/constrains~1ollama+ollama=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1serviceAccount@2"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "properties": {
+                  "serviceAccount": {
+                    "$ref": "#/definitions/constrains~1create:t"
+                  }
+                },
+                "required": [
+                  "serviceAccount"
+                ],
+                "type": "object"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1knative.enabled:t+resources+resources:t@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1ollama.models.run:t@2"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1ollama.models.run:t"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1ollama.models.pull:t"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1knative.enabled:t+resources+resources:t@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1ollama.models.pull:t@2"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1ollama.models.create:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1knative.enabled:t+resources+resources:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1ollama.models.create:t@2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1ollama.models.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1knative.enabled:t+resources+resources:t@3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1ollama.models.create:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1ollama.models.run:t"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1ollama.models.pull:t"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1ollama.models.pull:t@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1knative.enabled:t+resources+resources:t@3"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1ollama.models.run:t@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1knative.enabled:t+resources+resources:t@3"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
               }
             ]
           },
@@ -367,52 +543,7 @@
             ]
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/when~1knative.enabled:t~1then~1any~1else~1ollama+ollama.gpu+ollama.gpu.type:t+ollama.gpu.type=nvidia+resources+resources:t+1more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ollama.gpu+ollama.gpu=null"
-              }
-            ]
-          },
-          {
             "$ref": "#/definitions/constrains~1serviceAccount"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/when~1knative.enabled:t~1then~1ollama.models.create:t+ollama.models.pull:t+ollama.models.run:t+resources+2more~1else~1any"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "service": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "service"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {}
-                      },
-                      "required": [
-                        "service"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
           },
           {
             "properties": {
@@ -444,6 +575,26 @@
               },
               {
                 "$ref": "#/definitions/constrains~1knative.enabled:t+ollama.gpu+ollama.gpu.type:t+ollama.gpu.type=nvidia"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1knative.enabled:t~1then~1any~1else~1ollama+ollama.gpu+resources+resources:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ollama.gpu+ollama.gpu=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1knative.enabled:t+ollama.gpu+ollama.gpu.type:t+ollama.gpu.type=nvidia"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ollama.gpu+ollama.gpu=null"
               }
             ]
           },
@@ -485,61 +636,35 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1knative.enabled:t+service"
+                "$ref": "#/definitions/when~1knative.enabled:t~1then~1ollama.models.create:t+ollama.models.pull:t+ollama.models.run:t+resources+2more~1else~1any"
               },
               {
                 "anyOf": [
                   {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "type": {}
-                          },
-                          "required": [
-                            "type"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "service"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
                     "properties": {
                       "service": {
-                        "properties": {
-                          "type": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "type"
-                        ],
-                        "type": "object"
+                        "enum": [
+                          null
+                        ]
                       }
                     },
                     "required": [
                       "service"
                     ],
                     "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {}
+                      },
+                      "required": [
+                        "service"
+                      ],
+                      "type": "object"
+                    }
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/when~1knative.enabled:t~1then~1any~1else~1persistentVolume"
-              },
-              {
-                "$ref": "#/definitions/constrains~1persistentVolume+persistentVolume=null"
               }
             ]
           },
@@ -648,16 +773,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1knative.enabled:t+ollama.gpu+ollama.gpu.type:t+ollama.gpu.type=nvidia"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ollama.gpu+ollama.gpu=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1ollama.models.create:t+ollama.models.pull:t+ollama.models.run:t"
               },
               {
@@ -749,160 +864,15 @@
               {
                 "anyOf": [
                   {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1serviceAccount@2"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t"
-                      }
-                    ]
+                    "$ref": "#/definitions/constrains~1serviceAccount=null"
                   },
                   {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t"
-                      }
-                    ]
+                    "$ref": "#/definitions/constrains~1serviceAccount"
                   }
                 ]
               },
               {
-                "properties": {
-                  "serviceAccount": {
-                    "$ref": "#/definitions/constrains~1create:t"
-                  }
-                },
-                "required": [
-                  "serviceAccount"
-                ],
-                "type": "object"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1ollama.models.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1knative.enabled:t+resources+resources:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1ollama.models.create:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1ollama.models.run:t@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1knative.enabled:t+resources+resources:t@2"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1ollama.models.run:t"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1ollama.models.pull:t@2"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1knative.enabled:t+resources+resources:t@2"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1ollama.models.pull:t"
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1ollama.models.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1knative.enabled:t+resources+resources:t@3"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1ollama.models.create:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1ollama.models.run:t"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1ollama.models.pull:t"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1ollama.models.pull:t@2"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1knative.enabled:t+resources+resources:t@3"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1ollama.models.run:t@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1knative.enabled:t+resources+resources:t@3"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1knative.enabled:t@2"
               }
             ]
           },
@@ -938,23 +908,6 @@
                     "type": "object"
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1knative.enabled:t@2"
               }
             ]
           },
@@ -1026,15 +979,61 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1knative.enabled:t"
+                "$ref": "#/definitions/constrains~1knative.enabled:t+service"
               },
               {
                 "anyOf": [
                   {
                     "not": {
-                      "$ref": "#/definitions/constrains~1service.type"
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "type": {}
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "service"
+                      ],
+                      "type": "object"
                     }
                   },
+                  {
+                    "properties": {
+                      "service": {
+                        "properties": {
+                          "type": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "service"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1knative.enabled:t"
+              },
+              {
+                "anyOf": [
                   {
                     "allOf": [
                       {
@@ -1058,6 +1057,11 @@
                         "$ref": "#/definitions/constrains~1service.type"
                       }
                     ]
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1service.type"
+                    }
                   }
                 ]
               }
@@ -1071,19 +1075,134 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/when~1knative.enabled:t~1then~1any~1else~1persistentVolume"
+            "allOf": [
+              {
+                "else": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1resources.limits:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1resources:t"
+                    }
+                  ]
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1ollama.gpu.type:t@2"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "else": {
+                        "$ref": "#/definitions/constrains~1ollama.gpu.type=nvidia"
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1ollama.gpu.type=amd"
+                      },
+                      "then": true
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1resources.limits:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1resources:t"
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1ollama.gpu.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1knative.enabled:t@2"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1knative.enabled:t@2"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1knative.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ollama.gpu.type:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.limits:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ollama.gpu.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1ollama.gpu.type=amd"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1ollama.gpu.type=nvidia"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ollama.gpu.type:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1knative.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.limits:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ollama.gpu.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ollama.gpu.type:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1knative.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ollama.gpu.type=amd"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1resources.limits:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ollama.gpu.enabled:t"
+              }
+            ]
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "persistentVolume": {
-            "description": "Enable persistence using Persistent Volume Claims\nref: https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
-            "type": "object"
+          "resources": {
+            "additionalProperties": {},
+            "description": "Configure resource requests and limits\nref: http://kubernetes.io/docs/user-guide/compute-resources/",
+            "properties": {
+              "limits": {
+                "description": "Pod limit\nMemory limit\nmemory: 8192Mi",
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            }
           }
         }
       }
@@ -1116,46 +1235,6 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/when~1knative.enabled:t~1then~1ollama.models.create:t+ollama.models.pull:t+ollama.models.run:t+resources+1more~1else~1any"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress": {
-            "description": "Configure the ingress resource that allows you to access the",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/when~1knative.enabled:t~1then~1any~1else~1ollama+ollama.gpu+ollama.gpu.type:t+ollama.gpu.type=nvidia+resources+resources:t+1more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1knative.enabled:t+ollama.gpu+ollama.gpu.type:t+ollama.gpu.type=nvidia"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ollama": {
-            "additionalProperties": {},
-            "description": "Ollama parameters",
-            "properties": {
-              "gpu": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "$ref": "#/definitions/constrains~1nameOverride:t"
       },
       "then": {
@@ -1164,6 +1243,20 @@
           "nameOverride": {
             "description": "String to partially override template  (will maintain the release name)",
             "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1knative.enabled:t~1then~1ollama.models.create:t+ollama.models.pull:t+ollama.models.run:t+resources+1more~1else~1any"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "description": "Configure the ingress resource that allows you to access the",
+            "type": "object"
           }
         }
       }
@@ -1274,187 +1367,14 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/when~1knative.enabled:t~1then~1ingress+ollama.models.create:t+ollama.models.pull:t+ollama.models.run:t+2more~1else~1any"
-          },
-          {
-            "properties": {
-              "ingress": {
-                "properties": {
-                  "tls": {
-                    "$ref": "#/definitions/t"
-                  }
-                },
-                "required": [
-                  "tls"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "ingress"
-            ],
+        "$ref": "#/definitions/when~1knative.enabled:t~1then~1ollama.models.create:t+ollama.models.pull:t+ollama.models.run:t+resources+2more~1else~1any"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "description": "Configure Service",
             "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ingress.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress": {
-            "additionalProperties": {},
-            "description": "Configure the ingress resource that allows you to access the",
-            "properties": {
-              "tls": {
-                "description": "The tls configuration for hostnames to be covered with this ingress record.\n- secretName: chart-example-tls\nhosts:\n- chart-example.local",
-                "type": [
-                  "array",
-                  "integer",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1knative.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ollama.gpu.type:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.limits:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ollama.gpu.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1ollama.gpu.type=amd"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1ollama.gpu.type=nvidia"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ollama.gpu.type:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1knative.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.limits:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ollama.gpu.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ollama.gpu.type:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1knative.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ollama.gpu.type=amd"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1resources.limits:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ollama.gpu.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "else": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1resources.limits:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1resources:t"
-                    }
-                  ]
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1ollama.gpu.type:t@2"
-                },
-                "then": {
-                  "allOf": [
-                    {
-                      "else": {
-                        "$ref": "#/definitions/constrains~1ollama.gpu.type=nvidia"
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1ollama.gpu.type=amd"
-                      },
-                      "then": true
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1resources.limits:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1resources:t"
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1ollama.gpu.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1knative.enabled:t@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "resources": {
-            "additionalProperties": {},
-            "description": "Configure resource requests and limits\nref: http://kubernetes.io/docs/user-guide/compute-resources/",
-            "properties": {
-              "limits": {
-                "description": "Pod limit\nMemory limit\nmemory: 8192Mi",
-                "type": [
-                  "null",
-                  "object"
-                ]
-              }
-            }
           }
         }
       }
@@ -1545,12 +1465,12 @@
                       "$ref": "#/definitions/constrains~1fullnameOverride:t"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1fullnameOverride"
-                    },
-                    {
                       "not": {
                         "$ref": "#/definitions/constrains~1nameOverride:t"
                       }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride"
                     }
                   ]
                 },
@@ -1682,10 +1602,10 @@
             {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1resources:t"
+                  "$ref": "#/definitions/constrains~1knative.enabled:t"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1knative.enabled:t"
+                  "$ref": "#/definitions/constrains~1resources:t"
                 }
               ]
             }
@@ -1696,10 +1616,10 @@
     "constrains/knative.enabled:t+resources+resources:t@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1resources@2"
+          "$ref": "#/definitions/constrains~1knative.enabled:t+resources+resources:t"
         },
         {
-          "$ref": "#/definitions/constrains~1knative.enabled:t+resources+resources:t"
+          "$ref": "#/definitions/constrains~1resources@2"
         }
       ]
     },
@@ -1711,10 +1631,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1resources@2"
+              "$ref": "#/definitions/constrains~1knative.enabled:t"
             },
             {
-              "$ref": "#/definitions/constrains~1knative.enabled:t"
+              "$ref": "#/definitions/constrains~1resources@2"
             }
           ]
         }
@@ -1781,30 +1701,36 @@
       ],
       "type": "object"
     },
-    "constrains/ollama+ollama.gpu": {
+    "constrains/ollama+ollama.models+resources+resources:t": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1ollama"
         },
         {
+          "$ref": "#/definitions/constrains~1resources"
+        },
+        {
+          "properties": {
+            "ollama": {
+              "properties": {
+                "models": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "models"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ollama"
+          ],
+          "type": "object"
+        },
+        {
           "not": {
-            "properties": {
-              "ollama": {
-                "properties": {
-                  "gpu": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "gpu"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "ollama"
-            ],
-            "type": "object"
+            "$ref": "#/definitions/constrains~1resources:t"
           }
         }
       ]
@@ -2091,25 +2017,6 @@
       ],
       "type": "object"
     },
-    "constrains/ollama.models": {
-      "properties": {
-        "ollama": {
-          "properties": {
-            "models": {
-              "type": "object"
-            }
-          },
-          "required": [
-            "models"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "ollama"
-      ],
-      "type": "object"
-    },
     "constrains/ollama.models.create:t": {
       "not": {
         "$ref": "#/definitions/constrains~1ollama.models.create:t@2"
@@ -2289,34 +2196,6 @@
         }
       ]
     },
-    "constrains/resources+resources=null": {
-      "anyOf": [
-        {
-          "properties": {
-            "resources": {
-              "enum": [
-                null
-              ]
-            }
-          },
-          "required": [
-            "resources"
-          ],
-          "type": "object"
-        },
-        {
-          "not": {
-            "properties": {
-              "resources": {}
-            },
-            "required": [
-              "resources"
-            ],
-            "type": "object"
-          }
-        }
-      ]
-    },
     "constrains/resources.limits:t": {
       "properties": {
         "resources": {
@@ -2482,41 +2361,42 @@
       },
       "then": true
     },
-    "when/knative.enabled:t/then/any/else/ollama+ollama.gpu+ollama.gpu.type:t+ollama.gpu.type=nvidia+resources+resources:t+1more": {
+    "when/knative.enabled:t/then/any/else/ollama+ollama.gpu+resources+resources:t": {
       "else": {
-        "else": {
-          "else": {
-            "$ref": "#/definitions/constrains~1ollama+ollama.gpu"
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1resources:t"
+            }
           },
-          "if": {
-            "$ref": "#/definitions/constrains~1resources:t"
+          {
+            "$ref": "#/definitions/constrains~1ollama"
           },
-          "then": {
-            "$ref": "#/definitions/when~1resources+resources=null~1then~1ollama+ollama.gpu~1else~1any"
-          }
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1ollama.gpu.type:t@2"
-        },
-        "then": {
-          "else": {
-            "$ref": "#/definitions/constrains~1ollama+ollama.gpu"
+          {
+            "$ref": "#/definitions/constrains~1resources"
           },
-          "if": {
-            "$ref": "#/definitions/constrains~1resources:t"
-          },
-          "then": {
-            "else": {
-              "$ref": "#/definitions/constrains~1ollama+ollama.gpu"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1ollama.gpu.type=nvidia"
-            },
-            "then": {
-              "$ref": "#/definitions/when~1resources+resources=null~1then~1ollama+ollama.gpu~1else~1any"
+          {
+            "not": {
+              "properties": {
+                "ollama": {
+                  "properties": {
+                    "gpu": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "gpu"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "ollama"
+              ],
+              "type": "object"
             }
           }
-        }
+        ]
       },
       "if": {
         "$ref": "#/definitions/constrains~1knative.enabled:t@2"
@@ -2648,24 +2528,6 @@
       },
       "then": {
         "$ref": "#/definitions/constrains~1ollama.gpu+ollama.gpu.type+ollama.gpu.type=null"
-      }
-    },
-    "when/resources+resources=null/then/ollama+ollama.gpu/else/any": {
-      "else": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1ollama+ollama.gpu"
-          },
-          {
-            "$ref": "#/definitions/constrains~1resources+resources=null"
-          }
-        ]
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1resources+resources=null"
-      },
-      "then": {
-        "$ref": "#/definitions/constrains~1ollama+ollama.gpu"
       }
     }
   },

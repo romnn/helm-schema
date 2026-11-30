@@ -61,86 +61,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1postgresql.global.postgresql!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.commonLabels!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.global.postgresql.auth!=null"
-            },
-            {
-              "properties": {
-                "postgresql": {
-                  "properties": {
-                    "fullnameOverride": {
-                      "not": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "fullnameOverride"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "postgresql"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.existingSecret!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.global.postgresql.auth.username!=null"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1postgresql.enabled=false+postgresql.enabled=true+3more"
@@ -158,6 +78,55 @@
             "properties": {
               "fullnameOverride": {
                 "description": "String to fully override common.names.fullname template",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.postgresPassword:t@2"
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1postgresql.enabled=false@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more~1else~1any"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1postgresql.enabled=true"
+                }
+              ]
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.existingSecret:t@2"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "postgresql": {
+            "additionalProperties": {},
+            "properties": {
+              "commonLabels": {
+                "description": "Add labels to all the deployed resources",
                 "type": "string"
               }
             }
@@ -355,84 +324,6 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress": {
-            "additionalProperties": {},
-            "description": "Configure the ingress resource that allows you to access the Redmine installation\nref: https://kubernetes.io/docs/concepts/services-networking/ingress/",
-            "properties": {
-              "hostname": {
-                "description": "Default host for the ingress record",
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1mariadb.enabled+mariadb.enabled!=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mariadb.enabled+mariadb.enabled!=true"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1mariadb.enabled=true"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "mariadb": {
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "$ref": "#/definitions/constrains~1nameOverride:t+tags.bitnami-common=false+tags.bitnami-common=true"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1ingress.enabled:t"
-        },
-        "then": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t+tags.bitnami-common=false+tags.bitnami-common=true"
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1ingress.secrets:t"
-              }
-            }
-          ]
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "description": "String to partially override common.names.fullname",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -516,6 +407,215 @@
           "$ref": "#/definitions/constrains~1postgresql!=null"
         },
         "then": false
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.secrets:t+ingress.selfSigned:t+ingress.tls:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "additionalProperties": {},
+            "description": "Configure the ingress resource that allows you to access the Redmine installation\nref: https://kubernetes.io/docs/concepts/services-networking/ingress/",
+            "properties": {
+              "hostname": {
+                "description": "Default host for the ingress record",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1postgresql.global.postgresql!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.commonLabels!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.global.postgresql.auth!=null"
+            },
+            {
+              "properties": {
+                "postgresql": {
+                  "properties": {
+                    "fullnameOverride": {
+                      "not": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "fullnameOverride"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "postgresql"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.existingSecret!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.global.postgresql.auth.username!=null"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1mariadb.enabled+mariadb.enabled!=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mariadb.enabled+mariadb.enabled!=true"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1mariadb.enabled=true"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "mariadb": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.namespaceOverride+postgresql.namespaceOverride:t@2"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1postgresql.global.postgresql!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.commonLabels!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.global.postgresql.auth!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.existingSecret!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.global.postgresql.auth.username!=null"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/constrains~1nameOverride:t+tags.bitnami-common=false+tags.bitnami-common=true"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1ingress.enabled:t"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t+tags.bitnami-common=false+tags.bitnami-common=true"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1ingress.secrets:t"
+              }
+            }
+          ]
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "description": "String to partially override common.names.fullname",
+            "type": "string"
+          }
+        }
       }
     },
     {
@@ -808,105 +908,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1postgresql"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+4more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.auth@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+4more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.postgresql+global.postgresql!=null+global.postgresql=null+2more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.postgresql.auth+global.postgresql.auth!=null+global.postgresql.auth=null+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+4more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "postgresql": {
-            "additionalProperties": {},
-            "properties": {
-              "global": {
-                "additionalProperties": {},
-                "description": "Please, note that this will override the parameters, including dependencies, configured to use the global value",
-                "properties": {
-                  "postgresql": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "auth": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "username": {
-                            "description": "Name for a custom user to create (overrides `auth.username`)",
-                            "type": "object"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "$ref": "#/definitions/constrains~1postgresql.auth+postgresql.enabled=false+postgresql.enabled=true+5more"
       },
       "then": {
@@ -937,16 +938,16 @@
             "$ref": "#/definitions/constrains~1postgresql.global.postgresql"
           },
           {
-            "$ref": "#/definitions/constrains~1postgresql.global.postgresql.auth"
+            "$ref": "#/definitions/constrains~1global.postgresql.auth.username"
           },
           {
-            "$ref": "#/definitions/constrains~1global.postgresql.auth.username"
+            "$ref": "#/definitions/constrains~1postgresql.global.postgresql.auth"
           },
           {
             "$ref": "#/definitions/constrains~1postgresql.global.postgresql.auth.username"
           },
           {
-            "$ref": "#/definitions/constrains~1global+global.postgresql.auth.username+global.postgresql.auth.username!=null+38more"
+            "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+38more"
           },
           {
             "anyOf": [
@@ -962,63 +963,13 @@
                     "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
                   },
                   {
                     "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+1more"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.fullnameOverride"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.existingSecret:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.postgresPassword:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.nameOverride+postgresql.nameOverride:t@2"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.existingSecret:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.postgresPassword:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.nameOverride+postgresql.nameOverride:t@2"
+                    "$ref": "#/definitions/constrains~1postgresql.namespaceOverride+postgresql.namespaceOverride:t@2"
                   }
                 ]
               },
@@ -1043,17 +994,12 @@
                   },
                   {
                     "not": {
+                      "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+4more"
+                    }
+                  },
+                  {
+                    "not": {
                       "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1mariadb.enabled=true"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false"
-                            }
-                          ]
-                        },
                         {
                           "allOf": [
                             {
@@ -1064,6 +1010,16 @@
                             },
                             {
                               "$ref": "#/definitions/constrains~1mariadb.enabled+mariadb.enabled!=true"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1mariadb.enabled=true"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false"
                             }
                           ]
                         },
@@ -1092,11 +1048,6 @@
                         }
                       ]
                     }
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+4more"
-                    }
                   }
                 ]
               },
@@ -1112,13 +1063,63 @@
                     "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t@2"
                   },
                   {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
+                  },
+                  {
                     "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.nameOverride+postgresql.nameOverride:t@2"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.existingSecret:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.postgresPassword:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t@2"
                   },
                   {
                     "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1postgresql.namespaceOverride+postgresql.namespaceOverride:t@2"
+                    "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.nameOverride+postgresql.nameOverride:t@2"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.existingSecret:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.postgresPassword:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.fullnameOverride:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.fullnameOverride"
                   }
                 ]
               }
@@ -1207,57 +1208,6 @@
       "if": {
         "anyOf": [
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.namespaceOverride+postgresql.namespaceOverride:t@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1postgresql.global.postgresql!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.commonLabels!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.commonAnnotations!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.global.postgresql.auth!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.existingSecret!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.global.postgresql.auth.username!=null"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
             "$ref": "#/definitions/constrains~1postgresql.enabled=false"
           },
           {
@@ -1280,6 +1230,105 @@
         "properties": {
           "postgresql": {
             "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1postgresql"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+4more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.auth@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.postgresql.auth+global.postgresql.auth!=null+global.postgresql.auth=null+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+4more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+4more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.postgresql+global.postgresql!=null+global.postgresql=null+2more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "postgresql": {
+            "additionalProperties": {},
+            "properties": {
+              "global": {
+                "additionalProperties": {},
+                "description": "Please, note that this will override the parameters, including dependencies, configured to use the global value",
+                "properties": {
+                  "postgresql": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "auth": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "username": {
+                            "description": "Name for a custom user to create (overrides `auth.username`)",
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1433,283 +1482,6 @@
               },
               {
                 "$ref": "#/definitions/constrains~1postgresql.global.postgresql@2"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    "constrains/global+global.postgresql.auth.username+global.postgresql.auth.username!=null+38more": {
-      "not": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1postgresql+postgresql.passwordUpdateJob.previousPasswords.password+2more"
-                }
-              },
-              {
-                "not": {
-                  "properties": {
-                    "postgresql": {
-                      "properties": {
-                        "passwordUpdateJob": {
-                          "properties": {
-                            "previousPasswords": {
-                              "properties": {
-                                "password": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "password"
-                              ],
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "previousPasswords"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "passwordUpdateJob"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "postgresql"
-                  ],
-                  "type": "object"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+5more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+5more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "properties": {
-                    "postgresql": {
-                      "properties": {
-                        "passwordUpdateJob": {
-                          "properties": {
-                            "previousPasswords": {
-                              "properties": {
-                                "postgresPassword": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "postgresPassword"
-                              ],
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "previousPasswords"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "passwordUpdateJob"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "postgresql"
-                  ],
-                  "type": "object"
-                }
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1postgresql+postgresql.passwordUpdateJob.previousPasswords.postgresPassword+2more"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql+postgresql.passwordUpdateJob.previousPasswords.replicationPassword+2more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql+postgresql.passwordUpdateJob.previousPasswords.replicationPassword+2more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.replicationPassword"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql+postgresql.passwordUpdateJob.previousPasswords.postgresPassword+2more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+5more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+5more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql+postgresql.passwordUpdateJob.previousPasswords.password+2more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+1more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t+4more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.replicationPassword"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.replicationPassword@3"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.replicationPassword=''"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.replicationPassword=null"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.replicationPassword@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.replicationPassword+1more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1postgresql+postgresql.passwordUpdateJob.previousPasswords.replicationPassword+2more@2"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1postgresql.commonAnnotations"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+13more@3"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1postgresql.commonAnnotations"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1postgresql.commonAnnotations@2"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+13more@3"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+12more"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t+2more"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+13more@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+13more"
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1postgresql.commonAnnotations@2"
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+13more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+13more"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
               }
             ]
           }
@@ -1903,6 +1675,283 @@
       ],
       "type": "object"
     },
+    "constrains/global.postgresql.auth.username+global.postgresql.auth.username!=null+38more": {
+      "not": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1postgresql+postgresql.passwordUpdateJob.previousPasswords.postgresPassword+2more"
+                }
+              },
+              {
+                "not": {
+                  "properties": {
+                    "postgresql": {
+                      "properties": {
+                        "passwordUpdateJob": {
+                          "properties": {
+                            "previousPasswords": {
+                              "properties": {
+                                "postgresPassword": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "postgresPassword"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "previousPasswords"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "passwordUpdateJob"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "postgresql"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1postgresql+postgresql.passwordUpdateJob.previousPasswords.password+2more"
+                }
+              },
+              {
+                "not": {
+                  "properties": {
+                    "postgresql": {
+                      "properties": {
+                        "passwordUpdateJob": {
+                          "properties": {
+                            "previousPasswords": {
+                              "properties": {
+                                "password": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "password"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "previousPasswords"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "passwordUpdateJob"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "postgresql"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+5more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+5more@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql+postgresql.passwordUpdateJob.previousPasswords.replicationPassword+2more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.replicationPassword"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql+postgresql.passwordUpdateJob.previousPasswords.postgresPassword+2more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+5more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+5more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql+postgresql.passwordUpdateJob.previousPasswords.password+2more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql+postgresql.passwordUpdateJob.previousPasswords.replicationPassword+2more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t+4more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.replicationPassword@3"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.replicationPassword=''"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.replicationPassword=null"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.replicationPassword@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.replicationPassword+1more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1postgresql+postgresql.passwordUpdateJob.previousPasswords.replicationPassword+2more@2"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.replicationPassword"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1postgresql.commonAnnotations"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+13more@3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1postgresql.commonAnnotations"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+13more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+13more"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+13more@3"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1postgresql.commonAnnotations@2"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+13more@2"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t+2more"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+13more"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+12more"
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1postgresql.commonAnnotations@2"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
     "constrains/global.postgresql.auth.username+global.postgresql.auth.username!=null+4more": {
       "anyOf": [
         {
@@ -1958,11 +2007,26 @@
     "constrains/global.postgresql.auth.username+global.postgresql.auth.username!=null+5more@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+4more@2"
-        },
-        {
           "not": {
             "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "properties": {
+                      "postgresql": {
+                        "$ref": "#/definitions/constrains~1global.postgresql.auth.username=postgres"
+                      }
+                    },
+                    "required": [
+                      "postgresql"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username=null+1more"
+                  }
+                ]
+              },
               {
                 "allOf": [
                   {
@@ -1975,27 +2039,12 @@
                     "$ref": "#/definitions/constrains~1global.postgresql.auth.username=postgres"
                   }
                 ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username=null+1more"
-                  },
-                  {
-                    "properties": {
-                      "postgresql": {
-                        "$ref": "#/definitions/constrains~1global.postgresql.auth.username=postgres"
-                      }
-                    },
-                    "required": [
-                      "postgresql"
-                    ],
-                    "type": "object"
-                  }
-                ]
               }
             ]
           }
+        },
+        {
+          "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+4more@2"
         }
       ]
     },
@@ -2328,7 +2377,7 @@
     "constrains/group-4": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1global+global.postgresql.auth.username+global.postgresql.auth.username!=null+38more"
+          "$ref": "#/definitions/constrains~1global.postgresql.auth.username+global.postgresql.auth.username!=null+38more"
         },
         {
           "$ref": "#/definitions/constrains~1postgresql.global.postgresql.auth.username"
@@ -2776,6 +2825,16 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1postgresql.commonLabels@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+6more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1postgresql.commonLabels@3"
             },
             {
@@ -2786,13 +2845,13 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@2"
-                    },
-                    {
                       "$ref": "#/definitions/constrains~1postgresql.commonLabels"
                     },
                     {
                       "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+4more"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@3"
                     }
                   ]
                 },
@@ -2802,23 +2861,13 @@
               ]
             }
           ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1postgresql.commonLabels@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+6more"
-            }
-          ]
         }
       ]
     },
     "constrains/postgresql+postgresql.commonLabels+12more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@2"
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@3"
         },
         {
           "anyOf": [
@@ -2847,10 +2896,10 @@
         {
           "anyOf": [
             {
-              "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+12more"
+              "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+6more"
             },
             {
-              "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+6more"
+              "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+12more"
             }
           ]
         }
@@ -2864,18 +2913,12 @@
         {
           "anyOf": [
             {
-              "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+6more"
-            },
-            {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@2"
+                  "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@3"
                 },
                 {
                   "anyOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.enabled+postgresql.enabled!=false+8more"
-                    },
                     {
                       "allOf": [
                         {
@@ -2885,10 +2928,16 @@
                           "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t+4more"
                         }
                       ]
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.enabled+postgresql.enabled!=false+8more"
                     }
                   ]
                 }
               ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+6more"
             }
           ]
         }
@@ -2916,6 +2965,21 @@
                 {
                   "allOf": [
                     {
+                      "$ref": "#/definitions/constrains~1postgresql.enabled=false@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1postgresql.commonLabels@4"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1postgresql.enabled=true"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
                       "$ref": "#/definitions/constrains~1postgresql.enabled=false"
                     },
                     {
@@ -2938,26 +3002,11 @@
                       "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
                     }
                   ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1postgresql.enabled=false@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1postgresql.commonLabels@4"
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1postgresql.enabled=true"
-                      }
-                    }
-                  ]
                 }
               ]
             },
             {
-              "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@2"
+              "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@3"
             }
           ]
         },
@@ -3345,6 +3394,23 @@
       "type": "object"
     },
     "constrains/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels@4"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels=null"
+          }
+        }
+      ]
+    },
+    "constrains/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@2": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels=null"
@@ -3354,15 +3420,15 @@
         }
       ]
     },
-    "constrains/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@2": {
+    "constrains/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@3": {
       "not": {
-        "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more"
+        "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@2"
       }
     },
     "constrains/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+6more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more"
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@2"
         },
         {
           "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t+4more"
@@ -3427,6 +3493,9 @@
                 {
                   "anyOf": [
                     {
+                      "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.postgresPassword:t"
+                    },
+                    {
                       "allOf": [
                         {
                           "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.postgresPassword:t@2"
@@ -3434,27 +3503,24 @@
                         {
                           "anyOf": [
                             {
+                              "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t"
+                            },
+                            {
                               "allOf": [
                                 {
                                   "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t@2"
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
+                                  "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+4more"
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+4more"
+                                  "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false+tags.bitnami-common=true"
                                 }
                               ]
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t"
                             }
                           ]
                         }
                       ]
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.postgresPassword:t"
                     }
                   ]
                 }
@@ -3589,16 +3655,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1postgresql.enabled=true"
-            },
-            {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
             },
             {
@@ -3609,10 +3665,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=true"
+              "$ref": "#/definitions/constrains~1postgresql.enabled=true"
             },
             {
               "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false"
@@ -3629,6 +3682,19 @@
             },
             {
               "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=true"
+            },
+            {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false"
             }
           ]
         }
@@ -3997,10 +4063,10 @@
           "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.postgresPassword:t"
+          "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.enabled:t"
+          "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.postgresPassword:t"
         },
         {
           "$ref": "#/definitions/constrains~1postgresql.passwordUpdateJob.previousPasswords.existingSecret:t@2"
@@ -4531,6 +4597,24 @@
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1postgresql.auth"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+          }
+        ]
+      }
+    },
+    "when/tags.bitnami-common=false/then/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more"
           },
           {
             "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"

@@ -49,55 +49,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1logstashConfig:t"
-          },
-          {
-            "properties": {
-              "logstashConfig": {
-                "$ref": "#/definitions/helm-no-template-actions"
-              }
-            },
-            "required": [
-              "logstashConfig"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "logstashConfig": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "maximum": 0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              },
-              {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
-              }
-            ],
-            "description": "Allows you to add any config files in /usr/share/logstash/config/\nsuch as logstash.yml and log4j2.properties\nNote that when overriding logstash.yml, `http.host: 0.0.0.0` should always be included\nto make default probes work.\nlogstash.yml: |\nkey:\nnestedkey: value\nlog4j2.properties: |\nkey = value"
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -146,6 +97,55 @@
         ]
       },
       "then": false
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1logstashConfig:t"
+          },
+          {
+            "properties": {
+              "logstashConfig": {
+                "$ref": "#/definitions/helm-no-template-actions"
+              }
+            },
+            "required": [
+              "logstashConfig"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "logstashConfig": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "maximum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            ],
+            "description": "Allows you to add any config files in /usr/share/logstash/config/\nsuch as logstash.yml and log4j2.properties\nNote that when overriding logstash.yml, `http.host: 0.0.0.0` should always be included\nto make default probes work.\nlogstash.yml: |\nkey:\nnestedkey: value\nlog4j2.properties: |\nkey = value"
+          }
+        }
+      }
     },
     {
       "if": {

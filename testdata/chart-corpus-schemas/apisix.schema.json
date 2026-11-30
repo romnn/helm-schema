@@ -6,738 +6,458 @@
       "if": {
         "anyOf": [
           {
-            "properties": {
-              "serviceAccount": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "serviceAccount"
-            ],
-            "type": "object"
-          },
-          {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1service+service=null"
+                "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t"
               },
               {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                "$ref": "#/definitions/constrains~1etcd.service.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/when~1etcd.auth.token.enabled=true~1then~1etcd+etcd.auth+etcd.auth.token+etcd.auth.token.enabled+5more~1else~1any"
               }
             ]
           },
           {
             "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "apisix": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "apisix"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "apisix": {}
-                      },
-                      "required": [
-                        "apisix"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t+service.labelsOverride:t+1more"
-              }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "serviceAccount": {}
-              },
-              "required": [
-                "serviceAccount"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "metrics": {
-                        "properties": {
-                          "serviceMonitor": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "serviceMonitor"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "metrics"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "metrics": {
-                          "properties": {
-                            "serviceMonitor": {}
-                          },
-                          "required": [
-                            "serviceMonitor"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "metrics"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t+serviceAccount.create:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.create:t+serviceAccount.name+serviceAccount.name:t"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service.labelsOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride"
-                      }
-                    ]
-                  }
-                ]
-              },
               {
                 "not": {
-                  "allOf": [
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride:t"
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@4"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1service.labelsOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@4"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@4"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.create:t+serviceAccount.name+serviceAccount.name:t"
-                      }
-                    }
-                  ]
+                  "$ref": "#/definitions/constrains~1etcd.service.enabled:t"
                 }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "apisix": {
-                          "properties": {
-                            "prometheus": {}
-                          },
-                          "required": [
-                            "prometheus"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "apisix"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "apisix": {
-                        "properties": {
-                          "prometheus": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "prometheus"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "apisix"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t+service.labelsOverride:t+1more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1service+service=null"
-              },
-              {
-                "$ref": "#/definitions/when~1metrics.serviceMonitor.enabled:t~1then~1any~1else~1service+serviceAccount.create:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-10"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-9"
-              },
-              {
-                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-10"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-9"
-              },
-              {
-                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
               },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
               {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "metrics": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "metrics"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "metrics": {}
-                      },
-                      "required": [
-                        "metrics"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
+                "$ref": "#/definitions/when~1etcd.auth.token.enabled=true~1then~1etcd+etcd.auth+etcd.auth.token+etcd.auth.token.enabled+5more~1else~1any"
               },
               {
-                "$ref": "#/definitions/constrains~1service.labelsOverride:t+serviceAccount.create:t"
+                "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t"
               }
             ]
           }
         ]
       },
-      "then": false
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1etcd.auth.token.enabled!=null"
+            },
+            {
+              "properties": {
+                "etcd": {
+                  "properties": {
+                    "service": {
+                      "$ref": "#/definitions/constrains~1enabled!=null"
+                    }
+                  },
+                  "required": [
+                    "service"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "etcd"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1group-10"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.fullnameOverride:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.nameOverride+etcd.nameOverride:t"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.privateKey.existingSecret:t+2more"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true+3more"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1group-10"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.fullnameOverride"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.fullnameOverride:t@2"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.privateKey.existingSecret:t+2more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.nameOverride+etcd.nameOverride:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled+etcd.auth.token.enabled=null"
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.type+etcd.auth.token.type=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.privateKey.existingSecret:t+2more"
+                  },
+                  {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1etcd.namespaceOverride"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1etcd.namespaceOverride:t"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "not": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1etcd.namespaceOverride"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+14more"
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1etcd.namespaceOverride"
+                          }
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1etcd.namespaceOverride:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+14more"
+                                }
+                              ]
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1etcd.namespaceOverride:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+4more@2"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.type@3"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.type=null"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.type@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.type+etcd.auth.token.type=null@3"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true"
+                    }
+                  ]
+                },
+                {
+                  "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+etcd.auth.token.type+2more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled+etcd.auth.token.enabled=null"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.type@3"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.commonLabels:helm-no-template-actions"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.commonLabels+etcd.commonLabels=null"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.type=null"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.type@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.type+etcd.auth.token.type=null@3"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.commonLabels"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.commonLabels@2"
+                    }
+                  ]
+                },
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t@3"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.commonLabels:helm-no-template-actions"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.commonLabels+etcd.commonLabels=null"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.commonLabels"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.commonLabels@2"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1etcd.auth.token.type!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1etcd.auth.token.enabled!=null"
+            },
+            {
+              "properties": {
+                "etcd": {
+                  "properties": {
+                    "commonLabels": {
+                      "not": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "commonLabels"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "etcd"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
+            },
+            {
+              "else": {
+                "$ref": "#/definitions/constrains~1etcd+etcd.commonLabels+etcd.commonLabels:helm-no-template-actions+1more"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1etcd.enabled=false@2"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1etcd+etcd.commonLabels+etcd.commonLabels:helm-no-template-actions+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.enabled=true"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
+            }
+          ]
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t@3"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1etcd.auth.token.type+etcd.auth.token.type=null"
+              }
+            },
+            {
+              "else": {
+                "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.type+etcd.auth.token.type=null+3more"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1etcd.enabled=false@2"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.type+etcd.auth.token.type=null+3more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1etcd.enabled=true"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
+            }
+          ]
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "etcd": {
+            "additionalProperties": {},
+            "description": "etcd configuration\nuse the FQDN address or the IP of the etcd",
+            "properties": {
+              "commonLabels": {
+                "description": "[object] Labels to add to all deployed objects",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
     },
     {
       "if": {
@@ -763,6 +483,38 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1service.labelsOverride:t+serviceAccount.create:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "metrics": {
+                "description": "Observability configuration.",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "metrics": {
+                "additionalProperties": {},
+                "description": "Observability configuration.",
+                "properties": {
+                  "serviceMonitor": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -809,6 +561,58 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/when~1etcd.enabled=false~1then~1etcd.enabled=true~1else~1any"
+          },
+          {
+            "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+8more"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "etcd": {
+                "additionalProperties": {},
+                "description": "etcd configuration\nuse the FQDN address or the IP of the etcd",
+                "properties": {
+                  "auth": {
+                    "description": "if etcd.enabled is true, set more values of bitnamilegacy/etcd helm chart",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "etcd": {
+                "additionalProperties": {},
+                "description": "etcd configuration\nuse the FQDN address or the IP of the etcd",
+                "properties": {
+                  "auth": {
+                    "additionalProperties": {},
+                    "description": "if etcd.enabled is true, set more values of bitnamilegacy/etcd helm chart",
+                    "properties": {
+                      "token": {
+                        "description": "Authentication token\nref: https://etcd.io/docs/latest/learning/design-auth-v3/#two-types-of-tokens-simple-and-jwt",
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
       },
       "then": {
@@ -817,6 +621,68 @@
           "fullnameOverride": {
             "description": "String to fully override the chart fullname",
             "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1etcd.enabled=false~1then~1etcd.enabled=true~1else~1any"
+              },
+              {
+                "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+7more"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1etcd.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "etcd": {
+            "additionalProperties": {},
+            "description": "etcd configuration\nuse the FQDN address or the IP of the etcd",
+            "properties": {
+              "auth": {
+                "additionalProperties": {},
+                "description": "if etcd.enabled is true, set more values of bitnamilegacy/etcd helm chart",
+                "properties": {
+                  "token": {
+                    "additionalProperties": {},
+                    "description": "Authentication token\nref: https://etcd.io/docs/latest/learning/design-auth-v3/#two-types-of-tokens-simple-and-jwt",
+                    "properties": {
+                      "privateKey": {
+                        "description": "NOTE: Ignored if auth.token.type=simple\nNOTE: A secret containing a private key will be auto-generated if an existing one is not provided.",
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -910,58 +776,6 @@
             }
           }
         }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/when~1etcd.enabled=false~1then~1etcd.enabled=true~1else~1any"
-          },
-          {
-            "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+8more"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "etcd": {
-                "additionalProperties": {},
-                "description": "etcd configuration\nuse the FQDN address or the IP of the etcd",
-                "properties": {
-                  "auth": {
-                    "description": "if etcd.enabled is true, set more values of bitnamilegacy/etcd helm chart",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "etcd": {
-                "additionalProperties": {},
-                "description": "etcd configuration\nuse the FQDN address or the IP of the etcd",
-                "properties": {
-                  "auth": {
-                    "additionalProperties": {},
-                    "description": "if etcd.enabled is true, set more values of bitnamilegacy/etcd helm chart",
-                    "properties": {
-                      "token": {
-                        "description": "Authentication token\nref: https://etcd.io/docs/latest/learning/design-auth-v3/#two-types-of-tokens-simple-and-jwt",
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
       }
     },
     {
@@ -1137,31 +951,18 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/when~1etcd.enabled=false~1then~1etcd.enabled=true~1else~1any"
+                "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=true"
               },
               {
-                "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
+                "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false"
               }
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+7more"
+            "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+8more"
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1etcd.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1etcd.enabled=true"
           }
         ]
       },
@@ -1169,58 +970,78 @@
         "additionalProperties": {},
         "properties": {
           "etcd": {
-            "additionalProperties": {},
             "description": "etcd configuration\nuse the FQDN address or the IP of the etcd",
-            "properties": {
-              "auth": {
-                "additionalProperties": {},
-                "description": "if etcd.enabled is true, set more values of bitnamilegacy/etcd helm chart",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1etcd.service+etcd.service=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1etcd+etcd=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1etcd.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "properties": {
-                  "token": {
-                    "additionalProperties": {},
-                    "description": "Authentication token\nref: https://etcd.io/docs/latest/learning/design-auth-v3/#two-types-of-tokens-simple-and-jwt",
-                    "properties": {
-                      "privateKey": {
-                        "description": "NOTE: Ignored if auth.token.type=simple\nNOTE: A secret containing a private key will be auto-generated if an existing one is not provided.",
+                  "etcd": {
+                    "allOf": [
+                      {
                         "type": "object"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1auth+auth=null"
                       }
-                    }
+                    ]
                   }
-                }
+                },
+                "required": [
+                  "etcd"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/constrains~1etcd+etcd=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+8more"
               }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t+service.labelsOverride:t+1more"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "apisix": {
-                "additionalProperties": {},
-                "properties": {
-                  "prometheus": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
+            ]
           },
           {
-            "additionalProperties": {},
-            "properties": {
-              "apisix": {
-                "type": "object"
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/when~1etcd.auth.token.enabled=true~1then~1etcd+etcd.auth+etcd.auth.token+etcd.auth.token.enabled+5more~1else~1any"
               }
-            }
+            ]
           }
         ]
+      },
+      "then": {
+        "if": {
+          "$ref": "#/definitions/constrains~1etcd.auth.token.enabled!=null"
+        },
+        "then": false
       }
     },
     {
@@ -1229,72 +1050,26 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/when~1ingress-controller.enabled=false~1then~1ingress-controller.enabled=true~1else~1any"
+                "$ref": "#/definitions/constrains~1etcd.service+etcd.service=null"
               },
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1ingress-controller.webhook.enabled:t"
-                }
+                "$ref": "#/definitions/constrains~1etcd+etcd=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+5more"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingress-controller.enabled=false"
+                "$ref": "#/definitions/constrains~1etcd.service+etcd.service=null"
               },
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1ingress-controller.webhook.enabled:t"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ingress-controller": {
-            "additionalProperties": {},
-            "description": "Ingress controller configuration",
-            "properties": {
-              "serviceMonitor": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1etcd.service.enabled:t"
-                }
+                "$ref": "#/definitions/constrains~1etcd+etcd=null"
               },
               {
-                "$ref": "#/definitions/when~1etcd.auth.token.enabled=true~1then~1etcd+etcd.auth+etcd.auth.token+etcd.auth.token.enabled+5more~1else~1any"
-              },
-              {
-                "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/when~1etcd.auth.token.enabled=true~1then~1etcd+etcd.auth+etcd.auth.token+etcd.auth.token.enabled+5more~1else~1any"
-              },
-              {
-                "$ref": "#/definitions/constrains~1etcd.service.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t"
+                "$ref": "#/definitions/when~1etcd.auth.token.privateKey.existingSecret:t~1then~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+etcd.auth.token.type+3more~1else~1any"
               }
             ]
           }
@@ -1304,20 +1079,15 @@
         "if": {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1etcd.auth.token.type!=null"
+            },
+            {
               "$ref": "#/definitions/constrains~1etcd.auth.token.enabled!=null"
             },
             {
               "properties": {
                 "etcd": {
-                  "properties": {
-                    "service": {
-                      "$ref": "#/definitions/constrains~1enabled!=null"
-                    }
-                  },
-                  "required": [
-                    "service"
-                  ],
-                  "type": "object"
+                  "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret!=null"
                 }
               },
               "required": [
@@ -1328,6 +1098,32 @@
           ]
         },
         "then": false
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+5more"
+          },
+          {
+            "$ref": "#/definitions/when~1etcd.auth.token.privateKey.existingSecret:t~1then~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+etcd.auth.token.type+3more~1else~1any"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "etcd": {
+            "additionalProperties": {},
+            "description": "etcd configuration\nuse the FQDN address or the IP of the etcd",
+            "properties": {
+              "service": {
+                "type": "object"
+              }
+            }
+          }
+        }
       }
     },
     {
@@ -1608,84 +1404,32 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1etcd.service+etcd.service=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1etcd+etcd=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+5more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1etcd.service+etcd.service=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1etcd+etcd=null"
-              },
-              {
-                "$ref": "#/definitions/when~1etcd.auth.token.privateKey.existingSecret:t~1then~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+etcd.auth.token.type+3more~1else~1any"
-              }
-            ]
-          }
-        ]
+        "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t+service.labelsOverride:t+1more"
       },
       "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1etcd.auth.token.type!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1etcd.auth.token.enabled!=null"
-            },
-            {
-              "properties": {
-                "etcd": {
-                  "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret!=null"
-                }
-              },
-              "required": [
-                "etcd"
-              ],
-              "type": "object"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+5more"
-          },
-          {
-            "$ref": "#/definitions/when~1etcd.auth.token.privateKey.existingSecret:t~1then~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+etcd.auth.token.type+3more~1else~1any"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "etcd": {
             "additionalProperties": {},
-            "description": "etcd configuration\nuse the FQDN address or the IP of the etcd",
             "properties": {
-              "service": {
+              "apisix": {
+                "additionalProperties": {},
+                "properties": {
+                  "prometheus": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "apisix": {
                 "type": "object"
               }
             }
           }
-        }
+        ]
       }
     },
     {
@@ -1796,34 +1540,46 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1service.labelsOverride:t+serviceAccount.create:t"
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1ingress-controller.enabled=false~1then~1ingress-controller.enabled=true~1else~1any"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1ingress-controller.webhook.enabled:t"
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress-controller.enabled=false"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1ingress-controller.webhook.enabled:t"
+                }
+              }
+            ]
+          }
+        ]
       },
       "then": {
-        "allOf": [
-          {
+        "additionalProperties": {},
+        "properties": {
+          "ingress-controller": {
             "additionalProperties": {},
+            "description": "Ingress controller configuration",
             "properties": {
-              "metrics": {
-                "description": "Observability configuration.",
+              "serviceMonitor": {
                 "type": "object"
               }
             }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "metrics": {
-                "additionalProperties": {},
-                "description": "Observability configuration.",
-                "properties": {
-                  "serviceMonitor": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
           }
-        ]
+        }
       }
     },
     {
@@ -1942,46 +1698,533 @@
       "if": {
         "anyOf": [
           {
+            "properties": {
+              "serviceAccount": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "serviceAccount"
+            ],
+            "type": "object"
+          },
+          {
             "allOf": [
               {
-                "properties": {
-                  "etcd": {
-                    "allOf": [
-                      {
-                        "type": "object"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1auth+auth=null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "etcd"
-                ],
-                "type": "object"
+                "$ref": "#/definitions/constrains~1service+service=null"
               },
               {
-                "$ref": "#/definitions/constrains~1etcd+etcd=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+8more"
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1etcd.service+etcd.service=null"
+                "anyOf": [
+                  {
+                    "properties": {
+                      "apisix": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "apisix"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "apisix": {}
+                      },
+                      "required": [
+                        "apisix"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1etcd+etcd=null"
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t+service.labelsOverride:t+1more"
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "serviceAccount": {}
+              },
+              "required": [
+                "serviceAccount"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "metrics": {
+                        "properties": {
+                          "serviceMonitor": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "serviceMonitor"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "metrics"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "metrics": {
+                          "properties": {
+                            "serviceMonitor": {}
+                          },
+                          "required": [
+                            "serviceMonitor"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "metrics"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1etcd.enabled=false"
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t+serviceAccount.create:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "apisix": {
+                          "properties": {
+                            "prometheus": {}
+                          },
+                          "required": [
+                            "prometheus"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "apisix"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "apisix": {
+                        "properties": {
+                          "prometheus": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "prometheus"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "apisix"
+                    ],
+                    "type": "object"
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true"
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t+service.labelsOverride:t+1more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1service+service=null"
+              },
+              {
+                "$ref": "#/definitions/when~1metrics.serviceMonitor.enabled:t~1then~1any~1else~1service+serviceAccount.create:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-9"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-9"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1apisix.prometheus.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
               }
             ]
           },
@@ -1989,364 +2232,204 @@
             "allOf": [
               {
                 "not": {
-                  "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t"
-                }
-              },
-              {
-                "$ref": "#/definitions/when~1etcd.auth.token.enabled=true~1then~1etcd+etcd.auth+etcd.auth.token+etcd.auth.token.enabled+5more~1else~1any"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "$ref": "#/definitions/constrains~1etcd.auth.token.enabled!=null"
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+8more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1etcd.enabled=true"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "etcd": {
-            "description": "etcd configuration\nuse the FQDN address or the IP of the etcd",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-8"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.fullnameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.nameOverride+etcd.nameOverride:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-8"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.fullnameOverride"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.fullnameOverride:t@2"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.privateKey.existingSecret:t+2more"
-                  },
-                  {
-                    "not": {
+                  "allOf": [
+                    {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/constrains~1etcd.namespaceOverride"
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride:t"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1etcd.namespaceOverride:t"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.type+etcd.auth.token.type=null"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.privateKey.existingSecret:t+2more"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true+3more"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.privateKey.existingSecret:t+2more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.nameOverride+etcd.nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled+etcd.auth.token.enabled=null"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "not": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true"
-                },
-                {
-                  "anyOf": [
-                    {
-                      "allOf": [
-                        {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1etcd.namespaceOverride"
-                          }
-                        },
-                        {
-                          "anyOf": [
+                          "allOf": [
                             {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1etcd.namespaceOverride:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+4more@2"
-                                }
-                              ]
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
                             },
                             {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1etcd.namespaceOverride:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+14more"
-                                }
-                              ]
+                              "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@4"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1service.labelsOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@4"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@4"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
                             }
                           ]
                         }
                       ]
                     },
                     {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1etcd.namespaceOverride"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+14more"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled+etcd.auth.token.enabled=null"
-                },
-                {
-                  "anyOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.type@3"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.commonLabels:helm-no-template-actions"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.commonLabels+etcd.commonLabels=null"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.type=null"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.type@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.type+etcd.auth.token.type=null@3"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.commonLabels@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.commonLabels"
-                    }
-                  ]
-                },
-                {
-                  "anyOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.type@3"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.type=null"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.type@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.type+etcd.auth.token.type=null@3"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true"
-                    }
-                  ]
-                },
-                {
-                  "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+etcd.auth.token.type+2more"
-                },
-                {
-                  "anyOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t@3"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.commonLabels:helm-no-template-actions"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.commonLabels+etcd.commonLabels=null"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.commonLabels@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.commonLabels"
+                      "not": {
+                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.create:t+serviceAccount.name+serviceAccount.name:t"
+                      }
                     }
                   ]
                 }
-              ]
-            }
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1etcd.auth.token.type!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1etcd.auth.token.enabled!=null"
-            },
-            {
-              "properties": {
-                "etcd": {
-                  "properties": {
-                    "commonLabels": {
-                      "not": {
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.create:t+serviceAccount.name+serviceAccount.name:t"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service.labelsOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "metrics": {
                         "enum": [
                           null
                         ]
                       }
-                    }
+                    },
+                    "required": [
+                      "metrics"
+                    ],
+                    "type": "object"
                   },
-                  "required": [
-                    "commonLabels"
-                  ],
-                  "type": "object"
-                }
+                  {
+                    "not": {
+                      "properties": {
+                        "metrics": {}
+                      },
+                      "required": [
+                        "metrics"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
               },
-              "required": [
-                "etcd"
-              ],
-              "type": "object"
-            }
-          ]
-        },
-        "then": false
-      }
+              {
+                "$ref": "#/definitions/constrains~1service.labelsOverride:t+serviceAccount.create:t"
+              }
+            ]
+          }
+        ]
+      },
+      "then": false
     },
     {
       "if": {
@@ -2906,6 +2989,44 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1enabled=false@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1enabled=true"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1nameOverride@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1enabled=false"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1nameOverride:t@2"
             },
             {
@@ -2913,6 +3034,28 @@
             },
             {
               "$ref": "#/definitions/constrains~1fullnameOverride:t"
+            }
+          ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t+webhook.enabled:t"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride@4"
+            },
+            {
+              "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1labelsOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1enabled=false"
             }
           ]
         },
@@ -2929,6 +3072,31 @@
             },
             {
               "$ref": "#/definitions/constrains~1enabled=true"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride@4"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1labelsOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1enabled=false"
             }
           ]
         },
@@ -2951,91 +3119,6 @@
             },
             {
               "$ref": "#/definitions/constrains~1nameOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1enabled=false@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1enabled=true"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1nameOverride@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1enabled=false"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-            }
-          ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t+webhook.enabled:t"
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride@4"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1labelsOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1enabled=false"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride@4"
-            },
-            {
-              "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1labelsOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1enabled=false"
             }
           ]
         },
@@ -3087,10 +3170,10 @@
           "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceMonitor.namespace:t"
+          "$ref": "#/definitions/constrains~1serviceMonitor.labels:t"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceMonitor.labels:t"
+          "$ref": "#/definitions/constrains~1serviceMonitor.namespace:t"
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride:t"
@@ -3229,36 +3312,6 @@
       "anyOf": [
         {
           "not": {
-            "$ref": "#/definitions/constrains~1serviceMonitor.namespace@4"
-          }
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-4"
-        }
-      ]
-    },
-    "constrains/enabled=false+fullnameOverride+fullnameOverride:t+serviceMonitor+4more@4": {
-      "anyOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1serviceMonitor.namespace@5"
-          }
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceMonitor.namespace@6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceMonitor@2"
-        }
-      ]
-    },
-    "constrains/enabled=false+fullnameOverride+fullnameOverride:t+serviceMonitor+4more@5": {
-      "anyOf": [
-        {
-          "not": {
             "$ref": "#/definitions/constrains~1serviceMonitor.namespace@6"
           }
         },
@@ -3270,7 +3323,19 @@
         }
       ]
     },
-    "constrains/enabled=false+fullnameOverride+fullnameOverride:t+serviceMonitor+4more@6": {
+    "constrains/enabled=false+fullnameOverride+fullnameOverride:t+serviceMonitor+4more@4": {
+      "anyOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1serviceMonitor.namespace@4"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-4"
+        }
+      ]
+    },
+    "constrains/enabled=false+fullnameOverride+fullnameOverride:t+serviceMonitor+4more@5": {
       "anyOf": [
         {
           "not": {
@@ -3288,6 +3353,24 @@
         },
         {
           "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceMonitor@2"
+        }
+      ]
+    },
+    "constrains/enabled=false+fullnameOverride+fullnameOverride:t+serviceMonitor+4more@6": {
+      "anyOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1serviceMonitor.namespace@5"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-6"
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceMonitor.namespace@6"
         },
         {
           "$ref": "#/definitions/constrains~1serviceMonitor@2"
@@ -3439,10 +3522,10 @@
           "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceMonitor.namespace:t"
+          "$ref": "#/definitions/constrains~1serviceMonitor.labels:t"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceMonitor.labels:t"
+          "$ref": "#/definitions/constrains~1serviceMonitor.namespace:t"
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride:t"
@@ -3499,9 +3582,6 @@
     "constrains/etcd+etcd.auth.token+etcd.auth.token.enabled=true+10more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+4more"
-        },
-        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t@2"
@@ -3538,6 +3618,9 @@
               ]
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+4more"
         }
       ]
     },
@@ -3550,20 +3633,20 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1etcd.fullnameOverride:t"
+                      "$ref": "#/definitions/constrains~1etcd.fullnameOverride:t@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+10more"
+                      "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+4more@2"
                     }
                   ]
                 },
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1etcd.fullnameOverride:t@2"
+                      "$ref": "#/definitions/constrains~1etcd.fullnameOverride:t"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+4more@2"
+                      "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+10more"
                     }
                   ]
                 }
@@ -3591,22 +3674,17 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1etcd.nameOverride"
-            },
-            {
-              "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+12more"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1etcd.nameOverride"
-              }
-            },
-            {
               "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1etcd.nameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+12more"
+                    }
+                  ]
+                },
                 {
                   "allOf": [
                     {
@@ -3616,18 +3694,23 @@
                       "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+4more@2"
                     }
                   ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+12more"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1etcd.nameOverride:t"
-                    }
-                  ]
                 }
               ]
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1etcd.nameOverride"
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1etcd.nameOverride"
+            },
+            {
+              "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+12more"
             }
           ]
         }
@@ -3646,9 +3729,6 @@
     "constrains/etcd+etcd.auth.token+etcd.auth.token.enabled=true+4more@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+4more"
-        },
-        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t@2"
@@ -3656,19 +3736,45 @@
             {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt"
+                  "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true"
+                  "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt"
                 }
               ]
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.enabled=true+4more"
         }
       ]
     },
     "constrains/etcd+etcd.auth.token+etcd.auth.token.enabled=true+5more": {
       "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1etcd.enabled=false"
+            },
+            {
+              "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1etcd.enabled=false"
+            },
+            {
+              "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt"
+            }
+          ]
+        },
         {
           "allOf": [
             {
@@ -3684,12 +3790,12 @@
               "$ref": "#/definitions/constrains~1etcd.enabled=false"
             },
             {
-              "$ref": "#/definitions/constrains~1etcd.auth.token.type+etcd.auth.token.type=null@2"
-            },
-            {
               "not": {
                 "$ref": "#/definitions/constrains~1etcd.auth.token.type+etcd.auth.token.type=null@3"
               }
+            },
+            {
+              "$ref": "#/definitions/constrains~1etcd.auth.token.type+etcd.auth.token.type=null@2"
             },
             {
               "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
@@ -3715,29 +3821,6 @@
             },
             {
               "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1etcd.enabled=false"
-            },
-            {
-              "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1etcd.enabled=false"
-            },
-            {
-              "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true"
             }
           ]
         }
@@ -3784,10 +3867,10 @@
           "$ref": "#/definitions/constrains~1etcd.auth.token.type+etcd.auth.token.type=null@3"
         },
         {
-          "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt"
+          "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true"
         },
         {
-          "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true"
+          "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt"
         }
       ]
     },
@@ -3825,6 +3908,40 @@
           }
         ]
       }
+    },
+    "constrains/etcd+etcd.auth.token+etcd.auth.token.type+etcd.auth.token.type=null+3more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1etcd.auth.token.type+etcd.auth.token.type=null@3"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1etcd.commonLabels+etcd.commonLabels=null"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1etcd.auth.token.type@3"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1etcd.commonLabels+etcd.commonLabels:helm-no-template-actions"
+        }
+      ]
+    },
+    "constrains/etcd+etcd.commonLabels+etcd.commonLabels:helm-no-template-actions+1more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1etcd.commonLabels+etcd.commonLabels=null"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1etcd.commonLabels+etcd.commonLabels:helm-no-template-actions"
+        }
+      ]
     },
     "constrains/etcd+etcd=null": {
       "anyOf": [
@@ -4110,25 +4227,20 @@
     },
     "constrains/etcd.commonLabels": {
       "not": {
-        "properties": {
-          "etcd": {
-            "properties": {
-              "commonLabels": {
-                "pattern": "\\{\\{",
-                "type": "string"
-              }
-            },
-            "required": [
-              "commonLabels"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "etcd"
-        ],
-        "type": "object"
+        "$ref": "#/definitions/constrains~1etcd.commonLabels@3"
       }
+    },
+    "constrains/etcd.commonLabels+etcd.commonLabels:helm-no-template-actions": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1etcd.commonLabels@3"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1etcd.commonLabels:helm-no-template-actions"
+          }
+        }
+      ]
     },
     "constrains/etcd.commonLabels+etcd.commonLabels=null": {
       "properties": {
@@ -4198,6 +4310,7 @@
           "etcd": {
             "properties": {
               "commonLabels": {
+                "pattern": "\\{\\{",
                 "type": "string"
               }
             },
@@ -4212,6 +4325,25 @@
         ],
         "type": "object"
       }
+    },
+    "constrains/etcd.commonLabels@3": {
+      "properties": {
+        "etcd": {
+          "properties": {
+            "commonLabels": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "commonLabels"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "etcd"
+      ],
+      "type": "object"
     },
     "constrains/etcd.enabled": {
       "not": {
@@ -4266,7 +4398,20 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=true"
+            },
+            {
+              "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false"
+            },
+            {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false"
             },
             {
               "$ref": "#/definitions/constrains~1etcd.enabled=true"
@@ -4289,23 +4434,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false"
+              "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
             },
             {
               "$ref": "#/definitions/constrains~1etcd.enabled=true"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=true"
-            },
-            {
-              "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false"
-            },
-            {
-              "$ref": "#/definitions/constrains~1tags.bitnami-common+tags.bitnami-common!=false"
             }
           ]
         }
@@ -4563,10 +4695,10 @@
           "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceMonitor.namespace:t"
+          "$ref": "#/definitions/constrains~1serviceMonitor.labels:t"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceMonitor.labels:t"
+          "$ref": "#/definitions/constrains~1serviceMonitor.namespace:t"
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride:t"
@@ -4696,19 +4828,22 @@
     "constrains/group-10": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+          "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.privateKey.existingSecret:t+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride@4"
+          "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
         },
         {
-          "$ref": "#/definitions/constrains~1nameOverride"
+          "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
         },
         {
-          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+          "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true"
+        },
+        {
+          "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true+3more"
         }
       ]
     },
@@ -4847,28 +4982,6 @@
     "constrains/group-8": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1etcd.auth.token.privateKey.existingSecret:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1etcd+etcd.auth.token+etcd.auth.token.privateKey.existingSecret:t+2more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1etcd.auth.token.enabled=true@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1etcd.auth.token.type=jwt@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true"
-        },
-        {
-          "$ref": "#/definitions/constrains~1etcd.enabled+etcd.enabled!=false+etcd.enabled!=true+etcd.enabled=true+3more"
-        }
-      ]
-    },
-    "constrains/group-9": {
-      "allOf": [
-        {
           "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
         },
         {
@@ -4876,6 +4989,25 @@
         },
         {
           "$ref": "#/definitions/constrains~1service.labelsOverride:t@2"
+        }
+      ]
+    },
+    "constrains/group-9": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride@4"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
         }
       ]
     },
@@ -5236,6 +5368,19 @@
         {
           "anyOf": [
             {
+              "$ref": "#/definitions/constrains~1group-3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1serviceAccount.name"
+            },
+            {
+              "$ref": "#/definitions/constrains~1serviceAccount.name@10"
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
               "properties": {
                 "serviceAccount": {
                   "properties": {
@@ -5287,19 +5432,6 @@
             },
             {
               "$ref": "#/definitions/constrains~1group-3"
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1group-3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1serviceAccount.name"
-            },
-            {
-              "$ref": "#/definitions/constrains~1serviceAccount.name@10"
             }
           ]
         }
@@ -7453,6 +7585,97 @@
                     "$ref": "#/definitions/constrains~1service+service=null"
                   },
                   {
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1auth.token.enabled=true"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1enabled=false"
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1auth.token.enabled=true@2"
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1auth.token.type=jwt"
+                            }
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1enabled=false"
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1auth.token.type=jwt"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1auth.token.enabled=true@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1auth.token.type"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@3"
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
+                            }
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1enabled=false"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1auth.token.type=jwt"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1auth.token.enabled=true@2"
+                          },
+                          {
+                            "type": "object"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@3"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1enabled=false"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1service+service=null"
+                  },
+                  {
                     "else": {
                       "else": {
                         "$ref": "#/definitions/when~1enabled=false~1then~1enabled=true~1else~1any"
@@ -7520,97 +7743,6 @@
                     }
                   }
                 ]
-              },
-              {
-                "allOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service+service=null"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1auth.token.type=jwt"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1auth.token.enabled=true@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1auth.token.type"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1enabled=false"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@3"
-                          },
-                          {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null"
-                            }
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1auth.token.enabled=true@2"
-                          },
-                          {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1auth.token.type=jwt"
-                            }
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1enabled=false"
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1enabled=false"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1auth.token.enabled=true"
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1auth.token.type=jwt"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1auth.token.enabled=true@2"
-                          },
-                          {
-                            "type": "object"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1enabled=false"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1auth.token.type+auth.token.type=null@3"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
               }
             ]
           },
@@ -7656,15 +7788,7 @@
                             "$ref": "#/definitions/constrains~1auth.token.enabled=true@2"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-                          },
-                          {
                             "anyOf": [
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
-                                }
-                              },
                               {
                                 "allOf": [
                                   {
@@ -7691,8 +7815,16 @@
                                     "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
                                   }
                                 ]
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1auth.token.privateKey.existingSecret:t"
+                                }
                               }
                             ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
                           }
                         ]
                       }
@@ -7709,10 +7841,10 @@
                     "$ref": "#/definitions/constrains~1service+service=null"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1enabled=false"
+                    "$ref": "#/definitions/constrains~1auth.token.enabled=true"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1auth.token.enabled=true"
+                    "$ref": "#/definitions/constrains~1enabled=false"
                   }
                 ]
               }
@@ -7737,7 +7869,7 @@
                     "$ref": "#/definitions/constrains~1auth+auth=null"
                   },
                   {
-                    "$ref": "#/definitions/when~1enabled=false~1then~1enabled=true~1else~1any"
+                    "$ref": "#/definitions/constrains~1enabled=false"
                   }
                 ]
               },
@@ -7750,7 +7882,7 @@
                     "$ref": "#/definitions/constrains~1auth+auth=null"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1enabled=false"
+                    "$ref": "#/definitions/when~1enabled=false~1then~1enabled=true~1else~1any"
                   }
                 ]
               }
@@ -7880,21 +8012,55 @@
       "allOf": [
         {
           "if": {
-            "allOf": [
+            "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride@4"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1labelsOverride:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enabled=false"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride"
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1labelsOverride:t"
+                "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride+fullnameOverride:t+webhook.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1webhook.enabled:t"
+                "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride:t+nameOverride+nameOverride:t+webhook.enabled:t"
+              }
+            ]
+          },
+          "then": {
+            "if": {
+              "$ref": "#/definitions/constrains~1labelsOverride!=null"
+            },
+            "then": false
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride:t+nameOverride+nameOverride:t+2more"
               },
               {
-                "$ref": "#/definitions/constrains~1enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
+                "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride:t+nameOverride+nameOverride:t+webhook.enabled:t"
               }
             ]
           },
@@ -7902,10 +8068,10 @@
             "if": {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1labelsOverride!=null"
+                  "$ref": "#/definitions/constrains~1nameOverride!=null"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1nameOverride!=null"
+                  "$ref": "#/definitions/constrains~1fullnameOverride!=null"
                 }
               ]
             },
@@ -7916,61 +8082,10 @@
           "if": {
             "anyOf": [
               {
-                "allOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webhook+webhook=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled=false"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webhook+webhook=null"
-                  },
-                  {
-                    "$ref": "#/definitions/when~1enabled=false~1then~1enabled=true~1else~1any"
-                  }
-                ]
-              }
-            ]
-          },
-          "then": false
-        },
-        {
-          "if": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride+fullnameOverride:t+webhook.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride+fullnameOverride:t+serviceMonitor.enabled:t+1more"
-              }
-            ]
-          },
-          "then": {
-            "if": {
-              "$ref": "#/definitions/constrains~1fullnameOverride!=null"
-            },
-            "then": false
-          }
-        },
-        {
-          "if": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride+fullnameOverride:t+serviceMonitor.enabled:t+1more"
-              },
-              {
                 "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride+fullnameOverride:t+labelsOverride:t+nameOverride+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride+fullnameOverride:t+serviceMonitor.enabled:t+1more"
               },
               {
                 "allOf": [
@@ -7986,15 +8101,15 @@
                               "$ref": "#/definitions/constrains~1enabled=false+enabled=true+fullnameOverride+fullnameOverride:t+labelsOverride:t+3more"
                             },
                             {
+                              "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t+webhook"
+                            },
+                            {
                               "not": {
                                 "$ref": "#/definitions/constrains~1fullnameOverride:t+webhook.enabled:t"
                               }
                             },
                             {
                               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+webhook.enabled:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t+webhook"
                             }
                           ]
                         },
@@ -8039,151 +8154,26 @@
                               "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
                             },
                             {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride@4"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1labelsOverride:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                                }
-                              ]
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1nameOverride@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                                }
-                              ]
-                            },
-                            {
-                              "not": {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride+fullnameOverride:t+serviceMonitor+3more"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1group-2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1group-1"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1group-0"
-                                  }
-                                ]
-                              }
-                            },
-                            {
                               "$ref": "#/definitions/constrains~1enabled=false+enabled=true+fullnameOverride+fullnameOverride:t+labelsOverride:t+3more"
                             },
                             {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride@4"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1labelsOverride:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                                }
-                              ]
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride@4"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1labelsOverride:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                                }
-                              ]
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1nameOverride@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1labelsOverride:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride"
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1enabled=false+enabled=true+fullnameOverride+fullnameOverride:t+labelsOverride:t+3more"
+                              "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t+webhook"
                             },
                             {
                               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+webhook.enabled:t"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t+webhook"
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride@4"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                                }
+                              ]
                             },
                             {
                               "anyOf": [
@@ -8212,6 +8202,41 @@
                                   }
                                 ]
                               }
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1enabled=false+enabled=true+fullnameOverride+fullnameOverride:t+labelsOverride:t+3more"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1labelsOverride:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                                }
+                              ]
                             },
                             {
                               "anyOf": [
@@ -8220,6 +8245,96 @@
                                 },
                                 {
                                   "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1labelsOverride:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                                }
+                              ]
+                            },
+                            {
+                              "not": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride+fullnameOverride:t+serviceMonitor+3more"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1group-2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1group-1"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1group-0"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride@4"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1labelsOverride:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                                }
+                              ]
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                                }
+                              ]
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride@4"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1labelsOverride:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
                                 },
                                 {
                                   "$ref": "#/definitions/constrains~1fullnameOverride:t"
@@ -8331,26 +8446,52 @@
           "if": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride:t+nameOverride+nameOverride:t+webhook.enabled:t"
+                "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride+fullnameOverride:t+webhook.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride:t+nameOverride+nameOverride:t+2more"
+                "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride+fullnameOverride:t+serviceMonitor.enabled:t+1more"
               }
             ]
           },
           "then": {
             "if": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride!=null"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride!=null"
-                }
-              ]
+              "$ref": "#/definitions/constrains~1fullnameOverride!=null"
             },
             "then": false
           }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1webhook+webhook=null"
+                  },
+                  {
+                    "$ref": "#/definitions/when~1enabled=false~1then~1enabled=true~1else~1any"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1webhook+webhook=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enabled=false"
+                  }
+                ]
+              }
+            ]
+          },
+          "then": false
         },
         {
           "if": {
@@ -8375,43 +8516,34 @@
         },
         {
           "if": {
-            "anyOf": [
+            "allOf": [
               {
-                "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride:t+nameOverride+nameOverride:t+webhook.enabled:t"
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1enabled=false+fullnameOverride+fullnameOverride:t+webhook.enabled:t"
+                "$ref": "#/definitions/constrains~1labelsOverride:t"
               },
               {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride@4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1webhook.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1labelsOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled=false"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride"
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1webhook.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
               }
             ]
           },
           "then": {
             "if": {
-              "$ref": "#/definitions/constrains~1labelsOverride!=null"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1labelsOverride!=null"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride!=null"
+                }
+              ]
             },
             "then": false
           }

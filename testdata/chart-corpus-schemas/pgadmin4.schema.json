@@ -4,33 +4,6 @@
   "allOf": [
     {
       "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress+istioIngress.enabled:t+1more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "istioIngress": {
-            "additionalProperties": {},
-            "description": "Istio ingress configuration\nUse Istio Gateway and VirtualService instead of Ingress",
-            "properties": {
-              "virtualService": {
-                "description": "Istio VirtualService configuration\nThe VirtualService defines how traffic is routed after it enters the Gateway",
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
@@ -67,6 +40,16 @@
       "if": {
         "anyOf": [
           {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1commonLabels:t~1then~1commonLabels+istioIngress.enabled:t+istioIngress.virtualService+1more~1else~1any"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null"
+              }
+            ]
+          },
+          {
             "properties": {
               "istioIngress": {
                 "enum": [
@@ -78,75 +61,6 @@
               "istioIngress"
             ],
             "type": "object"
-          },
-          {
-            "else": {
-              "$ref": "#/definitions/constrains~1workload+workload.kind+workload.kind=null"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1commonLabels:t@2"
-            },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/constrains~1workload+workload.kind+workload.kind=null"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-              },
-              "then": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1workload+workload.kind+workload.kind=null"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
-                    }
-                  }
-                ]
-              }
-            }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress+istioIngress.enabled:t+1more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "istioIngress": {
-                        "$ref": "#/definitions/constrains~1virtualService=null"
-                      }
-                    },
-                    "required": [
-                      "istioIngress"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "istioIngress": {
-                          "properties": {
-                            "virtualService": {}
-                          },
-                          "required": [
-                            "virtualService"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "istioIngress"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
           },
           {
             "allOf": [
@@ -219,6 +133,95 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress+istioIngress.enabled:t+1more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "istioIngress": {
+                        "properties": {
+                          "virtualService": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "virtualService"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "istioIngress"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "istioIngress": {
+                          "properties": {
+                            "virtualService": {}
+                          },
+                          "required": [
+                            "virtualService"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "istioIngress"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress.enabled:t+istioIngress.virtualService@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress.enabled:t+istioIngress.virtualService@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "workload": {}
+                      },
+                      "required": [
+                        "workload"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "workload": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "workload"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress.enabled:t+istioIngress.virtualService+1more"
               },
               {
@@ -227,22 +230,54 @@
             ]
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/when~1commonLabels:t~1then~1istioIngress.enabled:t+istioIngress.virtualService+workload.kind=StatefulSet~1else~1any"
+            "else": {
+              "$ref": "#/definitions/constrains~1workload+workload.kind+workload.kind=null"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1commonLabels:t@2"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1workload+workload.kind+workload.kind=null"
               },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount=null"
+              "if": {
+                "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1workload+workload.kind+workload.kind=null"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1workload.kind"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1commonLabels@6"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1commonLabels@5"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null@2"
+                    }
+                  ]
+                }
               }
-            ]
+            }
           },
           {
             "allOf": [
               {
                 "$ref": "#/definitions/constrains~1group-47"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-46"
               },
               {
                 "$ref": "#/definitions/constrains~1group-44"
@@ -251,98 +286,7 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride@2"
               },
               {
-                "$ref": "#/definitions/constrains~1commonLabels@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-47"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-46"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-43"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind"
-              },
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-47"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-42"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels@3"
+                "$ref": "#/definitions/constrains~1commonLabels@4"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t"
@@ -358,13 +302,38 @@
                 "$ref": "#/definitions/constrains~1group-46"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                "$ref": "#/definitions/constrains~1group-43"
               },
               {
-                "$ref": "#/definitions/constrains~1commonLabels@3"
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
+                "$ref": "#/definitions/constrains~1commonLabels@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-47"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-46"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-42"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
               }
             ]
           },
@@ -374,45 +343,10 @@
                 "$ref": "#/definitions/constrains~1group-41"
               },
               {
-                "$ref": "#/definitions/constrains~1group-42"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-40"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-39"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-40"
-              },
-              {
                 "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
               },
               {
-                "$ref": "#/definitions/constrains~1group-43"
+                "$ref": "#/definitions/constrains~1group-42"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride@2"
@@ -428,7 +362,130 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1group-41"
+              },
+              {
                 "$ref": "#/definitions/constrains~1group-40"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-39"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-44"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-47"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-46"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-38"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-37"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-43"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind"
+              },
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-41"
               },
               {
                 "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
@@ -450,28 +507,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1group-38"
               },
               {
@@ -497,7 +532,7 @@
                 "$ref": "#/definitions/constrains~1group-37"
               },
               {
-                "$ref": "#/definitions/constrains~1group-43"
+                "$ref": "#/definitions/constrains~1group-42"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride@2"
@@ -510,108 +545,41 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-38"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-37"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-44"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-47"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-46"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-36"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-47"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-34"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-36"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
+                "$ref": "#/definitions/constrains~1group-41"
               },
               {
                 "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
               },
               {
-                "$ref": "#/definitions/constrains~1workload.kind"
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1commonLabels:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-41"
               },
               {
-                "$ref": "#/definitions/constrains~1group-46"
+                "$ref": "#/definitions/constrains~1group-35"
               },
               {
-                "$ref": "#/definitions/constrains~1workload.kind"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1group-36"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-41"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-34"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-36"
+                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
               },
               {
                 "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
@@ -620,102 +588,27 @@
           },
           {
             "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:t"
-              },
               {
                 "$ref": "#/definitions/constrains~1group-39"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+                "$ref": "#/definitions/constrains~1group-46"
               },
               {
                 "$ref": "#/definitions/constrains~1workload.kind"
               },
               {
-                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:t@2"
+                "$ref": "#/definitions/constrains~1group-34"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-38"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-37"
+                "$ref": "#/definitions/constrains~1group-41"
               },
               {
                 "$ref": "#/definitions/constrains~1group-35"
@@ -725,6 +618,211 @@
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-47"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-46"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-34"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-39"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-33"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-34"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-47"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-33"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-34"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-38"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-37"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-36"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind"
+              },
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               }
             ]
           },
@@ -737,126 +835,60 @@
                 "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
                 "$ref": "#/definitions/constrains~1commonLabels:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-33"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-              },
-              {
                 "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-40"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
               },
               {
                 "$ref": "#/definitions/constrains~1workload.kind"
               },
               {
-                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
+                "$ref": "#/definitions/constrains~1commonLabels:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1commonLabels:t@2"
+                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-40"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-33"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-40"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
               }
             ]
           },
@@ -872,16 +904,41 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride@2"
               },
               {
-                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
-              },
-              {
                 "$ref": "#/definitions/constrains~1workload.kind"
               },
               {
                 "$ref": "#/definitions/constrains~1commonLabels:t"
               },
               {
+                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+              },
+              {
                 "$ref": "#/definitions/constrains~1nameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
               }
             ]
           },
@@ -894,9 +951,6 @@
                 "$ref": "#/definitions/constrains~1nameOverride@2"
               },
               {
-                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
-              },
-              {
                 "$ref": "#/definitions/constrains~1workload.kind"
               },
               {
@@ -906,45 +960,7 @@
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
                 "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
@@ -957,16 +973,16 @@
                 "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
               },
               {
-                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
                 "$ref": "#/definitions/constrains~1commonLabels:t"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
@@ -976,8 +992,27 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1workload.kind"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
                 "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
               },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
               {
                 "$ref": "#/definitions/constrains~1workload.kind"
               },
@@ -985,10 +1020,35 @@
                 "$ref": "#/definitions/constrains~1commonLabels:t"
               },
               {
+                "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+              },
+              {
                 "$ref": "#/definitions/constrains~1nameOverride:t"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
               }
             ]
           },
@@ -1011,38 +1071,16 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
                 "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
               },
               {
                 "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
@@ -1062,6 +1100,19 @@
                   {
                     "allOf": [
                       {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
                         "$ref": "#/definitions/constrains~1nameOverride"
                       },
                       {
@@ -1075,27 +1126,14 @@
                                 "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
                               },
                               {
-                                "$ref": "#/definitions/constrains~1nameOverride:t"
+                                "$ref": "#/definitions/constrains~1fullnameOverride"
                               },
                               {
-                                "$ref": "#/definitions/constrains~1fullnameOverride"
+                                "$ref": "#/definitions/constrains~1nameOverride:t"
                               }
                             ]
                           }
                         ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride"
                       }
                     ]
                   }
@@ -1106,24 +1144,10 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1commonLabels@3"
+                        "$ref": "#/definitions/constrains~1commonLabels@5"
                       },
                       {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1commonLabels@5"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1commonLabels@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1commonLabels:t+istioIngress+istioIngress.virtualService.enabled:t"
-                              }
-                            ]
-                          }
-                        ]
+                        "$ref": "#/definitions/constrains~1commonLabels:t+istioIngress+istioIngress.virtualService.enabled:t"
                       }
                     ]
                   },
@@ -1133,7 +1157,21 @@
                         "$ref": "#/definitions/constrains~1commonLabels@4"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1commonLabels:t+istioIngress+istioIngress.virtualService.enabled:t"
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1commonLabels@6"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1commonLabels@3"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1commonLabels:t+istioIngress+istioIngress.virtualService.enabled:t"
+                              }
+                            ]
+                          }
+                        ]
                       }
                     ]
                   }
@@ -1148,6 +1186,105 @@
                   "anyOf": [
                     {
                       "allOf": [
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1commonLabels:t@2"
+                                  }
+                                ]
+                              },
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1commonLabels:t"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+                                  }
+                                ]
+                              },
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1commonLabels:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1commonLabels@6"
+                                  }
+                                ]
+                              },
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1commonLabels:t@2"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1group-25"
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1commonLabels:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            }
+                          ]
+                        },
                         {
                           "anyOf": [
                             {
@@ -1182,31 +1319,6 @@
                               "$ref": "#/definitions/constrains~1nameOverride@2"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1commonLabels:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            }
-                          ]
-                        },
-                        {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@2"
-                            },
-                            {
                               "$ref": "#/definitions/constrains~1commonLabels:t@2"
                             },
                             {
@@ -1223,54 +1335,16 @@
                               "$ref": "#/definitions/constrains~1fullnameOverride@2"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1commonLabels:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            }
-                          ]
-                        },
-                        {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                            },
-                            {
                               "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
                             },
                             {
                               "$ref": "#/definitions/constrains~1commonLabels:t"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            }
-                          ]
-                        },
-                        {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1commonLabels:t"
+                              "$ref": "#/definitions/constrains~1commonLabels@3"
                             },
                             {
                               "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1commonLabels@2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1fullnameOverride:t"
@@ -1295,13 +1369,60 @@
                               "$ref": "#/definitions/constrains~1commonLabels:t"
                             },
                             {
+                              "$ref": "#/definitions/constrains~1commonLabels@3"
+                            },
+                            {
                               "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1commonLabels@2"
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1commonLabels:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
                             },
                             {
                               "$ref": "#/definitions/constrains~1nameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1commonLabels:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
                             }
                           ]
                         },
@@ -1332,75 +1453,116 @@
                     {
                       "allOf": [
                         {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1commonLabels@3"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1commonLabels:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                                }
+                              ]
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
                           "not": {
                             "anyOf": [
                               {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1commonLabels:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1commonLabels@5"
-                                  }
-                                ]
+                                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
                               },
                               {
                                 "allOf": [
                                   {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
-                                  },
-                                  {
                                     "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1commonLabels:t@2"
-                                  }
-                                ]
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1commonLabels:t@2"
-                                  }
-                                ]
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1commonLabels:t"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+                                    "anyOf": [
+                                      {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1commonLabels@3"
+                                          },
+                                          {
+                                            "anyOf": [
+                                              {
+                                                "allOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1commonLabels:t@2"
+                                                  },
+                                                  {
+                                                    "anyOf": [
+                                                      {
+                                                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                                                      },
+                                                      {
+                                                        "allOf": [
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+                                                          },
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
+                                                          },
+                                                          {
+                                                            "$ref": "#/definitions/constrains~1fullnameOverride"
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              {
+                                                "allOf": [
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                                                  },
+                                                  {
+                                                    "$ref": "#/definitions/constrains~1commonLabels:t"
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1commonLabels@6"
+                                          }
+                                        ]
+                                      }
+                                    ]
                                   }
                                 ]
                               }
@@ -1408,7 +1570,10 @@
                           }
                         },
                         {
-                          "$ref": "#/definitions/constrains~1group-25"
+                          "$ref": "#/definitions/constrains~1group-32"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1group-26"
                         }
                       ]
                     },
@@ -1482,133 +1647,6 @@
                           "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+serviceAccount.create:t+workload.kind=StatefulSet"
                         }
                       ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                                }
-                              ]
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1commonLabels@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1commonLabels:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "not": {
-                            "anyOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
-                                  },
-                                  {
-                                    "anyOf": [
-                                      {
-                                        "allOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1commonLabels@2"
-                                          },
-                                          {
-                                            "anyOf": [
-                                              {
-                                                "allOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1commonLabels:t"
-                                                  }
-                                                ]
-                                              },
-                                              {
-                                                "allOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1commonLabels:t@2"
-                                                  },
-                                                  {
-                                                    "anyOf": [
-                                                      {
-                                                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                                                      },
-                                                      {
-                                                        "allOf": [
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-                                                          },
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
-                                                          },
-                                                          {
-                                                            "$ref": "#/definitions/constrains~1fullnameOverride"
-                                                          }
-                                                        ]
-                                                      }
-                                                    ]
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          }
-                                        ]
-                                      },
-                                      {
-                                        "allOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1commonLabels@5"
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1group-32"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1group-26"
-                        }
-                      ]
                     }
                   ]
                 }
@@ -1644,33 +1682,60 @@
                 "$ref": "#/definitions/constrains~1group-28"
               }
             ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/when~1commonLabels:t~1then~1istioIngress.enabled:t+istioIngress.virtualService~1else~1any"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload+workload=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress.enabled:t+istioIngress.virtualService@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress.enabled:t+istioIngress.virtualService@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1workload+workload=null"
-              }
-            ]
           }
         ]
       },
       "then": false
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress.enabled:t+istioIngress.virtualService@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress.enabled:t+istioIngress.virtualService@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "workload": {
+            "description": "Workload type - Deployment or StatefulSet\nStatefulSet is useful for stable storage and network identity\nWhen using StatefulSet, PVCs are managed via volumeClaimTemplates",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/constrains~1nameOverride:t+serviceAccount.create:t+workload.kind=StatefulSet"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1nameOverride:t+serviceAccount.create:t+workload.kind=StatefulSet"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1nameOverride:t@2"
+          }
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "type": "string"
+          }
+        }
+      }
     },
     {
       "if": {
@@ -1711,53 +1776,130 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress+istioIngress.enabled:t+1more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "istioIngress": {
+            "additionalProperties": {},
+            "description": "Istio ingress configuration\nUse Istio Gateway and VirtualService instead of Ingress",
+            "properties": {
+              "virtualService": {
+                "description": "Istio VirtualService configuration\nThe VirtualService defines how traffic is routed after it enters the Gateway",
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
+            }
+          ]
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1commonLabels:t@2"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonLabels@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
+            }
+          ]
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "istioIngress": {
+            "additionalProperties": {},
+            "description": "Istio ingress configuration\nUse Istio Gateway and VirtualService instead of Ingress",
+            "properties": {
+              "endpoints": {
+                "description": "A list of hostnames this Gateway will manage",
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
-            "else": {
-              "$ref": "#/definitions/constrains~1istioIngress.enabled:t+istioIngress.virtualService+2more"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1commonLabels:t@2"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1commonLabels@2"
-                },
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1istioIngress.virtualService.config+istioIngress.virtualService.config=null"
-                  }
-                },
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1istioIngress.virtualService.config+istioIngress.virtualService.config=null"
-                  }
-                },
-                {
-                  "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
-                }
-              ]
-            }
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress.enabled:t+istioIngress.virtualService+1more"
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.virtualService.config+istioIngress.virtualService.config=null@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
-              }
-            ]
+            "$ref": "#/definitions/when~1commonLabels:t~1then~1commonLabels+istioIngress.enabled:t+istioIngress.virtualService+1more~1else~1any"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "description": "Pod Service Account\nRef: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "description": "Service configuration",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1istioIngress.virtualService.config+istioIngress.virtualService.config=null@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
           }
         ]
       },
@@ -1784,16 +1926,52 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1istioIngress.enabled:t+istioIngress.virtualService+2more"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1commonLabels:t@2"
+        "else": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1istioIngress.virtualService.config+istioIngress.virtualService.config=null"
+              }
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1istioIngress.virtualService.config+istioIngress.virtualService.config=null"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
             }
-          }
-        ]
+          ]
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1commonLabels:t@2"
+        },
+        "then": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonLabels@2"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1istioIngress.virtualService.config+istioIngress.virtualService.config=null"
+              }
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1istioIngress.virtualService.config+istioIngress.virtualService.config=null"
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
+            }
+          ]
+        }
       },
       "then": {
         "additionalProperties": {},
@@ -1831,114 +2009,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "description": "Service configuration",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/when~1commonLabels:t~1then~1istioIngress.enabled:t+istioIngress.virtualService+workload.kind=StatefulSet~1else~1any"
-          },
-          {
-            "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress.enabled:t+istioIngress.virtualService+1more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceAccount": {
-            "description": "Pod Service Account\nRef: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1commonLabels:t@2"
-            }
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "istioIngress": {
-            "additionalProperties": {},
-            "description": "Istio ingress configuration\nUse Istio Gateway and VirtualService instead of Ingress",
-            "properties": {
-              "endpoints": {
-                "description": "A list of hostnames this Gateway will manage",
-                "type": [
-                  "array",
-                  "integer",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "$ref": "#/definitions/constrains~1nameOverride:t+serviceAccount.create:t+workload.kind=StatefulSet"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-        },
-        "then": {
-          "else": {
-            "$ref": "#/definitions/constrains~1nameOverride:t+serviceAccount.create:t+workload.kind=StatefulSet"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
-          },
-          "then": {
-            "$ref": "#/definitions/constrains~1nameOverride:t@2"
-          }
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1annotations:t@2"
           },
           {
@@ -1960,34 +2030,6 @@
           "annotations": {
             "description": "Deployment annotations",
             "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/when~1commonLabels:t~1then~1istioIngress.enabled:t+istioIngress.virtualService~1else~1any"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress.enabled:t+istioIngress.virtualService@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels+commonLabels:t+istioIngress.enabled:t+istioIngress.virtualService@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "workload": {
-            "description": "Workload type - Deployment or StatefulSet\nStatefulSet is useful for stable storage and network identity\nWhen using StatefulSet, PVCs are managed via volumeClaimTemplates",
-            "type": "object"
           }
         }
       }
@@ -2015,11 +2057,6 @@
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1annotations"
-          }
-        },
-        {
-          "not": {
             "properties": {
               "annotations": {
                 "pattern": "\\{\\{",
@@ -2034,6 +2071,11 @@
         },
         {
           "$ref": "#/definitions/constrains~1annotations:t"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1annotations"
+          }
         }
       ]
     },
@@ -2051,13 +2093,13 @@
           "$ref": "#/definitions/constrains~1commonLabels:t"
         },
         {
-          "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
-        },
-        {
           "$ref": "#/definitions/constrains~1commonLabels@3"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels@4"
         }
       ]
     },
@@ -2067,13 +2109,13 @@
           "$ref": "#/definitions/constrains~1commonLabels:t"
         },
         {
-          "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
-        },
-        {
           "$ref": "#/definitions/constrains~1commonLabels@3"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels@4"
         },
         {
           "$ref": "#/definitions/constrains~1annotations:t"
@@ -2092,7 +2134,7 @@
       "type": "object"
     },
     "constrains/commonLabels": {
-      "$ref": "#/definitions/constrains~1commonLabels@5"
+      "$ref": "#/definitions/constrains~1commonLabels@6"
     },
     "constrains/commonLabels+commonLabels:t": {
       "anyOf": [
@@ -2103,7 +2145,7 @@
           "$ref": "#/definitions/constrains~1commonLabels@3"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels@4"
         }
       ]
     },
@@ -2112,36 +2154,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1commonLabels@5"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1commonLabels@2"
+              "$ref": "#/definitions/constrains~1commonLabels@3"
             },
             {
               "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1commonLabels:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                    }
-                  ]
-                },
                 {
                   "allOf": [
                     {
@@ -2157,6 +2173,9 @@
                             {
                               "anyOf": [
                                 {
+                                  "$ref": "#/definitions/constrains~1istioIngress.enabled:t+istioIngress.virtualService+nameOverride:t"
+                                },
+                                {
                                   "allOf": [
                                     {
                                       "$ref": "#/definitions/constrains~1nameOverride:t"
@@ -2165,9 +2184,6 @@
                                       "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+istioIngress.enabled:t+1more"
                                     }
                                   ]
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1istioIngress.enabled:t+istioIngress.virtualService+nameOverride:t"
                                 }
                               ]
                             }
@@ -2186,8 +2202,34 @@
                       ]
                     }
                   ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1commonLabels:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                    }
+                  ]
                 }
               ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1commonLabels@6"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
             }
           ]
         }
@@ -2237,7 +2279,7 @@
               "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1commonLabels@3"
+              "$ref": "#/definitions/constrains~1commonLabels@4"
             },
             {
               "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
@@ -2249,7 +2291,7 @@
               "$ref": "#/definitions/constrains~1commonLabels:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1commonLabels@5"
+              "$ref": "#/definitions/constrains~1commonLabels@6"
             }
           ]
         }
@@ -2264,31 +2306,18 @@
           "$ref": "#/definitions/constrains~1commonLabels:t"
         },
         {
-          "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
-        },
-        {
           "$ref": "#/definitions/constrains~1commonLabels@3"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels@4"
         }
       ]
     },
     "constrains/commonLabels+commonLabels:t+istioIngress.enabled:t+istioIngress.virtualService+1more": {
       "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
-            },
-            {
-              "$ref": "#/definitions/constrains~1commonLabels:t@2"
-            }
-          ]
-        },
         {
           "allOf": [
             {
@@ -2308,7 +2337,7 @@
               "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
             },
             {
-              "$ref": "#/definitions/constrains~1commonLabels@3"
+              "$ref": "#/definitions/constrains~1commonLabels@4"
             },
             {
               "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
@@ -2317,7 +2346,7 @@
               "$ref": "#/definitions/constrains~1commonLabels:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1commonLabels@5"
+              "$ref": "#/definitions/constrains~1commonLabels@6"
             }
           ]
         },
@@ -2328,6 +2357,19 @@
             },
             {
               "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonLabels:t@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1istioIngress.enabled:t"
             },
             {
               "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
@@ -2360,10 +2402,10 @@
                       "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+                      "$ref": "#/definitions/constrains~1commonLabels@3"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1commonLabels@2"
+                      "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
                     },
                     {
                       "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
@@ -2393,7 +2435,26 @@
               "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1commonLabels@2"
+              "$ref": "#/definitions/constrains~1workload.kind"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonLabels@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonLabels:t@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonLabels@3"
             },
             {
               "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
@@ -2412,25 +2473,6 @@
                   }
                 ]
               }
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1workload.kind"
-            },
-            {
-              "$ref": "#/definitions/constrains~1commonLabels@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1commonLabels:t@2"
             }
           ]
         },
@@ -2455,20 +2497,10 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1commonLabels@2"
+                        "$ref": "#/definitions/constrains~1commonLabels@3"
                       },
                       {
                         "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1commonLabels:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                              }
-                            ]
-                          },
                           {
                             "allOf": [
                               {
@@ -2499,6 +2531,16 @@
                                 ]
                               }
                             ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1commonLabels:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                              }
+                            ]
                           }
                         ]
                       }
@@ -2507,7 +2549,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1commonLabels@5"
+                        "$ref": "#/definitions/constrains~1commonLabels@6"
                       },
                       {
                         "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
@@ -2533,7 +2575,7 @@
           "$ref": "#/definitions/constrains~1group-23"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels@3"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.name@4"
@@ -2559,7 +2601,7 @@
           "$ref": "#/definitions/constrains~1commonLabels:t"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@5"
+          "$ref": "#/definitions/constrains~1commonLabels@6"
         },
         {
           "$ref": "#/definitions/constrains~1group-23"
@@ -2581,7 +2623,7 @@
           "$ref": "#/definitions/constrains~1group-23"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels@3"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.name@3"
@@ -2646,7 +2688,7 @@
           "$ref": "#/definitions/constrains~1serviceAccount.name@16"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels@3"
         }
       ]
     },
@@ -2656,7 +2698,7 @@
           "$ref": "#/definitions/constrains~1group-10"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels@3"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.name"
@@ -2688,7 +2730,7 @@
           "$ref": "#/definitions/constrains~1group-19"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels@3"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.name@2"
@@ -2707,10 +2749,10 @@
           "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@4"
+          "$ref": "#/definitions/constrains~1commonLabels@5"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@5"
+          "$ref": "#/definitions/constrains~1commonLabels@6"
         }
       ]
     },
@@ -2726,7 +2768,7 @@
           "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@3"
+          "$ref": "#/definitions/constrains~1commonLabels@4"
         }
       ]
     },
@@ -2749,7 +2791,7 @@
           "$ref": "#/definitions/constrains~1commonLabels:t"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@5"
+          "$ref": "#/definitions/constrains~1commonLabels@6"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount@2"
@@ -2765,7 +2807,7 @@
           "$ref": "#/definitions/constrains~1group-4"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels@3"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.name@3"
@@ -2830,7 +2872,7 @@
           "$ref": "#/definitions/constrains~1serviceAccount.name@16"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels@3"
         }
       ]
     },
@@ -2840,7 +2882,7 @@
           "$ref": "#/definitions/constrains~1group-3"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels@3"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.name"
@@ -2869,7 +2911,7 @@
           "$ref": "#/definitions/constrains~1serviceAccount.name@14"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels@3"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.name@2"
@@ -2888,16 +2930,16 @@
           "$ref": "#/definitions/constrains~1commonLabels:t"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.create:t"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.name@4"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
         }
       ]
     },
@@ -2913,7 +2955,7 @@
           "$ref": "#/definitions/constrains~1commonLabels@3"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels@4"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.create:t"
@@ -3019,10 +3061,10 @@
           "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
         }
       ]
     },
@@ -3067,10 +3109,10 @@
           "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
         }
       ]
     },
@@ -3148,10 +3190,10 @@
           "$ref": "#/definitions/constrains~1serviceAccount.name@13"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.name@3"
@@ -3170,13 +3212,13 @@
           "$ref": "#/definitions/constrains~1commonLabels:t@2"
         },
         {
+          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+        },
+        {
           "$ref": "#/definitions/constrains~1serviceAccount.create:t"
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.name@4"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
         }
       ]
     },
@@ -3212,10 +3254,10 @@
           "$ref": "#/definitions/constrains~1commonLabels:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
         },
         {
-          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
         }
       ]
     },
@@ -3231,16 +3273,28 @@
       "type": "object"
     },
     "constrains/commonLabels@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonLabels"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1commonLabels@5"
+          }
+        }
+      ]
+    },
+    "constrains/commonLabels@3": {
+      "not": {
+        "$ref": "#/definitions/constrains~1commonLabels@6"
+      }
+    },
+    "constrains/commonLabels@4": {
       "not": {
         "$ref": "#/definitions/constrains~1commonLabels@5"
       }
     },
-    "constrains/commonLabels@3": {
-      "not": {
-        "$ref": "#/definitions/constrains~1commonLabels@4"
-      }
-    },
-    "constrains/commonLabels@4": {
+    "constrains/commonLabels@5": {
       "properties": {
         "commonLabels": {
           "pattern": "\\{\\{",
@@ -3252,7 +3306,7 @@
       ],
       "type": "object"
     },
-    "constrains/commonLabels@5": {
+    "constrains/commonLabels@6": {
       "properties": {
         "commonLabels": {
           "type": "string"
@@ -3351,10 +3405,13 @@
               "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
             },
             {
+              "$ref": "#/definitions/constrains~1nameOverride@2"
+            },
+            {
               "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1nameOverride:t"
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
             },
             {
               "$ref": "#/definitions/constrains~1fullnameOverride:t"
@@ -3364,22 +3421,16 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-            },
-            {
               "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride@2"
             },
             {
               "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              "$ref": "#/definitions/constrains~1nameOverride:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
             }
           ]
         },
@@ -3405,7 +3456,13 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+            },
+            {
               "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride@2"
             },
             {
               "$ref": "#/definitions/constrains~1nameOverride@2"
@@ -3415,9 +3472,6 @@
             },
             {
               "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
             }
           ]
         }
@@ -3617,7 +3671,7 @@
           "$ref": "#/definitions/constrains~1group-22"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@5"
+          "$ref": "#/definitions/constrains~1commonLabels@6"
         }
       ]
     },
@@ -3849,40 +3903,40 @@
     "constrains/group-33": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+          "$ref": "#/definitions/constrains~1group-46"
         },
         {
-          "$ref": "#/definitions/constrains~1group-35"
+          "$ref": "#/definitions/constrains~1group-36"
         }
       ]
     },
     "constrains/group-34": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-46"
+          "$ref": "#/definitions/constrains~1commonLabels@4"
         },
         {
-          "$ref": "#/definitions/constrains~1group-35"
+          "$ref": "#/definitions/constrains~1fullnameOverride:t"
         }
       ]
     },
     "constrains/group-35": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+          "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
         },
         {
-          "$ref": "#/definitions/constrains~1workload.kind"
+          "$ref": "#/definitions/constrains~1group-36"
         }
       ]
     },
     "constrains/group-36": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonLabels@3"
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+          "$ref": "#/definitions/constrains~1workload.kind"
         }
       ]
     },
@@ -3909,10 +3963,13 @@
     "constrains/group-39": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+          "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1group-44"
+          "$ref": "#/definitions/constrains~1commonLabels:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonLabels@6"
         }
       ]
     },
@@ -3929,6 +3986,16 @@
     "constrains/group-40": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-43"
+        }
+      ]
+    },
+    "constrains/group-41": {
+      "allOf": [
+        {
           "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
         },
         {
@@ -3939,30 +4006,7 @@
         }
       ]
     },
-    "constrains/group-41": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1commonLabels:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1commonLabels@5"
-        }
-      ]
-    },
     "constrains/group-42": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-46"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-45"
-        }
-      ]
-    },
-    "constrains/group-43": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -3972,10 +4016,20 @@
         }
       ]
     },
-    "constrains/group-44": {
+    "constrains/group-43": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1nameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-45"
+        }
+      ]
+    },
+    "constrains/group-44": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-46"
         },
         {
           "$ref": "#/definitions/constrains~1group-45"
@@ -4014,7 +4068,7 @@
           "$ref": "#/definitions/constrains~1commonLabels:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@5"
+          "$ref": "#/definitions/constrains~1commonLabels@6"
         }
       ]
     },
@@ -4089,26 +4143,6 @@
       "not": {
         "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
       }
-    },
-    "constrains/istioIngress.enabled:t+istioIngress.virtualService+2more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1istioIngress.virtualService.config+istioIngress.virtualService.config=null"
-          }
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1istioIngress.virtualService.config+istioIngress.virtualService.config=null"
-          }
-        },
-        {
-          "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
-        }
-      ]
     },
     "constrains/istioIngress.enabled:t+istioIngress.virtualService+nameOverride:t": {
       "allOf": [
@@ -5631,19 +5665,6 @@
       ],
       "type": "object"
     },
-    "constrains/virtualService=null": {
-      "properties": {
-        "virtualService": {
-          "enum": [
-            null
-          ]
-        }
-      },
-      "required": [
-        "virtualService"
-      ],
-      "type": "object"
-    },
     "constrains/workload+workload.kind+workload.kind=null": {
       "allOf": [
         {
@@ -5654,34 +5675,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1workload.kind+workload.kind=null@2"
-        }
-      ]
-    },
-    "constrains/workload+workload=null": {
-      "anyOf": [
-        {
-          "not": {
-            "properties": {
-              "workload": {}
-            },
-            "required": [
-              "workload"
-            ],
-            "type": "object"
-          }
-        },
-        {
-          "properties": {
-            "workload": {
-              "enum": [
-                null
-              ]
-            }
-          },
-          "required": [
-            "workload"
-          ],
-          "type": "object"
         }
       ]
     },
@@ -5815,7 +5808,7 @@
         }
       ]
     },
-    "when/commonLabels:t/then/istioIngress.enabled:t+istioIngress.virtualService+workload.kind=StatefulSet/else/any": {
+    "when/commonLabels:t/then/commonLabels+istioIngress.enabled:t+istioIngress.virtualService+1more/else/any": {
       "else": {
         "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
       },
@@ -5830,31 +5823,24 @@
           "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
         },
         "then": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
+          "else": {
+            "$ref": "#/definitions/constrains~1workload.kind=StatefulSet"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t@2"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonLabels@2"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1workload.kind=StatefulSet@2"
+                }
               }
-            }
-          ]
-        }
-      }
-    },
-    "when/commonLabels:t/then/istioIngress.enabled:t+istioIngress.virtualService/else/any": {
-      "else": true,
-      "if": {
-        "$ref": "#/definitions/constrains~1commonLabels:t@2"
-      },
-      "then": {
-        "else": true,
-        "if": {
-          "$ref": "#/definitions/constrains~1istioIngress.enabled:t@2"
-        },
-        "then": {
-          "$ref": "#/definitions/constrains~1istioIngress.virtualService.enabled:t"
+            ]
+          }
         }
       }
     },
@@ -5974,36 +5960,6 @@
     },
     "istioIngress": {
       "additionalProperties": {},
-      "allOf": [
-        {
-          "if": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1enabled:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1virtualService=null"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "virtualService": {}
-                      },
-                      "required": [
-                        "virtualService"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          "then": false
-        }
-      ],
       "description": "Istio ingress configuration\nUse Istio Gateway and VirtualService instead of Ingress",
       "type": "object"
     },

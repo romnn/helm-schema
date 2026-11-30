@@ -63,6 +63,48 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/when~1global.apiVersions:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+3more~1else~1any"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "keeper": {
+                "additionalProperties": {},
+                "properties": {
+                  "autoscaling": {
+                    "additionalProperties": {},
+                    "description": "ClickHouse Keeper Autoscaling configuration\nref: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/",
+                    "properties": {
+                      "vpa": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "keeper": {
+                "additionalProperties": {},
+                "properties": {
+                  "autoscaling": {
+                    "description": "ClickHouse Keeper Autoscaling configuration\nref: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -132,13 +174,13 @@
             "allOf": [
               {
                 "else": {
-                  "$ref": "#/definitions/when~1keeper.autoscaling.vpa.annotations:t~1then~1commonAnnotations+commonLabels+commonLabels=null+keeper.enabled:t+1more~1else~1any"
+                  "$ref": "#/definitions/when~1keeper.autoscaling.vpa.annotations:t~1then~1commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+3more~1else~1any"
                 },
                 "if": {
                   "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
                 },
                 "then": {
-                  "$ref": "#/definitions/when~1keeper.enabled:t~1then~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false~1else~1any"
+                  "$ref": "#/definitions/when~1keeper.enabled:t~1then~1commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+2more~1else~1any"
                 }
               },
               {
@@ -653,14 +695,14 @@
               {
                 "else": {
                   "else": {
-                    "$ref": "#/definitions/when~1keeper.autoscaling.vpa.annotations:t~1then~1commonAnnotations+commonLabels+commonLabels=null+keeper.enabled:t+1more~1else~1any"
+                    "$ref": "#/definitions/when~1keeper.autoscaling.vpa.annotations:t~1then~1commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+3more~1else~1any"
                   },
                   "if": {
                     "$ref": "#/definitions/constrains~1global.apiVersions:t"
                   },
                   "then": {
                     "else": {
-                      "$ref": "#/definitions/when~1keeper.autoscaling.vpa.annotations:t~1then~1commonAnnotations+commonLabels+commonLabels=null+keeper.enabled:t+1more~1else~1any"
+                      "$ref": "#/definitions/when~1keeper.autoscaling.vpa.annotations:t~1then~1commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+3more~1else~1any"
                     },
                     "if": {
                       "$ref": "#/definitions/constrains~1global.kubeVersion:t"
@@ -668,18 +710,10 @@
                     "then": {
                       "anyOf": [
                         {
-                          "else": {
-                            "$ref": "#/definitions/when~1keeper.enabled:t~1then~1commonLabels+commonLabels=null+tags.bitnami-common=false~1else~1any"
-                          },
-                          "if": {
-                            "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t"
-                          },
-                          "then": {
-                            "$ref": "#/definitions/when~1keeper.autoscaling.vpa.enabled:t~1then~1keeper+tags.bitnami-common=false~1else~1any"
-                          }
-                        },
-                        {
                           "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t"
+                            },
                             {
                               "else": {
                                 "allOf": [
@@ -692,10 +726,10 @@
                                         "else": {
                                           "anyOf": [
                                             {
-                                              "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                                              "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+2more"
                                             },
                                             {
-                                              "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false"
+                                              "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
                                             }
                                           ]
                                         },
@@ -728,11 +762,19 @@
                               "then": {
                                 "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+3more"
                               }
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t"
                             }
                           ]
+                        },
+                        {
+                          "else": {
+                            "$ref": "#/definitions/when~1keeper.enabled:t~1then~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+1more~1else~1any"
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t"
+                          },
+                          "then": {
+                            "$ref": "#/definitions/when~1keeper.autoscaling.vpa.enabled:t~1then~1keeper+tags.bitnami-common=false~1else~1any"
+                          }
                         }
                       ]
                     }
@@ -847,48 +889,6 @@
         ]
       },
       "then": false
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/when~1global.apiVersions:t~1then~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+3more~1else~1any"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "keeper": {
-                "additionalProperties": {},
-                "properties": {
-                  "autoscaling": {
-                    "additionalProperties": {},
-                    "description": "ClickHouse Keeper Autoscaling configuration\nref: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/",
-                    "properties": {
-                      "vpa": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "keeper": {
-                "additionalProperties": {},
-                "properties": {
-                  "autoscaling": {
-                    "description": "ClickHouse Keeper Autoscaling configuration\nref: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
     }
   ],
   "definitions": {
@@ -921,6 +921,9 @@
     "constrains/apiVersions+apiVersions=null+global+global.apiVersions+global=null+keeper+3more": {
       "anyOf": [
         {
+          "$ref": "#/definitions/when~1keeper.autoscaling.vpa.enabled:t~1then~1keeper+tags.bitnami-common=false~1else~1any"
+        },
+        {
           "else": {
             "allOf": [
               {
@@ -937,9 +940,6 @@
           "then": {
             "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null+global+global.apiVersions+global=null+3more"
           }
-        },
-        {
-          "$ref": "#/definitions/when~1keeper.autoscaling.vpa.enabled:t~1then~1keeper+tags.bitnami-common=false~1else~1any"
         }
       ]
     },
@@ -981,10 +981,10 @@
     "constrains/apiVersions+apiVersions=null+tags.bitnami-common=false": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null"
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
         },
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+          "$ref": "#/definitions/constrains~1apiVersions+apiVersions=null"
         }
       ]
     },
@@ -1061,26 +1061,53 @@
         "$ref": "#/definitions/constrains~1commonAnnotations@4"
       }
     },
-    "constrains/commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false": {
+    "constrains/commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+2more": {
       "allOf": [
         {
           "else": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1commonLabels"
-              },
-              {
-                "not": {
+            "else": {
+              "$ref": "#/definitions/when~1commonLabels~1then~1commonLabels+commonLabels:helm-no-template-actions~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1commonAnnotations@3"
+            },
+            "then": {
+              "else": {
+                "else": true,
+                "if": {
                   "$ref": "#/definitions/constrains~1commonAnnotations@4"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions"
+                }
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1commonLabels@3"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/when~1commonLabels~1then~1commonLabels:helm-no-template-actions~1else~1any"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1commonAnnotations@4"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions"
                 }
               }
-            ]
+            }
           },
           "if": {
             "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
           },
           "then": {
-            "$ref": "#/definitions/constrains~1commonAnnotations"
+            "else": true,
+            "if": {
+              "$ref": "#/definitions/constrains~1commonAnnotations@3"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1commonAnnotations"
+            }
           }
         },
         {
@@ -1136,6 +1163,18 @@
       "not": {
         "$ref": "#/definitions/constrains~1commonLabels@4"
       }
+    },
+    "constrains/commonLabels+commonLabels:helm-no-template-actions": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1commonLabels@4"
+          }
+        }
+      ]
     },
     "constrains/commonLabels+commonLabels=null": {
       "anyOf": [
@@ -1748,6 +1787,24 @@
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
       }
     },
+    "when/commonLabels/then/commonLabels+commonLabels:helm-no-template-actions/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1commonLabels@3"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1commonLabels~1then~1commonLabels:helm-no-template-actions~1else~1any"
+      }
+    },
+    "when/commonLabels/then/commonLabels:helm-no-template-actions/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1commonLabels@4"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions@2"
+      }
+    },
     "when/global+global=null/then/tags.bitnami-common=false/else/global.apiVersions+global.apiVersions=null": {
       "else": {
         "else": {
@@ -1880,15 +1937,15 @@
         ]
       }
     },
-    "when/keeper.autoscaling.vpa.annotations:t/then/commonAnnotations+commonLabels+commonLabels=null+keeper.enabled:t+1more/else/any": {
+    "when/keeper.autoscaling.vpa.annotations:t/then/commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+3more/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1keeper.enabled:t~1then~1commonLabels+commonLabels=null+tags.bitnami-common=false~1else~1any"
+        "$ref": "#/definitions/when~1keeper.enabled:t~1then~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+1more~1else~1any"
       },
       "if": {
         "$ref": "#/definitions/constrains~1keeper.autoscaling.vpa.annotations:t@3"
       },
       "then": {
-        "$ref": "#/definitions/when~1keeper.enabled:t~1then~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false~1else~1any"
+        "$ref": "#/definitions/when~1keeper.enabled:t~1then~1commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+2more~1else~1any"
       }
     },
     "when/keeper.autoscaling.vpa.enabled:t/then/keeper+tags.bitnami-common=false/else/any": {
@@ -1913,7 +1970,7 @@
         "$ref": "#/definitions/when~1apiVersions+apiVersions=null~1then~1tags.bitnami-common=false~1else~1any"
       }
     },
-    "when/keeper.enabled:t/then/commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false/else/any": {
+    "when/keeper.enabled:t/then/commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+2more/else/any": {
       "else": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
       },
@@ -1921,10 +1978,10 @@
         "$ref": "#/definitions/constrains~1keeper.enabled:t@2"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels=null+tags.bitnami-common=false"
+        "$ref": "#/definitions/constrains~1commonAnnotations+commonLabels+commonLabels:helm-no-template-actions+2more"
       }
     },
-    "when/keeper.enabled:t/then/commonLabels+commonLabels=null+tags.bitnami-common=false/else/any": {
+    "when/keeper.enabled:t/then/commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+1more/else/any": {
       "else": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
       },
@@ -1935,7 +1992,7 @@
         "allOf": [
           {
             "else": {
-              "$ref": "#/definitions/constrains~1commonLabels"
+              "$ref": "#/definitions/when~1commonLabels~1then~1commonLabels+commonLabels:helm-no-template-actions~1else~1any"
             },
             "if": {
               "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"

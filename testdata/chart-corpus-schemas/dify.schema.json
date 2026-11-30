@@ -3,6 +3,34 @@
   "additionalProperties": false,
   "allOf": [
     {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "minio": {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              }
+            },
+            "required": [
+              "minio"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1minio.embedded=false+minio.embedded=true+minio.mode=distributed+10more~1else~1any@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "minio": {
+            "$ref": "#/definitions/constrains~1nameOverride"
+          }
+        }
+      }
+    },
+    {
       "additionalProperties": {},
       "properties": {
         "api": {
@@ -19,134 +47,111 @@
       "if": {
         "allOf": [
           {
-            "properties": {
-              "minio": {
-                "$ref": "#/definitions/constrains~1namespaceOverride:t"
-              }
-            },
-            "required": [
-              "minio"
-            ],
-            "type": "object"
+            "$ref": "#/definitions/constrains~1redis.commonAnnotations:t"
           },
           {
-            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1minio.embedded=false+minio.embedded=true+minio.mode=distributed+9more~1else~1any"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "minio": {
-            "additionalProperties": {},
-            "properties": {
-              "namespaceOverride": {
-                "description": "String to fully override common.names.namespace",
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql+postgresql.embedded=false+postgresql.embedded=true+redis+5more~1else~1any"
-          },
-          {
-            "properties": {
-              "postgresql": {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              }
-            },
-            "required": [
-              "postgresql"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "postgresql": {
-            "$ref": "#/definitions/constrains~1nameOverride"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+            "$ref": "#/definitions/constrains~1redis.fullnameOverride:t"
           },
           {
             "else": {
               "else": {
-                "else": {
-                  "$ref": "#/definitions/constrains~1postgresql.embedded=false+redis+redis.architecture=replication+1more"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1postgresql.architecture=replication"
-                },
-                "then": {
-                  "$ref": "#/definitions/constrains~1postgresql.embedded=false+redis+redis.architecture=replication+1more"
-                }
+                "allOf": [
+                  {
+                    "else": {
+                      "else": {
+                        "$ref": "#/definitions/when~1postgresql.embedded=false~1then~1redis+redis.architecture=replication+tags.bitnami-common=false~1else~1any"
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1minio.embedded=false"
+                      },
+                      "then": {
+                        "else": {
+                          "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis.embedded=false+tags.bitnami-common=false~1else~1any"
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1postgresql.embedded=false"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis.architecture+redis.architecture=null+redis.embedded=false+1more~1else~1any@2"
+                        }
+                      }
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
+                    },
+                    "then": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/when~1minio.embedded=false~1then~1postgresql+redis+redis.architecture+redis.architecture=null+2more~1else~1any"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1minio+postgresql.embedded=false+redis+redis.architecture+redis.architecture=null+3more"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+                  }
+                ]
               },
               "if": {
-                "$ref": "#/definitions/constrains~1minio.embedded=false"
+                "$ref": "#/definitions/constrains~1redis.namespaceOverride:t"
               },
               "then": {
-                "$ref": "#/definitions/constrains~1postgresql.embedded=false+redis+redis.architecture=replication+1more"
+                "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+5more"
               }
             },
             "if": {
-              "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
+              "$ref": "#/definitions/constrains~1redis.nameOverride:t"
             },
             "then": {
               "else": {
-                "else": {
-                  "$ref": "#/definitions/constrains~1postgresql.embedded=false+redis+redis.architecture=replication+1more"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1postgresql.architecture=replication"
-                },
-                "then": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1postgresql.embedded=false"
-                      }
-                    },
-                    {
-                      "else": {
-                        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1redis.architecture=replication"
-                      },
-                      "then": {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1redis.embedded=false"
-                          }
-                        ]
-                      }
-                    }
-                  ]
-                }
+                "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+5more"
               },
               "if": {
-                "$ref": "#/definitions/constrains~1minio.embedded=false"
+                "$ref": "#/definitions/constrains~1redis.namespaceOverride:t"
               },
               "then": {
-                "$ref": "#/definitions/constrains~1postgresql.embedded=false+redis+redis.architecture=replication+1more"
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+                  },
+                  {
+                    "else": {
+                      "anyOf": [
+                        {
+                          "else": {
+                            "$ref": "#/definitions/when~1postgresql.embedded=false~1then~1redis+redis.architecture=replication+tags.bitnami-common=false~1else~1any"
+                          },
+                          "if": {
+                            "$ref": "#/definitions/constrains~1minio.embedded=false"
+                          },
+                          "then": {
+                            "else": {
+                              "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis.embedded=false+tags.bitnami-common=false~1else~1any"
+                            },
+                            "if": {
+                              "$ref": "#/definitions/constrains~1postgresql.embedded=false"
+                            },
+                            "then": {
+                              "$ref": "#/definitions/constrains~1redis.architecture=replication+redis.embedded=false+tags.bitnami-common=false"
+                            }
+                          }
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1minio+postgresql.embedded=false+redis+redis.architecture+redis.architecture=null+3more"
+                        }
+                      ]
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+3more"
+                    }
+                  }
+                ]
               }
             }
           }
@@ -159,10 +164,10 @@
               "$ref": "#/definitions/constrains~1minio!=null"
             },
             {
-              "$ref": "#/definitions/constrains~1postgresql!=null"
+              "$ref": "#/definitions/constrains~1redis.commonAnnotations!=null"
             },
             {
-              "$ref": "#/definitions/constrains~1redis!=null"
+              "$ref": "#/definitions/constrains~1postgresql!=null"
             }
           ]
         },
@@ -254,6 +259,83 @@
       }
     },
     {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis.commonAnnotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.fullnameOverride:t"
+              },
+              {
+                "else": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1redis.namespaceOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+7more"
+                    }
+                  ]
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1redis.nameOverride:t"
+                },
+                "then": {
+                  "else": {
+                    "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+7more"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1redis.namespaceOverride:t"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+7more"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis.commonAnnotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.nameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+8more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1minio!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis.commonAnnotations!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis.sentinel.service.type!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql!=null"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
       "additionalProperties": {},
       "properties": {
         "postgresql": {
@@ -262,41 +344,6 @@
             "object"
           ]
         }
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1redis.architecture=replication+redis.embedded=false+redis.embedded=true+2more~1else~1any"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1redis.commonAnnotations:t"
-        },
-        "then": {
-          "else": {
-            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1redis.architecture=replication+redis.embedded=false+redis.embedded=true+2more~1else~1any"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1redis.fullnameOverride:t"
-          },
-          "then": {
-            "else": {
-              "$ref": "#/definitions/when~1redis.namespaceOverride:t~1then~1redis.embedded=false+redis.sentinel.enabled:t+tags.bitnami-common=false~1else~1any"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1redis.nameOverride:t"
-            },
-            "then": {
-              "$ref": "#/definitions/when~1redis.namespaceOverride:t~1then~1redis.embedded=false+redis.sentinel.enabled:t+tags.bitnami-common=false~1else~1any"
-            }
-          }
-        }
-      },
-      "then": {
-        "if": {
-          "$ref": "#/definitions/constrains~1redis.commonAnnotations!=null"
-        },
-        "then": false
       }
     },
     {
@@ -338,86 +385,6 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql+postgresql.embedded=false+postgresql.embedded=true+redis+5more~1else~1any"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "postgresql": {
-            "additionalProperties": {},
-            "properties": {
-              "readReplicas": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1redis.nameOverride:t"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+8more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis.fullnameOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis.commonAnnotations:t"
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1minio!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis.commonAnnotations!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis.sentinel.service.type!=null"
-            },
-            {
-              "properties": {
-                "redis": {
-                  "properties": {
-                    "nameOverride": {
-                      "not": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "nameOverride"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "redis"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql!=null"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1httpRoute.enabled:t"
@@ -442,83 +409,6 @@
             "$ref": "#/definitions/constrains~1image"
           }
         }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+8more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.commonAnnotations:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "else": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+7more"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1redis.namespaceOverride:t"
-                    }
-                  ]
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1redis.nameOverride:t"
-                },
-                "then": {
-                  "else": {
-                    "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+7more"
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1redis.namespaceOverride:t"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+7more"
-                  }
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.commonAnnotations:t"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1minio!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis.commonAnnotations!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis.sentinel.service.type!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql!=null"
-            }
-          ]
-        },
-        "then": false
       }
     },
     {
@@ -626,35 +516,88 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "properties": {
-              "minio": {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              }
-            },
-            "required": [
-              "minio"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1minio.embedded=false+minio.embedded=true+minio.mode=distributed+9more~1else~1any"
-          }
-        ]
+        "$ref": "#/definitions/constrains~1httpRoute.enabled:t+ingress"
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "minio": {
-            "$ref": "#/definitions/constrains~1fullnameOverride"
+          "global": {
+            "type": "object"
           }
         }
       }
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1ingress+pluginDaemon.enabled:t"
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1minio.embedded=false+minio.mode=distributed+minio.mode=standalone+postgresql+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1minio.mode!=null"
+            },
+            {
+              "properties": {
+                "redis": {
+                  "properties": {
+                    "sentinel": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePorts": {
+                              "$ref": "#/definitions/constrains~1redis!=null"
+                            }
+                          },
+                          "required": [
+                            "nodePorts"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "service"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "sentinel"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "redis"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis!=null"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1httpRoute.enabled:t+pluginDaemon+pluginDaemon.autoscaling?"
       },
       "then": {
         "additionalProperties": {},
@@ -663,7 +606,7 @@
             "additionalProperties": {},
             "description": "新增plugin_daemon服务",
             "properties": {
-              "service": {
+              "autoscaling": {
                 "type": "object"
               }
             }
@@ -707,230 +650,30 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1httpRoute.enabled:t+pluginDaemon+pluginDaemon.autoscaling?"
+        "allOf": [
+          {
+            "properties": {
+              "minio": {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              }
+            },
+            "required": [
+              "minio"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1minio.embedded=false+minio.embedded=true+minio.mode=distributed+10more~1else~1any@2"
+          }
+        ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "pluginDaemon": {
-            "additionalProperties": {},
-            "description": "新增plugin_daemon服务",
-            "properties": {
-              "autoscaling": {
-                "type": "object"
-              }
-            }
+          "minio": {
+            "$ref": "#/definitions/constrains~1fullnameOverride"
           }
         }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.architecture=replication@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.embedded=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.embedded=false@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.embedded=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.embedded=false+tags.bitnami-common=false"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1postgresql!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis!=null"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1redis.namespaceOverride:t"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+7more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis.nameOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis.fullnameOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis.commonAnnotations:t"
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1minio!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis.commonAnnotations!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis.sentinel.service.type!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql!=null"
-            },
-            {
-              "properties": {
-                "redis": {
-                  "properties": {
-                    "namespaceOverride": {
-                      "not": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "namespaceOverride"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "redis"
-              ],
-              "type": "object"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1minio.embedded=false+minio.embedded=true+minio.mode=distributed+9more~1else~1any@2"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "minio": {
-                "additionalProperties": {},
-                "properties": {
-                  "statefulset": {
-                    "description": "MinIO&reg; statefulset parameters\nOnly when mode is 'distributed'",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "minio": {
-                "additionalProperties": {},
-                "properties": {
-                  "persistence": {
-                    "description": "Enable persistence using Persistent Volume Claims\nref: https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "minio": {
-                "additionalProperties": {},
-                "properties": {
-                  "containerPorts": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        ]
       }
     },
     {
@@ -957,6 +700,98 @@
             "type": "string"
           }
         }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+          },
+          {
+            "else": {
+              "else": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1postgresql.embedded=false+redis+redis.architecture=replication+1more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1postgresql.architecture=replication"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1postgresql.embedded=false+redis+redis.architecture=replication+1more"
+                }
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1minio.embedded=false"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1postgresql.embedded=false+redis+redis.architecture=replication+1more"
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
+            },
+            "then": {
+              "else": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1postgresql.embedded=false+redis+redis.architecture=replication+1more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1postgresql.architecture=replication"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1postgresql.embedded=false"
+                      }
+                    },
+                    {
+                      "else": {
+                        "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1redis.architecture=replication"
+                      },
+                      "then": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1redis.embedded=false"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1minio.embedded=false"
+              },
+              "then": {
+                "$ref": "#/definitions/constrains~1postgresql.embedded=false+redis+redis.architecture=replication+1more"
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1minio!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis!=null"
+            }
+          ]
+        },
+        "then": false
       }
     },
     {
@@ -1020,6 +855,25 @@
       }
     },
     {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress+pluginDaemon.enabled:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "pluginDaemon": {
+            "additionalProperties": {},
+            "description": "新增plugin_daemon服务",
+            "properties": {
+              "service": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "additionalProperties": {},
       "properties": {
         "redis": {
@@ -1027,203 +881,6 @@
             "null",
             "object"
           ]
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "else": {
-              "else": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
-                  },
-                  {
-                    "else": {
-                      "else": {
-                        "$ref": "#/definitions/when~1postgresql.embedded=false~1then~1redis+redis.architecture=replication+tags.bitnami-common=false~1else~1any"
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1minio.embedded=false"
-                      },
-                      "then": {
-                        "else": {
-                          "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis.embedded=false+tags.bitnami-common=false~1else~1any"
-                        },
-                        "if": {
-                          "$ref": "#/definitions/constrains~1postgresql.embedded=false"
-                        },
-                        "then": {
-                          "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis.architecture+redis.architecture=null+redis.embedded=false+1more~1else~1any@2"
-                        }
-                      }
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
-                    },
-                    "then": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+3more"
-                        },
-                        {
-                          "$ref": "#/definitions/when~1minio.embedded=false~1then~1postgresql+redis+redis.architecture+redis.architecture=null+2more~1else~1any"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1redis.namespaceOverride:t"
-              },
-              "then": {
-                "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+5more"
-              }
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1redis.nameOverride:t"
-            },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+5more"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1redis.namespaceOverride:t"
-              },
-              "then": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
-                  },
-                  {
-                    "else": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+3more"
-                        },
-                        {
-                          "else": {
-                            "$ref": "#/definitions/when~1postgresql.embedded=false~1then~1redis+redis.architecture=replication+tags.bitnami-common=false~1else~1any"
-                          },
-                          "if": {
-                            "$ref": "#/definitions/constrains~1minio.embedded=false"
-                          },
-                          "then": {
-                            "else": {
-                              "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis.embedded=false+tags.bitnami-common=false~1else~1any"
-                            },
-                            "if": {
-                              "$ref": "#/definitions/constrains~1postgresql.embedded=false"
-                            },
-                            "then": {
-                              "$ref": "#/definitions/constrains~1redis.architecture=replication+redis.embedded=false+tags.bitnami-common=false"
-                            }
-                          }
-                        }
-                      ]
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
-                    },
-                    "then": {
-                      "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+3more@2"
-                    }
-                  }
-                ]
-              }
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis.fullnameOverride:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis.commonAnnotations:t"
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1minio!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis.commonAnnotations!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql!=null"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1httpRoute.enabled:t+pluginDaemon"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "pluginDaemon": {
-            "additionalProperties": {},
-            "description": "新增plugin_daemon服务",
-            "properties": {
-              "image": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "minio": {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              }
-            },
-            "required": [
-              "minio"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1minio.embedded=false+minio.embedded=true+minio.mode=distributed+9more~1else~1any"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "minio": {
-            "$ref": "#/definitions/constrains~1nameOverride"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1pluginDaemon.enabled:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "pluginDaemon": {
-            "additionalProperties": {},
-            "description": "新增plugin_daemon服务",
-            "properties": {
-              "persistence": {
-                "type": "object"
-              }
-            }
-          }
         }
       }
     },
@@ -1326,6 +983,73 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1httpRoute=null"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1httpRoute.enabled:t+sandbox"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "sandbox": {
+                        "properties": {
+                          "config": {
+                            "properties": {
+                              "python_requirements": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            },
+                            "required": [
+                              "python_requirements"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "config"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "sandbox"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "sandbox": {
+                          "properties": {
+                            "config": {
+                              "properties": {
+                                "python_requirements": {}
+                              },
+                              "required": [
+                                "python_requirements"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "config"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "sandbox"
+                      ],
+                      "type": "object"
+                    }
                   }
                 ]
               }
@@ -1542,73 +1266,6 @@
                   {
                     "properties": {
                       "sandbox": {
-                        "properties": {
-                          "config": {
-                            "properties": {
-                              "python_requirements": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            },
-                            "required": [
-                              "python_requirements"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "config"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "sandbox"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "sandbox": {
-                          "properties": {
-                            "config": {
-                              "properties": {
-                                "python_requirements": {}
-                              },
-                              "required": [
-                                "python_requirements"
-                              ],
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "config"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "sandbox"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1httpRoute.enabled:t+sandbox"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "sandbox": {
                         "$ref": "#/definitions/constrains~1service=null"
                       }
                     },
@@ -1711,6 +1368,185 @@
           {
             "allOf": [
               {
+                "not": {
+                  "allOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride@3"
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1nameOverride@2"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1nameOverride:t"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+                        }
+                      ]
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
+                          }
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.create:t+serviceAccount.name+serviceAccount.name:t"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.create:t+serviceAccount.name+serviceAccount.name:t"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1httpRoute.enabled:t"
               },
               {
@@ -1799,6 +1635,11 @@
                   },
                   {
                     "not": {
+                      "$ref": "#/definitions/constrains~1sandbox"
+                    }
+                  },
+                  {
+                    "not": {
                       "properties": {
                         "sandbox": {
                           "properties": {
@@ -1824,11 +1665,6 @@
                         "sandbox"
                       ],
                       "type": "object"
-                    }
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1sandbox"
                     }
                   }
                 ]
@@ -2282,13 +2118,48 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
+              },
+              {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                "$ref": "#/definitions/constrains~1nameOverride@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               }
             ]
           },
@@ -2321,48 +2192,13 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
-              },
-              {
                 "$ref": "#/definitions/constrains~1nameOverride:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@2"
               }
             ]
           },
@@ -2429,185 +2265,6 @@
             "type": "object"
           },
           {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.create:t+serviceAccount.name+serviceAccount.name:t"
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@3"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            }
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            }
-                          ]
-                        },
-                        {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1httpRoute.globalRateLimit.enabled:t"
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1nameOverride@3"
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1nameOverride:t"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1nameOverride@2"
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-                        }
-                      ]
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.create:t+serviceAccount.name+serviceAccount.name:t"
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
             "properties": {
               "api": {
                 "enum": [
@@ -2661,330 +2318,102 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1httpRoute.enabled:t+ingress"
+        "allOf": [
+          {
+            "properties": {
+              "postgresql": {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              }
+            },
+            "required": [
+              "postgresql"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.architecture=replication+postgresql.embedded=false+7more~1else~1any"
+          }
+        ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "global": {
-            "type": "object"
+          "postgresql": {
+            "$ref": "#/definitions/constrains~1nameOverride"
           }
         }
       }
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
-                }
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1minio.embedded=false@3"
-                }
-              },
-              {
-                "else": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1minio.mode=standalone@4"
-                    },
-                    {
-                      "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql.embedded=false+tags.bitnami-common=false~1else~1any"
-                    }
-                  ]
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1minio.mode=distributed@3"
-                },
-                "then": {
-                  "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql.embedded=false+tags.bitnami-common=false~1else~1any"
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
-                }
-              },
-              {
-                "else": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1minio.mode=distributed@3"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1minio.mode=standalone@3"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.embedded=false+1more"
-                    }
-                  ]
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1minio.embedded=false@3"
-                },
-                "then": {
-                  "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.embedded=false+1more"
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
-              },
-              {
-                "else": {
-                  "$ref": "#/definitions/when~1minio.embedded=false~1then~1postgresql+redis+redis.architecture=replication+tags.bitnami-common=false~1else~1minio.mode=distributed+minio.mode=standalone"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
-                },
-                "then": {
-                  "$ref": "#/definitions/when~1minio.embedded=false~1then~1postgresql+redis+redis.architecture=replication+tags.bitnami-common=false~1else~1minio.mode=distributed+minio.mode=standalone"
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minio.mode=standalone"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minio.mode=standalone"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minio.mode=distributed@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minio.embedded=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.architecture=replication@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-5"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.architecture=replication@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.architecture=replication@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.embedded=false@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.embedded=true"
-              }
-            ]
-          },
-          {
-            "else": {
-              "else": {
-                "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+4more"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1minio.embedded=false@3"
-              },
-              "then": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1minio.embedded=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+4more"
-                  }
-                ]
-              }
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@3"
-            },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+5more@3"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1minio.embedded=false@3"
-              },
-              "then": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1minio.embedded=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+5more@3"
-                  }
-                ]
+        "$ref": "#/definitions/constrains~1httpRoute.enabled:t+pluginDaemon"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "pluginDaemon": {
+            "additionalProperties": {},
+            "description": "新增plugin_daemon服务",
+            "properties": {
+              "image": {
+                "type": "object"
               }
             }
-          },
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
           {
-            "else": {
-              "else": {
-                "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+5more@2"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1minio.embedded=false@3"
-              },
-              "then": {
-                "else": {
-                  "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql.embedded=false+postgresql.embedded=true+redis+2more~1else~1any@2"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1minio.embedded=true"
-                },
-                "then": {
-                  "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+5more@2"
-                }
+            "properties": {
+              "minio": {
+                "$ref": "#/definitions/constrains~1namespaceOverride:t"
               }
             },
-            "if": {
-              "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@3"
-            },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+5more"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1minio.embedded=false@3"
-              },
-              "then": {
-                "else": {
-                  "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql.embedded=false+postgresql.embedded=true+redis+2more~1else~1any"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1minio.embedded=true"
-                },
-                "then": {
-                  "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+5more"
-                }
-              }
-            }
+            "required": [
+              "minio"
+            ],
+            "type": "object"
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1minio.embedded=false+minio.mode=distributed+minio.mode=standalone+postgresql+3more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "else": {
-                  "$ref": "#/definitions/constrains~1minio.embedded=false+minio.mode=distributed+minio.mode=standalone+postgresql+3more@2"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
-                },
-                "then": {
-                  "$ref": "#/definitions/constrains~1minio.embedded=false+minio.mode=distributed+minio.mode=standalone+postgresql+3more@2"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
-              }
-            ]
+            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1minio.embedded=false+minio.embedded=true+minio.mode=distributed+10more~1else~1any@2"
           }
         ]
       },
       "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1minio.mode!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis!=null"
+        "additionalProperties": {},
+        "properties": {
+          "minio": {
+            "additionalProperties": {},
+            "properties": {
+              "namespaceOverride": {
+                "description": "String to fully override common.names.namespace",
+                "type": "string"
+              }
             }
-          ]
-        },
-        "then": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1pluginDaemon.enabled:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "pluginDaemon": {
+            "additionalProperties": {},
+            "description": "新增plugin_daemon服务",
+            "properties": {
+              "persistence": {
+                "type": "object"
+              }
+            }
+          }
+        }
       }
     },
     {
@@ -3009,7 +2438,7 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1minio.embedded=false+minio.embedded=true+minio.mode=distributed+9more~1else~1any@2"
+            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1minio.embedded=false+minio.embedded=true+minio.mode=distributed+10more~1else~1any"
           }
         ]
       },
@@ -3040,6 +2469,220 @@
                 "redis"
               ],
               "type": "object"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1redis.commonAnnotations:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis.fullnameOverride:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis.nameOverride:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1redis.namespaceOverride:t"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+7more@2"
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1minio!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis.commonAnnotations!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis.sentinel.service.type!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql!=null"
+            },
+            {
+              "properties": {
+                "redis": {
+                  "properties": {
+                    "namespaceOverride": {
+                      "not": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "namespaceOverride"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "redis"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1redis.architecture=replication+redis.embedded=false+redis.embedded=true+2more~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1redis.commonAnnotations:t"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1redis.architecture=replication+redis.embedded=false+redis.embedded=true+2more~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1redis.fullnameOverride:t"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/when~1redis.namespaceOverride:t~1then~1redis.embedded=false+redis.sentinel.enabled:t+tags.bitnami-common=false~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1redis.nameOverride:t"
+            },
+            "then": {
+              "$ref": "#/definitions/when~1redis.namespaceOverride:t~1then~1redis.embedded=false+redis.sentinel.enabled:t+tags.bitnami-common=false~1else~1any"
+            }
+          }
+        }
+      },
+      "then": {
+        "if": {
+          "$ref": "#/definitions/constrains~1redis.commonAnnotations!=null"
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1httpRoute.enabled:t+sandbox"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "sandbox": {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "properties": {
+                  "python_requirements": {
+                    "description": "python_requirements: |\nnumpy==1.20.3\nscipy==1.6.3",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "postgresql": {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              }
+            },
+            "required": [
+              "postgresql"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.architecture=replication+postgresql.embedded=false+7more~1else~1any"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "postgresql": {
+            "$ref": "#/definitions/constrains~1fullnameOverride"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1redis.commonAnnotations:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis.fullnameOverride:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1redis.nameOverride:t"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+8more"
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1minio!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis.commonAnnotations!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis.sentinel.service.type!=null"
+            },
+            {
+              "properties": {
+                "redis": {
+                  "properties": {
+                    "nameOverride": {
+                      "not": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "nameOverride"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "redis"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql!=null"
             }
           ]
         },
@@ -3109,6 +2752,371 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1minio.embedded=false+minio.embedded=true+minio.mode=distributed+10more~1else~1any"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minio": {
+                "additionalProperties": {},
+                "properties": {
+                  "statefulset": {
+                    "description": "MinIO&reg; statefulset parameters\nOnly when mode is 'distributed'",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minio": {
+                "additionalProperties": {},
+                "properties": {
+                  "persistence": {
+                    "description": "Enable persistence using Persistent Volume Claims\nref: https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minio": {
+                "additionalProperties": {},
+                "properties": {
+                  "containerPorts": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+5more@2"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1minio.embedded=false@3"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql.embedded=false+postgresql.embedded=true+redis+2more~1else~1any@2"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1minio.embedded=true"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+5more@2"
+                }
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@3"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+5more"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1minio.embedded=false@3"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql.embedded=false+postgresql.embedded=true+redis+2more~1else~1any"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1minio.embedded=true"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+5more"
+                }
+              }
+            }
+          },
+          {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+4more"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1minio.embedded=false@3"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1minio.embedded=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+4more"
+                  }
+                ]
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@3"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+5more@3"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1minio.embedded=false@3"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1minio.embedded=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql.architecture=replication+5more@3"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "else": {
+                  "$ref": "#/definitions/constrains~1minio.embedded=false+minio.mode=distributed+minio.mode=standalone+postgresql+3more@2"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1minio.embedded=false+minio.mode=distributed+minio.mode=standalone+postgresql+3more@2"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1minio.embedded=false+minio.mode=distributed+minio.mode=standalone+postgresql+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+                }
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1minio.embedded=false@3"
+                }
+              },
+              {
+                "else": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1minio.mode=standalone@4"
+                    },
+                    {
+                      "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql.embedded=false+tags.bitnami-common=false~1else~1any"
+                    }
+                  ]
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1minio.mode=distributed@3"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql.embedded=false+tags.bitnami-common=false~1else~1any"
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "else": {
+                  "$ref": "#/definitions/when~1minio.embedded=false~1then~1postgresql+redis+redis.architecture=replication+tags.bitnami-common=false~1else~1minio.mode=distributed+minio.mode=standalone"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1minio.embedded=false~1then~1postgresql+redis+redis.architecture=replication+tags.bitnami-common=false~1else~1minio.mode=distributed+minio.mode=standalone"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+                }
+              },
+              {
+                "else": {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1minio.mode=distributed@3"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1minio.mode=standalone@3"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.embedded=false+1more"
+                    }
+                  ]
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1minio.embedded=false@3"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.embedded=false+1more"
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minio.mode=standalone"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minio.mode=distributed@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minio.embedded=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minio.mode=standalone"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.architecture=replication@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.architecture=replication@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.architecture=replication@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.embedded=false@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.embedded=true"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1minio.mode!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis!=null"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1httpRoute.enabled:t"
       },
       "then": {
@@ -3166,22 +3174,144 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1httpRoute.enabled:t+sandbox"
+        "else": {
+          "allOf": [
+            {
+              "else": {
+                "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1postgresql.embedded=false@3"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more~1else~1any"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.embedded=true@2"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
+            }
+          ]
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@3"
+        },
+        "then": {
+          "allOf": [
+            {
+              "else": {
+                "$ref": "#/definitions/when~1redis.architecture=replication~1then~1postgresql+postgresql.commonLabels+8more~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1postgresql.embedded=false@3"
+              },
+              "then": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/when~1redis.architecture=replication~1then~1postgresql+postgresql.commonLabels+8more~1else~1any"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.embedded=true@2"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
+            }
+          ]
+        }
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "sandbox": {
+          "postgresql": {
             "additionalProperties": {},
             "properties": {
-              "config": {
-                "additionalProperties": {},
-                "properties": {
-                  "python_requirements": {
-                    "description": "python_requirements: |\nnumpy==1.20.3\nscipy==1.6.3",
-                    "type": "string"
-                  }
-                }
+              "commonLabels": {
+                "description": "Add labels to all the deployed resources",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "else": {
+            "$ref": "#/definitions/constrains~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+9more"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1minio.embedded=false@3"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+9more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minio.embedded=true"
+              }
+            ]
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@3"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+10more"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1minio.embedded=false@3"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+10more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1minio.embedded=true"
+              }
+            ]
+          }
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "minio": {
+            "additionalProperties": {},
+            "properties": {
+              "commonLabels": {
+                "description": "Labels to add to all deployed objects",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql.architecture=replication+postgresql.embedded=false+7more~1else~1any"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "postgresql": {
+            "additionalProperties": {},
+            "properties": {
+              "readReplicas": {
+                "type": "object"
               }
             }
           }
@@ -3238,74 +3368,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1minio.embedded=false+minio.mode=distributed+minio.mode=standalone+postgresql+3more"
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1minio.mode!=null"
-            },
-            {
-              "properties": {
-                "redis": {
-                  "properties": {
-                    "sentinel": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePorts": {
-                              "$ref": "#/definitions/constrains~1redis!=null"
-                            }
-                          },
-                          "required": [
-                            "nodePorts"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "service"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "sentinel"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "redis"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis!=null"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1httpRoute.enabled:t"
           },
           {
@@ -3352,30 +3414,96 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/when~1redis.sentinel.enabled:t~1then~1postgresql+postgresql.embedded=false+postgresql.embedded=true+redis+5more~1else~1any"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.embedded=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
+              }
+            ]
           },
           {
-            "properties": {
-              "postgresql": {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.embedded=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.architecture=replication@2"
               }
-            },
-            "required": [
-              "postgresql"
-            ],
-            "type": "object"
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.embedded=false@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1redis.sentinel.enabled:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.embedded=false+tags.bitnami-common=false"
+              }
+            ]
           }
         ]
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "postgresql": {
-            "$ref": "#/definitions/constrains~1fullnameOverride"
-          }
-        }
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1postgresql!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis!=null"
+            }
+          ]
+        },
+        "then": false
       }
     }
   ],
@@ -3426,6 +3554,7 @@
     "constrains/commonLabels": {
       "properties": {
         "commonLabels": {
+          "pattern": "\\{\\{",
           "type": "string"
         }
       },
@@ -3483,6 +3612,28 @@
           "type": "object"
         }
       ]
+    },
+    "constrains/commonLabels:helm-no-template-actions": {
+      "properties": {
+        "commonLabels": {
+          "$ref": "#/definitions/helm-no-template-actions"
+        }
+      },
+      "required": [
+        "commonLabels"
+      ],
+      "type": "object"
+    },
+    "constrains/commonLabels@2": {
+      "properties": {
+        "commonLabels": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "commonLabels"
+      ],
+      "type": "object"
     },
     "constrains/create:t": {
       "properties": {
@@ -3676,7 +3827,7 @@
     "constrains/group-1": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-4"
+          "$ref": "#/definitions/constrains~1group-5"
         },
         {
           "$ref": "#/definitions/constrains~1minio.mode=standalone"
@@ -3692,7 +3843,20 @@
     "constrains/group-2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-4"
+          "$ref": "#/definitions/constrains~1redis.architecture=replication@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1redis.embedded=false@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1redis.embedded=true"
+        }
+      ]
+    },
+    "constrains/group-3": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-5"
         },
         {
           "$ref": "#/definitions/constrains~1minio.mode=standalone"
@@ -3705,7 +3869,7 @@
         }
       ]
     },
-    "constrains/group-3": {
+    "constrains/group-4": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1postgresql.embedded=false@3"
@@ -3715,7 +3879,7 @@
         }
       ]
     },
-    "constrains/group-4": {
+    "constrains/group-5": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
@@ -3728,19 +3892,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1minio.mode=distributed@2"
-        }
-      ]
-    },
-    "constrains/group-5": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1redis.architecture=replication@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1redis.embedded=false@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1redis.embedded=true"
         }
       ]
     },
@@ -3924,6 +4075,286 @@
       ],
       "type": "object"
     },
+    "constrains/minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+10more": {
+      "allOf": [
+        {
+          "else": {
+            "$ref": "#/definitions/when~1redis.architecture=replication~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+7more~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/when~1redis.architecture=replication~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+8more~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1postgresql.embedded=false@3"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/when~1redis.architecture=replication~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+7more~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1postgresql.embedded=true@2"
+              },
+              "then": {
+                "$ref": "#/definitions/when~1redis.architecture=replication~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+8more~1else~1any"
+              }
+            }
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1minio.mode=standalone@4"
+        }
+      ]
+    },
+    "constrains/minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1minio.commonLabels+minio.commonLabels=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1minio.commonLabels+minio.commonLabels:helm-no-template-actions"
+        }
+      ]
+    },
+    "constrains/minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+3more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1minio.commonLabels+minio.commonLabels=null"
+        },
+        {
+          "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1minio.commonLabels+minio.commonLabels:helm-no-template-actions~1else~1redis+redis.commonLabels"
+        }
+      ]
+    },
+    "constrains/minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+3more@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1minio.commonLabels+minio.commonLabels=null"
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/when~1postgresql.commonLabels~1then~1minio+minio.commonLabels:helm-no-template-actions+postgresql+1more~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1minio.commonLabels+minio.commonLabels:helm-no-template-actions"
+          }
+        }
+      ]
+    },
+    "constrains/minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+4more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1minio.commonLabels+minio.commonLabels=null"
+        },
+        {
+          "else": {
+            "else": {
+              "else": {
+                "$ref": "#/definitions/when~1redis.commonLabels~1then~1minio+redis.commonLabels+redis.commonLabels:helm-no-template-actions~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1postgresql.commonLabels"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1minio+minio.commonLabels:helm-no-template-actions+postgresql+1more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1redis.commonLabels@2"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "else": {
+                        "$ref": "#/definitions/when~1redis.commonLabels~1then~1minio+redis.commonLabels:helm-no-template-actions~1else~1any"
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1postgresql.commonLabels@2"
+                      },
+                      "then": {
+                        "else": {
+                          "$ref": "#/definitions/constrains~1minio.commonLabels:helm-no-template-actions+postgresql"
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1redis.commonLabels"
+                        },
+                        "then": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1minio.commonLabels:helm-no-template-actions@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1postgresql+redis.commonLabels:helm-no-template-actions"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1minio.commonLabels"
+                    }
+                  ]
+                }
+              }
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1redis.commonLabels+redis.commonLabels=null"
+            },
+            "then": {
+              "$ref": "#/definitions/when~1postgresql.commonLabels~1then~1minio+minio.commonLabels:helm-no-template-actions+postgresql+1more~1else~1any"
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels=null"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1minio.commonLabels+minio.commonLabels:helm-no-template-actions~1else~1redis+redis.commonLabels"
+          }
+        }
+      ]
+    },
+    "constrains/minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+9more": {
+      "allOf": [
+        {
+          "else": {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+2more~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+4more~1else~1any"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1postgresql.embedded=false@3"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+2more~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1postgresql.embedded=true@2"
+              },
+              "then": {
+                "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+4more~1else~1any"
+              }
+            }
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1minio.mode=standalone@4"
+        }
+      ]
+    },
+    "constrains/minio+minio.commonLabels:helm-no-template-actions+postgresql+1more": {
+      "allOf": [
+        {
+          "else": {
+            "$ref": "#/definitions/constrains~1minio.commonLabels:helm-no-template-actions"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1minio.commonLabels:helm-no-template-actions+postgresql"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1minio.commonLabels"
+        }
+      ]
+    },
+    "constrains/minio+postgresql.embedded=false+redis+redis.architecture+redis.architecture=null+3more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1postgresql.embedded=false"
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/constrains~1redis.embedded=false+redis.sentinel.service.type=NodePort+1more"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1redis.architecture+redis.architecture=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1redis.embedded=false+redis.sentinel.service.type=NodePort+1more"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1redis.architecture=replication"
+        },
+        {
+          "$ref": "#/definitions/constrains~1minio.embedded=false"
+        }
+      ]
+    },
+    "constrains/minio.commonLabels": {
+      "properties": {
+        "minio": {
+          "$ref": "#/definitions/constrains~1commonLabels@2"
+        }
+      },
+      "required": [
+        "minio"
+      ],
+      "type": "object"
+    },
+    "constrains/minio.commonLabels+minio.commonLabels:helm-no-template-actions": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1minio.commonLabels:helm-no-template-actions"
+        },
+        {
+          "$ref": "#/definitions/constrains~1minio.commonLabels"
+        }
+      ]
+    },
+    "constrains/minio.commonLabels+minio.commonLabels=null": {
+      "not": {
+        "properties": {
+          "minio": {
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+          }
+        },
+        "required": [
+          "minio"
+        ],
+        "type": "object"
+      }
+    },
+    "constrains/minio.commonLabels:helm-no-template-actions": {
+      "$ref": "#/definitions/constrains~1minio.commonLabels:helm-no-template-actions@2"
+    },
+    "constrains/minio.commonLabels:helm-no-template-actions+postgresql": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1minio.commonLabels:helm-no-template-actions@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions"
+        }
+      ]
+    },
+    "constrains/minio.commonLabels:helm-no-template-actions@2": {
+      "not": {
+        "properties": {
+          "minio": {
+            "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+          }
+        },
+        "required": [
+          "minio"
+        ],
+        "type": "object"
+      }
+    },
     "constrains/minio.embedded": {
       "not": {
         "properties": {
@@ -3995,35 +4426,20 @@
       ]
     },
     "constrains/minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+3more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1minio.embedded=false"
-        },
-        {
-          "else": {
-            "$ref": "#/definitions/constrains~1redis.embedded=false+redis.sentinel.service.type=NodePort+1more"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1redis.architecture+redis.architecture=null"
-          },
-          "then": {
-            "$ref": "#/definitions/constrains~1redis.embedded=false+redis.sentinel.service.type=NodePort+1more"
-          }
-        },
-        {
-          "$ref": "#/definitions/constrains~1redis.architecture=replication"
-        },
-        {
-          "$ref": "#/definitions/constrains~1postgresql.embedded=false"
-        }
-      ]
-    },
-    "constrains/minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+3more@2": {
       "anyOf": [
+        {
+          "$ref": "#/definitions/when~1minio.embedded=false~1then~1postgresql+redis+redis.architecture+redis.architecture=null+2more~1else~1any"
+        },
         {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1minio.embedded=false"
+            },
+            {
+              "$ref": "#/definitions/constrains~1postgresql.embedded=false"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis.architecture=replication"
             },
             {
               "else": {
@@ -4035,17 +4451,8 @@
               "then": {
                 "$ref": "#/definitions/constrains~1redis.embedded=false+redis.sentinel.service.type=NodePort+1more@2"
               }
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis.architecture=replication"
-            },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.embedded=false"
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/when~1minio.embedded=false~1then~1postgresql+redis+redis.architecture+redis.architecture=null+2more~1else~1any"
         }
       ]
     },
@@ -4063,18 +4470,18 @@
                     "$ref": "#/definitions/constrains~1minio.embedded=false"
                   },
                   {
+                    "$ref": "#/definitions/constrains~1postgresql.embedded=false"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1redis.architecture=replication"
+                  },
+                  {
                     "not": {
                       "$ref": "#/definitions/constrains~1redis.architecture+redis.architecture=null"
                     }
                   },
                   {
                     "$ref": "#/definitions/constrains~1redis.embedded=false+redis.sentinel.service.type=NodePort+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1redis.architecture=replication"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.embedded=false"
                   }
                 ]
               },
@@ -4118,7 +4525,7 @@
             "$ref": "#/definitions/constrains~1redis.sentinel.service.nodePorts.redis:t"
           },
           "then": {
-            "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+3more@2"
+            "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+3more"
           }
         }
       ]
@@ -4135,6 +4542,12 @@
           "$ref": "#/definitions/constrains~1minio.embedded=false"
         },
         {
+          "$ref": "#/definitions/constrains~1postgresql.embedded=false"
+        },
+        {
+          "$ref": "#/definitions/constrains~1redis.architecture=replication"
+        },
+        {
           "else": {
             "$ref": "#/definitions/constrains~1redis.embedded=false+redis.sentinel.service.type+3more@2"
           },
@@ -4144,12 +4557,6 @@
           "then": {
             "$ref": "#/definitions/constrains~1redis.embedded=false+redis.sentinel.service.type+3more@2"
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1redis.architecture=replication"
-        },
-        {
-          "$ref": "#/definitions/constrains~1postgresql.embedded=false"
         }
       ]
     },
@@ -4165,6 +4572,12 @@
           "$ref": "#/definitions/constrains~1minio.embedded=false"
         },
         {
+          "$ref": "#/definitions/constrains~1postgresql.embedded=false"
+        },
+        {
+          "$ref": "#/definitions/constrains~1redis.architecture=replication"
+        },
+        {
           "else": {
             "$ref": "#/definitions/constrains~1redis.embedded=false+redis.sentinel.service.type+3more"
           },
@@ -4174,22 +4587,16 @@
           "then": {
             "$ref": "#/definitions/constrains~1redis.embedded=false+redis.sentinel.service.type+3more"
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1redis.architecture=replication"
-        },
-        {
-          "$ref": "#/definitions/constrains~1postgresql.embedded=false"
         }
       ]
     },
     "constrains/minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+8more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+7more@2"
+          "$ref": "#/definitions/constrains~1redis.namespaceOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1redis.namespaceOverride:t"
+          "$ref": "#/definitions/constrains~1minio.embedded=false+postgresql+redis+redis.architecture+redis.architecture=null+7more@2"
         }
       ]
     },
@@ -4246,7 +4653,7 @@
     "constrains/minio.mode=distributed": {
       "$ref": "#/definitions/constrains~1minio.mode=distributed@3"
     },
-    "constrains/minio.mode=distributed+minio.mode=standalone+postgresql+7more": {
+    "constrains/minio.mode=distributed+minio.mode=standalone+postgresql+10more": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1minio.mode=distributed@3"
@@ -4255,11 +4662,11 @@
           "$ref": "#/definitions/constrains~1minio.mode=standalone@3"
         },
         {
-          "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+4more~1else~1any"
+          "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+7more~1else~1any"
         }
       ]
     },
-    "constrains/minio.mode=distributed+minio.mode=standalone+postgresql+9more": {
+    "constrains/minio.mode=distributed+minio.mode=standalone+postgresql+8more": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1minio.mode=distributed@3"
@@ -4268,7 +4675,7 @@
           "$ref": "#/definitions/constrains~1minio.mode=standalone@3"
         },
         {
-          "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+6more~1else~1any"
+          "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.commonLabels+6more~1else~1any"
         }
       ]
     },
@@ -4559,6 +4966,58 @@
       ],
       "type": "object"
     },
+    "constrains/postgresql+postgresql.commonLabels+4more": {
+      "allOf": [
+        {
+          "else": {
+            "else": {
+              "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1redis.commonLabels@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "else": {
+                    "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions@2"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1redis.commonLabels"
+                  },
+                  "then": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1redis.commonLabels:helm-no-template-actions"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions@3"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "$ref": "#/definitions/constrains~1postgresql.commonLabels@2"
+                }
+              ]
+            }
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1redis.commonLabels+redis.commonLabels=null"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels=null"
+          }
+        }
+      ]
+    },
     "constrains/postgresql+postgresql.embedded=false+redis+redis.architecture=replication+1more": {
       "allOf": [
         {
@@ -4568,6 +5027,16 @@
           "not": {
             "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
           }
+        }
+      ]
+    },
+    "constrains/postgresql+redis.commonLabels:helm-no-template-actions": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1redis.commonLabels:helm-no-template-actions"
+        },
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions@3"
         }
       ]
     },
@@ -4603,7 +5072,37 @@
       "type": "object"
     },
     "constrains/postgresql.commonLabels": {
-      "$ref": "#/definitions/constrains~1postgresql.commonLabels@2"
+      "properties": {
+        "postgresql": {
+          "$ref": "#/definitions/constrains~1commonLabels"
+        }
+      },
+      "required": [
+        "postgresql"
+      ],
+      "type": "object"
+    },
+    "constrains/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels@2"
+        }
+      ]
+    },
+    "constrains/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels=null"
+          }
+        }
+      ]
     },
     "constrains/postgresql.commonLabels+postgresql.commonLabels=null": {
       "properties": {
@@ -4616,18 +5115,35 @@
       ],
       "type": "object"
     },
-    "constrains/postgresql.commonLabels@2": {
+    "constrains/postgresql.commonLabels:helm-no-template-actions": {
+      "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions@3"
+    },
+    "constrains/postgresql.commonLabels:helm-no-template-actions@2": {
       "not": {
-        "properties": {
-          "postgresql": {
-            "$ref": "#/definitions/constrains~1commonLabels"
-          }
-        },
-        "required": [
-          "postgresql"
-        ],
-        "type": "object"
+        "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions@3"
       }
+    },
+    "constrains/postgresql.commonLabels:helm-no-template-actions@3": {
+      "properties": {
+        "postgresql": {
+          "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+        }
+      },
+      "required": [
+        "postgresql"
+      ],
+      "type": "object"
+    },
+    "constrains/postgresql.commonLabels@2": {
+      "properties": {
+        "postgresql": {
+          "$ref": "#/definitions/constrains~1commonLabels@2"
+        }
+      },
+      "required": [
+        "postgresql"
+      ],
+      "type": "object"
     },
     "constrains/postgresql.embedded": {
       "not": {
@@ -4846,22 +5362,42 @@
       "type": "object"
     },
     "constrains/redis.commonLabels": {
-      "not": {
-        "properties": {
-          "redis": {
-            "$ref": "#/definitions/constrains~1commonLabels"
-          }
-        },
-        "required": [
-          "redis"
-        ],
-        "type": "object"
-      }
+      "properties": {
+        "redis": {
+          "$ref": "#/definitions/constrains~1commonLabels@2"
+        }
+      },
+      "required": [
+        "redis"
+      ],
+      "type": "object"
     },
     "constrains/redis.commonLabels+redis.commonLabels=null": {
       "properties": {
         "redis": {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+        }
+      },
+      "required": [
+        "redis"
+      ],
+      "type": "object"
+    },
+    "constrains/redis.commonLabels:helm-no-template-actions": {
+      "properties": {
+        "redis": {
+          "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+        }
+      },
+      "required": [
+        "redis"
+      ],
+      "type": "object"
+    },
+    "constrains/redis.commonLabels@2": {
+      "properties": {
+        "redis": {
+          "$ref": "#/definitions/constrains~1commonLabels"
         }
       },
       "required": [
@@ -4903,13 +5439,13 @@
           "$ref": "#/definitions/constrains~1redis.embedded=false@2"
         },
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+          "$ref": "#/definitions/constrains~1redis.sentinel.service.type=NodePort"
         },
         {
           "$ref": "#/definitions/constrains~1redis.sentinel.service.type+redis.sentinel.service.type=null"
         },
         {
-          "$ref": "#/definitions/constrains~1redis.sentinel.service.type=NodePort"
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
         }
       ]
     },
@@ -4919,15 +5455,15 @@
           "$ref": "#/definitions/constrains~1redis.embedded=false@2"
         },
         {
+          "$ref": "#/definitions/constrains~1redis.sentinel.service.type=NodePort"
+        },
+        {
           "not": {
             "$ref": "#/definitions/constrains~1redis.sentinel.service.type+redis.sentinel.service.type=null"
           }
         },
         {
           "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-        },
-        {
-          "$ref": "#/definitions/constrains~1redis.sentinel.service.type=NodePort"
         }
       ]
     },
@@ -5324,6 +5860,25 @@
         {
           "anyOf": [
             {
+              "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1group-0"
+            },
+            {
+              "$ref": "#/definitions/constrains~1serviceAccount.name"
+            },
+            {
+              "$ref": "#/definitions/constrains~1serviceAccount.name@6"
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
               "properties": {
                 "serviceAccount": {
                   "properties": {
@@ -5429,25 +5984,6 @@
             },
             {
               "$ref": "#/definitions/constrains~1group-0"
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1group-0"
-            },
-            {
-              "$ref": "#/definitions/constrains~1serviceAccount.name"
-            },
-            {
-              "$ref": "#/definitions/constrains~1serviceAccount.name@6"
             }
           ]
         }
@@ -6693,6 +7229,36 @@
       ],
       "type": "object"
     },
+    "helm-no-template-actions": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          },
+          "propertyNames": {
+            "not": {
+              "pattern": "\\{\\{"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "not": {
+            "pattern": "\\{\\{"
+          },
+          "type": "string"
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceAccount+serviceAccount.create:t+serviceAccount.name+serviceAccount.name:t~1null,boolean,number"
+        },
+        {
+          "items": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          },
+          "type": "array"
+        }
+      ]
+    },
     "t": {
       "anyOf": [
         {
@@ -6820,14 +7386,14 @@
         "$ref": "#/definitions/constrains~1postgresql+postgresql.embedded=false+redis+redis.architecture=replication+1more"
       }
     },
-    "when/minio.mode=distributed/then/postgresql+postgresql.architecture=replication+postgresql.commonLabels+5more/else/minio.mode=standalone": {
+    "when/minio.mode=distributed/then/postgresql+postgresql.architecture=replication+postgresql.commonLabels+6more/else/minio.mode=standalone": {
       "else": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1minio.mode=standalone@4"
           },
           {
-            "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+4more~1else~1any"
+            "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.commonLabels+6more~1else~1any"
           }
         ]
       },
@@ -6835,17 +7401,17 @@
         "$ref": "#/definitions/constrains~1minio.mode=distributed@3"
       },
       "then": {
-        "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+4more~1else~1any"
+        "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.commonLabels+6more~1else~1any"
       }
     },
-    "when/minio.mode=distributed/then/postgresql+postgresql.architecture=replication+postgresql.commonLabels+7more/else/minio.mode=standalone": {
+    "when/minio.mode=distributed/then/postgresql+postgresql.architecture=replication+postgresql.commonLabels+8more/else/minio.mode=standalone": {
       "else": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1minio.mode=standalone@4"
           },
           {
-            "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+6more~1else~1any"
+            "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+7more~1else~1any"
           }
         ]
       },
@@ -6853,10 +7419,10 @@
         "$ref": "#/definitions/constrains~1minio.mode=distributed@3"
       },
       "then": {
-        "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+6more~1else~1any"
+        "$ref": "#/definitions/when~1postgresql.architecture=replication~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+7more~1else~1any"
       }
     },
-    "when/postgresql.architecture=replication/then/postgresql+postgresql.commonLabels+postgresql.commonLabels=null+4more/else/any": {
+    "when/postgresql.architecture=replication/then/postgresql+postgresql.commonLabels+6more/else/any": {
       "else": {
         "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
       },
@@ -6865,7 +7431,7 @@
       },
       "then": {
         "else": {
-          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+1more~1else~1any"
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+3more~1else~1any"
         },
         "if": {
           "$ref": "#/definitions/constrains~1postgresql.embedded=false@3"
@@ -6878,34 +7444,34 @@
             "$ref": "#/definitions/constrains~1postgresql.embedded=true@2"
           },
           "then": {
-            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+1more~1else~1any"
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+3more~1else~1any"
           }
         }
       }
     },
-    "when/postgresql.architecture=replication/then/postgresql+postgresql.commonLabels+postgresql.commonLabels=null+6more/else/any": {
+    "when/postgresql.architecture=replication/then/postgresql+postgresql.commonLabels+postgresql.commonLabels=null+7more/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels=null+redis.embedded=false+3more~1else~1any"
+        "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+5more~1else~1any"
       },
       "if": {
         "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
       },
       "then": {
         "else": {
-          "$ref": "#/definitions/when~1redis.architecture=replication~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+redis+5more~1else~1any"
+          "$ref": "#/definitions/when~1redis.architecture=replication~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+redis+6more~1else~1any"
         },
         "if": {
           "$ref": "#/definitions/constrains~1postgresql.embedded=false@3"
         },
         "then": {
           "else": {
-            "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels=null+redis.embedded=false+3more~1else~1any"
+            "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+5more~1else~1any"
           },
           "if": {
             "$ref": "#/definitions/constrains~1postgresql.embedded=true@2"
           },
           "then": {
-            "$ref": "#/definitions/when~1redis.architecture=replication~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+redis+5more~1else~1any"
+            "$ref": "#/definitions/when~1redis.architecture=replication~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+redis+6more~1else~1any"
           }
         }
       }
@@ -6992,39 +7558,93 @@
         ]
       }
     },
-    "when/postgresql.commonLabels+postgresql.commonLabels=null/then/any/else/postgresql.commonLabels": {
+    "when/postgresql.commonLabels+postgresql.commonLabels=null/then/any/else/postgresql+postgresql.commonLabels+1more": {
       "else": {
-        "$ref": "#/definitions/constrains~1postgresql.commonLabels"
+        "$ref": "#/definitions/when~1postgresql.commonLabels~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions~1else~1any"
       },
       "if": {
         "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels=null"
       },
       "then": true
     },
-    "when/postgresql.commonLabels+postgresql.commonLabels=null/then/redis+redis.commonLabels/else/postgresql": {
+    "when/postgresql.commonLabels+postgresql.commonLabels=null/then/redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions/else/postgresql": {
       "else": {
         "else": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1redis.commonLabels"
+          "else": {
+            "$ref": "#/definitions/when~1redis.commonLabels~1then~1redis.commonLabels+redis.commonLabels:helm-no-template-actions~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/when~1postgresql.commonLabels~1then~1postgresql.commonLabels:helm-no-template-actions~1else~1any"
             },
-            {
-              "$ref": "#/definitions/constrains~1postgresql.commonLabels@2"
+            "if": {
+              "$ref": "#/definitions/constrains~1redis.commonLabels@2"
+            },
+            "then": {
+              "else": {
+                "$ref": "#/definitions/when~1redis.commonLabels~1then~1redis.commonLabels:helm-no-template-actions~1else~1any"
+              },
+              "if": {
+                "$ref": "#/definitions/constrains~1postgresql.commonLabels@2"
+              },
+              "then": {
+                "else": {
+                  "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1redis.commonLabels"
+                },
+                "then": {
+                  "$ref": "#/definitions/constrains~1postgresql+redis.commonLabels:helm-no-template-actions"
+                }
+              }
             }
-          ]
+          }
         },
         "if": {
           "$ref": "#/definitions/constrains~1redis.commonLabels+redis.commonLabels=null"
         },
         "then": {
-          "$ref": "#/definitions/constrains~1postgresql.commonLabels"
+          "$ref": "#/definitions/when~1postgresql.commonLabels~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions~1else~1any"
         }
       },
       "if": {
         "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels=null"
       },
       "then": {
-        "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1any~1else~1redis.commonLabels"
+        "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1any~1else~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions"
+      }
+    },
+    "when/postgresql.commonLabels/then/minio+minio.commonLabels:helm-no-template-actions+postgresql+1more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1minio.commonLabels+minio.commonLabels:helm-no-template-actions"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1postgresql.commonLabels"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1minio+minio.commonLabels:helm-no-template-actions+postgresql+1more"
+      }
+    },
+    "when/postgresql.commonLabels/then/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1postgresql.commonLabels"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1postgresql.commonLabels~1then~1postgresql.commonLabels:helm-no-template-actions~1else~1any"
+      }
+    },
+    "when/postgresql.commonLabels/then/postgresql.commonLabels:helm-no-template-actions/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1postgresql.commonLabels@2"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions"
       }
     },
     "when/postgresql.embedded=false/then/redis+redis.architecture=replication+tags.bitnami-common=false/else/any": {
@@ -7038,34 +7658,115 @@
         "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis.embedded=false+tags.bitnami-common=false~1else~1any"
       }
     },
-    "when/redis.architecture=replication/then/postgresql+postgresql.commonLabels+postgresql.commonLabels=null+redis+5more/else/any": {
+    "when/redis.architecture=replication/then/minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+7more/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+1more~1else~1any"
+        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+2more~1else~1any"
       },
       "if": {
         "$ref": "#/definitions/constrains~1redis.architecture=replication@3"
       },
       "then": {
         "else": {
-          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+redis+2more~1else~1any"
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+4more~1else~1any@2"
         },
         "if": {
           "$ref": "#/definitions/constrains~1redis.embedded=false@3"
         },
         "then": {
           "else": {
-            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+1more~1else~1any"
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+2more~1else~1any"
           },
           "if": {
             "$ref": "#/definitions/constrains~1redis.embedded=true@2"
           },
           "then": {
-            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+redis+2more~1else~1any"
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+4more~1else~1any@2"
           }
         }
       }
     },
-    "when/redis.architecture=replication/then/redis+redis.commonLabels+redis.commonLabels=null+redis.embedded=false+3more/else/any": {
+    "when/redis.architecture=replication/then/minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+8more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+4more~1else~1any"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1redis.architecture=replication@3"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+5more~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1redis.embedded=false@3"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+4more~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1redis.embedded=true@2"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+5more~1else~1any"
+          }
+        }
+      }
+    },
+    "when/redis.architecture=replication/then/postgresql+postgresql.commonLabels+8more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more~1else~1any"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1redis.architecture=replication@3"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+5more~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1redis.embedded=false@3"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1redis.embedded=true@2"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+5more~1else~1any"
+          }
+        }
+      }
+    },
+    "when/redis.architecture=replication/then/postgresql+postgresql.commonLabels+postgresql.commonLabels=null+redis+6more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+3more~1else~1any"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1redis.architecture=replication@3"
+      },
+      "then": {
+        "else": {
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+redis+3more~1else~1any"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1redis.embedded=false@3"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+3more~1else~1any"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1redis.embedded=true@2"
+          },
+          "then": {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1postgresql+postgresql.commonLabels+postgresql.commonLabels=null+redis+3more~1else~1any"
+          }
+        }
+      }
+    },
+    "when/redis.architecture=replication/then/redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+5more/else/any": {
       "else": {
         "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
       },
@@ -7074,7 +7775,7 @@
       },
       "then": {
         "else": {
-          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1redis+redis.commonLabels+redis.commonLabels=null+tags.bitnami-common=true~1else~1any"
+          "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+2more~1else~1any"
         },
         "if": {
           "$ref": "#/definitions/constrains~1redis.embedded=false@3"
@@ -7087,7 +7788,7 @@
             "$ref": "#/definitions/constrains~1redis.embedded=true@2"
           },
           "then": {
-            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1redis+redis.commonLabels+redis.commonLabels=null+tags.bitnami-common=true~1else~1any"
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+2more~1else~1any"
           }
         }
       }
@@ -7182,14 +7883,79 @@
         ]
       }
     },
-    "when/redis.commonLabels+redis.commonLabels=null/then/any/else/redis.commonLabels": {
+    "when/redis.commonLabels+redis.commonLabels=null/then/any/else/redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions": {
       "else": {
-        "$ref": "#/definitions/constrains~1redis.commonLabels"
+        "$ref": "#/definitions/when~1redis.commonLabels~1then~1redis.commonLabels+redis.commonLabels:helm-no-template-actions~1else~1any"
       },
       "if": {
         "$ref": "#/definitions/constrains~1redis.commonLabels+redis.commonLabels=null"
       },
       "then": true
+    },
+    "when/redis.commonLabels+redis.commonLabels=null/then/minio.commonLabels+minio.commonLabels:helm-no-template-actions/else/redis+redis.commonLabels": {
+      "else": {
+        "$ref": "#/definitions/when~1redis.commonLabels~1then~1minio+redis.commonLabels+redis.commonLabels:helm-no-template-actions~1else~1any"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1redis.commonLabels+redis.commonLabels=null"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1minio.commonLabels+minio.commonLabels:helm-no-template-actions"
+      }
+    },
+    "when/redis.commonLabels/then/minio+redis.commonLabels+redis.commonLabels:helm-no-template-actions/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1minio.commonLabels+minio.commonLabels:helm-no-template-actions"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1redis.commonLabels@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/when~1redis.commonLabels~1then~1minio+redis.commonLabels:helm-no-template-actions~1else~1any"
+          },
+          {
+            "$ref": "#/definitions/constrains~1minio.commonLabels"
+          }
+        ]
+      }
+    },
+    "when/redis.commonLabels/then/minio+redis.commonLabels:helm-no-template-actions/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1minio.commonLabels:helm-no-template-actions"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1redis.commonLabels"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1redis.commonLabels:helm-no-template-actions"
+          },
+          {
+            "$ref": "#/definitions/constrains~1minio.commonLabels:helm-no-template-actions@2"
+          }
+        ]
+      }
+    },
+    "when/redis.commonLabels/then/redis.commonLabels+redis.commonLabels:helm-no-template-actions/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1redis.commonLabels@2"
+      },
+      "then": {
+        "$ref": "#/definitions/when~1redis.commonLabels~1then~1redis.commonLabels:helm-no-template-actions~1else~1any"
+      }
+    },
+    "when/redis.commonLabels/then/redis.commonLabels:helm-no-template-actions/else/any": {
+      "else": true,
+      "if": {
+        "$ref": "#/definitions/constrains~1redis.commonLabels"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1redis.commonLabels:helm-no-template-actions"
+      }
     },
     "when/redis.embedded=false/then/redis.embedded=true+tags.bitnami-common=false+tags.bitnami-common=true/else/any": {
       "else": {
@@ -7220,10 +7986,10 @@
         "$ref": "#/definitions/constrains~1redis.embedded=false+redis.sentinel.enabled:t+tags.bitnami-common=false"
       }
     },
-    "when/redis.sentinel.enabled:t/then/minio.embedded=false+minio.embedded=true+minio.mode=distributed+9more/else/any": {
+    "when/redis.sentinel.enabled:t/then/minio.embedded=false+minio.embedded=true+minio.mode=distributed+10more/else/any": {
       "else": {
         "else": {
-          "$ref": "#/definitions/when~1minio.mode=distributed~1then~1postgresql+postgresql.architecture=replication+postgresql.commonLabels+5more~1else~1minio.mode=standalone"
+          "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql+8more"
         },
         "if": {
           "$ref": "#/definitions/constrains~1minio.embedded=false@3"
@@ -7234,7 +8000,7 @@
               "$ref": "#/definitions/constrains~1minio.embedded=true"
             },
             {
-              "$ref": "#/definitions/when~1minio.mode=distributed~1then~1postgresql+postgresql.architecture=replication+postgresql.commonLabels+5more~1else~1minio.mode=standalone"
+              "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql+8more"
             }
           ]
         }
@@ -7244,7 +8010,7 @@
       },
       "then": {
         "else": {
-          "$ref": "#/definitions/when~1minio.mode=distributed~1then~1postgresql+postgresql.architecture=replication+postgresql.commonLabels+7more~1else~1minio.mode=standalone"
+          "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql+10more"
         },
         "if": {
           "$ref": "#/definitions/constrains~1minio.embedded=false@3"
@@ -7255,16 +8021,16 @@
               "$ref": "#/definitions/constrains~1minio.embedded=true"
             },
             {
-              "$ref": "#/definitions/when~1minio.mode=distributed~1then~1postgresql+postgresql.architecture=replication+postgresql.commonLabels+7more~1else~1minio.mode=standalone"
+              "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql+10more"
             }
           ]
         }
       }
     },
-    "when/redis.sentinel.enabled:t/then/minio.embedded=false+minio.embedded=true+minio.mode=distributed+9more/else/any@2": {
+    "when/redis.sentinel.enabled:t/then/minio.embedded=false+minio.embedded=true+minio.mode=distributed+10more/else/any@2": {
       "else": {
         "else": {
-          "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql+7more"
+          "$ref": "#/definitions/when~1minio.mode=distributed~1then~1postgresql+postgresql.architecture=replication+postgresql.commonLabels+6more~1else~1minio.mode=standalone"
         },
         "if": {
           "$ref": "#/definitions/constrains~1minio.embedded=false@3"
@@ -7275,7 +8041,7 @@
               "$ref": "#/definitions/constrains~1minio.embedded=true"
             },
             {
-              "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql+7more"
+              "$ref": "#/definitions/when~1minio.mode=distributed~1then~1postgresql+postgresql.architecture=replication+postgresql.commonLabels+6more~1else~1minio.mode=standalone"
             }
           ]
         }
@@ -7285,7 +8051,7 @@
       },
       "then": {
         "else": {
-          "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql+9more"
+          "$ref": "#/definitions/when~1minio.mode=distributed~1then~1postgresql+postgresql.architecture=replication+postgresql.commonLabels+8more~1else~1minio.mode=standalone"
         },
         "if": {
           "$ref": "#/definitions/constrains~1minio.embedded=false@3"
@@ -7296,15 +8062,18 @@
               "$ref": "#/definitions/constrains~1minio.embedded=true"
             },
             {
-              "$ref": "#/definitions/constrains~1minio.mode=distributed+minio.mode=standalone+postgresql+9more"
+              "$ref": "#/definitions/when~1minio.mode=distributed~1then~1postgresql+postgresql.architecture=replication+postgresql.commonLabels+8more~1else~1minio.mode=standalone"
             }
           ]
         }
       }
     },
-    "when/redis.sentinel.enabled:t/then/postgresql+postgresql.embedded=false+postgresql.embedded=true+redis+5more/else/any": {
+    "when/redis.sentinel.enabled:t/then/postgresql.architecture=replication+postgresql.embedded=false+7more/else/any": {
       "else": {
         "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
+          },
           {
             "else": {
               "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
@@ -7315,16 +8084,13 @@
             "then": {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1postgresql.embedded=true@2"
+                  "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
                 },
                 {
-                  "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+                  "$ref": "#/definitions/constrains~1postgresql.embedded=true@2"
                 }
               ]
             }
-          },
-          {
-            "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
           }
         ]
       },
@@ -7334,8 +8100,11 @@
       "then": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
+          },
+          {
             "else": {
-              "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels=null+redis.embedded=false+3more~1else~1any"
+              "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+5more~1else~1any"
             },
             "if": {
               "$ref": "#/definitions/constrains~1postgresql.embedded=false@3"
@@ -7346,13 +8115,10 @@
                   "$ref": "#/definitions/constrains~1postgresql.embedded=true@2"
                 },
                 {
-                  "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels=null+redis.embedded=false+3more~1else~1any"
+                  "$ref": "#/definitions/when~1redis.architecture=replication~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+5more~1else~1any"
                 }
               ]
             }
-          },
-          {
-            "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
           }
         ]
       }
@@ -7383,9 +8149,81 @@
       },
       "then": false
     },
-    "when/tags.bitnami-common=false/then/postgresql+postgresql.commonLabels+postgresql.commonLabels=null+1more/else/any": {
+    "when/tags.bitnami-common=false/then/minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+2more/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1postgresql.commonLabels+postgresql.commonLabels=null~1then~1any~1else~1postgresql.commonLabels"
+        "$ref": "#/definitions/constrains~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+1more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+          }
+        ]
+      }
+    },
+    "when/tags.bitnami-common=false/then/minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+4more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+3more@2"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+3more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+          }
+        ]
+      }
+    },
+    "when/tags.bitnami-common=false/then/minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+4more/else/any@2": {
+      "else": {
+        "$ref": "#/definitions/constrains~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+3more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+          }
+        ]
+      }
+    },
+    "when/tags.bitnami-common=false/then/minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+5more/else/any": {
+      "else": {
+        "$ref": "#/definitions/constrains~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+4more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1minio+minio.commonLabels+minio.commonLabels:helm-no-template-actions+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+          }
+        ]
+      }
+    },
+    "when/tags.bitnami-common=false/then/postgresql+postgresql.commonLabels+3more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1postgresql.commonLabels+postgresql.commonLabels=null~1then~1any~1else~1postgresql+postgresql.commonLabels+1more"
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
@@ -7396,14 +8234,32 @@
             "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
           },
           {
-            "$ref": "#/definitions/when~1postgresql.commonLabels+postgresql.commonLabels=null~1then~1any~1else~1postgresql.commonLabels"
+            "$ref": "#/definitions/when~1postgresql.commonLabels+postgresql.commonLabels=null~1then~1any~1else~1postgresql+postgresql.commonLabels+1more"
           }
         ]
       }
     },
-    "when/tags.bitnami-common=false/then/postgresql+postgresql.commonLabels+postgresql.commonLabels=null+redis+2more/else/any": {
+    "when/tags.bitnami-common=false/then/postgresql+postgresql.commonLabels+5more/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1postgresql.commonLabels+postgresql.commonLabels=null~1then~1redis+redis.commonLabels~1else~1postgresql"
+        "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+4more"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1postgresql+postgresql.commonLabels+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+          }
+        ]
+      }
+    },
+    "when/tags.bitnami-common=false/then/postgresql+postgresql.commonLabels+postgresql.commonLabels=null+redis+3more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1postgresql.commonLabels+postgresql.commonLabels=null~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions~1else~1postgresql"
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
@@ -7414,14 +8270,14 @@
             "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
           },
           {
-            "$ref": "#/definitions/when~1postgresql.commonLabels+postgresql.commonLabels=null~1then~1redis+redis.commonLabels~1else~1postgresql"
+            "$ref": "#/definitions/when~1postgresql.commonLabels+postgresql.commonLabels=null~1then~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions~1else~1postgresql"
           }
         ]
       }
     },
-    "when/tags.bitnami-common=false/then/redis+redis.commonLabels+redis.commonLabels=null+tags.bitnami-common=true/else/any": {
+    "when/tags.bitnami-common=false/then/postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+2more/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1any~1else~1redis.commonLabels"
+        "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more"
       },
       "if": {
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
@@ -7429,7 +8285,25 @@
       "then": {
         "allOf": [
           {
-            "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1any~1else~1redis.commonLabels"
+            "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+          }
+        ]
+      }
+    },
+    "when/tags.bitnami-common=false/then/redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions+2more/else/any": {
+      "else": {
+        "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1any~1else~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions"
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/when~1redis.commonLabels+redis.commonLabels=null~1then~1any~1else~1redis+redis.commonLabels+redis.commonLabels:helm-no-template-actions"
           },
           {
             "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
