@@ -359,7 +359,7 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         "has" | "mustHas" => KNOWN
             .fixed(&[Unknown, Unknown], Bool)
             .reading(InputRead::Contents),
-        "first" | "last" => STRICT.selected(&[Unknown], None),
+        "first" | "last" | "mustFirst" | "mustLast" => STRICT.selected(&[Unknown], None),
         "float64" => NUMERIC_CAST.fixed(&[Unknown], Float64),
         "fromJson" | "fromToml" => UNKNOWN.fixed(&[Text], Map),
         "fromJsonArray" | "fromYamlArray" => UNKNOWN.fixed(&[Text], Slice),
@@ -384,7 +384,7 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         "kindOf" | "typeOf" => DESCRIPTOR.fixed(&[Unknown], Text),
         "kindIs" | "typeIs" | "typeIsLike" => DESCRIPTOR.fixed(&[Text, Unknown], Bool),
         "lookup" => KNOWN.fixed(&[Text, Text, Text, Text], Map),
-        "max" | "min" | "mul" => ARITHMETIC.variadic(&[Unknown], Unknown, Int64),
+        "biggest" | "max" | "min" | "mul" => ARITHMETIC.variadic(&[Unknown], Unknown, Int64),
         "maxf" | "minf" | "mulf" | "subf" => ARITHMETIC.variadic(&[Unknown], Unknown, Float64),
         "mustDateModify" => DURATION_PARSER.selected(&[Text, Unknown], None),
         "mustFromJson" => UNKNOWN.selected(&[Text], None),
@@ -444,10 +444,11 @@ fn collection_semantics(function: &str) -> FunctionSemantics {
         "dig" => UNKNOWN
             .selected(&[], Some(Unknown))
             .reading(InputRead::Contents),
-        "append" | "mustAppend" | "prepend" | "mustPrepend" | "push" => {
+        "append" | "mustAppend" | "prepend" | "mustPrepend" | "push" | "mustPush" => {
             STRICT.fixed(&[Unknown, Unknown], Slice)
         }
-        "compact" | "initial" | "rest" | "reverse" => STRICT.fixed(&[Unknown], Slice),
+        "compact" | "initial" | "rest" | "reverse" | "mustCompact" | "mustInitial" | "mustRest"
+        | "mustReverse" => STRICT.fixed(&[Unknown], Slice),
         "len" => STRICT.fixed(&[Unknown], Int).reading(InputRead::Contents),
         "list" | "tuple" => UNKNOWN.variadic(&[], Unknown, Slice),
         "deepCopy" | "mustDeepCopy" => PRESERVING_STRICT
@@ -491,11 +492,36 @@ fn collection_semantics(function: &str) -> FunctionSemantics {
             .fixed(&[Text, Unknown], Text)
             .reading(InputRead::Contents),
         "all" | "any" => UNKNOWN.variadic(&[], Unknown, Bool),
-        "cat" => UNKNOWN
+        "cat" | "html" | "js" => UNKNOWN
             .variadic(&[], Unknown, Text)
             .reading(InputRead::Contents),
         "date" => UNKNOWN.fixed(&[Text, Unknown], Text),
-        "mustRegexFind" | "regexFind" => UNKNOWN.fixed(&[Text, Text], Text),
+        "ago" | "duration" | "durationRound" | "htmlDate" | "unixEpoch" => {
+            UNKNOWN.fixed(&[Unknown], Text)
+        }
+        "htmlDateInZone" => UNKNOWN.fixed(&[Unknown, Text], Text),
+        "dateInZone" | "date_in_zone" => UNKNOWN.fixed(&[Text, Unknown, Text], Text),
+        "dateModify" | "date_modify" => UNKNOWN.selected(&[Text, Unknown], None),
+        "buildCustomCert" | "mustToDate" | "toDate" => UNKNOWN.selected(&[Text, Text], None),
+        "atoi" => UNKNOWN.fixed(&[Text], Int),
+        "toDecimal" => UNKNOWN.fixed(&[Unknown], Int64),
+        "div" | "mod" => UNKNOWN.fixed(&[Unknown, Unknown], Int64),
+        "divf" => UNKNOWN.variadic(&[Unknown], Unknown, Float64),
+        "b32dec" | "b32enc" | "base" | "bcrypt" | "camelcase" | "dir" | "ext" | "genPrivateKey"
+        | "getHostByName" | "initials" | "kebabcase" | "nospace" | "osBase" | "osClean"
+        | "osDir" | "osExt" | "regexQuoteMeta" | "snakecase" | "swapcase" | "untitle" => {
+            UNKNOWN.fixed(&[Text], Text)
+        }
+        "isAbs" | "osIsAbs" => UNKNOWN.fixed(&[Text], Bool),
+        "hello" => UNKNOWN.fixed(&[], Text),
+        "derivePassword" => UNKNOWN.fixed(&[Unknown, Text, Text, Text, Text], Text),
+        "deepEqual" => UNKNOWN
+            .fixed(&[Unknown, Unknown], Bool)
+            .reading(InputRead::Contents),
+        "toToml" | "urlJoin" => UNKNOWN.fixed(&[Unknown], Text).reading(InputRead::Contents),
+        "decryptAES" | "encryptAES" | "mustRegexFind" | "regexFind" | "trimall" => {
+            UNKNOWN.fixed(&[Text, Text], Text)
+        }
         "mustWithout" | "without" => UNKNOWN
             .variadic(&[Unknown], Unknown, Slice)
             .reading(InputRead::Contents),

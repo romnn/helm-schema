@@ -4709,3 +4709,64 @@ fn a_body_assignment_leaves_the_range_variable_bound() -> eyre::Result<()> {
         false,
     )
 }
+
+/// A later typed use: the field access aborts on a non-map `replicas`.
+const REPLICAS_USE: &str = indoc! {"
+    data:
+      replicas: {{ .Values.replicas.count | quote }}
+"};
+
+/// A self-signed P-256 certificate and its key, base64-encoded PEM as `buildCustomCert` reads them.
+const LAW_CERTIFICATE: &str = "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUJVakNCK0tBREFnRUNBaFJlSHhjVWc4czFMbFpzdWo4a2l1WjQ3WVZOZlRBS0JnZ3Foa2pPUFFRREFqQU8KTVF3d0NnWURWUVFEREFOc1lYY3dJQmNOTWpZeE1UTXdNREl3TWpJM1doZ1BNakV5TmpFeE1EWXdNakF5TWpkYQpNQTR4RERBS0JnTlZCQU1NQTJ4aGR6QlpNQk1HQnlxR1NNNDlBZ0VHQ0NxR1NNNDlBd0VIQTBJQUJLMkpwSlZPCmF1S04rNFM4cTkxanU1bUljU3Jhb0pBWTBRYXRwcW5wbUZ3djNBRnN6bFNCa0tKbjdGMDkvWVJDMFBWbFhrU1MKaStvN2xweTh5b1UyYmt5ak1qQXdNQjBHQTFVZERnUVdCQlFVTk5RUTdjSEZhL2EwVnpJYTljQWhsWUJoS0RBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01Bb0dDQ3FHU000OUJBTUNBMGtBTUVZQ0lRRElYMUxOSVlvOThCSG1oUjM5CjFhWGlocTlQZTRGaStNOHR4Z2xxRCtwdWJnSWhBTC9pOWsrTVVvUTZsUUxUYXdxMkNjUTFjaE91S2QyMVdzUlUKU2JuS1RaNFIKLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo=";
+const LAW_CERTIFICATE_KEY: &str = "LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JR0hBZ0VBTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEJHMHdhd0lCQVFRZ2dudzcyQ29qWitqYVB2UFgKbmg4QzdNMGlHQVVsSitaQU5XdFE4azFlQzlDaFJBTkNBQVN0aWFTVlRtcmlqZnVFdkt2ZFk3dVppSEVxMnFDUQpHTkVHcmFhcDZaaGNMOXdCYk01VWdaQ2laK3hkUGYyRVF0RDFaVjVFa292cU81YWN2TXFGTm01TQotLS0tLUVORCBQUklWQVRFIEtFWS0tLS0tCg==";
+
+/// Sprig's `buildCustomCert` decodes two strings and writes nothing: a second call, on operands
+/// a first call could otherwise have rewritten, leaves the values as they are (receipts
+/// `transfer/receipts/pure-certificate/`).
+#[test]
+fn a_certificate_built_twice_writes_nothing() -> eyre::Result<()> {
+    let schema = template_law_schema(
+        indoc! {r#"
+            tls:
+              cert: ""
+              key: ""
+            replicas:
+              count: 1
+        "#},
+        &[
+            indoc! {"
+                {{- if .Values.tls.cert }}{{ $_ := buildCustomCert .Values.tls.cert .Values.tls.key }}{{ end }}
+                {{- if .Values.tls.cert }}{{ $_ := buildCustomCert .Values.tls.cert .Values.tls.key }}{{ end }}
+            "},
+            CONFIG_MAP,
+            REPLICAS_USE,
+        ],
+        "",
+    )?;
+    let tls = json!({"cert": LAW_CERTIFICATE, "key": LAW_CERTIFICATE_KEY});
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "defaults",
+                json!({"tls": {"cert": "", "key": ""}, "replicas": {"count": 1}}),
+            ),
+            ("certified", json!({"tls": tls, "replicas": {"count": 1}})),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "string replicas",
+                json!({"tls": {"cert": "", "key": ""}, "replicas": "x"}),
+            ),
+            (
+                "certified string replicas",
+                json!({"tls": tls, "replicas": "x"}),
+            ),
+        ],
+        false,
+    )
+}
