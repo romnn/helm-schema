@@ -90,7 +90,7 @@ pub(super) fn shallow_map_remainder(source: FrozenValue) -> Remainder {
 /// members depending on both sides' inputs and referencing what either side may reference.
 pub(super) fn covering_remainder(yes: &Remainder, no: &Remainder) -> Remainder {
     let mut inputs = BTreeSet::new();
-    let mut aliases = super::Reach::Bounded(Rc::default());
+    let mut aliases = super::Reach::empty();
     for remainder in [yes, no] {
         match remainder {
             // Unknown keys of an open map reference no object.
@@ -107,7 +107,7 @@ pub(super) fn covering_remainder(yes: &Remainder, no: &Remainder) -> Remainder {
             }
         }
     }
-    if inputs.is_empty() && aliases == super::Reach::Bounded(Rc::default()) {
+    if inputs.is_empty() && aliases.is_empty() {
         return Remainder::Open;
     }
     unknown_members(&Rc::new(inputs), &aliases)
@@ -1077,9 +1077,9 @@ impl State {
                     // Past the bound only this object's unwritten keys widen, keeping what
                     // they depend on; the rest of the heap is untouched.
                     let path = self.heap.version.input_paths.get(target).cloned();
-                    let aliases = self
-                        .layer_aliases(&layers)
-                        .map_or(super::Reach::Top, |ids| super::Reach::Bounded(Rc::new(ids)));
+                    let aliases = layers.aliases().map_or(super::Reach::Top, |reach| {
+                        super::Reach::bounded(reach.objects, reach.inputs)
+                    });
                     layers.widened(path.as_ref(), aliases)
                 }
             }
@@ -1396,7 +1396,7 @@ impl State {
             node: Rc::new(ValueNode::Leaf(Leaf {
                 datum: Datum::Unknown(UnknownValue {
                     types: TypeCoverage::InputNonMap,
-                    aliases: super::Reach::Bounded(Rc::default()),
+                    aliases: super::Reach::empty(),
                 }),
                 origin: super::Origin {
                     identity: Some(path.clone()),
@@ -1411,7 +1411,7 @@ impl State {
         );
         let array = Value::leaf(Datum::Unknown(UnknownValue {
             types: TypeCoverage::Sequence,
-            aliases: super::Reach::Bounded(Rc::default()),
+            aliases: super::Reach::empty(),
         }))
         .with_influences(BTreeSet::from([path.clone()]), lost!(flat MergeLayer));
         Value::select(
@@ -1442,7 +1442,7 @@ impl State {
             node: Rc::new(ValueNode::Leaf(Leaf {
                 datum: Datum::Unknown(UnknownValue {
                     types: TypeCoverage::InputNonMap,
-                    aliases: super::Reach::Bounded(Rc::default()),
+                    aliases: super::Reach::empty(),
                 }),
                 origin: super::Origin {
                     derivation: None,
@@ -1532,7 +1532,27 @@ impl State {
             } => false,
             // Sequences are copied whole by `deepCopy`'s eager path; keep the member's inputs.
             Datum::Sequence(_) => {
-                return Value::influenced(value.inputs(), lost!(flat MergeLayer));
+                let region = self.heap.allocate(
+                    ObjectData::Opaque {
+                        reachable: super::Reach::empty(),
+                    },
+                    Multiplicity::Singleton,
+                );
+                return Value {
+                    node: Rc::new(ValueNode::Leaf(Leaf {
+                        datum: Datum::Unknown(UnknownValue {
+                            types: TypeCoverage::Sequence,
+                            aliases: super::Reach::objects(BTreeSet::from([region])),
+                        }),
+                        origin: super::Origin {
+                            derivation: None,
+                            identity: None,
+                            influences: value.inputs(),
+                            lost: Some(lost!(flat DeepCopy)),
+                            read: None,
+                        },
+                    })),
+                };
             }
         };
         if !map_like {
@@ -1813,10 +1833,17 @@ impl Layers {
     /// The input maps beneath an input base are the object's own children, reached through it.
     pub(super) fn references(&self) -> super::Reach {
         let base = match &self.base {
-            Base::Closed | Base::Input | Base::DecodedInput(_) => {
-                super::Reach::Bounded(Rc::default())
-            }
-            Base::Copy { source, depth: _ } => super::heap::values_reach([&source.value]),
+            Base::Closed
+            | Base::Input
+            | Base::DecodedInput(_)
+            | Base::Copy {
+                source: _,
+                depth: CopyDepth::Deep,
+            } => super::Reach::empty(),
+            Base::Copy {
+                source,
+                depth: CopyDepth::Shallow,
+            } => super::heap::values_reach([&source.value]),
             Base::Select {
                 decision: _,
                 yes,
@@ -2333,14 +2360,13 @@ fn take_one(remaining: &mut usize) -> bool {
     }
 }
 
-impl State {
-    /// The objects a layered remainder's unknown keys may alias: the objects its merge sources
-    /// and collapsed bases reach, and the allocated input objects under the inputs they read.
-    /// `None` when that reach is unbounded.
-    pub(super) fn layer_aliases(&self, layers: &Layers) -> Option<BTreeSet<ObjectId>> {
+impl Layers {
+    /// The objects and input subtrees a layered remainder's unknown keys may alias: the objects
+    /// and input prefixes its merge sources and collapsed bases reach. `None` when unbounded.
+    pub(super) fn aliases(&self) -> Option<super::ReachSet> {
         let mut objects = BTreeSet::new();
-        let mut prefixes = Vec::new();
-        let Layers { base, merges } = layers;
+        let mut prefixes = BTreeSet::new();
+        let Layers { base, merges } = self;
         match base {
             Base::Closed
             | Base::Input
@@ -2355,16 +2381,20 @@ impl State {
                 no,
                 unknown_inputs: _,
             } => {
-                objects.extend(self.layer_aliases(yes)?);
-                objects.extend(self.layer_aliases(no)?);
+                let yes = yes.aliases()?;
+                let no = no.aliases()?;
+                objects.extend(yes.objects);
+                prefixes.extend(yes.inputs);
+                objects.extend(no.objects);
+                prefixes.extend(no.inputs);
             }
-            Base::Unknown(inputs, aliases) => {
-                match aliases {
-                    super::Reach::Top => return None,
-                    super::Reach::Bounded(ids) => objects.extend(ids.iter().cloned()),
+            Base::Unknown(_, aliases) => match aliases {
+                super::Reach::Top => return None,
+                super::Reach::Bounded(reach) => {
+                    objects.extend(reach.objects.iter().cloned());
+                    prefixes.extend(reach.inputs.iter().cloned());
                 }
-                prefixes.extend(inputs.iter().cloned());
-            }
+            },
         }
         let mut pending: Vec<&Value> = merges.iter().map(|layer| &layer.source.value).collect();
         if let Base::Copy {
@@ -2388,13 +2418,21 @@ impl State {
                     } => {
                         objects.insert(id.clone());
                     }
-                    Datum::Unknown(UnknownValue { types: _, aliases }) => {
+                    Datum::Unknown(UnknownValue { types, aliases }) => {
+                        if matches!(types, TypeCoverage::Scalar(_)) {
+                            continue;
+                        }
                         if let Some(path) = &origin.identity {
-                            prefixes.push(path.clone());
+                            let prefix = super::heap::literal_prefix(path);
+                            prefix.segments().next()?;
+                            prefixes.insert(prefix);
                         } else {
                             match aliases {
                                 super::Reach::Top => return None,
-                                super::Reach::Bounded(ids) => objects.extend(ids.iter().cloned()),
+                                super::Reach::Bounded(reach) => {
+                                    objects.extend(reach.objects.iter().cloned());
+                                    prefixes.extend(reach.inputs.iter().cloned());
+                                }
                             }
                         }
                     }
@@ -2416,16 +2454,10 @@ impl State {
                 },
             }
         }
-        for (path, backing) in self.heap.arena.input_objects.borrow().iter() {
-            if self.heap.version.has_allocated_object(&backing.object)
-                && prefixes
-                    .iter()
-                    .any(|prefix| path == prefix || path.is_descendant_of(prefix))
-            {
-                objects.insert(backing.object.clone());
-            }
-        }
-        Some(objects)
+        Some(super::ReachSet {
+            objects,
+            inputs: super::heap::minimal_prefixes(prefixes)?,
+        })
     }
 }
 

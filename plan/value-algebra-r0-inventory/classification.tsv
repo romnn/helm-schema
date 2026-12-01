@@ -670,6 +670,7 @@ field:value/mod.rs:Origin.influences	V	canonical runtime value/control owner Ori
 field:value/mod.rs:Origin.lost	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
 field:value/mod.rs:Origin.read	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
 field:value/mod.rs:OutputNode.part	R	output graph node with occurrence attribution	canonical TextPart algebra annotated with executed provenance	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
+field:value/mod.rs:ReachSet.inputs	R	input subtree prefixes that may alias the runtime value	canonical bounded heap reach	keep		set/unset lane inventory, 2026-12-01	
 field:value/mod.rs:RenderedContainerUse.condition	G	guard context RenderedContainerUse.condition	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:RenderedContainerUse.path	V	canonical runtime value/control owner RenderedContainerUse.path	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:RepeatedOutput.bodies	R	executed body outputs for repeating iterations in the text DAG	canonical text DAG representation	keep		range-output continuation landing, 2026-11-24	
@@ -703,6 +704,7 @@ field:value/mod.rs:TextBuffer.arena	V	canonical runtime value/control owner Text
 field:value/mod.rs:TextBuffer.counter	V	optional text count owner for live buffers	private runtime text budget accounting	keep		R3b bounded text capture audit, 2026-11-22	
 field:value/mod.rs:TextBuffer.counts	V	canonical runtime value/control owner TextBuffer.counts	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:TextBuffer.parts	V	canonical runtime value/control owner TextBuffer.parts	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
+field:value/mod.rs:UnknownValue.aliases	V	heap reach carried by an unknown runtime value	canonical unknown value	keep		set/unset lane inventory, 2026-12-01	
 field:value/mod.rs:UnknownValue.types	V	canonical runtime value/control owner UnknownValue.types	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:Value.node	V	canonical runtime value/control owner Value.node	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:ValueAlternative.condition	G	guard context ValueAlternative.condition	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
@@ -718,6 +720,9 @@ field:value/operations.rs:DecodeSnapshot.heap	D	Heap version captured at seriali
 field:value/operations.rs:DecodeSnapshot.yaml_inputs	D	Input regions that need a YAML stability proof.	Operation-local accumulation of the decoder guard.	keep		decoder member-read landing, 2026-11-25	
 field:value/operations.rs:MapFields.fields	D	derived runtime query/transfer/join plan MapFields.fields	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
 field:value/operations.rs:MapFields.remainder	D	derived map remainder at the current heap snapshot	per-call map query derived from canonical heap	keep		member access ownership audit, 2026-10-29	
+field:value/operations.rs:ReachContext.guard	D	borrowed path guard threaded through reachability traversal	derived from the canonical active path	keep		set/unset lane inventory, 2026-12-01	
+field:value/operations.rs:ReachContext.state	D	borrowed interpreter state threaded through reachability traversal	derived from the executing interpreter state	keep		set/unset lane inventory, 2026-12-01	
+field:value/operations.rs:Reached.inputs	D	input subtree prefixes found by the alias query	derived from the canonical reachable value and heap	keep		set/unset lane inventory, 2026-12-01	
 field:value/operations.rs:Reached.undecided	G	unresolved decisions in the reachable-alias query	frozen decisions selecting references reached by the query	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/operations.rs:TransferInput.arguments	V	canonical runtime value/control owner TransferInput.arguments	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/operations.rs:TransferInput.first	V	canonical runtime value/control owner TransferInput.first	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
@@ -1216,8 +1221,10 @@ variant:value/mod.rs:HeapUpdate::Widen	R	Describes one scoped unknown write befo
 variant:value/mod.rs:HeapUpdate::Write	R	transient object-transfer, comparison or reclamation representation; owns no independent constraint fact	persistent store construction and synchronous reclamation	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
 variant:value/mod.rs:HeapUpdate::WriteSlot	R	transient object-transfer, comparison or reclamation representation; owns no independent constraint fact	persistent store construction and synchronous reclamation	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
 variant:value/mod.rs:ObjectData::Map	R	representation of ObjectData::Map	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
+variant:value/mod.rs:ObjectData::Opaque	R	unknown object contents with their heap reach	canonical heap object	keep		set/unset lane inventory, 2026-12-01	
 variant:value/mod.rs:ObjectData::Strings	R	representation of ObjectData::Strings	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 variant:value/mod.rs:ObjectData::Widened	R	representation of ObjectData::Widened	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
+variant:value/mod.rs:Reach::Bounded	R	finite reach over object identities and input subtree prefixes	canonical bounded heap reach	keep		set/unset lane inventory, 2026-12-01	
 variant:value/mod.rs:Remainder::Layered	R	unwritten keys read through deepCopy/merge layers over an open key set	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
 variant:value/mod.rs:Remainder::Unknown	R	unknown map remainder retaining dependency inputs after a known field write	private canonical heap map representation	keep		member access ownership audit, 2026-10-29	
 variant:value/mod.rs:SequenceStorage::Bytes	R	immutable bytes with a lazy scalar projection	canonical runtime sequence storage	keep		typed Helm byte slice audit, 2026-10-30	""

@@ -338,9 +338,16 @@ enum MapType {
     Values,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct ReachSet {
+    objects: BTreeSet<ObjectId>,
+    /// Input-subtree prefixes whose maps and descendants this reach may alias.
+    inputs: BTreeSet<ValuesPath>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Reach {
-    Bounded(Rc<BTreeSet<ObjectId>>),
+    Bounded(Rc<ReachSet>),
     Top,
 }
 
@@ -420,6 +427,8 @@ struct Arena {
     requirement_identity: RefCell<consumption::RequirementScope>,
     /// Whether any object has a layered remainder; reads skip derivation until one does.
     layered: Cell<bool>,
+    /// Whether any input-backed object has been widened or given an unknown remainder.
+    widened_input: Cell<bool>,
     /// The object a `deepCopy` allocates for each copied map member, by (copy, key, alternative).
     copy_children: RefCell<BTreeMap<(ObjectId, String, u32), ObjectId>>,
     /// The storage each derived object starts from: the baseline of a join that lacks it.

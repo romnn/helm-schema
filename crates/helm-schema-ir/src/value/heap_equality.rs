@@ -164,7 +164,7 @@ pub(super) fn objects(
 pub(super) fn reach_work(reach: &super::Reach) -> usize {
     match reach {
         super::Reach::Top => 1,
-        super::Reach::Bounded(objects) => objects.len() + 1,
+        super::Reach::Bounded(reach) => reach.objects.len() + reach.inputs.len() + 1,
     }
 }
 

@@ -241,7 +241,7 @@ fn unknown_map(
 fn readonly_unknown(types: TypeCoverage) -> Value {
     Value::leaf(Datum::Unknown(UnknownValue {
         types,
-        aliases: Reach::Bounded(Rc::new(BTreeSet::new())),
+        aliases: Reach::empty(),
     }))
 }
 
@@ -315,7 +315,7 @@ pub(super) fn release(state: &mut State, initial_fields: bool) -> Value {
         // members reference no object.
         return state.heap.map(super::layers::unknown_members(
             &Rc::new(BTreeSet::new()),
-            &super::Reach::Bounded(Rc::default()),
+            &super::Reach::empty(),
         ));
     }
     let release = state.heap.map(Remainder::Closed);

@@ -66,7 +66,7 @@ fn cached_provenance_cannot_change_persistent_widened_contents() -> eyre::Result
     // The summary keeps the map its slots reference.
     let expected = ObjectData::Widened {
         inputs: Rc::new(BTreeSet::from([ValuesPath::default()])),
-        reachable: crate::value::Reach::Bounded(Rc::new(BTreeSet::from([map_id]))),
+        reachable: crate::value::Reach::objects(BTreeSet::from([map_id])),
     };
     sim_assert_eq!(have: &cold.version.object(&cold_id).ok_or_eyre("cold object missing")?.data, want: &expected);
     sim_assert_eq!(have: &warm.version.object(&warm_id).ok_or_eyre("warm object missing")?.data, want: &expected);
@@ -109,10 +109,10 @@ fn randomized_roots(state: &mut State, random: &mut usize) -> eyre::Result<Vec<F
                     .clone(),
                 2 => Value::leaf(Datum::Unknown(UnknownValue {
                     types: TypeCoverage::Unresolved,
-                    aliases: Reach::Bounded(Rc::new(BTreeSet::from([objects
+                    aliases: Reach::objects(BTreeSet::from([objects
                         .get(next(random, objects.len()))
                         .ok_or_eyre("alias missing")?
-                        .clone()]))),
+                        .clone()])),
                 })),
                 3 => Value::leaf(Datum::Unknown(UnknownValue {
                     types: TypeCoverage::Unresolved,

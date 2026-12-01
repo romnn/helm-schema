@@ -895,7 +895,7 @@ fn seeded_object_inputs_follow_unknown_aliases_and_cycles_without_a_live_arena()
         "alias",
         Field::Present(Value::leaf(Datum::Unknown(UnknownValue {
             types: TypeCoverage::Unresolved,
-            aliases: Reach::Bounded(Rc::new(BTreeSet::from([child_id]))),
+            aliases: Reach::objects(BTreeSet::from([child_id])),
         }))),
     );
     let storage = state
@@ -977,7 +977,7 @@ fn provenance_memo_separates_snapshots_and_alias_modes_and_never_caches_exhausti
         "alias",
         Field::Present(Value::leaf(Datum::Unknown(UnknownValue {
             types: TypeCoverage::Unresolved,
-            aliases: Reach::Bounded(Rc::new(BTreeSet::from([child_id.clone()]))),
+            aliases: Reach::objects(BTreeSet::from([child_id.clone()])),
         }))),
     );
     let old = state.heap.freeze(&root);
@@ -1052,7 +1052,7 @@ fn terminal_object_provenance_keeps_exact_work_and_does_not_invent_input_identit
         },
         Case {
             data: ObjectData::Opaque {
-                reachable: Reach::Bounded(Rc::new(BTreeSet::new())),
+                reachable: Reach::empty(),
             },
             inputs: BTreeSet::new(),
             work: 2,

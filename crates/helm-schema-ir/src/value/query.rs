@@ -465,17 +465,22 @@ impl State {
     }
 
     pub(super) fn record_field_read(&mut self, value: &Value, key: &str) {
+        let value = self.consumed_for_field(value, key);
+        self.record_consumed_field_read(&value, key);
+    }
+
+    fn record_consumed_field_read(&mut self, value: &Value, key: &str) {
         if key.is_empty() {
             self.record_container_read(value);
             return;
         }
         if matches!(
-            self.lookup_field(value, key),
+            self.lookup_consumed_field(value, key),
             Some(Field::Present(_) | Field::Absent)
         ) {
             return;
         }
-        if let Some(path) = self.untouched_map_child_identity(value, key) {
+        if let Some(path) = self.untouched_consumed_child_identity(value, key) {
             self.record_value_read(&Value::input(path), super::ReadCoverage::ExactPath);
         }
     }
@@ -803,39 +808,52 @@ impl State {
                 }
             }
             ValueNode::Leaf(Leaf {
-                datum: Datum::Unknown(super::UnknownValue { types, aliases }),
+                datum: Datum::Unknown(unknown),
                 origin,
-            }) => {
-                let Some(path) = &origin.identity else {
-                    return value.clone();
-                };
-                if may_be_written(path) {
-                    return Value::influenced(value.inputs(), lost!(flat FieldAccess));
-                }
-                let backing = self.heap.arena.input_objects.borrow().get(path).cloned();
-                let Some(backing) = backing
-                    .filter(|backing| self.heap.version.has_allocated_object(&backing.object))
-                else {
-                    return value.clone();
-                };
-                let map = Value {
-                    node: Rc::new(ValueNode::Leaf(Leaf {
-                        datum: Datum::Map {
-                            view: super::MapType::Interface,
-                            target: Some(backing.object),
-                        },
-                        origin: super::Origin {
-                            lost: Some(lost!(flat FieldAccess)),
-                            read: None,
-                            derivation: None,
-                            identity: None,
-                            influences: value.inputs(),
-                        },
-                    })),
-                };
-                match types {
-                    super::TypeCoverage::Map(_) => map,
+            }) => self.unknown_input_backing_view(value, unknown, origin, may_be_written),
+            ValueNode::Leaf(Leaf {
+                datum: _,
+                origin: _,
+            }) => value.clone(),
+        }
+    }
+
+    fn unknown_input_backing_view(
+        &self,
+        value: &Value,
+        unknown: &super::UnknownValue,
+        origin: &super::Origin,
+        may_be_written: impl Fn(&ValuesPath) -> bool,
+    ) -> Value {
+        let super::UnknownValue { types, aliases } = unknown;
+        let Some(path) = &origin.identity else {
+            return value.clone();
+        };
+        if may_be_written(path) {
+            return Value::influenced(value.inputs(), lost!(flat FieldAccess));
+        }
+        if matches!(
+            types,
+            super::TypeCoverage::InputNonMap
+                | super::TypeCoverage::Sequence
+                | super::TypeCoverage::Scalar(_)
+        ) {
+            return value.clone();
+        }
+        let backing = self.heap.arena.input_objects.borrow().get(path).cloned();
+        let Some(backing) =
+            backing.filter(|backing| self.heap.version.has_allocated_object(&backing.object))
+        else {
+            if self.heap.arena.widened_input.get()
+                && let Some(widened) = self.widened_input_ancestor(path, value)
+            {
+                return match types {
+                    super::TypeCoverage::Map(_) => widened,
                     super::TypeCoverage::Unresolved => {
+                        let map_type = self.input_decision(helm_schema_core::Guard::TypeIs {
+                            path: path.clone(),
+                            schema_type: "object".to_owned(),
+                        });
                         let nonmap = Value {
                             node: Rc::new(ValueNode::Leaf(Leaf {
                                 datum: Datum::Unknown(super::UnknownValue {
@@ -845,18 +863,93 @@ impl State {
                                 origin: origin.clone(),
                             })),
                         };
-                        Value::select(backing.map_type, map, nonmap)
+                        Value::select(map_type, widened, nonmap)
                     }
                     super::TypeCoverage::InputNonMap
-                    | super::TypeCoverage::Scalar(_)
-                    | super::TypeCoverage::Sequence => value.clone(),
+                    | super::TypeCoverage::Sequence
+                    | super::TypeCoverage::Scalar(_) => value.clone(),
+                };
+            }
+            return value.clone();
+        };
+        let map = Value {
+            node: Rc::new(ValueNode::Leaf(Leaf {
+                datum: Datum::Map {
+                    view: super::MapType::Interface,
+                    target: Some(backing.object),
+                },
+                origin: super::Origin {
+                    lost: Some(lost!(flat FieldAccess)),
+                    read: None,
+                    derivation: None,
+                    identity: None,
+                    influences: value.inputs(),
+                },
+            })),
+        };
+        match types {
+            super::TypeCoverage::Map(_) => map,
+            super::TypeCoverage::Unresolved => {
+                let nonmap = Value {
+                    node: Rc::new(ValueNode::Leaf(Leaf {
+                        datum: Datum::Unknown(super::UnknownValue {
+                            types: super::TypeCoverage::InputNonMap,
+                            aliases: aliases.clone(),
+                        }),
+                        origin: origin.clone(),
+                    })),
+                };
+                Value::select(backing.map_type, map, nonmap)
+            }
+            super::TypeCoverage::InputNonMap
+            | super::TypeCoverage::Sequence
+            | super::TypeCoverage::Scalar(_) => value.clone(),
+        }
+    }
+
+    fn widened_input_ancestor(&self, path: &ValuesPath, value: &Value) -> Option<Value> {
+        let mut prefix = ValuesPath::default();
+        let input_objects = self.heap.arena.input_objects.borrow();
+        for segment in path.segments() {
+            if let Some(backing) = input_objects.get(&prefix)
+                && self.heap.version.has_allocated_object(&backing.object)
+                && let Some(object) = self.heap.version.borrowed_object(&backing.object)
+            {
+                match &object.data {
+                    ObjectData::Widened { inputs, reachable } => {
+                        let mut combined = value.inputs();
+                        combined.extend(inputs.iter().cloned());
+                        return Some(Value::with_influences(
+                            Value::leaf(Datum::Unknown(super::UnknownValue {
+                                types: super::TypeCoverage::Unresolved,
+                                aliases: reachable.clone(),
+                            })),
+                            combined,
+                            lost!(flat FieldAccess),
+                        ));
+                    }
+                    ObjectData::Map {
+                        fields: _,
+                        remainder: super::Remainder::Unknown { inputs },
+                    } => {
+                        let mut combined = value.inputs();
+                        combined.extend(inputs.iter().cloned());
+                        return Some(Value::influenced(combined, lost!(flat FieldAccess)));
+                    }
+                    ObjectData::Map {
+                        fields: _,
+                        remainder: _,
+                    }
+                    | ObjectData::Strings(_)
+                    | ObjectData::Opaque { reachable: _ } => {}
                 }
             }
-            ValueNode::Leaf(Leaf {
-                datum: _,
-                origin: _,
-            }) => value.clone(),
+            let Some(key) = segment.literal() else {
+                break;
+            };
+            prefix.push(key);
         }
+        None
     }
 
     pub(super) fn selector_entry_domain(&self, value: &Value) -> Option<Predicate> {
@@ -1176,14 +1269,18 @@ impl State {
 
     pub(super) fn selector_field(&mut self, value: &Value, key: &str) -> Value {
         let value = self.consumed(value);
+        self.selector_member(&value, key)
+    }
+
+    fn selector_member(&mut self, value: &Value, key: &str) -> Value {
         if value.is_invalid() {
-            return value;
+            return value.clone();
         }
         if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
             return Value::select(
                 Rc::clone(decision),
-                self.selector_field(yes, key),
-                self.selector_field(no, key),
+                self.selector_member(yes, key),
+                self.selector_member(no, key),
             );
         }
         // A read of a written input-root member keeps the authoring key after
@@ -1200,7 +1297,7 @@ impl State {
             && path.segments().next().is_none()
         {
             let mut members = Vec::new();
-            if let Some(field) = self.lookup_field(&value, key)
+            if let Some(field) = self.lookup_field(value, key)
                 && !field_inputs_with_budget(
                     &field,
                     &mut members,
@@ -1210,7 +1307,7 @@ impl State {
                 return Value::influenced(value.inputs(), lost!(flat FieldAccess));
             }
             let erased = if members.is_empty() {
-                self.untouched_map_child_identity(&value, key).is_none()
+                self.untouched_map_child_identity(value, key).is_none()
             } else {
                 members.iter().all(|member| {
                     !self.heap.freeze(member).inputs().iter().any(|path| {
@@ -1240,13 +1337,13 @@ impl State {
             origin: _,
         }) = value.node.as_ref()
         {
-            let influences = self.heap.freeze(&value).inputs();
+            let influences = self.heap.freeze(value).inputs();
             let datum = match key {
                 "YAML" => Datum::Scalar {
                     go_type: ScalarType::String,
                     content: None,
                 },
-                "AsMap" => match self.truth(&value) {
+                "AsMap" => match self.truth(value) {
                     Some(false) => return self.heap.map(super::Remainder::Closed),
                     Some(true) => Datum::Map {
                         view: super::MapType::Interface,
@@ -1260,7 +1357,7 @@ impl State {
                 "Table" | "Encode" => {
                     return Value::influenced(influences, lost!(flat FieldAccess));
                 }
-                _ => return self.field(&value, key),
+                _ => return self.field(value, key),
             };
             return Value {
                 node: Rc::new(ValueNode::Leaf(Leaf {
@@ -1275,14 +1372,19 @@ impl State {
                 })),
             };
         }
-        self.field(&value, key)
+        self.field(value, key)
     }
+
     pub(super) fn field(&mut self, value: &Value, key: &str) -> Value {
+        let consumed = self.consumed_for_field(value, key);
+        self.read_member(value, &consumed, key)
+    }
+
+    fn read_member(&mut self, value: &Value, consumed: &Value, key: &str) -> Value {
         let read = crate::losses::enabled()
             .then(|| self.member_read_path(value, key))
             .flatten();
-        let consumed = self.consumed_for_field(value, key);
-        let member = self.member(&consumed, key);
+        let member = self.member(consumed, key);
         let Some(read) = read else {
             return member;
         };
@@ -1346,10 +1448,11 @@ impl State {
                     },
                 origin: _,
             }) => Value::influenced(value.inputs(), lost!(flat FieldAccess)),
+            // Consuming an arm again can recreate the choice we just split.
             ValueNode::Select { decision, yes, no } => Value::select(
                 Rc::clone(decision),
-                self.field(yes, key),
-                self.field(no, key),
+                self.read_member(yes, yes, key),
+                self.read_member(no, no, key),
             ),
             ValueNode::Leaf(Leaf {
                 datum:
@@ -1587,7 +1690,7 @@ impl State {
                     fields: _,
                     remainder:
                         super::Remainder::Open | super::Remainder::Closed | super::Remainder::Input,
-                }) => (None, super::Reach::Bounded(Rc::default())),
+                }) => (None, super::Reach::empty()),
                 _ => return Value::unknown(),
             };
             return Value::with_influences(
@@ -2190,9 +2293,7 @@ impl FrozenValue {
                 super::Remainder::Layered(_) => None,
             },
             ObjectData::Strings(slots) if slots.is_empty() => Some((None, 2)),
-            ObjectData::Opaque {
-                reachable: super::Reach::Bounded(objects),
-            } if objects.is_empty() => Some((None, 2)),
+            ObjectData::Opaque { reachable } if reachable.is_empty() => Some((None, 2)),
             ObjectData::Widened {
                 inputs,
                 reachable: _,
@@ -2670,11 +2771,17 @@ fn alternative_views(
 impl State {
     pub(super) fn lookup_field(&self, value: &Value, key: &str) -> Option<Field> {
         let value = self.consumed_for_field(value, key);
+        self.lookup_consumed_field(&value, key)
+    }
+
+    fn lookup_consumed_field(&self, value: &Value, key: &str) -> Option<Field> {
         match value.node.as_ref() {
             ValueNode::Select { decision, yes, no } => Some(Field::select(
                 Rc::clone(decision),
-                self.lookup_field(yes, key).unwrap_or(Field::Unknown),
-                self.lookup_field(no, key).unwrap_or(Field::Unknown),
+                self.lookup_consumed_field(yes, key)
+                    .unwrap_or(Field::Unknown),
+                self.lookup_consumed_field(no, key)
+                    .unwrap_or(Field::Unknown),
             )),
             ValueNode::Leaf(Leaf {
                 datum:
@@ -2712,12 +2819,16 @@ impl State {
     }
     pub(super) fn get_field(&mut self, value: &Value, key: &str) -> Value {
         let value = self.consumed_for_field(value, key);
-        let layered = self.layered_member(&value, key);
+        self.get_consumed_field(&value, key)
+    }
+
+    fn get_consumed_field(&mut self, value: &Value, key: &str) -> Value {
+        let layered = self.layered_member(value, key);
         let stored = if let Some(field) = layered {
             Some(self.consumed_field(&field))
         } else {
             matches!(value.node.as_ref(), ValueNode::Leaf(_))
-                .then(|| self.lookup_field(&value, key))
+                .then(|| self.lookup_consumed_field(value, key))
                 .flatten()
         };
         if let Some(field) = &stored
@@ -2746,7 +2857,7 @@ impl State {
                     )
                 )
             {
-                self.record_container_read(&value);
+                self.record_container_read(value);
             }
             let result = self.consumed(&field_value(
                 field.clone(),
@@ -2759,8 +2870,8 @@ impl State {
         let result = match value.node.as_ref() {
             ValueNode::Select { decision, yes, no } => Value::select(
                 Rc::clone(decision),
-                self.get_field(yes, key),
-                self.get_field(no, key),
+                self.get_consumed_field(yes, key),
+                self.get_consumed_field(no, key),
             ),
             ValueNode::Leaf(Leaf { datum, origin }) => {
                 let unknown = if let Some(path) = &origin.identity {
@@ -2775,7 +2886,7 @@ impl State {
                     {
                         let missing = Value::scalar(ScalarType::String, None)
                             .with_influences(child.inputs(), lost!(flat FieldAccess));
-                        let present = self.field_presence(&value, key);
+                        let present = self.presence_of_consumed_field(value, key);
                         Value::select(self.test(&present), child, missing)
                     }
                 } else if let Datum::Map {
@@ -2794,11 +2905,11 @@ impl State {
                     {
                         let missing = Value::scalar(ScalarType::String, None)
                             .with_influences(child.inputs(), lost!(flat FieldAccess));
-                        let present = self.field_presence(&value, key);
+                        let present = self.presence_of_consumed_field(value, key);
                         Value::select(self.test(&present), child, missing)
                     }
                 } else {
-                    Value::influenced(self.heap.freeze(&value).inputs(), lost!(flat FieldAccess))
+                    Value::influenced(self.heap.freeze(value).inputs(), lost!(flat FieldAccess))
                 };
                 stored.map_or(unknown.clone(), |field| {
                     self.consumed(&field_value(field, &unknown, &Value::string("")))
@@ -2810,22 +2921,27 @@ impl State {
     }
 
     pub(super) fn field_presence(&mut self, value: &Value, key: &str) -> Value {
-        self.record_field_read(value, key);
         let value = self.consumed_for_field(value, key);
+        self.presence_of_consumed_field(&value, key)
+    }
+
+    fn presence_of_consumed_field(&mut self, value: &Value, key: &str) -> Value {
+        self.record_consumed_field_read(value, key);
         if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
             return Value::select(
                 Rc::clone(decision),
-                self.field_presence(yes, key),
-                self.field_presence(no, key),
+                self.presence_of_consumed_field(yes, key),
+                self.presence_of_consumed_field(no, key),
             );
         }
-        if let Some(field) = self.layered_member(&value, key) {
+        if let Some(field) = self.layered_member(value, key) {
             return self.layered_presence(&field);
         }
-        let field = self.lookup_field(&value, key);
+        let field = self.lookup_consumed_field(value, key);
         let path = match &field {
-            Some(Field::Select { .. }) => self.untouched_map_child_identity(&value, key),
-            Some(Field::Unknown) | None => self.untouched_child_identity(&value, key),
+            Some(Field::Select { .. } | Field::Unknown) | None => {
+                self.untouched_consumed_child_identity(value, key)
+            }
             Some(Field::Present(_)) => return Value::literal(GuardValue::Bool(true)),
             Some(Field::Absent) => return Value::literal(GuardValue::Bool(false)),
         };
@@ -2844,7 +2960,7 @@ impl State {
                 Value::literal(GuardValue::Bool(false)),
             )
         } else {
-            Value::influenced(self.heap.freeze(&value).inputs(), lost!(flat FieldAccess))
+            Value::influenced(self.heap.freeze(value).inputs(), lost!(flat FieldAccess))
         };
         field.map_or(unknown.clone(), |field| {
             self.consumed(&field_presence_value(field, &unknown))
@@ -2852,17 +2968,22 @@ impl State {
     }
 
     pub(super) fn untouched_child_identity(&self, value: &Value, key: &str) -> Option<ValuesPath> {
+        let value = self.consumed_for_field(value, key);
         if matches!(
-            self.lookup_field(value, key),
+            self.lookup_consumed_field(&value, key),
             Some(Field::Present(_) | Field::Absent | Field::Select { .. })
         ) {
             return None;
         }
-        self.untouched_map_child_identity(value, key)
+        self.untouched_consumed_child_identity(&value, key)
     }
 
     fn untouched_map_child_identity(&self, value: &Value, key: &str) -> Option<ValuesPath> {
         let value = self.consumed_for_field(value, key);
+        self.untouched_consumed_child_identity(&value, key)
+    }
+
+    fn untouched_consumed_child_identity(&self, value: &Value, key: &str) -> Option<ValuesPath> {
         if matches!(
             value.node.as_ref(),
             ValueNode::Leaf(Leaf {
@@ -2955,7 +3076,20 @@ fn extend_aliases(
     expanded_render_graph: &mut bool,
 ) {
     match aliases {
-        super::Reach::Bounded(ids) => objects.extend(ids.iter().cloned()),
+        super::Reach::Bounded(reach) => {
+            objects.extend(reach.objects.iter().cloned());
+            if !reach.inputs.is_empty() {
+                heap.input_paths.visit(|id, path| {
+                    if reach
+                        .inputs
+                        .iter()
+                        .any(|prefix| path == prefix || path.is_descendant_of(prefix))
+                    {
+                        objects.push(id.clone());
+                    }
+                });
+            }
+        }
         super::Reach::Top => {
             if !*expanded_render_graph {
                 *expanded_render_graph = true;

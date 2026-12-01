@@ -266,15 +266,7 @@ fn join_object(
                 record_widened_inputs(context, inputs, &yes_object, &no_object, budget);
                 tracing::debug_span!(target: "helm_schema_ir::counters::heap_store", "object_widened", reason = if budget.is_exhausted() { "object_work" } else { "join_shape" }).in_scope(|| {});
             }
-            if matches!(
-                data,
-                ObjectData::Map {
-                    fields: _,
-                    remainder: Remainder::Layered(_),
-                }
-            ) {
-                arena.layered.set(true);
-            }
+            record_joined_flags(arena, paths, object, &data);
             let storage = Rc::new(ObjectVersion {
                 revision: id,
                 multiplicity: yes_object.multiplicity.join(no_object.multiplicity),
@@ -289,6 +281,36 @@ fn join_object(
         }
         (Some(storage), None) | (None, Some(storage)) => Some(storage),
         (None, None) => None,
+    }
+}
+
+fn record_joined_flags(
+    arena: &Arena,
+    paths: &super::input_paths::InputPaths,
+    object: &ObjectId,
+    data: &ObjectData,
+) {
+    if matches!(
+        data,
+        ObjectData::Map {
+            fields: _,
+            remainder: Remainder::Layered(_),
+        }
+    ) {
+        arena.layered.set(true);
+    }
+    if matches!(
+        data,
+        ObjectData::Widened {
+            inputs: _,
+            reachable: _,
+        } | ObjectData::Map {
+            fields: _,
+            remainder: Remainder::Unknown { inputs: _ },
+        }
+    ) && paths.get(object).is_some()
+    {
+        arena.widened_input.set(true);
     }
 }
 

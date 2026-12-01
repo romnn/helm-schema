@@ -764,24 +764,13 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             }
         }
         if let Datum::Unknown(super::UnknownValue {
-            types: _,
-            aliases: super::Reach::Bounded(objects),
+            types,
+            aliases: super::Reach::Bounded(reach),
         }) = datum
+            && !matches!(types, super::TypeCoverage::Scalar(_))
+            && let Some(loss) = self.bounded_reach_loss(reach, heap)
         {
-            for object in objects.iter() {
-                if !self.charge(1) {
-                    return Relationships::lost(lost!(PlacementBudget, PlacementWork));
-                }
-                if matches!(
-                    heap.borrowed_object(object).map(|object| &object.data),
-                    Some(ObjectData::Widened {
-                        inputs: _,
-                        reachable: _,
-                    })
-                ) {
-                    return Relationships::lost(lost!(WidenedObject));
-                }
-            }
+            return Relationships::lost(loss);
         }
         if let Datum::Text(text) = datum {
             let mut view = self.text(text.term(), members, depth + 1);
@@ -834,6 +823,103 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             return self.derivation(derivation, datum, heap, members, depth);
         }
         self.input(datum, origin, heap, members, depth)
+    }
+
+    fn bounded_reach_loss(
+        &mut self,
+        reach: &super::ReachSet,
+        heap: &HeapVersion,
+    ) -> Option<&'static Lost> {
+        for object in &reach.objects {
+            if !self.charge(1) {
+                return Some(lost!(PlacementBudget, PlacementWork));
+            }
+            if matches!(
+                heap.borrowed_object(object).map(|object| &object.data),
+                Some(ObjectData::Widened {
+                    inputs: _,
+                    reachable: _,
+                })
+            ) {
+                return Some(lost!(WidenedObject));
+            }
+        }
+        if reach.inputs.is_empty()
+            || heap
+                .arena
+                .upgrade()
+                .is_some_and(|arena| !arena.widened_input.get())
+        {
+            return None;
+        }
+        for prefix in &reach.inputs {
+            if !self.charge(1) {
+                return Some(lost!(PlacementBudget, PlacementWork));
+            }
+            let mut ancestor = ValuesPath::default();
+            for segment in prefix.segments() {
+                if !self.charge(1) {
+                    return Some(lost!(PlacementBudget, PlacementWork));
+                }
+                if self
+                    .inputs
+                    .get(&ancestor)
+                    .and_then(|backing| heap.borrowed_object(&backing.object))
+                    .is_some_and(|object| {
+                        matches!(
+                            object.data,
+                            ObjectData::Widened {
+                                inputs: _,
+                                reachable: _,
+                            }
+                        )
+                    })
+                {
+                    return Some(lost!(WidenedObject));
+                }
+                let Some(key) = segment.literal() else {
+                    break;
+                };
+                ancestor.push(key);
+            }
+            if let Some(backing) = self.inputs.get(prefix) {
+                if !self.charge(1) {
+                    return Some(lost!(PlacementBudget, PlacementWork));
+                }
+                if matches!(
+                    heap.borrowed_object(&backing.object)
+                        .map(|object| &object.data),
+                    Some(ObjectData::Widened {
+                        inputs: _,
+                        reachable: _,
+                    })
+                ) {
+                    return Some(lost!(WidenedObject));
+                }
+            }
+            let mut first_child = prefix.clone();
+            first_child.push("\0");
+            for (_, backing) in self
+                .inputs
+                .range(first_child..)
+                .take_while(|(candidate, _)| candidate.is_descendant_of(prefix))
+            {
+                if !self.charge(1) {
+                    return Some(lost!(PlacementBudget, PlacementWork));
+                }
+                if matches!(
+                    heap.borrowed_object(&backing.object)
+                        .map(|object| &object.data),
+                    Some(ObjectData::Widened {
+                        inputs: _,
+                        reachable: _,
+                    })
+                ) {
+                    return Some(lost!(WidenedObject));
+                }
+            }
+        }
+        None
     }
 
     fn shallow_map(
@@ -1080,22 +1166,25 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 source.to_mut().push(key.clone());
             }
             let omitted = if scalar_copy {
-                Some(BTreeSet::new())
+                self.scalar_or_unmutated_array_condition(&source, heap)
+                    .map(|condition| (condition, BTreeSet::new()))
             } else {
                 self.omissions(&source, heap)
+                    .map(|omitted| (Predicate::True, omitted))
             };
-            if let Some(omitted_members) = omitted {
+            if let Some((mut condition, omitted_members)) = omitted {
                 if !self.charge(1) {
                     return Relationships::lost(lost!(PlacementBudget, PlacementWork));
                 }
-                let condition = if omitted_members.is_empty() {
-                    Predicate::True
-                } else {
-                    Predicate::from(helm_schema_core::Guard::TypeIs {
+                if !omitted_members.is_empty() {
+                    let mapping = Predicate::from(helm_schema_core::Guard::TypeIs {
                         path: source.as_ref().clone(),
                         schema_type: "object".to_owned(),
-                    })
-                };
+                    });
+                    condition = self
+                        .predicates
+                        .normalize(Predicate::all(vec![condition, mapping]));
+                }
                 view.unknown = condition.negated();
                 view.known.push(Relationship {
                     condition,
@@ -1505,6 +1594,86 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         result
     }
 
+    /// A non-map input is an immutable scalar unless it is an array whose nested maps may have
+    /// been mutated through a widened ancestor or backing region.
+    fn scalar_or_unmutated_array_condition(
+        &mut self,
+        path: &ValuesPath,
+        heap: &HeapVersion,
+    ) -> Option<Predicate> {
+        if heap
+            .arena
+            .upgrade()
+            .is_some_and(|arena| !arena.widened_input.get() && !arena.layered.get())
+        {
+            return Some(Predicate::True);
+        }
+        if !self.charge(Self::path_work(path)) {
+            return None;
+        }
+        let mut prefix = ValuesPath::default();
+        for segment in path.segments() {
+            if !self.array_prefix_unmutated(&prefix, heap)? {
+                return Some(
+                    Predicate::from(helm_schema_core::Guard::TypeIs {
+                        path: path.clone(),
+                        schema_type: "array".to_owned(),
+                    })
+                    .negated(),
+                );
+            }
+            match segment {
+                helm_schema_core::Segment::Literal(key) => prefix.push(key.clone()),
+                helm_schema_core::Segment::EachMember => prefix.push_each_member(),
+            }
+        }
+        if !self.array_prefix_unmutated(path, heap)? {
+            return Some(
+                Predicate::from(helm_schema_core::Guard::TypeIs {
+                    path: path.clone(),
+                    schema_type: "array".to_owned(),
+                })
+                .negated(),
+            );
+        }
+        Some(Predicate::True)
+    }
+
+    fn array_prefix_unmutated(
+        &mut self,
+        candidate: &ValuesPath,
+        heap: &HeapVersion,
+    ) -> Option<bool> {
+        self.remaining = self.remaining.checked_sub(1)?;
+        let Some(object) = self
+            .inputs
+            .get(candidate)
+            .and_then(|backing| heap.borrowed_object(&backing.object))
+        else {
+            return Some(true);
+        };
+        Some(match &object.data {
+            ObjectData::Map {
+                fields: _,
+                remainder: Remainder::Input,
+            } => true,
+            ObjectData::Map {
+                fields: _,
+                remainder: Remainder::Layered(layers),
+            } => layers.unknown_inputs().is_none(),
+            ObjectData::Map {
+                fields: _,
+                remainder: _,
+            }
+            | ObjectData::Strings(_)
+            | ObjectData::Opaque { reachable: _ }
+            | ObjectData::Widened {
+                inputs: _,
+                reachable: _,
+            } => false,
+        })
+    }
+
     fn input_region_is_known(&mut self, path: &ValuesPath, heap: &HeapVersion) -> Option<()> {
         if !self.charge(Self::path_work(path)) {
             return None;
@@ -1518,10 +1687,10 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 .and_then(|backing| heap.borrowed_object(&backing.object))
                 .is_some_and(|object| {
                     !matches!(
-                        &object.data,
+                        object.data,
                         ObjectData::Map {
                             fields: _,
-                            remainder: Remainder::Input
+                            remainder: super::Remainder::Input
                         }
                     )
                 })

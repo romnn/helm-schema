@@ -218,6 +218,19 @@ impl Heap {
     }
 
     pub(super) fn install(&mut self, id: ObjectId, object: ObjectVersion) {
+        if matches!(
+            object.data,
+            ObjectData::Widened {
+                inputs: _,
+                reachable: _,
+            } | ObjectData::Map {
+                fields: _,
+                remainder: Remainder::Unknown { inputs: _ },
+            }
+        ) && self.version.input_paths.get(&id).is_some()
+        {
+            self.arena.widened_input.set(true);
+        }
         self.advance(&HeapUpdate::Install {
             object: id,
             storage: Rc::new(object),
@@ -327,6 +340,12 @@ impl Heap {
         {
             return;
         }
+        if objects
+            .iter()
+            .any(|object| self.version.input_paths.get(object).is_some())
+        {
+            self.arena.widened_input.set(true);
+        }
         self.advance(&HeapUpdate::Widen {
             objects,
             reachable,
@@ -425,7 +444,7 @@ impl Value {
                         }
                     }
                     Datum::Unknown(super::UnknownValue { types: _, aliases }) => match aliases {
-                        super::Reach::Bounded(objects) if objects.is_empty() => {}
+                        super::Reach::Bounded(reach) if reach.is_empty() => {}
                         super::Reach::Bounded(_) | super::Reach::Top => return true,
                     },
                     Datum::Map {
@@ -715,13 +734,7 @@ fn join_opaque(
             reachable: yes.union(no),
         };
     }
-    let reachable = match (yes, no) {
-        (super::Reach::Bounded(yes), super::Reach::Bounded(no)) => {
-            super::Reach::Bounded(Rc::new(yes.union(no).cloned().collect()))
-        }
-        (super::Reach::Top, super::Reach::Bounded(_) | super::Reach::Top)
-        | (super::Reach::Bounded(_), super::Reach::Top) => super::Reach::Top,
-    };
+    let reachable = yes.union(no);
     ObjectData::Opaque { reachable }
 }
 
@@ -1005,17 +1018,108 @@ impl std::fmt::Debug for HeapVersion {
     }
 }
 
+/// Maximum distinct input-subtree prefixes kept in a bounded reach before widening to `Top`.
+const MAX_REACH_INPUT_PREFIXES: usize = 16;
+
+/// Longest literal prefix of `path`, stopping before any wildcard segment.
+pub(super) fn literal_prefix(path: &ValuesPath) -> ValuesPath {
+    let mut prefix = ValuesPath::default();
+    for segment in path.segments() {
+        let Some(key) = segment.literal() else {
+            break;
+        };
+        prefix.push(key.to_owned());
+    }
+    prefix
+}
+
+/// Whether `path` lies inside any prefix in `prefixes`.
+pub(super) fn prefix_covered(prefixes: &BTreeSet<ValuesPath>, path: &ValuesPath) -> bool {
+    prefixes
+        .iter()
+        .any(|prefix| path == prefix || path.is_descendant_of(prefix))
+}
+
+pub(super) fn minimal_prefixes(raw: BTreeSet<ValuesPath>) -> Option<BTreeSet<ValuesPath>> {
+    let mut minimal = BTreeSet::new();
+    for path in raw {
+        // The root values path covers every input subtree, so keeping it bounded adds no isolation.
+        path.segments().next()?;
+        if prefix_covered(&minimal, &path) {
+            continue;
+        }
+        minimal.retain(|existing| !existing.is_descendant_of(&path));
+        minimal.insert(path);
+        if minimal.len() > MAX_REACH_INPUT_PREFIXES {
+            return None;
+        }
+    }
+    Some(minimal)
+}
+
+impl super::ReachSet {
+    pub(super) fn is_empty(&self) -> bool {
+        let Self { objects, inputs } = self;
+        objects.is_empty() && inputs.is_empty()
+    }
+}
+
 impl super::Reach {
+    /// A bounded reach referencing no heap object and no input subtree.
+    pub(super) fn empty() -> Self {
+        Self::Bounded(Rc::default())
+    }
+
+    /// A bounded reach over heap objects with no input-subtree prefixes.
+    pub(super) fn objects(objects: BTreeSet<ObjectId>) -> Self {
+        Self::Bounded(Rc::new(super::ReachSet {
+            objects,
+            inputs: BTreeSet::new(),
+        }))
+    }
+
+    /// A bounded reach over heap objects and input-subtree prefixes, widening to `Top`
+    /// if the minimized prefix set exceeds the local prefix bound.
+    pub(super) fn bounded(objects: BTreeSet<ObjectId>, inputs: BTreeSet<ValuesPath>) -> Self {
+        if objects.is_empty() && inputs.is_empty() {
+            return Self::empty();
+        }
+        let Some(inputs) = minimal_prefixes(inputs) else {
+            return Self::Top;
+        };
+        Self::Bounded(Rc::new(super::ReachSet { objects, inputs }))
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        match self {
+            Self::Bounded(reach) => reach.is_empty(),
+            Self::Top => false,
+        }
+    }
+
     /// What either reach may reference.
     pub(super) fn union(&self, other: &Self) -> Self {
         match (self, other) {
             (Self::Bounded(left), Self::Bounded(right)) => {
-                if Rc::ptr_eq(left, right) || right.is_subset(left) {
+                if Rc::ptr_eq(left, right)
+                    || (right.objects.is_subset(&left.objects)
+                        && right
+                            .inputs
+                            .iter()
+                            .all(|prefix| prefix_covered(&left.inputs, prefix)))
+                {
                     self.clone()
-                } else if left.is_subset(right) {
+                } else if left.objects.is_subset(&right.objects)
+                    && left
+                        .inputs
+                        .iter()
+                        .all(|prefix| prefix_covered(&right.inputs, prefix))
+                {
                     other.clone()
                 } else {
-                    Self::Bounded(Rc::new(left.union(right).cloned().collect()))
+                    let objects = left.objects.union(&right.objects).cloned().collect();
+                    let inputs = left.inputs.union(&right.inputs).cloned().collect();
+                    Self::bounded(objects, inputs)
                 }
             }
             (Self::Top, Self::Bounded(_) | Self::Top) | (Self::Bounded(_), Self::Top) => Self::Top,
@@ -1023,12 +1127,13 @@ impl super::Reach {
     }
 }
 
-/// Records the objects `value` references directly and queues the values it holds; false when
-/// an unknown part may reference objects nothing records.
+/// Records the objects and input-subtree prefixes `value` references directly and queues the
+/// values it holds; returns false when an unknown part may reference objects nothing records.
 pub(super) fn value_references(
     value: &Value,
     pending: &mut Vec<Value>,
     targets: &mut BTreeSet<ObjectId>,
+    inputs: &mut BTreeSet<ValuesPath>,
 ) -> bool {
     match value.node.as_ref() {
         super::ValueNode::Select {
@@ -1038,7 +1143,7 @@ pub(super) fn value_references(
         } => {
             pending.extend([yes.clone(), no.clone()]);
         }
-        super::ValueNode::Leaf(super::Leaf { datum, origin: _ }) => match datum {
+        super::ValueNode::Leaf(super::Leaf { datum, origin }) => match datum {
             super::Datum::Text(_)
             | super::Datum::Scalar {
                 go_type: _,
@@ -1067,29 +1172,50 @@ pub(super) fn value_references(
                     .iter()
                     .flat_map(|items| items.iter().cloned()),
             ),
-            super::Datum::Unknown(unknown) => match &unknown.aliases {
-                super::Reach::Bounded(ids) => targets.extend(ids.iter().cloned()),
-                super::Reach::Top => return false,
-            },
+            super::Datum::Unknown(super::UnknownValue { types, aliases }) => {
+                if matches!(types, super::TypeCoverage::Scalar(_)) {
+                    return true;
+                }
+                match aliases {
+                    super::Reach::Bounded(reach) => {
+                        targets.extend(reach.objects.iter().cloned());
+                        inputs.extend(reach.inputs.iter().cloned());
+                    }
+                    super::Reach::Top => {
+                        if origin.derivation.is_none()
+                            && let Some(path) = &origin.identity
+                        {
+                            let prefix = literal_prefix(path);
+                            if prefix.segments().next().is_none() {
+                                return false;
+                            }
+                            inputs.insert(prefix);
+                        } else {
+                            return false;
+                        }
+                    }
+                }
+            }
         },
     }
     true
 }
 
-/// The objects the values in `values` may reference.
+/// The objects and input subtrees the values in `values` may reference.
 pub(super) fn values_reach<'a>(values: impl IntoIterator<Item = &'a Value>) -> super::Reach {
     let mut pending: Vec<Value> = values.into_iter().cloned().collect();
     let mut targets = BTreeSet::new();
+    let mut inputs = BTreeSet::new();
     let mut seen = AHashSet::new();
     while let Some(value) = pending.pop() {
         if !seen.insert(Rc::as_ptr(&value.node)) {
             continue;
         }
-        if !value_references(&value, &mut pending, &mut targets) {
+        if !value_references(&value, &mut pending, &mut targets, &mut inputs) {
             return super::Reach::Top;
         }
     }
-    super::Reach::Bounded(Rc::new(targets))
+    super::Reach::bounded(targets, inputs)
 }
 
 fn slots_reach(slots: &[Value]) -> super::Reach {
@@ -1099,9 +1225,7 @@ fn slots_reach(slots: &[Value]) -> super::Reach {
 fn map_reach(fields: &super::ObjectFields, remainder: &Remainder) -> super::Reach {
     let unwritten = match remainder {
         // Unwritten keys hold the input map's own members, reached through it.
-        Remainder::Closed | Remainder::Open | Remainder::Input => {
-            super::Reach::Bounded(Rc::default())
-        }
+        Remainder::Closed | Remainder::Open | Remainder::Input => super::Reach::empty(),
         Remainder::Layered(layers) => layers.references(),
         Remainder::Unknown { inputs: _ } => return super::Reach::Top,
     };

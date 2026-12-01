@@ -182,7 +182,7 @@ fn member_join_bound_keeps_its_sibling_and_possible_aliases() -> eyre::Result<()
     };
     assert!(value.identity().is_none());
     sim_assert_eq!(have: value.inputs(), want: BTreeSet::from([ValuesPath::parse("second"), ValuesPath::parse("third")]));
-    sim_assert_eq!(have: crate::value::heap::values_reach([value]), want: Reach::Bounded(Rc::new(BTreeSet::from([alias_id]))));
+    sim_assert_eq!(have: crate::value::heap::values_reach([value]), want: Reach::objects(BTreeSet::from([alias_id])));
     Ok(())
 }
 

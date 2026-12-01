@@ -93,7 +93,11 @@ fn bounded_result(result: Value, arguments: &[Value], state: &mut State) -> Valu
                 node: Rc::new(ValueNode::Leaf(Leaf {
                     datum: Datum::Unknown(super::UnknownValue {
                         types: types.clone(),
-                        aliases: reach.clone(),
+                        aliases: if matches!(types, super::TypeCoverage::Scalar(_)) {
+                            super::Reach::empty()
+                        } else {
+                            reach.clone()
+                        },
                     }),
                     origin: origin.clone(),
                 })),
@@ -109,13 +113,14 @@ fn bounded_result(result: Value, arguments: &[Value], state: &mut State) -> Valu
     }
     let Reached {
         objects,
+        inputs,
         bounded: known,
         undecided: _,
-    } = reached_objects(arguments, state);
+    } = reached_objects(arguments, state, ReachMode::ReadOnly);
     if !known {
         return result;
     }
-    bounded(&result, &super::Reach::Bounded(Rc::new(objects)))
+    bounded(&result, &super::Reach::bounded(objects, inputs))
 }
 
 /// Records what a call demands of its operands before it executes: catalog parsers abort outside
@@ -527,6 +532,27 @@ fn transfer_write_map(input: TransferInput<'_>, state: &mut State) -> Result<Val
         last: _,
     } = input;
 
+    // `set` and `unset` abort on a non-map receiver, so only a receiver's map arm writes.
+    let first = super::layers::map_operand(&first).unwrap_or(first);
+    if super::layers::known_non_map(&first) {
+        return Err(AbortReason::Type);
+    }
+    if matches!(
+        first.node.as_ref(),
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Map {
+                target: None,
+                view: _
+            },
+            origin: _
+        })
+    ) {
+        return if function == "set" {
+            Err(AbortReason::Type)
+        } else {
+            Ok(first)
+        };
+    }
     let Some(key) = arguments
         .get(1)
         .and_then(Value::constant)
@@ -550,36 +576,10 @@ fn transfer_write_map(input: TransferInput<'_>, state: &mut State) -> Result<Val
         widen_targets(std::slice::from_ref(&first), arguments, state, lost);
         return Ok(Value::influenced(influences, lost));
     };
-    // `set` and `unset` abort on a non-map receiver, so only a receiver's map arm writes.
-    let first = super::layers::map_operand(&first).unwrap_or(first);
-    if super::layers::known_non_map(&first) {
-        return Err(AbortReason::Type);
-    }
     let Some(id) = state.map_target(&first) else {
-        return if matches!(
-            first.node.as_ref(),
-            ValueNode::Leaf(Leaf {
-                datum: Datum::Map {
-                    target: None,
-                    view: _
-                },
-                origin: _
-            })
-        ) {
-            if function == "set" {
-                Err(AbortReason::Type)
-            } else {
-                Ok(first)
-            }
-        } else {
-            widen_targets(
-                std::slice::from_ref(&first),
-                arguments,
-                state,
-                lost!(flat SetUnset),
-            );
-            Ok(Value::unknown())
-        };
+        let lost = lost!(flat SetUnset);
+        widen_targets(std::slice::from_ref(&first), arguments, state, lost);
+        return Ok(Value::influenced(influences, lost));
     };
     let field = if function == "unset" {
         Field::Absent
@@ -588,14 +588,16 @@ fn transfer_write_map(input: TransferInput<'_>, state: &mut State) -> Result<Val
     };
     state.heap.write(&id, key, field);
     let returned_inputs = state.heap.freeze(&first).inputs();
-    Ok(Value::with_influences(
-        Value::leaf(Datum::Map {
-            view: MapType::Interface,
-            target: Some(id),
-        }),
-        returned_inputs,
-        lost!(flat SetUnset),
-    ))
+    let mut returned = Value::leaf(Datum::Map {
+        view: MapType::Interface,
+        target: Some(id),
+    });
+    if !returned_inputs.is_empty()
+        && let ValueNode::Leaf(Leaf { datum: _, origin }) = Rc::make_mut(&mut returned.node)
+    {
+        origin.influences.extend(returned_inputs);
+    }
+    Ok(returned)
 }
 
 fn transfer_index(input: TransferInput<'_>, state: &mut State) -> Result<Value, AbortReason> {
@@ -682,7 +684,11 @@ fn transfer_index(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
                 ),
             },
             Some(GuardValue::Null | GuardValue::Bool(_) | GuardValue::Float(_)) | None => {
-                Value::influenced(influences.clone(), lost!(flat Index))
+                super::heap::unknown_member(
+                    std::slice::from_ref(&value),
+                    influences.clone(),
+                    lost!(flat Index),
+                )
             }
         };
     }
@@ -701,6 +707,15 @@ fn transfer_sequence_edge(
         first,
         last: _,
     } = input;
+
+    state.record_requirement(
+        &first,
+        &Predicate::True,
+        super::query::RequirementKind::StrictArgument {
+            kind: super::kinds::GoType::Slice,
+            allows_nil: false,
+        },
+    );
 
     if function == "last"
         && let Some(super::relationship::Derivation {
@@ -811,6 +826,20 @@ fn transfer_sequence_edit(
         first,
         last,
     } = input;
+
+    if matches!(
+        function,
+        "initial" | "mustInitial" | "rest" | "mustRest" | "reverse" | "mustReverse"
+    ) {
+        state.record_requirement(
+            &first,
+            &Predicate::True,
+            super::query::RequirementKind::StrictArgument {
+                kind: super::kinds::GoType::Slice,
+                allows_nil: false,
+            },
+        );
+    }
 
     let Some(mut items) = sequence_items(&first, state) else {
         if known_non_sequence(&first, state) {
@@ -991,7 +1020,7 @@ fn transfer_regex_split(input: TransferInput<'_>, state: &State) -> Value {
     }
     Value::leaf(Datum::Unknown(super::UnknownValue {
         types: super::TypeCoverage::Sequence,
-        aliases: super::Reach::Bounded(Rc::new(BTreeSet::new())),
+        aliases: super::Reach::empty(),
     }))
     .with_influences(influences, lost!(flat Split))
     .derived(
@@ -2696,7 +2725,7 @@ fn unknown_write(
     state: &mut State,
     lost: &'static crate::losses::Lost,
 ) -> Rc<BTreeSet<helm_schema_core::ValuesPath>> {
-    let reached = reached_objects(targets, state);
+    let reached = reached_objects(targets, state, ReachMode::ForWrite);
     let owners = Vec::from_iter(executing_values_path(state));
     write_reached(reached, sources, &owners, state, lost)
 }
@@ -2728,7 +2757,7 @@ pub(super) fn discharge_assumptions(contexts: &[Value], state: State) -> Vec<Sta
         super::DecisionEdge { test, taken: false },
         super::path::LinkKind::Branch,
     );
-    let reached = reached_objects(contexts, &mut broken);
+    let reached = reached_objects(contexts, &mut broken, ReachMode::ForWrite);
     let owners = contexts
         .iter()
         .map(|context| instance_values_path(context, &broken))
@@ -2763,12 +2792,14 @@ fn write_reached(
 ) -> Rc<BTreeSet<helm_schema_core::ValuesPath>> {
     let Reached {
         mut objects,
+        inputs: reached_inputs,
         bounded,
         undecided: _,
     } = reached;
     let mut influences = inputs(sources, state);
+    influences.extend(reached_inputs.iter().cloned());
     let reachable = if bounded {
-        super::Reach::Bounded(Rc::new(objects.clone()))
+        super::Reach::bounded(objects.clone(), reached_inputs)
     } else {
         // An unknown part may reference objects nothing records. Until every summary keeps its
         // references, such a writer is scoped to the instances that run it: it may reach any
@@ -2843,7 +2874,11 @@ pub(super) fn opaque_call(
     let mut pending = vec![(state, 0)];
     let mut done = Vec::new();
     while let Some((mut state, depth)) = pending.pop() {
-        let reached = reached_objects(std::slice::from_ref(argument), &mut state);
+        let reached = reached_objects(
+            std::slice::from_ref(argument),
+            &mut state,
+            ReachMode::ReadOnly,
+        );
         match reached.undecided.first() {
             Some(decision) if reached.bounded && depth < MAX_REACH_FORKS => {
                 for taken in [true, false] {
@@ -2854,6 +2889,15 @@ pub(super) fn opaque_call(
                 }
             }
             Some(_) | None => {
+                let reached = if reached.bounded && !reached.inputs.is_empty() {
+                    reached_objects(
+                        std::slice::from_ref(argument),
+                        &mut state,
+                        ReachMode::ForWrite,
+                    )
+                } else {
+                    reached
+                };
                 let owner = instance_values_path(argument, &state)
                     .or_else(|| executing_values_path(&state));
                 let owners = Vec::from_iter(owner);
@@ -2987,7 +3031,7 @@ fn copy(
     let frozen = state.heap.freeze(&value);
     let influences = frozen.inputs();
     if depth > 32 {
-        return Value::influenced(influences, lost!(flat DeepCopy));
+        return isolated_copy(super::TypeCoverage::Unresolved, influences, state);
     }
     let copied = match value.node.as_ref() {
         ValueNode::Leaf(Leaf {
@@ -3003,7 +3047,7 @@ fn copy(
             origin: _,
         }) => {
             if !seen.insert(id.clone()) {
-                return Value::influenced(influences, lost!(flat DeepCopy));
+                return isolated_copy(super::TypeCoverage::Map(*view), influences, state);
             }
             let Some(ObjectVersion {
                 data: ObjectData::Map { fields, remainder },
@@ -3011,7 +3055,7 @@ fn copy(
                 multiplicity: _,
             }) = state.heap.version.object(id).as_deref().cloned()
             else {
-                return Value::influenced(influences, lost!(flat DeepCopy));
+                return isolated_copy(super::TypeCoverage::Map(*view), influences, state);
             };
             let copied = fields
                 .iter()
@@ -3089,7 +3133,7 @@ fn copy_sequence(
         return Value::with_influences(Value::nil_sequence(), influences, lost!(flat DeepCopy));
     }
     let Some(items) = sequence.items() else {
-        return Value::influenced(influences, lost!(flat DeepCopy));
+        return isolated_copy(super::TypeCoverage::Sequence, influences, state);
     };
     let mut copied: Vec<_> = items
         .iter()
@@ -3108,11 +3152,59 @@ fn copy_sequence(
     }))
 }
 
+/// An unknown value produced by `deepCopy`: it aliases no pre-existing heap object.
+fn isolated_copy(
+    types: super::TypeCoverage,
+    influences: BTreeSet<helm_schema_core::ValuesPath>,
+    state: &mut State,
+) -> Value {
+    let aliases = if matches!(types, super::TypeCoverage::Scalar(_)) {
+        super::Reach::empty()
+    } else {
+        let region = state.heap.allocate(
+            ObjectData::Opaque {
+                reachable: super::Reach::empty(),
+            },
+            super::Multiplicity::Singleton,
+        );
+        super::Reach::objects(BTreeSet::from([region]))
+    };
+    Value {
+        node: Rc::new(ValueNode::Leaf(Leaf {
+            datum: Datum::Unknown(super::UnknownValue { types, aliases }),
+            origin: super::Origin {
+                lost: Some(lost!(flat DeepCopy)),
+                read: None,
+                derivation: None,
+                identity: None,
+                influences,
+            },
+        })),
+    }
+}
+
 fn copy_unstructured(
     value: &Value,
     state: &mut State,
     influences: &BTreeSet<helm_schema_core::ValuesPath>,
 ) -> Value {
+    if matches!(
+        value.node.as_ref(),
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Text(_)
+                | Datum::Scalar {
+                    go_type: _,
+                    content: _,
+                }
+                | Datum::Map {
+                    target: None,
+                    view: _,
+                },
+            origin: _,
+        })
+    ) {
+        return state.consumed(value);
+    }
     if value.identity().is_some() {
         if matches!(
             value.node.as_ref(),
@@ -3127,17 +3219,42 @@ fn copy_unstructured(
             .identity()
             .is_some_and(|path| path.segments().next().is_none())
         {
-            state
+            return state
                 .copy_open_map(value)
-                .unwrap_or_else(|| state.heap.map(Remainder::Open))
-        } else if let Some(copy) = state.copy_open_map(value) {
-            copy
-        } else {
-            Value::influenced(influences.clone(), lost!(flat DeepCopy))
+                .unwrap_or_else(|| state.heap.map(Remainder::Open));
         }
-    } else {
-        state.consumed(value)
+        if let Some(copy) = state.copy_open_map(value) {
+            return copy;
+        }
     }
+    let types = match value.node.as_ref() {
+        ValueNode::Leaf(Leaf {
+            datum:
+                Datum::Unknown(super::UnknownValue {
+                    types: _,
+                    aliases: super::Reach::Top,
+                }),
+            origin,
+        }) if origin.identity.is_none() => return state.consumed(value),
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Unknown(super::UnknownValue { types, aliases: _ }),
+            origin: _,
+        }) => types.clone(),
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Slot {
+                backing: _,
+                index: _,
+            },
+            origin: _,
+        }) => super::TypeCoverage::Scalar(super::ScalarType::String),
+        ValueNode::Leaf(_)
+        | ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        } => super::TypeCoverage::Unresolved,
+    };
+    isolated_copy(types, influences.clone(), state)
 }
 
 fn copy_field(
@@ -3268,7 +3385,7 @@ fn sort_strings_in_place(
                 data: ObjectData::Widened {
                     inputs,
                     // String slots reference no object.
-                    reachable: super::Reach::Bounded(Rc::default()),
+                    reachable: super::Reach::empty(),
                 },
             },
         );
@@ -3771,85 +3888,110 @@ fn widen_objects(
     }
 }
 
-/// The objects a member of `collection` may reference: everything the collection reaches on the
-/// current path. An input collection whose map was never allocated stays unbounded: allocating
-/// it here would change what later reads of it see.
+/// The objects and input subtrees a member of `collection` may reference on the current path.
 pub(super) fn member_aliases(collection: &Value, state: &mut State) -> super::Reach {
-    let target = match collection.node.as_ref() {
-        ValueNode::Leaf(Leaf {
-            datum:
-                Datum::Unknown(super::UnknownValue {
-                    types: _,
-                    aliases: super::Reach::Top,
-                }),
-            origin:
-                super::Origin {
-                    derivation: _,
-                    identity: Some(path),
-                    influences: _,
-                    lost: _,
-                    read: _,
-                },
-        }) => {
-            let Some(object) = state
-                .heap
-                .arena
-                .input_objects
-                .borrow()
-                .get(path)
-                .map(|backing| backing.object.clone())
-            else {
-                return super::Reach::Top;
-            };
-            Value::leaf(Datum::Map {
-                view: MapType::Interface,
-                target: Some(object),
-            })
-        }
-        ValueNode::Leaf(_)
-        | ValueNode::Select {
-            decision: _,
-            yes: _,
-            no: _,
-        } => collection.clone(),
-    };
     let Reached {
         objects,
+        inputs,
         bounded,
         undecided: _,
-    } = reached_objects(std::slice::from_ref(&target), state);
+    } = reached_objects(std::slice::from_ref(collection), state, ReachMode::ReadOnly);
     if bounded {
-        super::Reach::Bounded(Rc::new(objects))
+        super::Reach::bounded(objects, inputs)
     } else {
         super::Reach::Top
     }
 }
 
+/// Whether reachability traversal may allocate input objects for unallocated input prefixes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReachMode {
+    /// Collects existing objects and input prefixes without mutating heap state.
+    ReadOnly,
+    /// Allocates each reached input prefix's object so a writer widens the subtree.
+    ForWrite,
+}
+
 /// What a writer's argument reaches on the current path.
 struct Reached {
     objects: BTreeSet<super::ObjectId>,
+    /// Input subtrees reached without necessarily having an allocated object yet.
+    inputs: BTreeSet<helm_schema_core::ValuesPath>,
     /// False when an unknown part may reference objects nothing records.
     bounded: bool,
     /// The decisions the path leaves open that select a reached reference.
     undecided: Vec<Rc<super::FrozenTest>>,
 }
 
-/// The objects `targets` may reach on the current path through known fields, slots, merge
-/// layers, the references unknown contents keep and the input maps allocated beneath an input
-/// map.
-fn reached_objects(targets: &[Value], state: &mut State) -> Reached {
+/// Read-only view of state, path guard, and traversal mode while walking reachable objects.
+struct ReachContext<'a> {
+    state: &'a State,
+    guard: &'a super::guard::RuntimeGuard,
+    mode: ReachMode,
+}
+
+/// The objects and input subtrees `targets` may reach on the current path through known fields,
+/// slots, merge layers, the references unknown contents keep and the input maps beneath reached
+/// input subtrees.
+fn reached_objects(targets: &[Value], state: &mut State, mode: ReachMode) -> Reached {
     let guard = state.heap.arena.path_guard(&state.active);
     let mut reach = Reached {
         objects: BTreeSet::new(),
+        inputs: BTreeSet::new(),
         bounded: true,
         undecided: Vec::new(),
     };
     let mut pending: Vec<Value> = targets.to_vec();
+    let mut pending_inputs: Vec<helm_schema_core::ValuesPath> = Vec::new();
+    let mut expanded_inputs: BTreeSet<helm_schema_core::ValuesPath> = BTreeSet::new();
+    while !pending.is_empty() || !pending_inputs.is_empty() {
+        let context = ReachContext {
+            state,
+            guard: &guard,
+            mode,
+        };
+        if !drain_pending_values(&context, &mut reach, &mut pending, &mut pending_inputs) {
+            return reach;
+        }
+        while let Some(prefix) = pending_inputs.pop() {
+            let Some(found) =
+                next_input_prefix_objects(&prefix, state, mode, &mut expanded_inputs, &mut reach)
+            else {
+                return reach;
+            };
+            let context = ReachContext {
+                state,
+                guard: &guard,
+                mode,
+            };
+            for target in &found {
+                expand_reached_object(
+                    target,
+                    &context,
+                    &mut reach,
+                    &mut pending,
+                    &mut pending_inputs,
+                );
+                if mode == ReachMode::ReadOnly && !reach.bounded {
+                    return reach;
+                }
+            }
+        }
+    }
+    reach
+}
+
+fn drain_pending_values(
+    context: &ReachContext<'_>,
+    reach: &mut Reached,
+    pending: &mut Vec<Value>,
+    pending_inputs: &mut Vec<helm_schema_core::ValuesPath>,
+) -> bool {
     while let Some(value) = pending.pop() {
         // A choice the path decides holds only its own arm; a choice between different
         // references leaves what is reached open.
         if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
-            match guard.implies_test(decision) {
+            match context.guard.implies_test(decision) {
                 Some(true) => pending.push(yes.clone()),
                 Some(false) => pending.push(no.clone()),
                 None => {
@@ -3862,55 +4004,127 @@ fn reached_objects(targets: &[Value], state: &mut State) -> Reached {
             continue;
         }
         let mut targets = BTreeSet::new();
-        // An input value references the input map at its own path, if it is one.
-        if let ValueNode::Leaf(Leaf {
-            datum:
-                Datum::Unknown(super::UnknownValue {
-                    types: super::TypeCoverage::Unresolved | super::TypeCoverage::Map(_),
-                    aliases: super::Reach::Top,
-                }),
-            origin:
-                super::Origin {
-                    derivation: None,
-                    identity: Some(path),
-                    influences: _,
-                    lost: _,
-                    read: _,
-                },
-        }) = value.node.as_ref()
-        {
-            let path = path.clone();
-            targets.insert(state.input_object(&path));
-        } else {
-            let bounded = super::heap::value_references(&value, &mut pending, &mut targets);
-            if reach.bounded && !bounded {
-                // The first unbounded producer of each reach, for attributing genuine Top.
-                tracing::debug!(target: "helm_schema_ir::top_reach", node = ?value.node, "unbounded value");
-            }
-            reach.bounded &= bounded;
+        let mut inputs = BTreeSet::new();
+        let bounded = super::heap::value_references(&value, pending, &mut targets, &mut inputs);
+        if reach.bounded && !bounded {
+            // The first unbounded producer of each reach, for attributing genuine Top.
+            tracing::debug!(target: "helm_schema_ir::top_reach", node = ?value.node, "unbounded value");
         }
-        for target in targets {
-            if !reach.objects.insert(target.clone()) {
-                continue;
+        reach.bounded &= bounded;
+        if context.mode == ReachMode::ReadOnly && !reach.bounded {
+            return false;
+        }
+        pending_inputs.extend(inputs);
+        for target in &targets {
+            expand_reached_object(target, context, reach, pending, pending_inputs);
+            if context.mode == ReachMode::ReadOnly && !reach.bounded {
+                return false;
             }
-            let Some(object) = state.heap.version.object(&target) else {
-                continue;
-            };
-            let bounded = reach_object(
-                &target,
-                &object.data,
-                state,
-                &guard,
-                &mut reach,
-                &mut pending,
-            );
-            if reach.bounded && !bounded {
-                tracing::debug!(target: "helm_schema_ir::top_reach", ?target, data = ?object.data, "unbounded object");
-            }
-            reach.bounded &= bounded;
         }
     }
-    reach
+    true
+}
+
+fn collect_input_prefix_objects(
+    prefix: &helm_schema_core::ValuesPath,
+    state: &mut State,
+    mode: ReachMode,
+) -> Vec<super::ObjectId> {
+    let mut found = Vec::new();
+    let input_objects = state.heap.arena.input_objects.borrow();
+    let mut collect = |object_id: &super::ObjectId| {
+        if !state.heap.version.has_allocated_object(object_id) {
+            return;
+        }
+        if mode == ReachMode::ReadOnly
+            && state
+                .heap
+                .version
+                .borrowed_object(object_id)
+                .is_some_and(|object| {
+                    matches!(
+                        &object.data,
+                        ObjectData::Map {
+                            fields,
+                            remainder: Remainder::Input,
+                        } if fields.is_empty()
+                    )
+                })
+        {
+            return;
+        }
+        found.push(object_id.clone());
+    };
+    if let Some(backing) = input_objects.get(prefix) {
+        collect(&backing.object);
+    }
+    let mut first_child = prefix.clone();
+    first_child.push("\0");
+    for (_, backing) in input_objects
+        .range(first_child..)
+        .take_while(|(candidate, _)| candidate.is_descendant_of(prefix))
+    {
+        collect(&backing.object);
+    }
+    drop(input_objects);
+    if mode == ReachMode::ForWrite {
+        found.push(state.input_object(prefix));
+    }
+    found
+}
+
+fn next_input_prefix_objects(
+    prefix: &helm_schema_core::ValuesPath,
+    state: &mut State,
+    mode: ReachMode,
+    expanded_inputs: &mut BTreeSet<helm_schema_core::ValuesPath>,
+    reach: &mut Reached,
+) -> Option<Vec<super::ObjectId>> {
+    if prefix.segments().next().is_none() {
+        reach.bounded = false;
+        return (mode != ReachMode::ReadOnly).then(Vec::new);
+    }
+    if super::heap::prefix_covered(expanded_inputs, prefix) {
+        return Some(Vec::new());
+    }
+    expanded_inputs.insert(prefix.clone());
+    reach.inputs.insert(prefix.clone());
+    if mode == ReachMode::ReadOnly && reach.inputs.len() > 16 {
+        let Some(minimized) = super::heap::minimal_prefixes(std::mem::take(&mut reach.inputs))
+        else {
+            reach.bounded = false;
+            return None;
+        };
+        reach.inputs = minimized;
+    }
+    Some(collect_input_prefix_objects(prefix, state, mode))
+}
+
+fn expand_reached_object(
+    target: &super::ObjectId,
+    context: &ReachContext<'_>,
+    reach: &mut Reached,
+    pending: &mut Vec<Value>,
+    pending_inputs: &mut Vec<helm_schema_core::ValuesPath>,
+) {
+    if !reach.objects.insert(target.clone()) {
+        return;
+    }
+    let Some(object) = context.state.heap.version.object(target) else {
+        return;
+    };
+    let bounded = reach_object(
+        target,
+        &object.data,
+        context,
+        reach,
+        pending,
+        pending_inputs,
+    );
+    if reach.bounded && !bounded {
+        tracing::debug!(target: "helm_schema_ir::top_reach", ?target, data = ?object.data, "unbounded object");
+    }
+    reach.bounded &= bounded;
 }
 
 /// The objects a field's values may reference.
@@ -3943,11 +4157,12 @@ impl Reached {
 fn reach_object(
     target: &super::ObjectId,
     data: &ObjectData,
-    state: &State,
-    guard: &super::guard::RuntimeGuard,
+    context: &ReachContext<'_>,
     reach: &mut Reached,
     pending: &mut Vec<Value>,
+    pending_inputs: &mut Vec<helm_schema_core::ValuesPath>,
 ) -> bool {
+    let ReachContext { state, guard, mode } = *context;
     let map = |id| {
         Value::leaf(Datum::Map {
             view: MapType::Interface,
@@ -3965,11 +4180,21 @@ fn reach_object(
             let mut bounded = true;
             match remainder {
                 // The input maps already allocated beneath an input map are its members.
-                Remainder::Input => pending.extend(children()),
+                Remainder::Input => {
+                    if mode == ReachMode::ReadOnly
+                        && let Some(path) = state.heap.version.input_paths.get(target)
+                        && path.segments().next().is_some()
+                    {
+                        pending_inputs.push(path.clone());
+                    } else {
+                        pending.extend(children());
+                    }
+                }
                 // Unwritten keys of a layered map may alias what its layers reach.
                 Remainder::Layered(layers) => {
-                    if let Some(aliases) = state.layer_aliases(layers) {
-                        pending.extend(aliases.into_iter().map(map));
+                    if let Some(aliases) = layers.aliases() {
+                        pending.extend(aliases.objects.into_iter().map(map));
+                        pending_inputs.extend(aliases.inputs);
                     } else {
                         bounded = false;
                     }
@@ -4006,8 +4231,9 @@ fn reach_object(
             true
         }
         ObjectData::Opaque { reachable } => match reachable {
-            super::Reach::Bounded(ids) => {
-                pending.extend(ids.iter().cloned().map(map));
+            super::Reach::Bounded(set) => {
+                pending.extend(set.objects.iter().cloned().map(map));
+                pending_inputs.extend(set.inputs.iter().cloned());
                 true
             }
             super::Reach::Top => false,
@@ -4019,8 +4245,9 @@ fn reach_object(
         } => {
             pending.extend(children());
             match reachable {
-                super::Reach::Bounded(ids) => {
-                    pending.extend(ids.iter().cloned().map(map));
+                super::Reach::Bounded(set) => {
+                    pending.extend(set.objects.iter().cloned().map(map));
+                    pending_inputs.extend(set.inputs.iter().cloned());
                     true
                 }
                 super::Reach::Top => false,
@@ -4079,7 +4306,7 @@ fn unknown_decoded(
     }
     let region = state.heap.allocate(
         ObjectData::Opaque {
-            reachable: super::Reach::Bounded(Rc::new(BTreeSet::new())),
+            reachable: super::Reach::empty(),
         },
         super::Multiplicity::Singleton,
     );
@@ -4091,7 +4318,7 @@ fn unknown_decoded(
                 } else {
                     super::TypeCoverage::Unresolved
                 },
-                aliases: super::Reach::Bounded(Rc::new(BTreeSet::from([region]))),
+                aliases: super::Reach::objects(BTreeSet::from([region])),
             }),
             origin: super::Origin {
                 lost: Some(lost!(flat Decode)),
@@ -4173,10 +4400,7 @@ fn split_map(function: &str, arguments: &[Value], state: &mut State) -> Value {
         // The other pieces are strings: they reference no object.
         return string_map(
             BTreeMap::from([("_0".to_owned(), Field::Present(first))]),
-            super::layers::unknown_members(
-                &Rc::new(influences.clone()),
-                &super::Reach::Bounded(Rc::default()),
-            ),
+            super::layers::unknown_members(&Rc::new(influences.clone()), &super::Reach::empty()),
             influences,
             state,
         );
@@ -4294,7 +4518,7 @@ fn copy_string_slice(
             ObjectData::Widened {
                 inputs,
                 // String slots reference no object.
-                reachable: super::Reach::Bounded(Rc::default()),
+                reachable: super::Reach::empty(),
             },
             super::Multiplicity::Singleton,
         );
@@ -4310,7 +4534,7 @@ fn copy_string_slice(
         );
     };
     let Some(visible) = slots.get(slice.start..slice.start.saturating_add(slice.length)) else {
-        return Value::influenced(influences, lost!(flat DeepCopy));
+        return isolated_copy(super::TypeCoverage::Sequence, influences, state);
     };
     let mut slots = visible.to_vec();
     if let Some(capacity) = slice.capacity {

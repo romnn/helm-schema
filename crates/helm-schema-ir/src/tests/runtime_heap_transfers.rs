@@ -681,3 +681,248 @@ fn a_write_through_a_values_member_keeps_renderable_documents() -> eyre::Result<
     }
     Ok(())
 }
+
+/// A `deepCopy` isolates its members across loop passes and conditional joins.
+///
+/// Helm 4.2.3 receipts: an empty `name` aborts for both map and slice `clusters`;
+/// `name: "ok"` renders for maps, slices, and empty slices.
+#[test]
+fn a_write_through_a_copied_slice_member_keeps_the_other_inputs() -> eyre::Result<()> {
+    use serde_json::json;
+    let source = indoc::indoc! {r#"
+        {{- $out := dict }}
+        {{- if kindIs "map" .Values.clusters }}
+        {{- range $n, $c := deepCopy .Values.clusters }}
+        {{- if ne $c.enabled false }}
+        {{- $_ := unset $c "enabled" }}
+        {{- $_ = set $c "name" $n }}
+        {{- $_ = set $out $n $c }}
+        {{- end }}
+        {{- end }}
+        {{- else if kindIs "slice" .Values.clusters }}
+        {{- range $c := deepCopy .Values.clusters }}
+        {{- if ne $c.enabled false }}
+        {{- $_ := unset $c "enabled" }}
+        {{- $_ := set $out $c.name $c }}
+        {{- end }}
+        {{- end }}
+        {{- end }}
+        {{- if eq .Values.name "" }}{{ fail "empty name" }}{{ end }}
+    "#};
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &abort_predicate(source),
+        &[
+            (
+                json!({"clusters": [{"enabled": true, "name": "c1"}], "name": ""}),
+                true,
+            ),
+            (
+                json!({"clusters": {"a": {"enabled": true}}, "name": ""}),
+                true,
+            ),
+            (
+                json!({"clusters": [{"enabled": true, "name": "c1"}], "name": "ok"}),
+                false,
+            ),
+            (
+                json!({"clusters": {"a": {"enabled": true}}, "name": "ok"}),
+                false,
+            ),
+            (json!({"clusters": [], "name": "ok"}), false),
+        ],
+    )
+}
+
+/// A `deepCopy` of a range member writes only the copy, never other `.Values` keys.
+///
+/// Helm 4.2.3 receipts: an empty `name` aborts whether `ports` is empty or populated;
+/// `name: "ok"` renders for map and non-map `ports` entries.
+#[test]
+fn a_write_through_a_copied_range_member_keeps_the_other_inputs() -> eyre::Result<()> {
+    use serde_json::json;
+    let source = indoc::indoc! {r#"
+        {{- range $k, $v := .Values.ports }}
+        {{- if kindIs "map" $v }}
+        {{- $copy := deepCopy $v }}
+        {{- $_ := set $copy "protocol" "UDP" }}
+        {{- end }}
+        {{- end }}
+        {{- if eq .Values.name "" }}{{ fail "empty name" }}{{ end }}
+    "#};
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &abort_predicate(source),
+        &[
+            (json!({"ports": {"web": {"port": 80}}, "name": ""}), true),
+            (json!({"ports": {}, "name": ""}), true),
+            (json!({"ports": {"web": {"port": 80}}, "name": "ok"}), false),
+            (json!({"ports": {"web": "scalar"}, "name": "ok"}), false),
+        ],
+    )
+}
+
+/// A write through a range member mutates only that input subtree and its aliases.
+///
+/// Sibling `.Values` keys remain untouched, while captured or explicitly aliased objects
+/// beneath the iterated subtree observe the write.
+#[test]
+fn a_write_through_an_unallocated_input_range_member_scopes_to_its_subtree() -> eyre::Result<()> {
+    use serde_json::json;
+
+    // Sibling `.Values.other` is untouched by mutating members of `.Values.items`.
+    let sibling = indoc::indoc! {r#"
+        {{- range $item := .Values.items }}{{ $_ := set $item "tag" 1 }}{{ end }}
+        {{- if eq .Values.other "" }}{{ fail "empty other" }}{{ end }}
+    "#};
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &abort_predicate(sibling),
+        &[
+            (json!({"items": [{"a": 1}], "other": ""}), true),
+            (json!({"items": [{"a": 1}], "other": "ok"}), false),
+        ],
+    )?;
+
+    // Soundness control: a reference captured before the range sees the in-place mutation.
+    let captured = indoc::indoc! {r#"
+        {{- $saved := .Values.items.first }}
+        {{- range $item := .Values.items }}{{ $_ := set $item "tag" 1 }}{{ end }}
+        {{- if not $saved }}{{ fail "still empty" }}{{ end }}
+    "#};
+    assert!(
+        !crate::tests::guard_oracle::predicate_holds(
+            &abort_predicate(captured),
+            &json!({"items": {"first": {}}})
+        )?,
+        "Helm renders when in-place set turns saved empty map truthy"
+    );
+
+    // Soundness control: an external dict stored inside `.Values.items` sees the write.
+    let external = indoc::indoc! {r#"
+        {{- $ext := dict "k" "old" }}
+        {{- $_ := set .Values.items "alias" $ext }}
+        {{- range $item := .Values.items }}{{ $_ := set $item "k" "new" }}{{ end }}
+        {{- if eq $ext.k "old" }}{{ fail "stale alias" }}{{ end }}
+    "#};
+    assert!(
+        !crate::tests::guard_oracle::predicate_holds(
+            &abort_predicate(external),
+            &json!({"items": {}})
+        )?,
+        "Helm renders when range mutation updates aliased external dict"
+    );
+    Ok(())
+}
+
+/// Storing range members in a local dynamic-key map keeps sibling `.Values` inputs intact.
+///
+/// Helm 4.2.3 receipts: empty `other` aborts while non-empty `other` renders.
+#[test]
+fn a_dynamic_key_map_holding_range_members_keeps_sibling_inputs() -> eyre::Result<()> {
+    use serde_json::json;
+    let source = indoc::indoc! {r#"
+        {{- $ports := dict }}
+        {{- range .Values.servers }}
+        {{- $port := toString .port }}
+        {{- $sp := default .port .servicePort }}
+        {{- if not (hasKey $ports $port) }}
+        {{- $ports := set $ports $port (dict "istcp" false "sp" $sp) }}
+        {{- end }}
+        {{- $inner := index $ports $port }}
+        {{- $_ := set $inner "istcp" true }}
+        {{- end }}
+        {{- if eq .Values.other "" }}{{ fail "empty other" }}{{ end }}
+    "#};
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &abort_predicate(source),
+        &[
+            (json!({"servers": [{"port": 53}], "other": ""}), true),
+            (json!({"servers": [{"port": 53}], "other": "ok"}), false),
+        ],
+    )
+}
+
+/// Sequence edge and slice-trim functions require a slice operand.
+///
+/// Helm 4.2.3 receipts: `first`, `last`, `initial`, `rest`, and `reverse` abort on `{}` and
+/// `null`, and succeed on `[]` and `["a", "b"]`.
+#[test]
+fn sequence_edge_and_trim_functions_require_a_slice_operand() {
+    use crate::value::ConsumptionDomain;
+    use helm_schema_core::{FailValueRequirement, ValuesPath};
+    use std::collections::BTreeSet;
+
+    let array = ConsumptionDomain::Known {
+        preimage: FailValueRequirement::SchemaTypeEvenNull("array".to_owned()),
+        requires_presence: true,
+    };
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    for source in [
+        r"{{ first .Values.teams }}",
+        r"{{ last .Values.teams }}",
+        r"{{ initial .Values.teams }}",
+        r"{{ rest .Values.teams }}",
+        r"{{ reverse .Values.teams }}",
+    ] {
+        let execution = execute_document(source, Some("templates/test.yaml"), &db);
+        let demanded = execution
+            .observed_facts()
+            .consumptions
+            .iter()
+            .filter(|operand| operand.domain == array)
+            .map(|operand| (operand.path.clone(), operand.is_raw_unconditional()))
+            .collect::<BTreeSet<_>>();
+        sim_assert_eq!(
+            have: demanded,
+            want: BTreeSet::from([(ValuesPath::parse("teams"), true)]),
+            "{source}"
+        );
+    }
+}
+
+/// Deep-copied input passed to `mergeOverwrite` still rejects a non-map array operand.
+///
+/// Helm 4.2.3 receipts: `mergeOverwrite (deepCopy .Values.a) .Values.b` aborts when `a` is `[]`
+/// and renders when `a` and `b` are maps or null.
+#[test]
+fn merge_overwrite_of_deep_copied_input_rejects_array_operand() -> eyre::Result<()> {
+    use serde_json::json;
+    let source = indoc::indoc! {"
+        {{- $m := mergeOverwrite (deepCopy .Values.a) .Values.b }}
+        {{- toYaml $m }}
+    "};
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &abort_predicate(source),
+        &[
+            (json!({"a": {"x": 1}, "b": {"y": 2}}), false),
+            (json!({"a": null, "b": {"y": 2}}), false),
+            (json!({"a": [], "b": {"y": 2}}), true),
+        ],
+    )
+}
+
+/// Dynamic-key `set` aborts on a nil map while dynamic-key `unset` requires only a string key.
+///
+/// Helm 4.2.3 receipts: `set` panics with assignment to entry in nil map; `unset` with a string
+/// key is a no-op and rejects non-string keys in template argument checking.
+#[test]
+fn dynamic_key_set_on_nil_map_aborts_while_unset_is_a_noop() {
+    sim_assert_eq!(
+        have: abort_predicate(r#"{{- $m := fromJson "null" }}{{- $_ := set $m .Values.key 1 }}ok"#),
+        want: helm_schema_core::Predicate::True
+    );
+    sim_assert_eq!(
+        have: abort_predicate(r#"{{- $m := fromJson "null" }}{{- $_ := unset $m .Values.key }}ok"#),
+        want: helm_schema_core::Predicate::from(helm_schema_core::Guard::TypeIs {
+            path: helm_schema_core::ValuesPath::parse("key"),
+            schema_type: "string".to_owned(),
+        })
+        .negated()
+    );
+    sim_assert_eq!(
+        have: abort_predicate(r#"{{- $m := fromJson "null" }}{{- $_ := unset $m (toString .Values.key) }}ok"#),
+        want: helm_schema_core::Predicate::False
+    );
+    sim_assert_eq!(
+        have: texts(r#"{{- $m := fromJson "null" }}{{- $_ := unset $m (toString .Values.key) }}ok"#),
+        want: vec![Some("ok".to_owned())]
+    );
+}

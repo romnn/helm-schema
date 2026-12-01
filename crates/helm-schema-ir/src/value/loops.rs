@@ -196,7 +196,12 @@ fn uncovered(
             if !shadowed.insert(name) || Rc::ptr_eq(before, after) {
                 continue;
             }
-            if !value_covers(before.bindings.get(name), end, after.bindings.get(name)) {
+            if !value_covers(
+                start,
+                before.bindings.get(name),
+                end,
+                after.bindings.get(name),
+            ) {
                 found.push(Uncovered::Binding {
                     frame: index,
                     name: name.clone(),
@@ -273,7 +278,10 @@ fn object_uncovered(start: &State, end: &State, object: ObjectId) -> Option<Unco
         // may reference.
         (ObjectData::Widened { inputs, reachable }, _) => (object_inputs(end, &object, &after)
             .is_none_or(|after_inputs| !after_inputs.is_subset(inputs))
-            || !reach_covers(reachable, &super::heap::data_reach(&after.data)))
+            || !reach_covers(
+                reachable,
+                &carried_reach(start, end, &super::heap::data_reach(&after.data)),
+            ))
         .then_some(Uncovered::Object(object)),
         (
             ObjectData::Map {
@@ -293,7 +301,7 @@ fn object_uncovered(start: &State, end: &State, object: ObjectId) -> Option<Unco
             for key in keys {
                 match (before_fields.get(key), after_fields.get(key)) {
                     (Some(before_field), Some(after_field)) => {
-                        if field_covers(before_field, end, after_field) {
+                        if field_covers(start, before_field, end, after_field) {
                             continue;
                         }
                         match (before_field, after_field) {
@@ -326,11 +334,52 @@ fn object_uncovered(start: &State, end: &State, object: ObjectId) -> Option<Unco
     }
 }
 
+/// Projects a reach from `end` onto carried objects (those present in `start` or backed by
+/// an input path) and input prefixes, expanding any object allocated freshly during the pass
+/// through what it transitively reaches in `end`.
+fn carried_reach(start: &State, end: &State, reach: &Reach) -> Reach {
+    let Reach::Bounded(set) = reach else {
+        return Reach::Top;
+    };
+    let mut objects = BTreeSet::new();
+    let mut inputs = set.inputs.clone();
+    let mut pending: Vec<ObjectId> = set.objects.iter().cloned().collect();
+    let mut seen = BTreeSet::new();
+    while let Some(id) = pending.pop() {
+        if !seen.insert(id.clone()) {
+            continue;
+        }
+        if start.heap.version.has_allocated_object(&id)
+            || end.heap.version.input_paths.get(&id).is_some()
+        {
+            objects.insert(id);
+            continue;
+        }
+        let Some(object) = end.heap.version.object(&id) else {
+            continue;
+        };
+        match super::heap::data_reach(&object.data) {
+            Reach::Top => return Reach::Top,
+            Reach::Bounded(inner) => {
+                pending.extend(inner.objects.iter().cloned());
+                inputs.extend(inner.inputs.iter().cloned());
+            }
+        }
+    }
+    Reach::bounded(objects, inputs)
+}
+
 fn reach_covers(have: &Reach, needed: &Reach) -> bool {
     match (have, needed) {
         (Reach::Top, _) => true,
         (Reach::Bounded(_), Reach::Top) => false,
-        (Reach::Bounded(have), Reach::Bounded(needed)) => needed.is_subset(have),
+        (Reach::Bounded(have), Reach::Bounded(needed)) => {
+            needed.objects.is_subset(&have.objects)
+                && needed
+                    .inputs
+                    .iter()
+                    .all(|prefix| super::heap::prefix_covered(&have.inputs, prefix))
+        }
     }
 }
 
@@ -355,7 +404,11 @@ fn widen_object(state: &mut State, end: &State, object: &ObjectId, top: bool) {
             object_inputs(end, object, &after)
                 .unwrap_or_else(|| BTreeSet::from([ValuesPath::default()])),
         );
-        reachable = reachable.union(&super::heap::data_reach(&after.data));
+        reachable = reachable.union(&carried_reach(
+            state,
+            end,
+            &super::heap::data_reach(&after.data),
+        ));
     }
     if top {
         inputs.insert(ValuesPath::default());
@@ -421,7 +474,11 @@ fn summary(
         inputs.insert(ValuesPath::default());
         Reach::Top
     } else {
-        super::heap::values_reach(before.into_iter().chain(after))
+        super::heap::values_reach(before).union(&carried_reach(
+            start,
+            end,
+            &super::heap::values_reach(after),
+        ))
     };
     summary_value(inputs, aliases)
 }
@@ -455,20 +512,23 @@ fn field_values(field: &Field) -> Vec<Value> {
     values
 }
 
-fn field_covers(before: &Field, end: &State, after: &Field) -> bool {
+fn field_covers(start: &State, before: &Field, end: &State, after: &Field) -> bool {
     before == after
         || matches!((before, after), (Field::Present(before), Field::Present(after))
-            if value_covers(Some(before), end, Some(after)))
+            if value_covers(start, Some(before), end, Some(after)))
 }
 
 /// Whether `before`, a value at a carried location of a start state, covers `after` in `end`:
 /// equal, or a summary whose influences include `after`'s (the root path covers every value).
-fn value_covers(before: Option<&Value>, end: &State, after: Option<&Value>) -> bool {
+fn value_covers(start: &State, before: Option<&Value>, end: &State, after: Option<&Value>) -> bool {
     match (before, after) {
         (None, None) => true,
         (Some(before), Some(after)) if before == after => true,
         (Some(before), Some(after)) => summary_inputs(before).is_some_and(|(have, aliases)| {
-            let referenced = reach_covers(aliases, &super::heap::values_reach([after]));
+            let referenced = reach_covers(
+                aliases,
+                &carried_reach(start, end, &super::heap::values_reach([after])),
+            );
             referenced
                 && (have.contains(&ValuesPath::default())
                     || end.heap.freeze(after).inputs().is_subset(have))
