@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use crate::analysis_db::IrAnalysisDb;
+use crate::losses::lost;
 use crate::value::tests::execute_document;
 use crate::value::{AbortReason, Flow, State, Value, eval::Executor};
 use color_eyre::eyre::{self, OptionExt as _};
@@ -356,7 +357,7 @@ fn allocation_collapse_keeps_aliases_in_the_unknown_write_region() -> eyre::Resu
             target: Some(parent_id),
         });
         // A widened wrapper must still permit a writer to reach its formerly exact child.
-        operations::widen_operands(&[parent], &mut state);
+        operations::widen_operands(&[parent], &mut state, lost!(UnparsedAction));
         assert!(state.heap.freeze(&child).json().is_none());
         sim_assert_eq!(have: frozen.json(), want: Some(serde_json::json!({"x": "old"})));
         sim_assert_eq!(have: saved_scalar.json(), want: Some(serde_json::json!("old")));

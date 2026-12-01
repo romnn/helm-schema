@@ -7,6 +7,7 @@ use test_util::prelude::sim_assert_eq;
 
 use crate::value::RawFormatInput;
 
+use crate::losses::lost;
 use crate::value::{
     Coverage, Datum, Field, Leaf, MapType, ObjectId, Origin, Reach, State, TypeCoverage,
     UnknownValue, Value, ValueNode,
@@ -40,6 +41,8 @@ fn materialize(state: &mut State, path: &str) -> eyre::Result<ObjectId> {
                 derivation: None,
                 identity: Some(ValuesPath::parse(path)),
                 influences: BTreeSet::new(),
+                lost: None,
+                read: None,
             },
         })),
     };
@@ -138,7 +141,7 @@ fn conditional_and_unknown_writers_never_keep_original_input_proofs() -> eyre::R
     .ok_or_eyre("conditional input join missing")?;
     sim_assert_eq!(have: raw_format_inputs(&Value::input(ValuesPath::parse("x")), &joined), want: Vec::<RawFormatInput>::new());
     // An unknown write that reaches every object.
-    crate::value::operations::invalidate_all(&mut initial);
+    crate::value::operations::invalidate_all(&mut initial, lost!(UnparsedAction));
     sim_assert_eq!(have: raw_format_inputs(&Value::input(ValuesPath::parse("fresh")), &initial), want: Vec::<RawFormatInput>::new());
     Ok(())
 }

@@ -495,8 +495,25 @@ fn produce_one(
     out: &Path,
     helm_ready: bool,
 ) -> eyre::Result<ManifestEntry> {
-    let bytes = generate(&spec.recipe).wrap_err_with(|| format!("generate {}", spec.id.key()))?;
+    let losses_file = manifest::losses_file(spec);
+    let (bytes, losses) = if losses_file.is_some() {
+        let (bytes, losses) = helm_schema_ir::losses::collect(|| generate(&spec.recipe));
+        (bytes, Some(losses))
+    } else {
+        (generate(&spec.recipe), None)
+    };
+    let bytes = bytes.wrap_err_with(|| format!("generate {}", spec.id.key()))?;
     let mut entry = ManifestEntry::new(spec, inputs.to_string(), &bytes);
+    if let (Some(file), Some(losses)) = (losses_file, losses) {
+        let report = LossSidecar {
+            chart: spec.id.key(),
+            report: &losses,
+        };
+        let mut report = serde_json::to_vec_pretty(&report).wrap_err("serialize loss report")?;
+        report.push(b'\n');
+        write_atomically(&out.join(&file), &report)?;
+        entry.losses = Some(CompanionFile::new(file, &report));
+    }
     if helm_ready
         && let Some([schema, defs_map]) = manifest::helm_ready_files(spec, &bytes)
             .wrap_err_with(|| format!("shorten {}", spec.id.key()))?
@@ -510,6 +527,15 @@ fn produce_one(
     }
     write_atomically(&out.join(&entry.file), &bytes)?;
     Ok(entry)
+}
+
+/// The loss report of one whole-chart artifact, as the producer writes it.
+#[derive(serde::Serialize)]
+struct LossSidecar<'a> {
+    /// The artifact key, `chart/<dir>`.
+    chart: String,
+    #[serde(flatten)]
+    report: &'a helm_schema_ir::losses::LossReport,
 }
 
 fn write_atomically(path: &Path, bytes: &[u8]) -> eyre::Result<()> {

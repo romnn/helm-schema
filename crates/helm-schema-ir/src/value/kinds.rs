@@ -1,3 +1,4 @@
+use crate::losses::lost;
 use helm_schema_core::Predicate;
 
 /// Runtime types carried by the scalar leaf and function signatures.
@@ -253,7 +254,8 @@ fn validate_parameter_inner(
         return ParameterPlan::accepted(state, value);
     };
     if *remaining == 0 {
-        let value = super::Value::influenced(state.heap.freeze(&value).inputs());
+        let value =
+            super::Value::influenced(state.heap.freeze(&value).inputs(), lost!(flat Descriptor));
         return ParameterPlan::accepted(state, value);
     }
     *remaining -= 1;
@@ -508,6 +510,7 @@ pub(super) fn refined_parameter(value: &super::Value, expected: GoType) -> super
 }
 
 pub(super) fn required_subject(state: super::State, subject: super::Value) -> Vec<super::Exit> {
+    use super::scalar_value::TruthCondition;
     use super::{AbortReason, Coverage, Exit, Flow, Normal};
     use helm_schema_core::{Guard, GuardValue};
     use std::rc::Rc;
@@ -548,14 +551,28 @@ pub(super) fn required_subject(state: super::State, subject: super::Value) -> Ve
             .normalize_boolean()
         }),
     };
-    let empty = empty.unwrap_or_else(|| {
-        if kind == GoType::String {
-            super::text_actions::string_emptiness(&subject, &state).when_true()
-        } else {
-            Predicate::False
-        }
-    });
-    if empty == Predicate::False || empty.contains_approximation() {
+    let condition = empty.map_or_else(
+        || {
+            if kind == GoType::String {
+                super::text_actions::string_emptiness(&subject, &state)
+            } else {
+                TruthCondition::Unknown
+            }
+        },
+        TruthCondition::Exact,
+    );
+    let empty = condition.when_true();
+    let approximate = empty.contains_approximation();
+    if (condition.predicate().is_none() || approximate)
+        && let super::ValueNode::Leaf(super::Leaf { datum: _, origin }) = subject.node.as_ref()
+        && (!origin.influences.is_empty() || origin.read.is_some())
+    {
+        crate::losses::record(
+            origin.lost.unwrap_or(lost!(UnlabeledInfluence)),
+            origin.influences.iter().chain(&origin.read),
+        );
+    }
+    if empty == Predicate::False || approximate {
         return super::eval::normal(state, subject);
     }
     let decision = state
@@ -611,7 +628,7 @@ fn input_descriptor(
             max_bytes: 7,
         }),
     )
-    .with_influences(value.inputs());
+    .with_influences(value.inputs(), lost!(flat Descriptor));
     let arms = [
         (typed("string"), "string"),
         (
@@ -661,7 +678,10 @@ pub(super) fn descriptor(
             .map(Value::string)
             .or_else(|| input_descriptor(state, value, kind_only))
             .unwrap_or_else(|| {
-                refined_parameter(&Value::influenced(value.inputs()), GoType::String)
+                refined_parameter(
+                    &Value::influenced(value.inputs(), lost!(flat Descriptor)),
+                    GoType::String,
+                )
             })
             .derived(
                 state.heap.freeze(value),
@@ -669,7 +689,7 @@ pub(super) fn descriptor(
             );
     }
     let Some(GuardValue::String(expected)) = arguments.first().and_then(Value::constant) else {
-        return Value::influenced(value.inputs());
+        return Value::influenced(value.inputs(), lost!(flat Descriptor));
     };
     if let Some(name) = name {
         return Value::literal(GuardValue::Bool(name == expected));
@@ -707,7 +727,10 @@ pub(super) fn descriptor(
                 GoType::Int64
             };
             if let Some(domain) = input_type_domain(path, kind) {
-                let unknown = refined_parameter(&Value::influenced(value.inputs()), GoType::Bool);
+                let unknown = refined_parameter(
+                    &Value::influenced(value.inputs(), lost!(flat Descriptor)),
+                    GoType::Bool,
+                );
                 let false_arm = Value::select(
                     state.heap.arena.decision(
                         domain.possible.negated(),
@@ -742,7 +765,7 @@ pub(super) fn descriptor(
             );
         }
     }
-    Value::influenced(value.inputs())
+    Value::influenced(value.inputs(), lost!(flat Descriptor))
 }
 
 fn descriptor_name(value: &super::Value, kind_only: bool) -> Option<&'static str> {

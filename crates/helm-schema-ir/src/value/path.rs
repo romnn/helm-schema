@@ -73,6 +73,8 @@ pub(super) struct PathLink {
     edge: DecisionEdge,
     kind: LinkKind,
     depth: usize,
+    /// Whether this link or one above it is an assumption.
+    assumed: bool,
     /// The conjunction of the branch and survival links up to and including this one.
     guard: OnceCell<RuntimeGuard>,
     /// The conjunction of the exported links up to and including this one.
@@ -164,6 +166,11 @@ impl Path {
         self.head.is_none()
     }
 
+    /// Whether facts below the path are claimed only under an analysis assumption.
+    pub(super) fn assumed(&self) -> bool {
+        self.head.as_ref().is_some_and(|link| link.assumed)
+    }
+
     /// Whether both paths are the same allocation.
     pub(super) fn ptr_eq(&self, other: &Self) -> bool {
         match (&self.head, &other.head) {
@@ -187,6 +194,7 @@ impl Path {
                 edge,
                 kind,
                 depth: self.len() + 1,
+                assumed: kind == LinkKind::Assume || self.assumed(),
                 guard: OnceCell::new(),
                 exported: OnceCell::new(),
                 exported_predicate: OnceCell::new(),

@@ -169,12 +169,19 @@ impl<'a> Projection<'a, '_> {
         &self,
         value: &'a crate::value::FrozenValue,
     ) -> Vec<crate::value::use_policy::RelationshipUse<'a>> {
-        self.query
+        let mut uses = Vec::new();
+        for arm in self
+            .query
             .borrow_mut()
             .placed_payload(value, PLACEMENT_ALLOWANCE)
-            .into_iter()
-            .filter_map(crate::value::relationship::Relationship::destination)
-            .collect()
+        {
+            let source = crate::losses::enabled().then(|| arm.source.clone().into_owned());
+            match arm.destination() {
+                Ok(destination) => uses.push(destination),
+                Err(lost) => crate::losses::record(lost, source.iter()),
+            }
+        }
+        uses
     }
 
     fn node(

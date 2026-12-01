@@ -9,6 +9,7 @@ use helm_schema_core::{
 
 use super::guard::RuntimeGuard;
 use super::{LoopId, State};
+use crate::losses::lost;
 
 pub(super) const MAX_REQUIREMENT_FREEZE_WORK: usize = 262_144;
 const MAX_REQUIREMENT_MAPPING_WORK: usize = 1_048_576;
@@ -989,6 +990,11 @@ impl State {
         binder: &[LoopId],
     ) {
         let Some(guard) = condition.selected_requirement_guard(selected, live) else {
+            if path.segments().next().is_some() {
+                crate::losses::record(lost!(RequirementGuard), [&path]);
+            } else {
+                crate::losses::record_with(lost!(RequirementGuard), || live.value_paths());
+            }
             return;
         };
         if guard.is_impossible() {

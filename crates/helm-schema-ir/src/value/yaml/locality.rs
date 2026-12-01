@@ -1,12 +1,13 @@
 //! Scoped local layout degradation and reader-backed containment checks.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use helm_schema_core::{Predicate, PredicateMemo};
+use helm_schema_core::{Predicate, PredicateMemo, ValuesPath};
 use helm_schema_syntax::{Skeleton, YamlNodeKind, YamlOwnership};
 
 use super::spelling::Spellings;
-use super::{Continuation, REMOVED_MARKER, indented_spelling};
+use super::{Continuation, PlacedDocument, REMOVED_MARKER, indented_spelling};
+use crate::losses::lost;
 use crate::value::{Datum, FrozenValue, Leaf, OutputNode, TextBuffer, TextPart, ValueNode};
 
 /// One span whose internal YAML layout was dropped without widening the whole file.
@@ -18,6 +19,25 @@ pub(super) struct LocalUnknownSpan {
     pub(super) min_column: usize,
     /// Guard under which this span was omitted.
     pub(super) condition: Predicate,
+}
+
+pub(super) fn skipped_inputs<'a>(
+    parts: impl Iterator<Item = &'a OutputNode>,
+) -> BTreeSet<ValuesPath> {
+    let mut inputs = BTreeSet::new();
+    for part in parts {
+        inputs.extend(part.inputs());
+        if let TextPart::Select {
+            decision,
+            yes: _,
+            no: _,
+        } = part.content()
+        {
+            inputs.extend(decision.when_true.value_paths());
+            inputs.extend(decision.when_false.value_paths());
+        }
+    }
+    inputs
 }
 
 /// Returns the uniform leading column of non-flow YAML spellings (`toYaml | nindent/indent N`).
@@ -577,15 +597,16 @@ fn probe_preserves_continuation(
 /// Restricts `survivors` for earlier pairs in a mapping when a `LocalUnknownSpan` falls inside
 /// that mapping's scope at a column `<= mapping_column`.
 pub(super) fn apply_local_unknown_overwrites(
-    owned: &YamlOwnership,
+    document: &PlacedDocument<'_>,
     pairs: &[super::NodeIx],
-    local_unknowns: &[LocalUnknownSpan],
     survivors: &mut BTreeMap<super::NodeIx, Predicate>,
     memo: &PredicateMemo,
 ) {
+    let local_unknowns = &document.document.local_unknowns;
     if local_unknowns.is_empty() {
         return;
     }
+    let owned = document.ownership;
     let Some(first_pair) = pairs.first().and_then(|pair| owned.nodes.get(pair.0)) else {
         return;
     };
@@ -626,7 +647,15 @@ pub(super) fn apply_local_unknown_overwrites(
             && let Some(existing) = survivors.get_mut(pair)
         {
             blockers.push(existing.clone());
-            *existing = memo.normalize(Predicate::all(blockers));
+            let surviving = memo.normalize(Predicate::all(blockers));
+            if crate::losses::enabled() && surviving != *existing {
+                let inputs: BTreeSet<_> = document
+                    .terms(node.span)
+                    .flat_map(|term| term.inputs())
+                    .collect();
+                crate::losses::record(lost!(LayoutLocalOverwrite), &inputs);
+            }
+            *existing = surviving;
         }
     }
 }

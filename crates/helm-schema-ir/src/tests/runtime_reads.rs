@@ -6,6 +6,7 @@ use helm_schema_core::{Predicate, ValuesPath};
 use test_util::prelude::sim_assert_eq;
 
 use crate::analysis_db::IrAnalysisDb;
+use crate::losses::lost;
 use crate::value::tests::execute_document;
 use crate::value::{DocumentExecution, Field, Remainder, State, Value};
 
@@ -88,7 +89,10 @@ fn dependency_inputs_and_mutation_aliases_have_distinct_traversals() -> eyre::Re
     // Unknown references retain their mutation footprint without importing sibling provenance.
     for value in [
         Value::input(ValuesPath::parse("alpha")),
-        Value::influenced(BTreeSet::from([ValuesPath::parse("alpha")])),
+        Value::influenced(
+            BTreeSet::from([ValuesPath::parse("alpha")]),
+            lost!(flat FieldAccess),
+        ),
     ] {
         let frozen = state.heap.freeze(&value);
         sim_assert_eq!(have: frozen.inputs(), want: BTreeSet::from([ValuesPath::parse("alpha")]));
@@ -150,7 +154,7 @@ fn widened_field_reads_keep_the_recorded_dependency_set() -> eyre::Result<()> {
         Field::Present(Value::input(ValuesPath::parse("alpha"))),
     );
     // An unknown write that reaches every object.
-    crate::value::operations::invalidate_all(&mut state);
+    crate::value::operations::invalidate_all(&mut state, lost!(UnparsedAction));
     let result = state.field(&value, "other");
     sim_assert_eq!(have: state.heap.freeze(&result).inputs(), want: BTreeSet::from([ValuesPath::parse("alpha")]));
     assert!(result.identity().is_none());

@@ -2,6 +2,7 @@ use super::eval::{Executor, local_name, normal};
 use super::{
     Coverage, Datum, Exit, Flow, Leaf, Normal, ObjectData, Remainder, State, Value, ValueNode,
 };
+use crate::losses::lost;
 use helm_schema_ast::TemplateExpr;
 use helm_schema_core::{
     CollectionDomain, CollectionQuantifier, Conjunction, Guard, GuardValue, Predicate,
@@ -60,12 +61,20 @@ impl RangeExits {
                 if matches!(exit.flow, Flow::Normal(_)) {
                     // A finished range statement references no object.
                     exit.flow = Flow::Normal(Normal {
-                        value: super::heap::unknown_member(&[], BTreeSet::new()),
+                        value: super::heap::unknown_member(
+                            &[],
+                            BTreeSet::new(),
+                            lost!(flat LoopSummary),
+                        ),
                     });
                     if let Some(continuation) = &continuation {
                         exit.state.output.repeat(Rc::clone(continuation));
                     } else {
-                        let unknown = super::heap::unknown_member(&[], source.inputs());
+                        let unknown = super::heap::unknown_member(
+                            &[],
+                            source.inputs(),
+                            lost!(flat LoopSummary),
+                        );
                         exit.state.output.emit(exit.state.heap.freeze(&unknown));
                     }
                 }
@@ -437,7 +446,7 @@ impl Executor<'_> {
         state.program = program;
         let Some(syntax) = syntax.filter(|syntax| !syntax.tree.root_node().has_error()) else {
             state.invocation_records_complete = false;
-            super::operations::invalidate(&mut state);
+            super::operations::invalidate(&mut state, lost!(UnparsedAction));
             state.output.emit(state.heap.freeze(&Value::unknown()));
             return normal(state, Value::unknown());
         };
@@ -511,7 +520,7 @@ impl Executor<'_> {
                                 Flow::Continue(id)
                             };
                         } else {
-                            super::operations::invalidate(&mut exit.state);
+                            super::operations::invalidate(&mut exit.state, lost!(UnknownVariable));
                         }
                         next.push(exit);
                     }
@@ -519,7 +528,7 @@ impl Executor<'_> {
                     ActionKind::RegionBranch { region: _ }
                     | ActionKind::RegionEnd { region: _ }
                     | ActionKind::Error => {
-                        super::operations::invalidate(&mut exit.state);
+                        super::operations::invalidate(&mut exit.state, lost!(UnparsedAction));
                         next.push(exit);
                     }
                 }
@@ -605,7 +614,7 @@ impl Executor<'_> {
             let mut exits = if let Some(call) = program.syntax.block_calls.get(&opener.span.start) {
                 self.expression(call, state, opener.span.start)
             } else {
-                super::operations::invalidate(&mut state);
+                super::operations::invalidate(&mut state, lost!(UnparsedAction));
                 normal(state, Value::unknown())
             };
             for exit in &mut exits {
@@ -881,7 +890,7 @@ impl Executor<'_> {
             if let Some(name) = &bindings.key {
                 // An index or a map key carries no heap reference.
                 let key = entry.map_or_else(
-                    || super::heap::unknown_member(&[], value.inputs()),
+                    || super::heap::unknown_member(&[], value.inputs(), lost!(flat Range)),
                     |entry| entry.key.clone(),
                 );
                 bind_range(&mut state, name, key, bindings.assignment);
@@ -1268,6 +1277,7 @@ fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeI
                     aliases: super::operations::member_aliases(&value, state),
                 })),
                 value.inputs(),
+                lost!(flat Range),
             ),
         }),
     }
@@ -1291,16 +1301,28 @@ fn summarized_member(
             origin: _,
         }) = value.node.as_ref()
         else {
-            return super::heap::unknown_member(&entry_values(entries), inputs);
+            return super::heap::unknown_member(
+                &entry_values(entries),
+                inputs,
+                lost!(flat LoopSummary),
+            );
         };
         if common.is_some_and(|common| common != *go_type) {
-            return super::heap::unknown_member(&entry_values(entries), inputs);
+            return super::heap::unknown_member(
+                &entry_values(entries),
+                inputs,
+                lost!(flat LoopSummary),
+            );
         }
         common = Some(*go_type);
     }
     match common {
-        Some(kind) => Value::with_influences(Value::scalar(kind, None), inputs),
-        None => super::heap::unknown_member(&entry_values(entries), inputs),
+        Some(kind) => {
+            Value::with_influences(Value::scalar(kind, None), inputs, lost!(flat LoopSummary))
+        }
+        None => {
+            super::heap::unknown_member(&entry_values(entries), inputs, lost!(flat LoopSummary))
+        }
     }
 }
 
@@ -1322,13 +1344,17 @@ fn integer_entries(value: &Value, two_variables: bool) -> RangeInput {
     else {
         return RangeInput::Summary(RangeSummary {
             first: None,
-            member: Value::influenced(value.inputs()),
+            member: Value::influenced(value.inputs(), lost!(flat Range)),
         });
     };
     let Some(GuardValue::Int(count)) = value.constant() else {
         return RangeInput::Summary(RangeSummary {
             first: None,
-            member: Value::with_influences(Value::scalar(*go_type, None), value.inputs()),
+            member: Value::with_influences(
+                Value::scalar(*go_type, None),
+                value.inputs(),
+                lost!(flat Range),
+            ),
         });
     };
     let entry = |index| {
@@ -1347,7 +1373,11 @@ fn integer_entries(value: &Value, two_variables: bool) -> RangeInput {
         tracing::debug!(reason = ?super::BoundReason::LoopMembers, "widen range");
         return RangeInput::Summary(RangeSummary {
             first: Some(entry(0)),
-            member: Value::with_influences(Value::scalar(*go_type, None), value.inputs()),
+            member: Value::with_influences(
+                Value::scalar(*go_type, None),
+                value.inputs(),
+                lost!(flat Range),
+            ),
         });
     }
     RangeInput::Exact((0..*count).map(entry).collect())
@@ -1560,7 +1590,7 @@ pub(super) fn summarize_exits(exits: Vec<Exit>) -> Vec<Exit> {
             }
             representative.state.reads = reads;
             representative.state.invocation_records_complete = false;
-            super::operations::invalidate(&mut representative.state);
+            super::operations::invalidate(&mut representative.state, lost!(flat LoopSummary));
             let widened: super::read_set::ReadSet = representative
                 .state
                 .reads
@@ -1574,7 +1604,8 @@ pub(super) fn summarize_exits(exits: Vec<Exit>) -> Vec<Exit> {
                 .collect();
             representative.state.reads = widened.union(&history);
             // Each summary references only what some member's values referenced.
-            let summary = super::heap::unknown_member(&referenced, inputs.clone());
+            let summary =
+                super::heap::unknown_member(&referenced, inputs.clone(), lost!(flat LoopSummary));
             for frame in &mut representative.state.frames {
                 let frame = Rc::make_mut(frame);
                 for value in frame.bindings.values_mut() {
@@ -1599,7 +1630,7 @@ pub(super) fn summarize_exits(exits: Vec<Exit>) -> Vec<Exit> {
                 representative
                     .state
                     .heap
-                    .freeze(&Value::influenced(inputs.clone())),
+                    .freeze(&Value::influenced(inputs.clone(), lost!(flat LoopSummary))),
             );
             if let Flow::Normal(normal) = &mut representative.flow {
                 normal.value = summary;
@@ -1664,7 +1695,11 @@ impl super::StateBuffer {
         self.exits.push(Exit {
             state,
             flow: Flow::Normal(Normal {
-                value: super::heap::unknown_member(&[], std::collections::BTreeSet::new()),
+                value: super::heap::unknown_member(
+                    &[],
+                    std::collections::BTreeSet::new(),
+                    lost!(flat LoopSummary),
+                ),
             }),
         });
     }

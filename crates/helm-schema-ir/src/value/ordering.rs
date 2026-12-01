@@ -11,6 +11,7 @@ use super::eval::normal;
 use super::kinds::GoType;
 use super::relationship::ValueOperation;
 use super::{AbortReason, Coverage, Datum, Exit, Flow, Leaf, State, Value, ValueNode};
+use crate::losses::lost;
 
 /// One integer comparison against a literal bound.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,7 +110,10 @@ fn basic_kind(kind: GoType) -> Option<Result<BasicKind, ()>> {
 /// Executes `lt`, `le`, `gt` or `ge`.
 pub(super) fn ordering_invocation(state: State, function: &str, arguments: &[Value]) -> Vec<Exit> {
     let (Some(order), [left, right]) = (Order::ordering(function), arguments) else {
-        let value = Value::influenced(super::operations::inputs(arguments, &state));
+        let value = Value::influenced(
+            super::operations::inputs(arguments, &state),
+            lost!(flat Comparison),
+        );
         return normal(state, value);
     };
     let left = state.consumed(left);
@@ -134,10 +138,10 @@ pub(super) fn ordering_invocation(state: State, function: &str, arguments: &[Val
         }];
     }
     let value = ordered_value(&state, order, &left, &right).unwrap_or_else(|| {
-        Value::influenced(super::operations::inputs(
-            &[left.clone(), right.clone()],
-            &state,
-        ))
+        Value::influenced(
+            super::operations::inputs(&[left.clone(), right.clone()], &state),
+            lost!(flat Comparison),
+        )
     });
     normal(state, value)
 }
@@ -246,7 +250,8 @@ pub(super) fn certified_truth(
     if exact {
         return select(holds, literal(true), literal(false));
     }
-    let unknown = Value::scalar(super::ScalarType::Bool, None).with_influences(influences);
+    let unknown = Value::scalar(super::ScalarType::Bool, None)
+        .with_influences(influences, lost!(flat Comparison));
     select(holds, literal(true), select(fails, literal(false), unknown))
 }
 

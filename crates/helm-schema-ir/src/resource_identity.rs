@@ -414,7 +414,7 @@ fn relationship_names(
     let mut result = Vec::new();
     let mut remaining = 1024_usize;
     for relationship in execution.relationships(value, &[], remaining).known {
-        let Some(policy) = relationship.destination() else {
+        let Ok(policy) = relationship.destination() else {
             continue;
         };
         if policy.kind != crate::ValueKind::Scalar

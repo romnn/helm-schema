@@ -18,6 +18,7 @@ use super::{
     DecisionEdge, Field, FrozenTest, FrozenValue, ObjectData, ObjectId, ObjectVersion, Reach,
     State, Value, ValueNode,
 };
+use crate::losses::lost;
 
 /// The passes after which a transfer stops refining one key at a time and widens whole objects
 /// (ADR 0072 §10: the bound widens only the loop's carried locations).
@@ -432,6 +433,7 @@ fn summary_value(inputs: BTreeSet<ValuesPath>, aliases: Reach) -> Value {
             aliases,
         })),
         inputs,
+        lost!(flat LoopSummary),
     )
 }
 
@@ -489,6 +491,8 @@ fn summary_inputs(value: &Value) -> Option<(&BTreeSet<ValuesPath>, &Reach)> {
                     derivation: None,
                     identity: None,
                     influences,
+                    lost: _,
+                    read: _,
                 },
         }) => Some((influences, aliases)),
         ValueNode::Leaf(_)

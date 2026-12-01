@@ -245,9 +245,9 @@ fn contained_overflow_degrades_locally_and_keeps_siblings_placed() {
               {{- end }}
     "};
     let defines = DefineIndex::new();
-    let ir = SymbolicIrContext::new(&defines)
-        .generate_contract_ir(source)
-        .finalize();
+    let (ir, losses) =
+        crate::losses::collect(|| SymbolicIrContext::new(&defines).generate_contract_ir(source));
+    let ir = ir.finalize();
     let tol = deployment_rows(
         ir.uses(),
         "tolerations",
@@ -267,6 +267,21 @@ fn contained_overflow_degrades_locally_and_keeps_siblings_placed() {
         has_unconditional_truthy,
         "tolerations guard should not drop paths or depend on unrelated overflowed branches: {tol:#?}"
     );
+    assert_local_overflow_losses(&losses);
+}
+
+fn assert_local_overflow_losses(losses: &crate::losses::LossReport) {
+    assert!(losses.paths.iter().any(|(path, entries)| {
+        path.starts_with('a')
+            && entries.iter().any(|entry| {
+                entry.site == "LayoutLocalDegradation" && entry.reason == "Bound(LayoutContexts)"
+            })
+    }));
+    assert!(!losses.paths.get("tolerations").is_some_and(|entries| {
+        entries.iter().any(|entry| {
+            entry.site == "LayoutLocalDegradation" || entry.site == "LayoutLocalOverwrite"
+        })
+    }));
 }
 
 #[test]

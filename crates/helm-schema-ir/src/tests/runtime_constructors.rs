@@ -11,6 +11,7 @@ use test_util::prelude::sim_assert_eq;
 use tracing_subscriber::prelude::*;
 
 use crate::analysis_db::IrAnalysisDb;
+use crate::losses::lost;
 use crate::value::eval::Executor;
 use crate::value::{
     ArgumentForm, Callee, Coverage, Exit, Flow, FrozenTest, Invocation, Operand, State, Value,
@@ -613,8 +614,10 @@ fn direct_input_collection_keeps_shared_sequence_and_choice_provenance() {
     let first = ValuesPath::from_segments(["literal.key", "*"]);
     let second = ValuesPath::parse("second");
     let third = ValuesPath::parse("third");
-    let shared = Value::input(first.clone())
-        .with_influences(BTreeSet::from([first.clone(), second.clone()]));
+    let shared = Value::input(first.clone()).with_influences(
+        BTreeSet::from([first.clone(), second.clone()]),
+        lost!(flat FieldAccess),
+    );
     sim_assert_eq!(have: shared.inputs(), want: BTreeSet::from([first.clone(), second.clone()]));
     let sequence = Value::sequence(vec![
         shared.clone(),
@@ -622,7 +625,8 @@ fn direct_input_collection_keeps_shared_sequence_and_choice_provenance() {
         Value::input(third.clone()),
     ]);
     sim_assert_eq!(have: sequence.inputs(), want: BTreeSet::from([first.clone(), second.clone(), third.clone()]));
-    let empty = Value::nil_sequence().with_influences(BTreeSet::from([second.clone()]));
+    let empty = Value::nil_sequence()
+        .with_influences(BTreeSet::from([second.clone()]), lost!(flat FieldAccess));
     sim_assert_eq!(have: empty.inputs(), want: BTreeSet::from([second.clone()]));
     let state = State::new(Value::nil());
     let guard = Predicate::truthy_path("enabled");

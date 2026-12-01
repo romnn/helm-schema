@@ -7,6 +7,7 @@ use super::{
 };
 use super::{CallOutcome, CompletedExecution, Execution, HelperReturn};
 use crate::function_semantics::{SuccessType, function_semantics};
+use crate::losses::lost;
 use helm_schema_ast::TemplateExpr;
 use helm_schema_core::{Guard, GuardValue, Predicate};
 use std::rc::Rc;
@@ -444,8 +445,17 @@ impl Executor<'_> {
                     .collect::<Vec<_>>(),
                 &state,
             );
-            super::operations::invalidate(&mut state);
-            return normal(state, Value::influenced(influences));
+            super::operations::invalidate(
+                &mut state,
+                lost!(flat CallAlternatives, ExecutionAlternatives),
+            );
+            return normal(
+                state,
+                Value::influenced(
+                    influences,
+                    lost!(flat CallAlternatives, ExecutionAlternatives),
+                ),
+            );
         }
         *remaining -= 1;
         let stride = if invocation.callee.function_name() == Some("dict") {
@@ -491,6 +501,7 @@ impl Executor<'_> {
                 operand.value = super::heap::unknown_member(
                     std::slice::from_ref(&value),
                     state.heap.freeze(&value).inputs(),
+                    lost!(flat Selector),
                 );
             }
         }
@@ -531,7 +542,10 @@ impl Executor<'_> {
                 else {
                     return normal(
                         state,
-                        Value::influenced(input_views.into_iter().flatten().collect()),
+                        Value::influenced(
+                            input_views.into_iter().flatten().collect(),
+                            lost!(ComputedKey),
+                        ),
                     );
                 };
                 let presence = state.field_presence(&first, key);
@@ -696,7 +710,10 @@ fn transfer_values(
             } => values.push(receiver.clone()),
         }
         return ValuePlan {
-            value: Value::influenced(super::operations::inputs(&values, state)),
+            value: Value::influenced(
+                super::operations::inputs(&values, state),
+                lost!(flat HostMethod, ExecutionAlternatives),
+            ),
             normal: constant_value_test(state, true),
             failures: std::collections::BTreeMap::default(),
         };
@@ -744,7 +761,11 @@ fn transfer_values(
         }
         // An aborting call yields no value: nothing flows from it.
         Err(TransferDemand::Abort(reason)) => ValuePlan {
-            value: super::heap::unknown_member(&[], std::collections::BTreeSet::new()),
+            value: super::heap::unknown_member(
+                &[],
+                std::collections::BTreeSet::new(),
+                lost!(flat HostMethod),
+            ),
             normal: constant_value_test(state, false),
             failures: std::collections::BTreeMap::from([(
                 reason,
@@ -769,7 +790,11 @@ fn lift_value_choice(
         });
         let plan = if state.path_is_infeasible() {
             ValuePlan {
-                value: super::heap::unknown_member(&[], std::collections::BTreeSet::new()),
+                value: super::heap::unknown_member(
+                    &[],
+                    std::collections::BTreeSet::new(),
+                    lost!(flat Selector),
+                ),
                 normal: constant_value_test(state, false),
                 failures: std::collections::BTreeMap::default(),
             }
@@ -917,10 +942,10 @@ fn membership_invocation(state: State, function: &str, arguments: &[Value]) -> V
     let haystack = state.consumed(haystack);
     let unknown = || {
         stamp_success(
-            Value::influenced(super::operations::inputs(
-                &[needle.clone(), haystack.clone()],
-                &state,
-            )),
+            Value::influenced(
+                super::operations::inputs(&[needle.clone(), haystack.clone()], &state),
+                lost!(flat Comparison),
+            ),
             GoType::Bool,
         )
     };
@@ -1463,7 +1488,10 @@ fn comparison_arm<'a>(operand: &'a Value, selected: &super::FrozenTest, taken: b
 
 fn unknown_comparison_arguments(state: &State, arguments: &[Value]) -> Value {
     stamp_success(
-        Value::influenced(super::operations::inputs(arguments, state)),
+        Value::influenced(
+            super::operations::inputs(arguments, state),
+            lost!(flat Comparison),
+        ),
         GoType::Bool,
     )
 }
@@ -1717,10 +1745,10 @@ fn comparison_value(state: &State, left: &Value, right: &Value, negated: bool) -
 
 fn unknown_comparison(state: &State, left: &Value, right: &Value) -> Value {
     stamp_success(
-        Value::influenced(super::operations::inputs(
-            &[left.clone(), right.clone()],
-            state,
-        )),
+        Value::influenced(
+            super::operations::inputs(&[left.clone(), right.clone()], state),
+            lost!(flat Comparison),
+        ),
         GoType::Bool,
     )
 }

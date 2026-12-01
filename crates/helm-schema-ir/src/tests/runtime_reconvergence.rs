@@ -8,6 +8,7 @@ use indoc::{formatdoc, indoc};
 use test_util::prelude::sim_assert_eq;
 
 use crate::analysis_db::IrAnalysisDb;
+use crate::losses::lost;
 use crate::symbolic::SymbolicTemplate;
 use crate::value::guard::RuntimeGuard;
 use crate::value::{
@@ -690,6 +691,8 @@ fn allocation_counts_do_not_mistake_an_implicit_input_view_for_installed_storage
                 derivation: None,
                 identity: Some(helm_schema_core::ValuesPath::parse("x")),
                 influences: std::collections::BTreeSet::default(),
+                lost: None,
+                read: None,
             },
         })),
     };
@@ -882,6 +885,7 @@ fn seeded_object_inputs_follow_unknown_aliases_and_cycles_without_a_live_arena()
             Field::Present(Value::with_influences(
                 Value::string("constant"),
                 BTreeSet::from([ValuesPath::parse(path)]),
+                lost!(flat FieldAccess),
             )),
         );
     }
@@ -965,6 +969,7 @@ fn provenance_memo_separates_snapshots_and_alias_modes_and_never_caches_exhausti
         Field::Present(Value::with_influences(
             Value::string("constant"),
             BTreeSet::from([ValuesPath::parse("before")]),
+            lost!(flat FieldAccess),
         )),
     );
     state.heap.write(
@@ -986,6 +991,7 @@ fn provenance_memo_separates_snapshots_and_alias_modes_and_never_caches_exhausti
         Field::Present(Value::with_influences(
             Value::string("constant"),
             BTreeSet::from([ValuesPath::parse("after")]),
+            lost!(flat FieldAccess),
         )),
     );
     let new = state.heap.freeze(&root);

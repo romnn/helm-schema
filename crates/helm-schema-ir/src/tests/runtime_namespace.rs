@@ -8,6 +8,7 @@ use test_util::prelude::sim_assert_eq;
 
 use super::Namespace;
 use crate::analysis_db::{DefinitionInventory, IrAnalysisDb};
+use crate::losses::lost;
 use crate::value::eval::Executor;
 use crate::value::{DocumentExecution, ExitBuffer, Field, Flow, Remainder, State, Value};
 
@@ -55,7 +56,7 @@ fn execute(defines: &DefineIndex, source: &str) -> eyre::Result<DocumentExecutio
                             flow: Flow::Abort(crate::value::AbortReason::MissingTemplate),
                         }),
                         super::TemplateResolution::Unknown => {
-                            crate::value::operations::invalidate(&mut state);
+                            crate::value::operations::invalidate(&mut state, lost!(UnparsedAction));
                             state.output.emit(state.heap.freeze(&Value::unknown()));
                             exits.extend(crate::value::eval::normal(state, Value::unknown()));
                         }

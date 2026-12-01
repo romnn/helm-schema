@@ -5,6 +5,7 @@ use indoc::indoc;
 use test_util::prelude::sim_assert_eq;
 
 use crate::analysis_db::IrAnalysisDb;
+use crate::losses::lost;
 use crate::value::Flow;
 use crate::value::tests::execute_document;
 
@@ -22,7 +23,8 @@ fn output_budget_neighbors_keep_exact_text_and_all_widened_dependencies() {
             .collect::<BTreeSet<_>>();
         for path in &paths {
             // Known text can still carry dependencies from the expression that produced it.
-            let value = Value::string("x").with_influences(BTreeSet::from([path.clone()]));
+            let value = Value::string("x")
+                .with_influences(BTreeSet::from([path.clone()]), lost!(flat FieldAccess));
             state.output.emit(state.heap.freeze(&value));
         }
         let captured = state

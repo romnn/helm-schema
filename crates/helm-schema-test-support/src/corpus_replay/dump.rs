@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path};
 
 use super::{ReplayError, read};
-use crate::manifest::{self, CompanionFile, Manifest, ManifestEntry};
+use crate::manifest::{self, Manifest, ManifestEntry};
 
 pub(super) struct VerifiedDump {
     pub(super) manifest: Manifest,
@@ -65,36 +65,15 @@ pub(super) fn verify(directory: &Path, allow_partial: bool) -> Result<VerifiedDu
         safe_path(&entry.file)?;
         listed.insert(entry.file.clone());
         let bytes = read(&directory.join(&entry.file))?;
-        let mut expected = ManifestEntry::new(&spec, inputs.digest(&spec.recipe)?, &bytes);
-        expected.helm_ready.clone_from(&entry.helm_ready);
-        if &expected != *entry {
+        if entry.mismatch(&spec).is_some()
+            || inputs.digest(&spec.recipe)? != entry.inputs_sha256
+            || !entry.matches_bytes(&bytes)
+        {
             return Err(ReplayError::Input(format!(
                 "producer recipe, inputs or bytes differ for {key}"
             )));
         }
-        if let Some(companion) = &entry.helm_ready {
-            let derived = manifest::helm_ready_files(&spec, &bytes)
-                .map_err(|source| ReplayError::Json {
-                    path: directory.join(&entry.file),
-                    source,
-                })?
-                .ok_or_else(|| ReplayError::Input(format!("unexpected companion for {key}")))?;
-            for (recorded, expected) in [&companion.schema, &companion.defs_map]
-                .into_iter()
-                .zip(derived)
-            {
-                safe_path(&recorded.file)?;
-                listed.insert(recorded.file.clone());
-                let bytes = read(&directory.join(&recorded.file))?;
-                if recorded != &CompanionFile::new(expected.file, &expected.bytes)
-                    || bytes != expected.bytes
-                {
-                    return Err(ReplayError::Input(format!(
-                        "producer companion differs for {key}"
-                    )));
-                }
-            }
-        }
+        entry.verify_companions(directory, &spec, &bytes, &mut listed)?;
     }
     verify_listed_files(directory, &listed)?;
     Ok(VerifiedDump {
@@ -143,9 +122,7 @@ fn safe_path(path: &str) -> Result<(), ReplayError> {
 pub(super) fn artifact(directory: &Path, entry: &ManifestEntry) -> Result<Vec<u8>, ReplayError> {
     let path = directory.join(&entry.file);
     let bytes = read(&path)?;
-    if u64::try_from(bytes.len()).ok() != Some(entry.size)
-        || crate::source_digest::sha256_hex(&bytes) != entry.sha256
-    {
+    if !entry.matches_bytes(&bytes) {
         return Err(manifest::ProvenanceError::ArtifactBytes { path }.into());
     }
     Ok(bytes)

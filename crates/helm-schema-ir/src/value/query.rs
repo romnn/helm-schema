@@ -3,6 +3,7 @@ use super::{
     Coverage, Datum, Field, FrozenTest, FrozenValue, Leaf, ObjectData, ScalarType, State, Value,
     ValueNode,
 };
+use crate::losses::lost;
 use ahash::AHashSet;
 use helm_schema_core::{Guard, GuardValue, Predicate, ValuesPath};
 use std::collections::BTreeSet;
@@ -28,6 +29,132 @@ pub(super) enum RequirementKind {
     ComparisonFailure,
 }
 
+/// The loss that left a value without lineage: none for a choice, an input or a reference to a
+/// known object.
+fn leaf_loss(value: &Value) -> Option<&'static crate::losses::Lost> {
+    match value.node.as_ref() {
+        ValueNode::Leaf(Leaf {
+            datum:
+                Datum::Map {
+                    view: _,
+                    target: Some(_),
+                },
+            origin: _,
+        })
+        | ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        } => None,
+        ValueNode::Leaf(Leaf { datum: _, origin }) => {
+            origin.identity.is_none().then_some(origin.lost).flatten()
+        }
+    }
+}
+
+/// Names `read` on the arms of a member that lost their lineage and reports each arm's loss
+/// there: the loss of the value it was read from, else its own. A member of the values root is
+/// named but not reported, since reaching the root is no loss of its own; an arm another value
+/// shares keeps its allocation unchanged.
+fn named_read(
+    mut member: Value,
+    read: &ValuesPath,
+    parent: Option<&'static crate::losses::Lost>,
+) -> Value {
+    let reported = read.segments().next().is_some();
+    name_arms(&mut member, read, parent, reported, &mut 64);
+    member
+}
+
+fn name_arms(
+    value: &mut Value,
+    read: &ValuesPath,
+    parent: Option<&'static crate::losses::Lost>,
+    reported: bool,
+    remaining: &mut u32,
+) {
+    if *remaining == 0 {
+        return;
+    }
+    *remaining -= 1;
+    match Rc::get_mut(&mut value.node) {
+        Some(ValueNode::Leaf(Leaf { datum: _, origin })) => {
+            if origin.identity.is_none() && !origin.influences.is_empty() {
+                let lost = parent.or(origin.lost).unwrap_or(lost!(flat FieldAccess));
+                if reported {
+                    crate::losses::record(lost, [read]);
+                }
+                origin.lost = Some(lost);
+                origin.read = Some(read.clone());
+            }
+        }
+        Some(ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        }) => {
+            name_arms(yes, read, parent, reported, remaining);
+            name_arms(no, read, parent, reported, remaining);
+        }
+        None if reported => report_arms(value, read, parent, remaining),
+        None => {}
+    }
+}
+
+/// [`name_arms`] for a shared member: reports each arm's loss without naming it.
+fn report_arms(
+    value: &Value,
+    read: &ValuesPath,
+    parent: Option<&'static crate::losses::Lost>,
+    remaining: &mut u32,
+) {
+    if *remaining == 0 {
+        return;
+    }
+    *remaining -= 1;
+    match value.node.as_ref() {
+        ValueNode::Leaf(Leaf { datum: _, origin }) => {
+            if origin.identity.is_none() && !origin.influences.is_empty() {
+                let lost = parent.or(origin.lost).unwrap_or(lost!(flat FieldAccess));
+                crate::losses::record(lost, [read]);
+            }
+        }
+        ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } => {
+            report_arms(yes, read, parent, remaining);
+            report_arms(no, read, parent, remaining);
+        }
+    }
+}
+
+impl RequirementKind {
+    /// Whether this requirement's outcome on a value of runtime type `go_type` depends on what
+    /// the value's inputs hold: use evidence always does, a type demand only while the type is
+    /// unknown, and a demand without a domain never.
+    fn reads_inputs(self, go_type: super::kinds::GoType) -> bool {
+        match self {
+            Self::KnownAny | Self::OpaqueBlockText => true,
+            Self::ComparisonFailure
+            | Self::StrictArgument {
+                kind: super::kinds::GoType::Unknown,
+                allows_nil: _,
+            } => false,
+            Self::Selector
+            | Self::StringIndex
+            | Self::MapArgument { allows_nil: _ }
+            | Self::Range { allow_integer: _ }
+            | Self::Length
+            | Self::StrictArgument {
+                kind: _,
+                allows_nil: _,
+            } => go_type == super::kinds::GoType::Unknown,
+        }
+    }
+}
+
 struct KnownInputObject {
     object: super::ObjectId,
     storage: Rc<super::ObjectVersion>,
@@ -39,8 +166,16 @@ enum InputRoot<'value> {
 }
 
 impl Value {
-    pub(super) fn with_influences(mut self, inputs: BTreeSet<ValuesPath>) -> Self {
+    /// Adds `inputs` as influences without lineage, erased by `lost` unless an earlier loss did.
+    pub(super) fn with_influences(
+        mut self,
+        inputs: BTreeSet<ValuesPath>,
+        lost: &'static crate::losses::Lost,
+    ) -> Self {
         if let ValueNode::Leaf(Leaf { datum: _, origin }) = Rc::make_mut(&mut self.node) {
+            if !inputs.is_empty() {
+                origin.lost.get_or_insert(lost);
+            }
             origin.influences.extend(inputs);
         }
         self
@@ -97,6 +232,8 @@ impl Value {
                     derivation: None,
                     identity: Some(path),
                     influences: BTreeSet::new(),
+                    lost: None,
+                    read: None,
                 },
             })),
         }
@@ -220,6 +357,8 @@ impl Value {
                 derivation: _,
                 identity,
                 influences,
+                lost: _,
+                read: _,
             } = origin;
             let mut inputs = influences.clone();
             inputs.extend(identity.iter().cloned());
@@ -273,7 +412,11 @@ impl Value {
         }
         inputs
     }
-    pub(super) fn influenced(inputs: BTreeSet<ValuesPath>) -> Self {
+    /// An unknown value influenced by `inputs`, whose lineage `lost` erased.
+    pub(super) fn influenced(
+        inputs: BTreeSet<ValuesPath>,
+        lost: &'static crate::losses::Lost,
+    ) -> Self {
         Self {
             node: Rc::new(ValueNode::Leaf(Leaf {
                 datum: Datum::Unknown(super::UnknownValue {
@@ -281,6 +424,8 @@ impl Value {
                     aliases: super::Reach::Top,
                 }),
                 origin: super::Origin {
+                    lost: (!inputs.is_empty()).then_some(lost),
+                    read: None,
                     derivation: None,
                     identity: None,
                     influences: inputs,
@@ -437,6 +582,8 @@ impl State {
                     derivation: _,
                     identity: None,
                     influences: _,
+                    lost: _,
+                    read: _,
                 },
             })
         );
@@ -634,7 +781,7 @@ impl State {
                             .any(may_be_written)
                     })
                 {
-                    return Value::influenced(value.inputs());
+                    return Value::influenced(value.inputs(), lost!(flat FieldAccess));
                 }
                 if origin.identity.is_none() {
                     return value.clone();
@@ -646,6 +793,8 @@ impl State {
                             target: target.clone(),
                         },
                         origin: super::Origin {
+                            lost: Some(lost!(flat FieldAccess)),
+                            read: None,
                             derivation: None,
                             identity: None,
                             influences: value.inputs(),
@@ -661,7 +810,7 @@ impl State {
                     return value.clone();
                 };
                 if may_be_written(path) {
-                    return Value::influenced(value.inputs());
+                    return Value::influenced(value.inputs(), lost!(flat FieldAccess));
                 }
                 let backing = self.heap.arena.input_objects.borrow().get(path).cloned();
                 let Some(backing) = backing
@@ -676,6 +825,8 @@ impl State {
                             target: Some(backing.object),
                         },
                         origin: super::Origin {
+                            lost: Some(lost!(flat FieldAccess)),
+                            read: None,
                             derivation: None,
                             identity: None,
                             influences: value.inputs(),
@@ -770,6 +921,9 @@ impl State {
         let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
         while let Some((value, selected)) = pending.pop() {
             if remaining == 0 {
+                crate::losses::record_with(lost!(RequirementAlternatives, Alternatives), || {
+                    frozen.inputs()
+                });
                 return;
             }
             remaining -= 1;
@@ -792,6 +946,9 @@ impl State {
                     let Some(source_path) =
                         Self::member_host_path(frozen, datum, origin, operation)
                     else {
+                        if operation.reads_inputs(runtime_type(value, &mut 1)) {
+                            Self::record_unhosted(frozen, datum, origin);
+                        }
                         continue;
                     };
                     let path = &source_path;
@@ -899,6 +1056,52 @@ impl State {
         });
     }
 
+    /// Reports a requirement whose subject no input path names: its influences lost lineage.
+    fn record_unhosted(frozen: &FrozenValue, datum: &Datum, origin: &super::Origin) {
+        if origin.influences.is_empty() || !crate::losses::enabled() {
+            return;
+        }
+        let lost = match datum {
+            Datum::Scalar {
+                go_type: ScalarType::Invalid,
+                content: _,
+            } => return,
+            Datum::Map {
+                target: Some(id),
+                view: _,
+            } => {
+                if matches!(
+                    frozen.heap.object(id).as_deref().map(|object| &object.data),
+                    Some(ObjectData::Map {
+                        fields: _,
+                        remainder: super::Remainder::Layered(_),
+                    })
+                ) {
+                    lost!(LayeredMap)
+                } else {
+                    origin.lost.unwrap_or(lost!(ConstructedMap))
+                }
+            }
+            Datum::Text(_)
+            | Datum::Scalar {
+                go_type: _,
+                content: _,
+            }
+            | Datum::Map {
+                target: None,
+                view: _,
+            }
+            | Datum::Sequence(_)
+            | Datum::Strings(_)
+            | Datum::Slot {
+                backing: _,
+                index: _,
+            }
+            | Datum::Unknown(_) => origin.lost.unwrap_or(lost!(UnlabeledInfluence)),
+        };
+        crate::losses::record(lost, origin.influences.iter().chain(&origin.read));
+    }
+
     fn member_host_path(
         frozen: &FrozenValue,
         datum: &Datum,
@@ -1004,7 +1207,7 @@ impl State {
                     &mut super::work::WorkBudget::new(65_536),
                 )
             {
-                return Value::influenced(value.inputs());
+                return Value::influenced(value.inputs(), lost!(flat FieldAccess));
             }
             let erased = if members.is_empty() {
                 self.untouched_map_child_identity(&value, key).is_none()
@@ -1054,13 +1257,17 @@ impl State {
                         aliases: super::Reach::Top,
                     }),
                 },
-                "Table" | "Encode" => return Value::influenced(influences),
+                "Table" | "Encode" => {
+                    return Value::influenced(influences, lost!(flat FieldAccess));
+                }
                 _ => return self.field(&value, key),
             };
             return Value {
                 node: Rc::new(ValueNode::Leaf(Leaf {
                     datum,
                     origin: super::Origin {
+                        lost: Some(lost!(flat FieldAccess)),
+                        read: None,
                         derivation: None,
                         identity: None,
                         influences,
@@ -1071,8 +1278,55 @@ impl State {
         self.field(&value, key)
     }
     pub(super) fn field(&mut self, value: &Value, key: &str) -> Value {
-        let value = self.consumed_for_field(value, key);
-        super::hosts::file_field(&value, key, self).unwrap_or_else(|| match value.node.as_ref() {
+        let read = crate::losses::enabled()
+            .then(|| self.member_read_path(value, key))
+            .flatten();
+        let consumed = self.consumed_for_field(value, key);
+        let member = self.member(&consumed, key);
+        let Some(read) = read else {
+            return member;
+        };
+        let member = named_read(member, &read, leaf_loss(value));
+        if self.active.assumed() {
+            crate::losses::record(lost!(AssumedActionFree, Opaque), [&read]);
+        }
+        member
+    }
+
+    /// The values path a member read of `value` names: its input path, or the path a read
+    /// through unknown storage named for it, extended by `key`; `.Values` of a chart instance's
+    /// root map names that instance's values root.
+    fn member_read_path(&self, value: &Value, key: &str) -> Option<ValuesPath> {
+        let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
+            return None;
+        };
+        let parent = match (&origin.identity, &origin.read, datum) {
+            (Some(path), _, _) | (None, Some(path), _) => path.clone(),
+            (
+                None,
+                None,
+                Datum::Map {
+                    view: _,
+                    target: Some(id),
+                },
+            ) => {
+                if key == "Values"
+                    && let Some(root) = self.heap.arena.instance_objects.borrow().get(id)
+                {
+                    return Some(root.clone());
+                }
+                self.heap.arena.input_paths.borrow().get(id).cloned()?
+            }
+            (None, None, _) => return None,
+        };
+        let mut path = parent;
+        path.push(key);
+        Some(path)
+    }
+
+    /// A member of `value`, already consumed for the field read.
+    fn member(&mut self, value: &Value, key: &str) -> Value {
+        super::hosts::file_field(value, key, self).unwrap_or_else(|| match value.node.as_ref() {
             // A selector on an input that is not a map aborts, or reads nothing when it is
             // missing: it reaches no object.
             ValueNode::Leaf(Leaf {
@@ -1082,7 +1336,7 @@ impl State {
                         aliases: _,
                     }),
                 origin: _,
-            }) => Value::invalid().with_influences(value.inputs()),
+            }) => Value::invalid().with_influences(value.inputs(), lost!(flat FieldAccess)),
             ValueNode::Leaf(Leaf {
                 datum:
                     Datum::Text(_)
@@ -1091,7 +1345,7 @@ impl State {
                         content: _,
                     },
                 origin: _,
-            }) => Value::influenced(value.inputs()),
+            }) => Value::influenced(value.inputs(), lost!(flat FieldAccess)),
             ValueNode::Select { decision, yes, no } => Value::select(
                 Rc::clone(decision),
                 self.field(yes, key),
@@ -1104,7 +1358,7 @@ impl State {
                         target,
                     },
                 origin: _,
-            }) => self.string_map_field(&value, target.as_ref(), key),
+            }) => self.string_map_field(value, target.as_ref(), key),
             ValueNode::Leaf(Leaf {
                 datum: _,
                 origin:
@@ -1112,6 +1366,8 @@ impl State {
                         derivation: _,
                         identity: Some(path),
                         influences: _,
+                        lost: _,
+                        read: _,
                     },
             }) => {
                 let id = self.layered_input(path);
@@ -1130,7 +1386,7 @@ impl State {
                         target: None,
                     },
                 origin: _,
-            }) => Value::nil().with_influences(value.inputs()),
+            }) => Value::nil().with_influences(value.inputs(), lost!(flat FieldAccess)),
             ValueNode::Leaf(Leaf {
                 datum:
                     Datum::Map {
@@ -1143,7 +1399,7 @@ impl State {
                 let (field, unknown) = self.read_field(Some(id), path.as_ref(), key);
                 let field = self.layered_field(id, key).unwrap_or(field);
                 let unknown = if field_needs_unknown(&field) {
-                    self.unknown_map_child(&value, path.as_ref(), key, unknown)
+                    self.unknown_map_child(value, path.as_ref(), key, unknown)
                 } else {
                     unknown
                 };
@@ -1164,12 +1420,17 @@ impl State {
                     aliases: aliases.clone(),
                 })),
                 value.inputs(),
+                lost!(flat FieldAccess),
             ),
             // A member of any other leaf references only what the leaf may reference.
             ValueNode::Leaf(Leaf {
                 datum: _,
                 origin: _,
-            }) => super::heap::unknown_member(std::slice::from_ref(&value), value.inputs()),
+            }) => super::heap::unknown_member(
+                std::slice::from_ref(value),
+                value.inputs(),
+                lost!(flat FieldAccess),
+            ),
         })
     }
     /// A key of a `map[string]string`: a string, empty when missing.
@@ -1186,6 +1447,8 @@ impl State {
                     content: None,
                 },
                 origin: super::Origin {
+                    lost: Some(lost!(flat FieldAccess)),
+                    read: None,
                     derivation: None,
                     identity: None,
                     influences: self.heap.freeze(value).inputs(),
@@ -1212,7 +1475,7 @@ impl State {
         mut unknown: Value,
     ) -> Value {
         if path.is_none() {
-            unknown = Value::with_influences(unknown, value.inputs());
+            unknown = Value::with_influences(unknown, value.inputs(), lost!(flat FieldAccess));
         }
         if let ValueNode::Leaf(Leaf { datum: _, origin }) = value.node.as_ref()
             && origin.derivation.is_some()
@@ -1262,7 +1525,7 @@ impl State {
         let unknown = if field_needs_unknown(&field) {
             Self::unknown_child_in_storage(data, path, key)
         } else {
-            super::heap::unknown_member(&[], BTreeSet::new())
+            super::heap::unknown_member(&[], BTreeSet::new(), lost!(flat FieldAccess))
         };
         (field, unknown)
     }
@@ -1280,6 +1543,7 @@ impl State {
                     aliases: reachable.clone(),
                 })),
                 inputs.as_ref().clone(),
+                crate::losses::region_cause(inputs).unwrap_or(lost!(WidenedObject)),
             );
         }
         if let Some(ObjectData::Map {
@@ -1287,7 +1551,10 @@ impl State {
             remainder: super::Remainder::Unknown { inputs },
         }) = data
         {
-            return Value::influenced(inputs.as_ref().clone());
+            return Value::influenced(
+                inputs.as_ref().clone(),
+                crate::losses::region_cause(inputs).unwrap_or(lost!(UnknownField)),
+            );
         }
         if let Some(ObjectData::Map {
             fields: _,
@@ -1301,6 +1568,7 @@ impl State {
                     aliases: layers.references(),
                 })),
                 inputs.as_ref().clone(),
+                crate::losses::region_cause(inputs).unwrap_or(lost!(LayeredMap)),
             );
         }
         let Some(mut path) = path.cloned() else {
@@ -1328,10 +1596,11 @@ impl State {
                     aliases,
                 })),
                 inputs.unwrap_or_default(),
+                lost!(flat FieldAccess),
             );
         };
         if key.is_empty() {
-            return Value::influenced(BTreeSet::from([path]));
+            return Value::influenced(BTreeSet::from([path]), lost!(flat FieldAccess));
         }
         path.push(key);
         let untouched = data.is_none_or(|data| {
@@ -1346,7 +1615,7 @@ impl State {
         if untouched {
             Value::input(path)
         } else {
-            Value::influenced(BTreeSet::from([path]))
+            Value::influenced(BTreeSet::from([path]), lost!(flat FieldAccess))
         }
     }
 
@@ -1542,6 +1811,8 @@ impl State {
                         derivation: _,
                         identity: Some(path),
                         influences: _,
+                        lost: _,
+                        read: _,
                     },
             }) if matches!(types, super::TypeCoverage::Map(_))
                 || matches!(types, super::TypeCoverage::Unresolved)
@@ -2467,7 +2738,9 @@ impl State {
                             origin: super::Origin {
                                 derivation: _,
                                 identity: Some(_),
-                                influences: _
+                                influences: _,
+                                lost: _,
+                                read: _,
                             }
                         }
                     )
@@ -2500,8 +2773,8 @@ impl State {
                         .map(|backing| backing.object.clone());
                     let child = self.unknown_child_value(id.as_ref(), Some(path), key);
                     {
-                        let missing =
-                            Value::scalar(ScalarType::String, None).with_influences(child.inputs());
+                        let missing = Value::scalar(ScalarType::String, None)
+                            .with_influences(child.inputs(), lost!(flat FieldAccess));
                         let present = self.field_presence(&value, key);
                         Value::select(self.test(&present), child, missing)
                     }
@@ -2516,16 +2789,16 @@ impl State {
                     if path.is_none() {
                         let mut inputs = child.inputs();
                         inputs.extend(value.inputs());
-                        child = child.with_influences(inputs);
+                        child = child.with_influences(inputs, lost!(flat FieldAccess));
                     }
                     {
-                        let missing =
-                            Value::scalar(ScalarType::String, None).with_influences(child.inputs());
+                        let missing = Value::scalar(ScalarType::String, None)
+                            .with_influences(child.inputs(), lost!(flat FieldAccess));
                         let present = self.field_presence(&value, key);
                         Value::select(self.test(&present), child, missing)
                     }
                 } else {
-                    Value::influenced(self.heap.freeze(&value).inputs())
+                    Value::influenced(self.heap.freeze(&value).inputs(), lost!(flat FieldAccess))
                 };
                 stored.map_or(unknown.clone(), |field| {
                     self.consumed(&field_value(field, &unknown, &Value::string("")))
@@ -2571,7 +2844,7 @@ impl State {
                 Value::literal(GuardValue::Bool(false)),
             )
         } else {
-            Value::influenced(self.heap.freeze(&value).inputs())
+            Value::influenced(self.heap.freeze(&value).inputs(), lost!(flat FieldAccess))
         };
         field.map_or(unknown.clone(), |field| {
             self.consumed(&field_presence_value(field, &unknown))
@@ -2941,7 +3214,10 @@ fn known_nonmap_receiver(datum: &Datum) -> bool {
 
 fn evaluated_member_entry(state: &State, value: &Value, remaining: &mut usize) -> Value {
     if *remaining == 0 {
-        return Value::influenced(state.heap.freeze(value).inputs());
+        return Value::influenced(
+            state.heap.freeze(value).inputs(),
+            lost!(flat FieldAccess, ExecutionAlternatives),
+        );
     }
     if value.is_invalid() {
         return value.clone();

@@ -15,6 +15,7 @@ pub mod admission;
 pub mod cell_matrix;
 pub mod consume;
 pub mod corpus_replay;
+pub mod first_loss;
 pub mod generate;
 pub mod helm;
 pub mod machine;

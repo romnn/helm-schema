@@ -4,6 +4,7 @@ use std::rc::Rc;
 use super::{
     Consumption, DecisionEdge, Frame, FrameBoundary, FrozenTest, Heap, LoopId, State, Value,
 };
+use crate::losses::lost;
 
 pub(super) struct ContinuationJoin {
     pub(super) decision: Rc<FrozenTest>,
@@ -548,7 +549,7 @@ pub(super) fn join_frame_value(
     inputs.extend(no_heap.freeze(no).inputs());
     widened.extend(inputs.iter().cloned());
     tracing::debug!(reason = "value_fanout", "widen joined binding");
-    Value::influenced(inputs)
+    Value::influenced(inputs, lost!(flat FrameJoin))
 }
 
 fn join_frames(

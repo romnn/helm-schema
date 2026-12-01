@@ -2,6 +2,7 @@
 
 use super::work::WorkBudget;
 use super::{Field, HeapVersion, ObjectData, ObjectId, ObjectVersion, Remainder};
+use crate::losses::lost;
 use ahash::AHashMap;
 use helm_schema_core::{Segment, ValuesPath};
 use std::cell::{Cell, RefCell};
@@ -245,7 +246,10 @@ impl HeapVersion {
             return value.clone();
         }
         if !budget.charge(1) {
-            return super::Value::influenced(BTreeSet::from([ValuesPath::default()]));
+            return super::Value::influenced(
+                BTreeSet::from([ValuesPath::default()]),
+                lost!(flat Snapshot),
+            );
         }
         let consumed = match value.node.as_ref() {
             super::ValueNode::Select { decision, yes, no } => {
@@ -258,7 +262,10 @@ impl HeapVersion {
                 } else {
                     super::heap_select::value(decision, &consumed_yes, &consumed_no, budget)
                         .unwrap_or_else(|| {
-                            super::Value::influenced(BTreeSet::from([ValuesPath::default()]))
+                            super::Value::influenced(
+                                BTreeSet::from([ValuesPath::default()]),
+                                lost!(flat Snapshot),
+                            )
                         })
                 }
             }
@@ -289,6 +296,8 @@ impl HeapVersion {
                             content: None,
                         },
                         origin: super::Origin {
+                            lost: Some(lost!(WidenedObject)),
+                            read: None,
                             derivation: None,
                             identity: None,
                             influences: inputs.as_ref().clone(),

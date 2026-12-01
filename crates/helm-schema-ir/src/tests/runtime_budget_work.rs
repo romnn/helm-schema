@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 use test_util::prelude::sim_assert_eq;
 
 use crate::analysis_db::IrAnalysisDb;
+use crate::losses::lost;
 use crate::value::tests::execute_document;
 
 impl super::Arena {
@@ -1362,9 +1363,10 @@ fn query_local_unknown_preserves_known_and_unknown_leaf_relations() {
         Value::select(
             Rc::clone(&inner),
             Value::literal(helm_schema_core::GuardValue::Bool(false)),
-            Value::influenced(BTreeSet::from([helm_schema_core::ValuesPath::parse(
-                "other",
-            )])),
+            Value::influenced(
+                BTreeSet::from([helm_schema_core::ValuesPath::parse("other")]),
+                lost!(flat FieldAccess),
+            ),
         ),
     );
     let queried = state.test(&value);
@@ -1432,7 +1434,10 @@ fn selected_unknown_truth_queries_allocate_one_fresh_atom_at_every_size() -> eyr
         let mut old_atoms = BTreeSet::new();
         let mut values: Vec<_> = (0..leaves)
             .map(|index| {
-                Value::influenced(BTreeSet::from([ValuesPath::parse(&format!("leaf{index}"))]))
+                Value::influenced(
+                    BTreeSet::from([ValuesPath::parse(&format!("leaf{index}"))]),
+                    lost!(flat FieldAccess),
+                )
             })
             .collect();
         while values.len() > 1 {
@@ -1481,6 +1486,7 @@ fn truth_query_exhaustion_remains_a_free_result_only_under_its_hole() -> eyre::R
         let yes = Value::with_influences(
             Value::literal(GuardValue::Bool(true)),
             BTreeSet::from([ValuesPath::parse(&format!("known{index}"))]),
+            lost!(flat FieldAccess),
         );
         value = Value::select(Rc::clone(&decision), yes, value);
         decisions.push(decision);
@@ -1539,10 +1545,18 @@ fn invocation_operand_fallback_sharing_preserves_selected_leaf_relations() {
                 .arena
                 .decision(Predicate::False, Predicate::False, Coverage::Partial);
         let yes = known_yes.map_or_else(
-            || Value::influenced(BTreeSet::from([ValuesPath::parse("yes")])),
+            || {
+                Value::influenced(
+                    BTreeSet::from([ValuesPath::parse("yes")]),
+                    lost!(flat FieldAccess),
+                )
+            },
             |value| Value::literal(GuardValue::Bool(value)),
         );
-        let no = Value::influenced(BTreeSet::from([ValuesPath::parse("no")]));
+        let no = Value::influenced(
+            BTreeSet::from([ValuesPath::parse("no")]),
+            lost!(flat FieldAccess),
+        );
         let mut fallback = None;
         state.active.push_branch(DecisionEdge {
             test: Rc::clone(&selector),
@@ -1628,8 +1642,14 @@ fn not_invocation_dispatch_keeps_one_unknown_atom_for_its_selected_operand() -> 
     let selector = arena.decision(Predicate::False, Predicate::False, Coverage::Partial);
     let operand = Value::select(
         Rc::clone(&selector),
-        Value::influenced(BTreeSet::from([ValuesPath::parse("a")])),
-        Value::influenced(BTreeSet::from([ValuesPath::parse("b")])),
+        Value::influenced(
+            BTreeSet::from([ValuesPath::parse("a")]),
+            lost!(flat FieldAccess),
+        ),
+        Value::influenced(
+            BTreeSet::from([ValuesPath::parse("b")]),
+            lost!(flat FieldAccess),
+        ),
     );
     let db = IrAnalysisDb::new(&DefineIndex::new());
     let exits = crate::value::eval::Executor { db: &db }

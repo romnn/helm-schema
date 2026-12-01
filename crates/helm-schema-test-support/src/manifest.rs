@@ -12,7 +12,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::registry::{self, ArtifactSpec, ArtifactTarget, GenerationRecipe, PROVIDER_BUNDLE};
+use crate::registry::{
+    self, ArtifactId, ArtifactSpec, ArtifactTarget, GenerationRecipe, PROVIDER_BUNDLE,
+};
 use crate::source_digest::{self, collect_files, digest_files, sha256_hex};
 
 /// Bumped whenever the producer's output layout or checks change meaning.
@@ -208,6 +210,10 @@ pub struct ManifestEntry {
     /// `--helm-ready`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub helm_ready: Option<HelmReadyFiles>,
+    /// The loss report of a whole-chart artifact's analysis (see [`losses_file`]): diagnostic
+    /// output that no fixture or verdict reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub losses: Option<CompanionFile>,
 }
 
 /// A schema artifact as handed to Helm: with short definition keys,
@@ -313,11 +319,12 @@ impl ManifestEntry {
             size: u64::try_from(bytes.len()).unwrap_or(u64::MAX),
             sha256: sha256_hex(bytes),
             helm_ready: None,
+            losses: None,
         }
     }
 
     /// The first registry-derived field on which this entry disagrees with `spec`.
-    fn mismatch(&self, spec: &ArtifactSpec) -> Option<&'static str> {
+    pub(crate) fn mismatch(&self, spec: &ArtifactSpec) -> Option<&'static str> {
         let expected = ManifestEntry::new(spec, String::new(), &[]);
         if self.kind != expected.kind {
             Some("kind")
@@ -331,6 +338,57 @@ impl ManifestEntry {
             None
         }
     }
+
+    /// Whether these are the artifact bytes recorded by the producer.
+    pub(crate) fn matches_bytes(&self, bytes: &[u8]) -> bool {
+        u64::try_from(bytes.len()).ok() == Some(self.size) && sha256_hex(bytes) == self.sha256
+    }
+
+    /// Verifies and lists every companion the producer recorded for this entry.
+    pub(crate) fn verify_companions(
+        &self,
+        dir: &Path,
+        spec: &ArtifactSpec,
+        bytes: &[u8],
+        listed: &mut BTreeSet<String>,
+    ) -> Result<(), ProvenanceError> {
+        let Self {
+            key: _,
+            kind: _,
+            file: _,
+            fixture: _,
+            recipe: _,
+            inputs_sha256: _,
+            size: _,
+            sha256: _,
+            helm_ready,
+            losses,
+        } = self;
+        if let Some(helm_ready) = helm_ready {
+            verify_helm_ready(dir, spec, bytes, helm_ready)?;
+            listed.insert(helm_ready.schema.file.clone());
+            listed.insert(helm_ready.defs_map.file.clone());
+        }
+        if let Some(losses) = losses {
+            verify_losses(dir, spec, losses)?;
+            listed.insert(losses.file.clone());
+        }
+        Ok(())
+    }
+}
+
+/// Where the producer writes the loss report of `spec`'s analysis, relative to its output
+/// directory, or `None` for an artifact without one: only whole-chart artifacts report losses.
+#[must_use]
+pub fn losses_file(spec: &ArtifactSpec) -> Option<String> {
+    let ArtifactId::Chart(_) = spec.id else {
+        return None;
+    };
+    let base = spec
+        .dump_name
+        .strip_suffix(".schema.json")
+        .unwrap_or(&spec.dump_name);
+    Some(format!("{INTERNAL_DIR}/{base}.losses.json"))
 }
 
 /// Where the producer writes `spec`, relative to its output directory.
@@ -466,7 +524,7 @@ pub fn read_artifact(
         path: path.clone(),
         source,
     })?;
-    if u64::try_from(bytes.len()).ok() != Some(entry.size) || sha256_hex(&bytes) != entry.sha256 {
+    if !entry.matches_bytes(&bytes) {
         return Err(ProvenanceError::ArtifactBytes { path });
     }
     Ok(bytes)
@@ -490,11 +548,7 @@ pub fn verify_all(dir: &Path, manifest: &Manifest) -> Result<(), ProvenanceError
             continue;
         };
         listed.insert(entry.file.clone());
-        if let Some(helm_ready) = &entry.helm_ready {
-            verify_helm_ready(dir, &spec, &bytes, helm_ready)?;
-            listed.insert(helm_ready.schema.file.clone());
-            listed.insert(helm_ready.defs_map.file.clone());
-        }
+        entry.verify_companions(dir, &spec, &bytes, &mut listed)?;
     }
     listed.extend([MANIFEST_FILE, INTERNAL_DIR, LOCK_FILE].map(str::to_string));
     let mut foreign = Vec::new();
@@ -527,6 +581,26 @@ pub fn verify_all(dir: &Path, manifest: &Manifest) -> Result<(), ProvenanceError
             files: foreign,
         })
     }
+}
+
+/// Checks that the loss report of an artifact is the recorded file at its registered path.
+fn verify_losses(
+    dir: &Path,
+    spec: &ArtifactSpec,
+    losses: &CompanionFile,
+) -> Result<(), ProvenanceError> {
+    let path = dir.join(&losses.file);
+    if losses_file(spec).as_ref() != Some(&losses.file) {
+        return Err(ProvenanceError::ArtifactBytes { path });
+    }
+    let have = std::fs::read(&path).map_err(|source| ProvenanceError::Io {
+        path: path.clone(),
+        source,
+    })?;
+    if *losses != CompanionFile::new(losses.file.clone(), &have) {
+        return Err(ProvenanceError::ArtifactBytes { path });
+    }
+    Ok(())
 }
 
 /// Checks that the Helm-ready files of an artifact are its recorded

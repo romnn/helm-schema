@@ -4,6 +4,7 @@ use super::{
     AbortReason, Datum, Field, Leaf, MapType, ObjectData, ObjectVersion, Remainder, State,
     TextPart, Value, ValueNode,
 };
+use crate::losses::lost;
 use helm_schema_core::{Guard, GuardValue, Predicate, ValuePattern, ValuesPath};
 use helm_schema_syntax::{HelmYamlDocument, HelmYamlError, helm_yaml_document};
 use std::collections::{BTreeMap, BTreeSet};
@@ -167,7 +168,7 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         "get" => {
             let Some(GuardValue::String(key)) = input.arguments.get(1).and_then(Value::constant)
             else {
-                return Ok(Value::influenced(input.first.inputs()));
+                return Ok(Value::influenced(input.first.inputs(), lost!(ComputedKey)));
             };
             Ok(state.get_field(&input.first, key))
         }
@@ -199,7 +200,7 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
             let mut length = Value::literal(GuardValue::Int(0));
             for argument in input.arguments {
                 let Some(next) = state.map_length(argument) else {
-                    return Ok(Value::influenced(input.influences));
+                    return Ok(Value::influenced(input.influences, lost!(flat Keys)));
                 };
                 length = super::query::add_lengths(&length, &next, &mut 255);
             }
@@ -240,11 +241,19 @@ fn transfer_fallback(input: TransferInput<'_>, state: &mut State) -> Value {
         | crate::function_semantics::HeapEffect::Unknown => {
             // Direct functions receive the evaluated operands. The caller's lexical bindings
             // are accessible only through values passed to the call.
-            widen_operands(input.arguments, state);
+            widen_operands(
+                input.arguments,
+                state,
+                crate::losses::uncatalogued_call(input.function),
+            );
         }
     }
     // The call may return a fresh value or a reference reached through its operands.
-    super::heap::unknown_member(input.arguments, input.influences)
+    super::heap::unknown_member(
+        input.arguments,
+        input.influences,
+        crate::losses::uncatalogued_call(input.function),
+    )
 }
 
 fn transfer_subtraction(input: TransferInput<'_>, state: &mut State) -> Value {
@@ -259,7 +268,7 @@ fn transfer_subtraction(input: TransferInput<'_>, state: &mut State) -> Value {
             GuardValue::Int(left.wrapping_sub(*right)),
         )),
     )
-    .with_influences(input.influences)
+    .with_influences(input.influences, lost!(flat Arithmetic))
 }
 struct TransferInput<'a> {
     function: &'a str,
@@ -281,7 +290,7 @@ fn transfer_dig(input: TransferInput<'_>, state: &mut State) -> Result<Value, Tr
             .iter()
             .any(|key| !matches!(key.constant(), Some(GuardValue::String(_))))
     {
-        return Ok(Value::influenced(input.influences));
+        return Ok(Value::influenced(input.influences, lost!(flat Dig)));
     }
     let mut value = subject.clone();
     for key in keys {
@@ -303,7 +312,7 @@ fn transfer_dig(input: TransferInput<'_>, state: &mut State) -> Result<Value, Tr
             super::kinds::GoType::Map => {}
             super::kinds::GoType::Unknown => {
                 let Some(path) = value.identity() else {
-                    return Ok(Value::influenced(input.influences));
+                    return Ok(Value::influenced(input.influences, lost!(flat Dig)));
                 };
                 let accepted = super::Predicate::from(helm_schema_core::Guard::TypeIs {
                     path: path.clone(),
@@ -337,7 +346,7 @@ fn transfer_dig(input: TransferInput<'_>, state: &mut State) -> Result<Value, Tr
             }
         }
         let Some(GuardValue::String(key)) = key.constant() else {
-            return Ok(Value::influenced(input.influences));
+            return Ok(Value::influenced(input.influences, lost!(flat Dig)));
         };
         let present = state.field_presence(&value, key);
         let decision = state.test(&present);
@@ -366,7 +375,7 @@ fn transfer_sequence(input: TransferInput<'_>) -> Value {
     } = input;
     if arguments.len() > 128 {
         tracing::debug!(reason = ?super::BoundReason::StringSlots, "widen sequence");
-        Value::influenced(influences)
+        Value::influenced(influences, lost!(flat List))
     } else {
         Value::sequence(arguments.to_vec())
     }
@@ -434,10 +443,10 @@ fn transfer_semver_compare(input: TransferInput<'_>, state: &State) -> Value {
     } = input;
 
     let Some(GuardValue::String(constraint)) = first.constant() else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat SemverCompare));
     };
     let Some(version) = arguments.get(1) else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat SemverCompare));
     };
     if let Some(GuardValue::String(version)) = version.constant() {
         let result = helm_schema_ast::semver_constraint_matches_version(constraint, version);
@@ -447,15 +456,24 @@ fn transfer_semver_compare(input: TransferInput<'_>, state: &State) -> Value {
                 |result| Value::literal(GuardValue::Bool(result)),
             ),
             influences,
+            lost!(flat SemverCompare),
         );
     }
     // Spellings outside the parser's grammar abort through the recorded parse failure, so on
     // every live path the constraint's language alone decides the comparison.
     let Some(accepted) = helm_schema_ast::semver_constraint_match_pattern(constraint) else {
-        return Value::with_influences(Value::scalar(super::ScalarType::Bool, None), influences);
+        return Value::with_influences(
+            Value::scalar(super::ScalarType::Bool, None),
+            influences,
+            lost!(flat SemverCompare),
+        );
     };
     let Some(preimage) = lexical_preimage(state, version, &accepted) else {
-        return Value::with_influences(Value::scalar(super::ScalarType::Bool, None), influences);
+        return Value::with_influences(
+            Value::scalar(super::ScalarType::Bool, None),
+            influences,
+            lost!(flat SemverCompare),
+        );
     };
     let super::relationship::LexicalPreimage {
         matched,
@@ -478,13 +496,15 @@ fn transfer_dictionary(input: TransferInput<'_>, state: &mut State) -> Value {
     if let Some(id) = state.map_target(&value) {
         for pair in arguments.chunks(2) {
             let Some(key) = pair.first().and_then(scalar_text) else {
+                let inputs = Rc::new(influences.clone());
+                crate::losses::record_region(&inputs, lost!(flat Dictionary));
                 state.heap.install(
                     id.clone(),
                     ObjectVersion {
                         revision: state.heap.arena.snapshot(),
                         multiplicity: super::Multiplicity::Singleton,
                         data: ObjectData::Widened {
-                            inputs: Rc::new(influences.clone()),
+                            inputs,
                             reachable: super::heap::values_reach(arguments),
                         },
                     },
@@ -519,11 +539,16 @@ fn transfer_write_map(input: TransferInput<'_>, state: &mut State) -> Result<Val
     else {
         if let Some(target) = state.map_target(&first) {
             widen_map(&target, &influences, arguments.get(2), state);
-            return Ok(Value::with_influences(first, influences));
+            return Ok(Value::with_influences(
+                first,
+                influences,
+                lost!(flat SetUnset),
+            ));
         }
         // `set` and `unset` write only their receiver: an unresolved one widens what it reaches.
-        widen_targets(std::slice::from_ref(&first), arguments, state);
-        return Ok(Value::influenced(influences));
+        let lost = lost!(flat SetUnset);
+        widen_targets(std::slice::from_ref(&first), arguments, state, lost);
+        return Ok(Value::influenced(influences, lost));
     };
     // `set` and `unset` abort on a non-map receiver, so only a receiver's map arm writes.
     let first = super::layers::map_operand(&first).unwrap_or(first);
@@ -547,7 +572,12 @@ fn transfer_write_map(input: TransferInput<'_>, state: &mut State) -> Result<Val
                 Ok(first)
             }
         } else {
-            widen_targets(std::slice::from_ref(&first), arguments, state);
+            widen_targets(
+                std::slice::from_ref(&first),
+                arguments,
+                state,
+                lost!(flat SetUnset),
+            );
             Ok(Value::unknown())
         };
     };
@@ -564,6 +594,7 @@ fn transfer_write_map(input: TransferInput<'_>, state: &mut State) -> Result<Val
             target: Some(id),
         }),
         returned_inputs,
+        lost!(flat SetUnset),
     ))
 }
 
@@ -632,6 +663,7 @@ fn transfer_index(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
                             super::heap::unknown_member(
                                 std::slice::from_ref(&value),
                                 influences.clone(),
+                                lost!(flat Index),
                             )
                         })
                 }
@@ -643,10 +675,14 @@ fn transfer_index(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
                     decision: _,
                     yes: _,
                     no: _,
-                } => super::heap::unknown_member(std::slice::from_ref(&value), influences.clone()),
+                } => super::heap::unknown_member(
+                    std::slice::from_ref(&value),
+                    influences.clone(),
+                    lost!(flat Index),
+                ),
             },
             Some(GuardValue::Null | GuardValue::Bool(_) | GuardValue::Float(_)) | None => {
-                Value::influenced(influences.clone())
+                Value::influenced(influences.clone(), lost!(flat Index))
             }
         };
     }
@@ -709,7 +745,10 @@ fn transfer_sequence_edge(
         if known_non_sequence(&first, state) {
             return Err(AbortReason::Type);
         }
-        return Ok(Value::influenced(influences.clone()));
+        return Ok(Value::influenced(
+            influences.clone(),
+            lost!(flat SequenceEdge),
+        ));
     };
     Ok(if function == "first" {
         items.first()
@@ -757,7 +796,7 @@ fn transfer_concat(input: TransferInput<'_>, state: &mut State) -> Result<Value,
     Ok(match result {
         Some(items) if items.is_empty() => Value::nil_sequence(),
         Some(items) => sequence_with_unknown_capacity(items),
-        None => Value::influenced(influences),
+        None => Value::influenced(influences, lost!(flat Concat)),
     })
 }
 
@@ -777,7 +816,10 @@ fn transfer_sequence_edit(
         if known_non_sequence(&first, state) {
             return Err(AbortReason::Type);
         }
-        return Ok(Value::influenced(influences.clone()));
+        return Ok(Value::influenced(
+            influences.clone(),
+            lost!(flat SequenceEdit),
+        ));
     };
     match function {
         "append" | "mustAppend" | "push" => items.push(last),
@@ -797,10 +839,18 @@ fn transfer_sequence_edit(
             }
             items.truncate(items.len().saturating_sub(1));
         }
-        _ => return Ok(Value::influenced(influences.clone())),
+        _ => {
+            return Ok(Value::influenced(
+                influences.clone(),
+                lost!(flat SequenceEdit),
+            ));
+        }
     }
     if items.len() > 128 {
-        return Ok(Value::influenced(influences.clone()));
+        return Ok(Value::influenced(
+            influences.clone(),
+            lost!(flat SequenceEdit),
+        ));
     }
     Ok(
         if matches!(
@@ -834,7 +884,13 @@ fn transfer_without(input: TransferInput<'_>, state: &State) -> Result<Value, Tr
         first,
         last: _,
     } = input;
-    let unknown = || super::heap::unknown_member(std::slice::from_ref(&first), influences.clone());
+    let unknown = || {
+        super::heap::unknown_member(
+            std::slice::from_ref(&first),
+            influences.clone(),
+            lost!(flat Without),
+        )
+    };
     let Some(items) = sequence_items(&first, state) else {
         return if known_non_sequence(&first, state) {
             Err(TransferDemand::Abort(AbortReason::Type))
@@ -884,10 +940,10 @@ fn transfer_split_list(input: TransferInput<'_>, state: &mut State) -> Value {
     } = input;
 
     let Some(GuardValue::String(separator)) = first.constant() else {
-        return Value::influenced(influences.clone());
+        return Value::influenced(influences.clone(), lost!(flat Split));
     };
     let Some(GuardValue::String(text)) = last.constant() else {
-        return Value::influenced(influences.clone());
+        return Value::influenced(influences.clone(), lost!(flat Split));
     };
     let slots: Vec<Value> = split_parts(text, separator, None)
         .into_iter()
@@ -910,34 +966,34 @@ fn transfer_regex_split(input: TransferInput<'_>, state: &State) -> Value {
     } = input;
 
     let [pattern, source, limit] = arguments else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Split));
     };
     let Some(GuardValue::Int(limit)) = limit.constant() else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Split));
     };
     let Some(GuardValue::String(pattern)) = pattern.constant().filter(|_| *limit < 0) else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Split));
     };
     let Some(pattern) = helm_schema_core::re2_to_ecma_pattern(pattern) else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Split));
     };
     let Ok(parsed) = regex_syntax::Parser::new().parse(&pattern) else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Split));
     };
     let regex_syntax::hir::HirKind::Literal(literal) = parsed.kind() else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Split));
     };
     let Ok(separator) = std::str::from_utf8(&literal.0) else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Split));
     };
     if helm_schema_core::escape_regex_literal(separator) != pattern {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Split));
     }
     Value::leaf(Datum::Unknown(super::UnknownValue {
         types: super::TypeCoverage::Sequence,
         aliases: super::Reach::Bounded(Rc::new(BTreeSet::new())),
     }))
-    .with_influences(influences)
+    .with_influences(influences, lost!(flat Split))
     .derived(
         state.heap.freeze(source),
         super::relationship::ValueOperation::SplitLiteral {
@@ -956,7 +1012,7 @@ fn transfer_join(input: TransferInput<'_>, state: &mut State) -> Result<Value, T
     } = input;
 
     // The joined text references no object.
-    let text = || super::heap::unknown_member(&[], influences.clone());
+    let text = || super::heap::unknown_member(&[], influences.clone(), lost!(flat Join));
     let Some(GuardValue::String(separator)) = first.constant() else {
         return Ok(text());
     };
@@ -1154,7 +1210,7 @@ fn transfer_contains(input: TransferInput<'_>, state: &State) -> Value {
         last,
     } = input;
     let Some(GuardValue::String(needle)) = first.constant() else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat StringMatch));
     };
     if needle.is_empty() {
         return Value::literal(GuardValue::Bool(true));
@@ -1389,8 +1445,9 @@ impl DecodeSnapshot<'_> {
                 .arena
                 .decision(nil.clone(), nil.negated(), super::Coverage::Exact);
             let missing = decoded_null_map(self.decoder, state)
-                .with_influences(BTreeSet::from([path.clone()]));
-            let error = decoded_error_map(state).with_influences(BTreeSet::from([path]));
+                .with_influences(BTreeSet::from([path.clone()]), lost!(flat Decode));
+            let error = decoded_error_map(state)
+                .with_influences(BTreeSet::from([path]), lost!(flat Decode));
             return Some(Value::select(
                 object,
                 decoded,
@@ -1535,8 +1592,10 @@ impl DecodeSnapshot<'_> {
                     content: _,
                 } => {
                     // Both codecs return float64, and YAML can drop the sign of zero.
-                    let number =
-                        || Value::scalar(ScalarType::Float64, None).with_influences(value.inputs());
+                    let number = || {
+                        Value::scalar(ScalarType::Float64, None)
+                            .with_influences(value.inputs(), lost!(flat Decode))
+                    };
                     match go_type {
                         ScalarType::Invalid | ScalarType::Nil => Some(Value::nil()),
                         ScalarType::Bool | ScalarType::String => Some(value.clone()),
@@ -1553,9 +1612,10 @@ impl DecodeSnapshot<'_> {
                         ScalarType::Complex128 => None,
                     }
                 }
-                Datum::Text(_) => {
-                    Some(Value::scalar(ScalarType::String, None).with_influences(value.inputs()))
-                }
+                Datum::Text(_) => Some(
+                    Value::scalar(ScalarType::String, None)
+                        .with_influences(value.inputs(), lost!(flat Decode)),
+                ),
                 Datum::Unknown(_)
                 | Datum::Strings(_)
                 | Datum::Slot {
@@ -1678,7 +1738,7 @@ fn transfer_quote(input: TransferInput<'_>, state: &State) -> Value {
                     influences.clone(),
                 )
             } else {
-                Value::influenced(influences.clone())
+                Value::influenced(influences.clone(), lost!(flat Quote))
             };
         };
         if function == "quote"
@@ -1709,7 +1769,7 @@ fn transfer_quote(input: TransferInput<'_>, state: &State) -> Value {
 
 fn quote_many(arguments: &[Value], influences: BTreeSet<ValuesPath>, state: &State) -> Value {
     if arguments.len() > super::MAX_SCALAR_DISPATCH_STATES {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Quote));
     }
     let mut output = super::TextBuffer::default();
     let mut emitted = Value::literal(GuardValue::Bool(false));
@@ -1759,7 +1819,7 @@ fn quote_many(arguments: &[Value], influences: BTreeSet<ValuesPath>, state: &Sta
         };
         output.emit(state.heap.freeze(&next));
     }
-    super::text::capture(&output, false).with_influences(influences)
+    super::text::capture(&output, false).with_influences(influences, lost!(flat Quote))
 }
 
 fn transfer_numeric_cast(input: TransferInput<'_>, state: &State) -> Value {
@@ -1775,7 +1835,7 @@ fn transfer_numeric_cast(input: TransferInput<'_>, state: &State) -> Value {
         "int" => super::ScalarType::Int,
         "int64" => super::ScalarType::Int64,
         "float64" => super::ScalarType::Float64,
-        _ => return Value::influenced(influences.clone()),
+        _ => return Value::influenced(influences.clone(), lost!(flat NumericCast)),
     };
     let content = match first.constant() {
         Some(GuardValue::Null) => Some(GuardValue::Int(0)),
@@ -1808,6 +1868,8 @@ fn transfer_numeric_cast(input: TransferInput<'_>, state: &State) -> Value {
                 content: content.map(super::scalar_value::ScalarContent::Literal),
             },
             origin: super::Origin {
+                lost: Some(lost!(flat NumericCast)),
+                read: None,
                 derivation: None,
                 identity: None,
                 influences,
@@ -1836,8 +1898,10 @@ fn transfer_string_transform(input: TransferInput<'_>, state: &State) -> Value {
         }) = last.node.as_ref()
         && let Some(bytes) = super::hosts::sequence_bytes(sequence)
     {
-        return std::str::from_utf8(bytes)
-            .map_or_else(|_| Value::influenced(influences.clone()), Value::string);
+        return std::str::from_utf8(bytes).map_or_else(
+            |_| Value::influenced(influences.clone(), lost!(flat TextEdit)),
+            Value::string,
+        );
     }
     if function == "toString"
         && matches!(
@@ -1852,7 +1916,10 @@ fn transfer_string_transform(input: TransferInput<'_>, state: &State) -> Value {
     }
     if function == "toString" {
         let value = scalar_text(&last).map_or_else(
-            || Value::scalar(super::ScalarType::String, None).with_influences(influences),
+            || {
+                Value::scalar(super::ScalarType::String, None)
+                    .with_influences(influences, lost!(flat TextEdit))
+            },
             |text| Value::string(&text),
         );
         return value.derived(
@@ -1862,7 +1929,10 @@ fn transfer_string_transform(input: TransferInput<'_>, state: &State) -> Value {
     }
     if function == "trim" {
         let value = scalar_text(&last).map_or_else(
-            || Value::scalar(super::ScalarType::String, None).with_influences(influences),
+            || {
+                Value::scalar(super::ScalarType::String, None)
+                    .with_influences(influences, lost!(flat TextEdit))
+            },
             |text| Value::string(text.trim()),
         );
         return value.derived(
@@ -1878,7 +1948,10 @@ fn transfer_string_transform(input: TransferInput<'_>, state: &State) -> Value {
     scalar_text(&last)
         .and_then(|text| transform.apply(&text, 64 * 1024))
         .map_or_else(
-            || Value::scalar(super::ScalarType::String, None).with_influences(influences),
+            || {
+                Value::scalar(super::ScalarType::String, None)
+                    .with_influences(influences, lost!(flat TextEdit))
+            },
             |text| Value::string(&text),
         )
         .derived(
@@ -1909,7 +1982,8 @@ fn transfer_print(input: TransferInput<'_>, state: &State) -> Value {
             && [previous_type, current_type].contains(&super::kinds::GoType::Unknown)
         {
             // Sprint separates adjacent nonstrings; an unknown operand may be a string.
-            return Value::scalar(super::ScalarType::String, None).with_influences(influences);
+            return Value::scalar(super::ScalarType::String, None)
+                .with_influences(influences, lost!(flat Printf));
         }
         if index > 0 && (function == "println" || !previous_string && !is_string) {
             graph.bytes(" ");
@@ -1924,7 +1998,7 @@ fn transfer_print(input: TransferInput<'_>, state: &State) -> Value {
     if function == "println" {
         graph.bytes("\n");
     }
-    super::text::capture(&graph, false).with_influences(influences)
+    super::text::capture(&graph, false).with_influences(influences, lost!(flat Printf))
 }
 
 fn transfer_printf(input: TransferInput<'_>, state: &State) -> Value {
@@ -1941,10 +2015,10 @@ fn transfer_printf(input: TransferInput<'_>, state: &State) -> Value {
     } = input;
 
     let Some(GuardValue::String(format)) = first.constant() else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Printf));
     };
     let Some(parts) = parse_supported_printf_format(format) else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Printf));
     };
     let mut graph = super::TextBuffer::default();
     let mut arguments = arguments.iter().skip(1);
@@ -1953,7 +2027,7 @@ fn transfer_printf(input: TransferInput<'_>, state: &State) -> Value {
             PrintfPart::Literal(text) => graph.bytes(text),
             PrintfPart::Substitution(verb) => {
                 let Some(value) = arguments.next() else {
-                    return Value::influenced(influences);
+                    return Value::influenced(influences, lost!(flat Printf));
                 };
                 let frozen = state.heap.freeze(value);
                 match (verb, frozen.go_type()) {
@@ -1977,13 +2051,15 @@ fn transfer_printf(input: TransferInput<'_>, state: &State) -> Value {
                             formatted.derived(frozen, ValueOperation::Format(TextFormat::Value));
                         graph.emit(state.heap.freeze(&formatted));
                     }
-                    (PrintfVerb::Decimal, _) => return Value::influenced(influences),
+                    (PrintfVerb::Decimal, _) => {
+                        return Value::influenced(influences, lost!(flat Printf));
+                    }
                 }
             }
         }
     }
     if arguments.next().is_some() {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Printf));
     }
     super::text::capture(&graph, false)
 }
@@ -1995,7 +2071,7 @@ fn printf_string(value: &Value, state: &State) -> Value {
 fn printf_string_with_budget(value: &Value, state: &State, remaining: &mut usize) -> Value {
     use helm_schema_core::{Guard, Predicate};
     if *remaining == 0 {
-        return Value::influenced(value.inputs());
+        return Value::influenced(value.inputs(), lost!(flat Printf));
     }
     *remaining -= 1;
     if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
@@ -2008,7 +2084,7 @@ fn printf_string_with_budget(value: &Value, state: &State, remaining: &mut usize
     }
     // Formatted text references no object.
     let Some(path) = value.identity() else {
-        return super::heap::unknown_member(&[], value.inputs());
+        return super::heap::unknown_member(&[], value.inputs(), lost!(flat Printf));
     };
     let string = Predicate::from(Guard::TypeIs {
         path: path.clone(),
@@ -2033,7 +2109,11 @@ fn printf_string_with_budget(value: &Value, state: &State, remaining: &mut usize
     // Containers always print delimiters, and their leaves recursively consume the verb.
     let mut diagnostic = super::TextBuffer::default();
     diagnostic.bytes("%!s(");
-    diagnostic.emit(state.heap.freeze(&Value::influenced(value.inputs())));
+    diagnostic.emit(
+        state
+            .heap
+            .freeze(&Value::influenced(value.inputs(), lost!(flat Printf))),
+    );
     diagnostic.bytes(")");
     let empty_sequence = helm_schema_core::Predicate::from(helm_schema_core::Guard::MatchesValue {
         path: path.clone(),
@@ -2058,7 +2138,7 @@ fn printf_string_with_budget(value: &Value, state: &State, remaining: &mut usize
                 max_bytes: usize::MAX,
             }),
         )
-        .with_influences(value.inputs()),
+        .with_influences(value.inputs(), lost!(flat Printf)),
     )
     .derived(
         state.heap.freeze(value),
@@ -2095,23 +2175,28 @@ fn transfer_text_edit(input: TransferInput<'_>, state: &State) -> Value {
         ("replace", Some(GuardValue::String(from))) => {
             let Some(GuardValue::String(to)) = input.arguments.get(1).and_then(Value::constant)
             else {
-                return Value::influenced(input.influences);
+                return Value::influenced(input.influences, lost!(flat TextEdit));
             };
             TextTransform::Replace {
                 from: from.clone(),
                 to: to.clone(),
             }
         }
-        _ => return Value::influenced(input.influences),
+        _ => return Value::influenced(input.influences, lost!(flat TextEdit)),
     };
     let frozen = state.heap.freeze(&input.last);
     let text = scalar_text(&input.last).and_then(|text| transform.apply(&text, 64 * 1024));
     if text.is_none() && edit_keeps_every_spelling(&transform, &frozen.value) {
         // The whole operand is the result: its own choices, parts and provenance stay intact.
-        return input.last.with_influences(input.influences);
+        return input
+            .last
+            .with_influences(input.influences, lost!(flat TextEdit));
     }
     let value = text.map_or_else(
-        || Value::scalar(super::ScalarType::String, None).with_influences(input.influences),
+        || {
+            Value::scalar(super::ScalarType::String, None)
+                .with_influences(input.influences, lost!(flat TextEdit))
+        },
         |text| Value::string(&text),
     );
     value.derived(frozen, ValueOperation::Text(transform))
@@ -2419,7 +2504,7 @@ fn transfer_semver(input: &TransferInput<'_>, state: &mut State) -> Result<Value
             kind,
             content.map(super::scalar_value::ScalarContent::Literal),
         )
-        .with_influences(input.influences.clone())
+        .with_influences(input.influences.clone(), lost!(flat Semver))
     };
     let mut fields = Vec::new();
     for (index, name) in ["Major", "Minor", "Patch"].into_iter().enumerate() {
@@ -2483,7 +2568,7 @@ fn transfer_regex_replace(input: TransferInput<'_>, state: &State) -> Value {
         input.arguments.get(1),
         input.last.constant(),
     ) else {
-        return Value::influenced(input.influences);
+        return Value::influenced(input.influences, lost!(flat TextEdit));
     };
     // The literal variants never expand `$` references, so they replace with the text itself.
     let replacement = if input.function.ends_with("Literal") {
@@ -2492,7 +2577,7 @@ fn transfer_regex_replace(input: TransferInput<'_>, state: &State) -> Value {
         replacement.clone()
     };
     Value::scalar(super::ScalarType::String, None)
-        .with_influences(input.influences)
+        .with_influences(input.influences, lost!(flat TextEdit))
         .derived(
             state.heap.freeze(subject),
             ValueOperation::Text(TextTransform::RegexReplace {
@@ -2512,7 +2597,7 @@ fn transfer_indent(input: TransferInput<'_>, state: &State) -> Value {
     } = input;
 
     let Some(GuardValue::Int(width)) = first.constant() else {
-        return Value::influenced(last.inputs());
+        return Value::influenced(last.inputs(), lost!(flat Indent));
     };
     let Some(width) = usize::try_from(*width).ok().filter(|width| *width <= 4096) else {
         return Value::unknown();
@@ -2540,7 +2625,7 @@ pub(super) fn inputs(arguments: &[Value], state: &State) -> BTreeSet<helm_schema
         .collect()
 }
 
-pub(super) fn widen_map(
+fn widen_map(
     target: &super::ObjectId,
     influences: &BTreeSet<helm_schema_core::ValuesPath>,
     stored: Option<&Value>,
@@ -2569,13 +2654,15 @@ pub(super) fn widen_map(
         return;
     };
     let multiplicity = object.multiplicity;
+    let inputs = Rc::new(inputs);
+    crate::losses::record_region(&inputs, lost!(flat SetUnset));
     state.heap.install(
         target.clone(),
         ObjectVersion {
             revision: state.heap.arena.snapshot(),
             multiplicity,
             data: ObjectData::Widened {
-                inputs: Rc::new(inputs),
+                inputs,
                 reachable: super::heap::data_reach(&object.data)
                     .union(&super::heap::values_reach(stored)),
             },
@@ -2587,13 +2674,13 @@ pub(super) fn widen_map(
 /// Helm executes every file and helper against its own context, so an unknown writer reaches
 /// only what the frames reach; another chart instance's values and allocations keep their
 /// contents.
-pub(super) fn invalidate(state: &mut State) {
+pub(super) fn invalidate(state: &mut State, lost: &'static crate::losses::Lost) {
     let roots: Vec<Value> = state
         .frames
         .iter()
         .flat_map(|frame| frame.bindings.values().chain(frame.dot.iter()).cloned())
         .collect();
-    let input_regions = unknown_write(&roots, &roots, state);
+    let input_regions = unknown_write(&roots, &roots, state, lost);
     forget_frame_scalars(state, &input_regions);
 }
 
@@ -2607,10 +2694,11 @@ fn unknown_write(
     targets: &[Value],
     sources: &[Value],
     state: &mut State,
+    lost: &'static crate::losses::Lost,
 ) -> Rc<BTreeSet<helm_schema_core::ValuesPath>> {
     let reached = reached_objects(targets, state);
     let owners = Vec::from_iter(executing_values_path(state));
-    write_reached(reached, sources, &owners, state)
+    write_reached(reached, sources, &owners, state, lost)
 }
 
 /// Ends the analysis assumptions of the chart instances whose roots are `contexts`, which made
@@ -2646,7 +2734,13 @@ pub(super) fn discharge_assumptions(contexts: &[Value], state: State) -> Vec<Sta
         .map(|context| instance_values_path(context, &broken))
         .collect::<Option<Vec<_>>>()
         .unwrap_or_default();
-    write_reached(reached, contexts, &owners, &mut broken);
+    write_reached(
+        reached,
+        contexts,
+        &owners,
+        &mut broken,
+        lost!(OpaqueTpl, Opaque),
+    );
     let normal = |state| super::Exit {
         state,
         flow: super::Flow::Normal(super::Normal {
@@ -2665,6 +2759,7 @@ fn write_reached(
     sources: &[Value],
     owners: &[helm_schema_core::ValuesPath],
     state: &mut State,
+    lost: &'static crate::losses::Lost,
 ) -> Rc<BTreeSet<helm_schema_core::ValuesPath>> {
     let Reached {
         mut objects,
@@ -2679,7 +2774,7 @@ fn write_reached(
         // references, such a writer is scoped to the instances that run it: it may reach any
         // object except another instance's values maps and render-context maps.
         if owners.is_empty() {
-            return invalidate_all(state);
+            return invalidate_all(state, lost);
         }
         let owned = |path: &helm_schema_core::ValuesPath| {
             owners
@@ -2730,6 +2825,7 @@ fn write_reached(
     drop(read_only);
     let influences = Rc::new(influences);
     widen_objects(written, &influences, &reachable, state);
+    crate::losses::record_region(&influences, lost);
     influences
 }
 
@@ -2737,7 +2833,12 @@ fn write_reached(
 /// continuation per outcome of the open decisions that select what the argument reaches, each
 /// writing only what its own path reaches (Helm runs `tpl` and `include` against their data
 /// argument alone, `engine.go`).
-pub(super) fn opaque_call(argument: &Value, sources: &[Value], state: State) -> Vec<State> {
+pub(super) fn opaque_call(
+    argument: &Value,
+    sources: &[Value],
+    state: State,
+    lost: &'static crate::losses::Lost,
+) -> Vec<State> {
     const MAX_REACH_FORKS: usize = 3;
     let mut pending = vec![(state, 0)];
     let mut done = Vec::new();
@@ -2756,7 +2857,7 @@ pub(super) fn opaque_call(argument: &Value, sources: &[Value], state: State) -> 
                 let owner = instance_values_path(argument, &state)
                     .or_else(|| executing_values_path(&state));
                 let owners = Vec::from_iter(owner);
-                write_reached(reached, sources, &owners, &mut state);
+                write_reached(reached, sources, &owners, &mut state, lost);
                 done.push(state);
             }
         }
@@ -2806,6 +2907,7 @@ fn forget_frame_scalars(state: &mut State, input_regions: &BTreeSet<helm_schema_
                 *value = super::heap::unknown_member(
                     std::slice::from_ref(value),
                     input_regions.union(&value.inputs()).cloned().collect(),
+                    lost!(flat FrameJoin),
                 );
             }
         }
@@ -2813,8 +2915,12 @@ fn forget_frame_scalars(state: &mut State, input_regions: &BTreeSet<helm_schema_
 }
 
 /// An unknown write to every object, reading every input the heap reaches.
-pub(super) fn invalidate_all(state: &mut State) -> Rc<BTreeSet<helm_schema_core::ValuesPath>> {
+pub(super) fn invalidate_all(
+    state: &mut State,
+    lost: &'static crate::losses::Lost,
+) -> Rc<BTreeSet<helm_schema_core::ValuesPath>> {
     let input_regions = Rc::new(state.heap.freeze(&Value::unknown()).reachable_inputs());
+    crate::losses::record_region(&input_regions, lost);
     for path in input_regions.iter() {
         state.reads.insert(super::RuntimeRead {
             path: path.clone(),
@@ -2881,7 +2987,7 @@ fn copy(
     let frozen = state.heap.freeze(&value);
     let influences = frozen.inputs();
     if depth > 32 {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat DeepCopy));
     }
     let copied = match value.node.as_ref() {
         ValueNode::Leaf(Leaf {
@@ -2897,7 +3003,7 @@ fn copy(
             origin: _,
         }) => {
             if !seen.insert(id.clone()) {
-                return Value::influenced(influences);
+                return Value::influenced(influences, lost!(flat DeepCopy));
             }
             let Some(ObjectVersion {
                 data: ObjectData::Map { fields, remainder },
@@ -2905,7 +3011,7 @@ fn copy(
                 multiplicity: _,
             }) = state.heap.version.object(id).as_deref().cloned()
             else {
-                return Value::influenced(influences);
+                return Value::influenced(influences, lost!(flat DeepCopy));
             };
             let copied = fields
                 .iter()
@@ -2957,7 +3063,7 @@ fn copy(
             copy(no, state, &mut seen.clone(), depth + 1),
         ),
     };
-    Value::with_influences(copied, influences)
+    Value::with_influences(copied, influences, lost!(flat DeepCopy))
         .derived(frozen, super::relationship::ValueOperation::Copy)
 }
 
@@ -2973,13 +3079,17 @@ fn copy_sequence(
         .as_ref()
         .is_some_and(|storage| storage.is_bytes())
     {
-        return Value::with_influences(Value::leaf(Datum::Sequence(sequence.clone())), influences);
+        return Value::with_influences(
+            Value::leaf(Datum::Sequence(sequence.clone())),
+            influences,
+            lost!(flat DeepCopy),
+        );
     }
     if sequence.storage.is_none() {
-        return Value::with_influences(Value::nil_sequence(), influences);
+        return Value::with_influences(Value::nil_sequence(), influences, lost!(flat DeepCopy));
     }
     let Some(items) = sequence.items() else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat DeepCopy));
     };
     let mut copied: Vec<_> = items
         .iter()
@@ -3023,7 +3133,7 @@ fn copy_unstructured(
         } else if let Some(copy) = state.copy_open_map(value) {
             copy
         } else {
-            Value::influenced(influences.clone())
+            Value::influenced(influences.clone(), lost!(flat DeepCopy))
         }
     } else {
         state.consumed(value)
@@ -3066,9 +3176,12 @@ fn string_slice(function: &str, first: &Value, state: &mut State) -> Result<Valu
         } else if first.constant().is_some() {
             vec![first.clone()]
         } else if known_non_sequence(first, state) {
+            let lost = lost!(flat StringSlice);
+            let inputs = Rc::new(influences.clone());
+            crate::losses::record_region(&inputs, lost);
             let backing = state.heap.allocate(
                 ObjectData::Widened {
-                    inputs: Rc::new(influences.clone()),
+                    inputs,
                     reachable: super::heap::values_reach([first]),
                 },
                 super::Multiplicity::Singleton,
@@ -3076,17 +3189,18 @@ fn string_slice(function: &str, first: &Value, state: &mut State) -> Result<Valu
             return Ok(Value::with_influences(
                 Value::strings(backing, 1),
                 influences,
+                lost,
             ));
         } else {
             // `sortAlpha` sorts a `[]string` operand in place (`sprig` `strslice`).
             if function == "sortAlpha" {
-                widen_operands(std::slice::from_ref(first), state);
+                widen_operands(std::slice::from_ref(first), state, lost!(flat StringSlice));
             }
-            return Ok(Value::influenced(influences));
+            return Ok(Value::influenced(influences, lost!(flat StringSlice)));
         };
         let capacity = values.len();
         let Some(strings) = string_members(&values, state)? else {
-            return Ok(Value::influenced(influences));
+            return Ok(Value::influenced(influences, lost!(flat StringSlice)));
         };
         let mut strings: Vec<_> = strings.iter().map(|text| Value::string(text)).collect();
         let length = strings.len();
@@ -3102,6 +3216,7 @@ fn string_slice(function: &str, first: &Value, state: &mut State) -> Result<Valu
                 capacity: Some(capacity),
             })),
             influences.clone(),
+            lost!(flat StringSlice),
         )
     };
     if function == "sortAlpha" {
@@ -3143,13 +3258,15 @@ fn sort_strings_in_place(
             .version
             .object(&slice.backing)
             .map_or(super::Multiplicity::Summary, |object| object.multiplicity);
+        let inputs = Rc::new(influences);
+        crate::losses::record_region(&inputs, lost!(flat StringSlice));
         state.heap.install(
             slice.backing.clone(),
             ObjectVersion {
                 revision: state.heap.arena.snapshot(),
                 multiplicity,
                 data: ObjectData::Widened {
-                    inputs: Rc::new(influences),
+                    inputs,
                     // String slots reference no object.
                     reachable: super::Reach::Bounded(Rc::default()),
                 },
@@ -3328,6 +3445,8 @@ fn fresh_map(
                 target: Some(target),
             },
             origin: super::Origin {
+                lost: None,
+                read: None,
                 derivation: None,
                 identity: None,
                 influences,
@@ -3339,7 +3458,7 @@ fn fresh_map(
 fn select_map(function: &str, arguments: &[Value], state: &mut State) -> Value {
     let influences = inputs(arguments, state);
     let Some(first) = arguments.first() else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat PickOmit));
     };
     let first = if function == "pick" {
         let first = state.consumed(first);
@@ -3363,7 +3482,7 @@ fn select_map(function: &str, arguments: &[Value], state: &mut State) -> Value {
         })
         .collect::<Option<BTreeSet<_>>>();
     let Some(keys) = keys else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat PickOmit));
     };
     if function == "omit" {
         let mut map = map_fields(&first, state).unwrap_or_else(|| MapFields {
@@ -3386,7 +3505,7 @@ fn select_map(function: &str, arguments: &[Value], state: &mut State) -> Value {
     let frozen = state.heap.freeze(&first);
     let operation = ValueOperation::Pick(keys.clone());
     let Some(mut map) = map_fields(&first, state) else {
-        return Value::influenced(influences).derived(frozen, operation);
+        return Value::influenced(influences, lost!(flat PickOmit)).derived(frozen, operation);
     };
     map.fields.retain(|key, _| keys.contains(key));
     for key in keys {
@@ -3411,13 +3530,13 @@ fn pluck(arguments: &[Value], state: &mut State) -> Value {
         for value in arguments.iter().skip(1) {
             state.record_container_read(value);
         }
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Pluck));
     };
     let mut items = Vec::new();
     for value in arguments.iter().skip(1) {
         state.record_field_read(value, key);
         let Some(map) = map_fields(value, state) else {
-            return Value::influenced(influences);
+            return Value::influenced(influences, lost!(flat Pluck));
         };
         match map.fields.get(key) {
             Some(Field::Present(value)) => items.push(state.consumed(value)),
@@ -3432,12 +3551,12 @@ fn pluck(arguments: &[Value], state: &mut State) -> Value {
                 | Field::Unknown,
             )
             | None => {
-                return Value::influenced(influences);
+                return Value::influenced(influences, lost!(flat Pluck));
             }
         }
     }
     if items.len() > 128 {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Pluck));
     }
     Value::sequence(items)
 }
@@ -3445,7 +3564,7 @@ fn pluck(arguments: &[Value], state: &mut State) -> Value {
 fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
     let influences = inputs(arguments, state);
     let Some(first) = arguments.first() else {
-        return Ok(Value::influenced(influences));
+        return Ok(Value::influenced(influences, lost!(flat Slice)));
     };
     if first.constant() == Some(&GuardValue::Null) {
         return Err(AbortReason::Type);
@@ -3459,7 +3578,7 @@ fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
         return if known_non_sequence(first, state) {
             Err(AbortReason::Type)
         } else {
-            Ok(Value::influenced(influences))
+            Ok(Value::influenced(influences, lost!(flat Slice)))
         };
     };
     if length == 0 {
@@ -3487,13 +3606,13 @@ fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
             None => None,
         };
         let Some(number) = number else {
-            return Ok(Value::influenced(influences));
+            return Ok(Value::influenced(influences, lost!(flat Slice)));
         };
         let Ok(number) = usize::try_from(number) else {
             return Err(AbortReason::Type);
         };
         let Some(slot) = indices.get_mut(index) else {
-            return Ok(Value::influenced(influences));
+            return Ok(Value::influenced(influences, lost!(flat Slice)));
         };
         *slot = number;
     }
@@ -3502,7 +3621,7 @@ fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
         return Err(AbortReason::Type);
     }
     if end > known_capacity {
-        return Ok(Value::influenced(influences));
+        return Ok(Value::influenced(influences, lost!(flat Slice)));
     }
     Ok(match first.node.as_ref() {
         ValueNode::Leaf(Leaf {
@@ -3516,6 +3635,7 @@ fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
                 capacity: sequence.capacity.map(|capacity| capacity - start),
             })),
             influences,
+            lost!(flat Slice),
         ),
         ValueNode::Leaf(Leaf {
             datum: Datum::Strings(slice),
@@ -3528,6 +3648,7 @@ fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
                 capacity: slice.capacity.map(|capacity| capacity - start),
             })),
             influences,
+            lost!(flat Slice),
         ),
         ValueNode::Leaf(Leaf {
             datum: _,
@@ -3537,14 +3658,14 @@ fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
             decision: _,
             yes: _,
             no: _,
-        } => Value::influenced(influences),
+        } => Value::influenced(influences, lost!(flat Slice)),
     })
 }
 
 fn merge(arguments: &[Value], state: &mut State, overwrite: bool) -> Value {
     let influences = inputs(arguments, state);
     let Some(first) = arguments.first() else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat Merge));
     };
     if arguments.len() == 1 {
         return interface_map_view(first, state);
@@ -3569,6 +3690,7 @@ fn merge(arguments: &[Value], state: &mut State, overwrite: bool) -> Value {
                 target: None,
             }),
             influences,
+            lost!(flat Merge),
         );
     }
     let destination = if nil_destination {
@@ -3578,8 +3700,9 @@ fn merge(arguments: &[Value], state: &mut State, overwrite: bool) -> Value {
     };
     let Some(target) = state.map_target(&destination) else {
         // Mergo writes only the destination; an unresolved one widens what it reaches.
-        widen_targets(std::slice::from_ref(&destination), arguments, state);
-        return Value::influenced(influences);
+        let lost = lost!(flat Merge);
+        widen_targets(std::slice::from_ref(&destination), arguments, state, lost);
+        return Value::influenced(influences, lost);
     };
     for source in arguments.iter().skip(1) {
         // A source sharing the destination's object would be walked while it changes.
@@ -3590,22 +3713,36 @@ fn merge(arguments: &[Value], state: &mut State, overwrite: bool) -> Value {
             // Mergo writes only the destination; the sources stay as they are.
             let mut sources = arguments.to_vec();
             sources.push(destination.clone());
-            widen_targets(std::slice::from_ref(&destination), &sources, state);
+            widen_targets(
+                std::slice::from_ref(&destination),
+                &sources,
+                state,
+                lost!(flat Merge),
+            );
             break;
         }
     }
     // The merged map is influenced by every operand, not only by its destination.
-    interface_map_view(&destination, state).with_influences(influences)
+    interface_map_view(&destination, state).with_influences(influences, lost!(flat Merge))
 }
 
-pub(super) fn widen_operands(arguments: &[Value], state: &mut State) {
-    widen_targets(arguments, arguments, state);
+pub(super) fn widen_operands(
+    arguments: &[Value],
+    state: &mut State,
+    lost: &'static crate::losses::Lost,
+) {
+    widen_targets(arguments, arguments, state, lost);
 }
 
 /// Widens the objects reachable from `targets`; their unknown contents depend on every input
 /// of `sources`.
-fn widen_targets(targets: &[Value], sources: &[Value], state: &mut State) {
-    unknown_write(targets, sources, state);
+fn widen_targets(
+    targets: &[Value],
+    sources: &[Value],
+    state: &mut State,
+    lost: &'static crate::losses::Lost,
+) {
+    unknown_write(targets, sources, state, lost);
 }
 
 /// Replaces each object by an unknown one depending on `influences`, recording the read.
@@ -3650,6 +3787,8 @@ pub(super) fn member_aliases(collection: &Value, state: &mut State) -> super::Re
                     derivation: _,
                     identity: Some(path),
                     influences: _,
+                    lost: _,
+                    read: _,
                 },
         }) => {
             let Some(object) = state
@@ -3735,6 +3874,8 @@ fn reached_objects(targets: &[Value], state: &mut State) -> Reached {
                     derivation: None,
                     identity: Some(path),
                     influences: _,
+                    lost: _,
+                    read: _,
                 },
         }) = value.node.as_ref()
         {
@@ -3909,7 +4050,11 @@ fn unknown_decoded(
     state: &mut State,
 ) -> Value {
     if function == "fromYaml" {
-        return Value::with_influences(state.heap.map(Remainder::Open), influences);
+        return Value::with_influences(
+            state.heap.map(Remainder::Open),
+            influences,
+            lost!(flat Decode),
+        );
     }
     if function == "fromJson" {
         let nil = Value::with_influences(
@@ -3918,8 +4063,13 @@ fn unknown_decoded(
                 target: None,
             }),
             influences.clone(),
+            lost!(flat Decode),
         );
-        let map = Value::with_influences(state.heap.map(Remainder::Open), influences);
+        let map = Value::with_influences(
+            state.heap.map(Remainder::Open),
+            influences,
+            lost!(flat Decode),
+        );
         let decision = state.heap.arena.decision(
             helm_schema_core::Predicate::False,
             helm_schema_core::Predicate::False,
@@ -3944,6 +4094,8 @@ fn unknown_decoded(
                 aliases: super::Reach::Bounded(Rc::new(BTreeSet::from([region]))),
             }),
             origin: super::Origin {
+                lost: Some(lost!(flat Decode)),
+                read: None,
                 derivation: None,
                 identity: None,
                 influences,
@@ -4011,7 +4163,7 @@ fn split_map(function: &str, arguments: &[Value], state: &mut State) -> Value {
     ) {
         // Every split of a string by a nonempty separator has a first part: the text before it.
         let first = Value::scalar(super::ScalarType::String, None)
-            .with_influences(influences.clone())
+            .with_influences(influences.clone(), lost!(flat Split))
             .derived(
                 state.heap.freeze(subject),
                 super::relationship::ValueOperation::Text(super::relationship::TextTransform::Cut(
@@ -4059,6 +4211,7 @@ fn string_map(
             target: Some(target),
         }),
         influences,
+        lost!(flat StringSlice),
     )
 }
 
@@ -4134,9 +4287,12 @@ fn copy_string_slice(
         multiplicity: _,
     }) = storage.as_deref()
     else {
+        let lost = lost!(flat DeepCopy);
+        let inputs = Rc::new(influences.clone());
+        crate::losses::record_region(&inputs, lost);
         let backing = state.heap.allocate(
             ObjectData::Widened {
-                inputs: Rc::new(influences.clone()),
+                inputs,
                 // String slots reference no object.
                 reachable: super::Reach::Bounded(Rc::default()),
             },
@@ -4150,10 +4306,11 @@ fn copy_string_slice(
                 capacity: slice.capacity,
             })),
             influences,
+            lost,
         );
     };
     let Some(visible) = slots.get(slice.start..slice.start.saturating_add(slice.length)) else {
-        return Value::influenced(influences);
+        return Value::influenced(influences, lost!(flat DeepCopy));
     };
     let mut slots = visible.to_vec();
     if let Some(capacity) = slice.capacity {
@@ -4252,5 +4409,5 @@ fn interface_map_view(first: &Value, state: &mut State) -> Value {
             },
         ),
     };
-    Value::with_influences(view, state.heap.freeze(first).inputs())
+    Value::with_influences(view, state.heap.freeze(first).inputs(), lost!(flat Merge))
 }

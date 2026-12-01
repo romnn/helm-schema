@@ -1,5 +1,6 @@
 use super::scalar_value::ScalarContent;
 use super::{Exit, Flow, Normal, ScalarType, State, Value};
+use crate::losses::lost;
 use helm_schema_ast::{Literal, TemplateExpr};
 use helm_schema_core::GuardValue;
 
@@ -76,7 +77,7 @@ impl Executor<'_> {
                         if matches!(expression, TemplateExpr::VariableDefinition { .. }) {
                             exit.state.bind(name.to_owned(), value);
                         } else if !exit.state.assign(name, value) {
-                            super::operations::invalidate(&mut exit.state);
+                            super::operations::invalidate(&mut exit.state, lost!(UnknownVariable));
                         }
                     }
                     exit
@@ -86,7 +87,7 @@ impl Executor<'_> {
             TemplateExpr::Pipeline(stages) => self.pipeline(stages, state, site),
             TemplateExpr::Unknown(_) => {
                 let mut state = state;
-                super::operations::invalidate(&mut state);
+                super::operations::invalidate(&mut state, lost!(UnparsedAction));
                 normal(state, Value::unknown())
             }
         };
@@ -126,7 +127,7 @@ impl Executor<'_> {
                                 ));
                             } else {
                                 let mut state = exit.state;
-                                super::operations::invalidate(&mut state);
+                                super::operations::invalidate(&mut state, lost!(UnparsedAction));
                                 next.extend(normal_exit(state, Value::unknown()));
                             }
                         }
@@ -138,7 +139,7 @@ impl Executor<'_> {
                         | TemplateExpr::Assignment { name: _, value: _ }
                         | TemplateExpr::Unknown(_) => {
                             let mut state = exit.state;
-                            super::operations::invalidate(&mut state);
+                            super::operations::invalidate(&mut state, lost!(UnparsedAction));
                             next.extend(normal_exit(state, Value::unknown()));
                         }
                     },
@@ -169,7 +170,11 @@ impl Executor<'_> {
     ) -> Vec<Exit> {
         if *remaining == 0 {
             let inputs = state.heap.freeze(&value).inputs();
-            let member = super::heap::unknown_member(std::slice::from_ref(&value), inputs);
+            let member = super::heap::unknown_member(
+                std::slice::from_ref(&value),
+                inputs,
+                lost!(flat Selector, ExecutionAlternatives),
+            );
             return normal(state, member);
         }
         *remaining -= 1;
@@ -186,7 +191,11 @@ impl Executor<'_> {
         }
         let Some(live) = state.selector_entry_domain(&value) else {
             let inputs = state.heap.freeze(&value).inputs();
-            let member = super::heap::unknown_member(std::slice::from_ref(&value), inputs);
+            let member = super::heap::unknown_member(
+                std::slice::from_ref(&value),
+                inputs,
+                lost!(flat Selector),
+            );
             return normal(state, member);
         };
         if state.heap.freeze(&state.consumed(&value)).go_type() == super::kinds::GoType::Nil {
@@ -236,7 +245,11 @@ impl Executor<'_> {
     ) -> Vec<Exit> {
         if *remaining == 0 {
             let inputs = state.heap.freeze(value).inputs();
-            let member = super::heap::unknown_member(std::slice::from_ref(value), inputs);
+            let member = super::heap::unknown_member(
+                std::slice::from_ref(value),
+                inputs,
+                lost!(flat Selector, ExecutionAlternatives),
+            );
             return normal(state, member);
         }
         *remaining -= 1;

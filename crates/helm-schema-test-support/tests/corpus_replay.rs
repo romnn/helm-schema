@@ -421,6 +421,60 @@ fn partial_replay_requires_the_flag_and_reports_every_skipped_key() -> eyre::Res
 }
 
 #[test]
+fn partial_replay_accepts_a_verified_losses_companion() -> eyre::Result<()> {
+    let root = test_util::scratch::ScratchDir::new("replay-losses-companion")?;
+    let registry = registry::registry();
+    let candidate = root.path().join("candidate");
+    let baseline = root.path().join("baseline");
+    for directory in [&candidate, &baseline] {
+        write_partial_dump(directory, &registry, &["chart/mailhog"], &json!(true))?;
+    }
+
+    let spec = registry
+        .iter()
+        .find(|spec| spec.id.key() == "chart/mailhog")
+        .ok_or_eyre("mailhog registry entry missing")?;
+    let file = manifest::losses_file(spec).ok_or_eyre("chart losses path missing")?;
+    let sidecar = candidate.join(&file);
+    let bytes = serde_json::to_vec(&json!({"events": 0, "sites": [], "paths": {}}))?;
+    std::fs::write(&sidecar, &bytes)?;
+    let manifest_path = candidate.join(manifest::MANIFEST_FILE);
+    let mut dump: manifest::Manifest = serde_json::from_slice(&std::fs::read(&manifest_path)?)?;
+    let entry = dump.artifacts.first_mut().ok_or_eyre("chart missing")?;
+    entry.losses = Some(manifest::CompanionFile::new(file, &bytes));
+    std::fs::write(manifest_path, serde_json::to_vec(&dump)?)?;
+
+    let evidence = root.path().join("evidence");
+    let probe = evidence.join("cases/chart-mailhog/probe");
+    write(&probe.join("coalesced.json"), &json!({}))?;
+    write(
+        &probe.join("schema-verdicts.json"),
+        &json!({"helm_exit": 0}),
+    )?;
+    let options = corpus_replay::Options {
+        candidate,
+        baseline: corpus_replay::Baseline::Dump(baseline),
+        evidence,
+        census: None,
+        include_unchanged: false,
+        allow_partial: true,
+        jobs: 1,
+    };
+    let replay = corpus_replay::run(&options)?;
+    sim_assert_eq!(have: replay.counts, want: Counts { documents: 1, unchanged: 1, ..Counts::default() });
+
+    std::fs::write(&sidecar, b"{}")?;
+    let corrupt = corpus_replay::run(&options);
+    assert!(matches!(
+        corrupt,
+        Err(corpus_replay::ReplayError::Provenance(
+            manifest::ProvenanceError::ArtifactBytes { path }
+        )) if path == sidecar
+    ));
+    Ok(())
+}
+
+#[test]
 fn partial_replay_rejects_disjoint_dumps() -> eyre::Result<()> {
     let root = test_util::scratch::ScratchDir::new("disjoint-corpus-replay")?;
     let registry = registry::registry();

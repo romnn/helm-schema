@@ -4,6 +4,7 @@ use super::{Consumption, Datum, Exit, Flow, FrozenValue, Leaf, ObjectData, Value
 use super::{
     DocumentExecution, ExecutedSite, ExecutedText, ObservationId, OutputNode, TextBuffer, TextPart,
 };
+use crate::losses::lost;
 use ahash::{AHashMap, AHashSet};
 use helm_schema_core::{GuardValue, Predicate, PredicateMemo};
 use std::collections::{BTreeMap, BTreeSet};
@@ -89,7 +90,16 @@ impl TextBuffer {
             }
         }
         let tail = Self::immutable_text(parts.collect::<Vec<_>>());
-        let unknown: OutputNode = TextPart::Unknown(tail.inputs()).into();
+        let inputs = tail.inputs();
+        crate::losses::record(
+            if overflow.is_ok() {
+                lost!(OutputBound, OutputTerms)
+            } else {
+                lost!(OutputBound, BudgetNodes)
+            },
+            &inputs,
+        );
+        let unknown: OutputNode = TextPart::Unknown(inputs).into();
         if let (Some(arena), Ok(overflow)) = (arena, overflow)
             && overflow != counts.domain
         {
@@ -487,6 +497,20 @@ impl TextQuery {
 }
 
 impl OutputNode {
+    pub(super) fn inputs(&self) -> BTreeSet<helm_schema_core::ValuesPath> {
+        match self.content() {
+            TextPart::Bytes(_) => BTreeSet::new(),
+            TextPart::Frozen(value) => value.inputs(),
+            TextPart::Unknown(inputs) => inputs.clone(),
+            TextPart::Repeat(repeat) => repeat.inputs.clone(),
+            TextPart::Select {
+                decision: _,
+                yes,
+                no,
+            } => yes.inputs().into_iter().chain(no.inputs()).collect(),
+        }
+    }
+
     fn same_part(&self, other: &Self) -> bool {
         let Self { occurrences, part } = self;
         let Self {

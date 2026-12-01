@@ -5,6 +5,7 @@ use std::rc::Rc;
 use helm_schema_core::ValuesPath;
 
 use super::{Datum, FrozenValue, Leaf, TextBuffer, Value, ValueNode};
+use crate::losses::lost;
 
 #[derive(Clone, Debug)]
 pub(super) struct FrozenText(pub(super) Rc<TextTerm>);
@@ -125,7 +126,8 @@ impl Eq for FrozenText {}
 
 impl Value {
     pub(super) fn frozen_text(term: TextTerm, inputs: BTreeSet<ValuesPath>) -> Self {
-        Self::leaf(Datum::Text(FrozenText(Rc::new(term)))).with_influences(inputs)
+        Self::leaf(Datum::Text(FrozenText(Rc::new(term))))
+            .with_influences(inputs, lost!(flat TextCapture))
     }
 }
 
@@ -171,7 +173,8 @@ pub(super) fn capture(graph: &TextBuffer, strip_marker: bool) -> Value {
     }
     // A widened node carries dependencies but no text structure to retain.
     if opaque(graph) {
-        return Value::scalar(super::ScalarType::String, None).with_influences(inputs);
+        return Value::scalar(super::ScalarType::String, None)
+            .with_influences(inputs, lost!(flat TextCapture));
     }
     Value::frozen_text(
         TextTerm::Capture {

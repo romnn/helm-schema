@@ -10,6 +10,7 @@ use super::{
     Arena, Datum, Field, FrozenTest, FrozenValue, Heap, HeapUpdate, HeapVersion, Leaf, MapType,
     Multiplicity, ObjectData, ObjectId, ObjectVersion, Remainder, SnapshotId, Value, ValueNode,
 };
+use crate::losses::lost;
 
 impl Arena {
     pub(super) fn object(&self) -> ObjectId {
@@ -76,14 +77,12 @@ impl Heap {
         data: ObjectData,
         multiplicity: Multiplicity,
     ) -> ObjectId {
-        let reason = match &data {
+        let lost = match &data {
             ObjectData::Map {
                 fields,
                 remainder: _,
-            } if fields.len() > 128 => Some(super::BoundReason::ObjectFields),
-            ObjectData::Strings(slots) if slots.len() > 128 => {
-                Some(super::BoundReason::StringSlots)
-            }
+            } if fields.len() > 128 => Some(lost!(HeapBound, ObjectFields)),
+            ObjectData::Strings(slots) if slots.len() > 128 => Some(lost!(HeapBound, StringSlots)),
             ObjectData::Map {
                 fields: _,
                 remainder: _,
@@ -95,11 +94,14 @@ impl Heap {
                 reachable: _,
             } => None,
         };
-        let data = if let Some(reason) = reason {
+        let data = if let Some(lost) = lost {
+            let reason = lost.reason;
             tracing::debug!(?reason, "widen object");
             tracing::debug_span!(target: "helm_schema_ir::counters::heap_store", "object_widened", reason = ?reason).in_scope(|| {});
+            let inputs = self.data_inputs(&data);
+            crate::losses::record(lost, &inputs);
             ObjectData::Widened {
-                inputs: Rc::new(self.data_inputs(&data)),
+                inputs: Rc::new(inputs),
                 reachable: data_reach(&data),
             }
         } else {
@@ -135,6 +137,7 @@ impl Heap {
                 inputs.extend(old.iter().cloned());
                 reachable = reachable.union(old_reachable);
             }
+            crate::losses::record(lost!(HeapBound, ObjectClasses), &inputs);
             self.install(
                 id.clone(),
                 ObjectVersion {
@@ -825,9 +828,13 @@ fn join_map_data(
     let decision = join.decision;
     let remainder = match (yes_remainder, no_remainder) {
         (Remainder::Unknown { inputs: yes }, Remainder::Unknown { inputs: no }) => {
-            Remainder::Unknown {
-                inputs: join_input_sets(&yes, &no, None, budget),
+            let inputs = join_input_sets(&yes, &no, None, budget);
+            if let Some(lost) =
+                crate::losses::region_cause(&yes).or_else(|| crate::losses::region_cause(&no))
+            {
+                crate::losses::note_region(&inputs, lost);
             }
+            Remainder::Unknown { inputs }
         }
         (yes @ (Remainder::Layered(_) | Remainder::Unknown { inputs: _ }), no)
         | (yes, no @ (Remainder::Layered(_) | Remainder::Unknown { inputs: _ })) => {
@@ -918,6 +925,7 @@ fn widened_join_member(arena: &Arena, fields: [&Field; 2], remainders: [&Remaind
             aliases,
         })),
         inputs,
+        lost!(flat HeapJoin),
     );
     if !unknown && !absent && remaining > 0 {
         return Field::Present(present);
@@ -1130,12 +1138,17 @@ pub(super) fn data_reach(data: &ObjectData) -> super::Reach {
 }
 
 /// A member of these values: reached through them, it references only what they may.
-pub(super) fn unknown_member(values: &[Value], inputs: BTreeSet<ValuesPath>) -> Value {
+pub(super) fn unknown_member(
+    values: &[Value],
+    inputs: BTreeSet<ValuesPath>,
+    lost: &'static crate::losses::Lost,
+) -> Value {
     Value::with_influences(
         Value::leaf(super::Datum::Unknown(super::UnknownValue {
             types: super::TypeCoverage::Unresolved,
             aliases: values_reach(values),
         })),
         inputs,
+        lost,
     )
 }

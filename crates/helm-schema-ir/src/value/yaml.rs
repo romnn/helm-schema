@@ -28,6 +28,7 @@ use super::{
     Coverage, Datum, Exit, FileOutput, Flow, FrozenTest, FrozenValue, Leaf, ObservationId,
     OutputNode, TextBuffer, TextPart, ValueNode,
 };
+use crate::losses::lost;
 
 // Helm 4.2.3 SplitManifests uses Go's ASCII Perl whitespace class.
 static SPLITTER: std::sync::LazyLock<Result<regex::Regex, regex::Error>> =
@@ -374,17 +375,9 @@ impl<'a> PlacedTerm<'a> {
         self.node.context.iter().copied()
     }
     pub(crate) fn inputs(&self) -> BTreeSet<helm_schema_core::ValuesPath> {
-        match self.node.node().map(OutputNode::content) {
-            Some(TextPart::Frozen(value)) => value.inputs(),
-            Some(TextPart::Unknown(inputs)) => inputs.clone(),
-            Some(TextPart::Repeat(repeat)) => repeat.inputs.clone(),
-            Some(TextPart::Select {
-                decision: _,
-                yes,
-                no,
-            }) => yes.inputs().into_iter().chain(no.inputs()).collect(),
-            Some(TextPart::Bytes(_)) | None => BTreeSet::new(),
-        }
+        self.node
+            .node()
+            .map_or_else(BTreeSet::new, OutputNode::inputs)
     }
 }
 
@@ -543,13 +536,7 @@ impl<'a> PlacedDocument<'a> {
             }
             any = memo.normalize(Predicate::Or(vec![any, active]));
         }
-        locality::apply_local_unknown_overwrites(
-            self.ownership,
-            pairs,
-            &self.document.local_unknowns,
-            &mut survivors,
-            memo,
-        );
+        locality::apply_local_unknown_overwrites(self, pairs, &mut survivors, memo);
         survivors
     }
 
@@ -883,6 +870,7 @@ impl OutputPlacement {
         let mut build = LayoutBuilder {
             layouts: Vec::new(),
             unknown: Vec::new(),
+            lost: std::cell::RefCell::default(),
             remaining: limit,
             lexical: LexicalTransfers::new(input_paths, input_objects),
             input_objects,
@@ -935,9 +923,19 @@ impl OutputPlacement {
         }
         build.markers.incomplete |= !build.unknown.is_empty();
         *remaining = remaining.saturating_sub(cost);
+        let unknown = memo.normalize(Predicate::Or(build.unknown));
+        if unknown != Predicate::False {
+            let lost = build.lost.into_inner();
+            if !lost.is_empty() && crate::losses::enabled() {
+                let inputs = graph.inputs();
+                for lost in lost {
+                    crate::losses::record(lost, &inputs);
+                }
+            }
+        }
         Self {
             layouts: build.layouts,
-            unknown: memo.normalize(Predicate::Or(build.unknown)),
+            unknown,
             markers: build.markers,
         }
     }
@@ -1314,6 +1312,8 @@ fn certain_flow_abort(arena: &super::Arena, exits: &[Exit]) -> Predicate {
 struct LayoutBuilder<'a> {
     layouts: Vec<Layout>,
     unknown: Vec<Predicate>,
+    /// The losses behind `unknown`, for reporting only.
+    lost: std::cell::RefCell<Vec<&'static crate::losses::Lost>>,
     remaining: usize,
     lexical: LexicalTransfers<'a>,
     input_objects: &'a BTreeMap<ValuesPath, super::InputBacking>,
@@ -1535,10 +1535,12 @@ impl LayoutBuilder<'_> {
                         &mut suffixes,
                         &mut contexts,
                         &Predicate::True,
+                        lost!(LayoutLocalDegradation, LayoutWork),
                     ) {
                         next_index = end;
                         continue;
                     }
+                    self.lose(lost!(LayoutBudget, LayoutWork));
                     contexts.unknown = self.memo.normalize(Predicate::Or(
                         std::iter::once(contexts.unknown)
                             .chain(contexts.known.drain(..).map(|layout| layout.condition))
@@ -1729,6 +1731,7 @@ impl LayoutBuilder<'_> {
             if ok {
                 delta.known.push(layout);
             } else {
+                self.lose(lost!(LayoutUnreadable));
                 delta.unknown = Predicate::True;
             }
         }
@@ -1738,6 +1741,7 @@ impl LayoutBuilder<'_> {
             if layout.append_selected("00000000", node.clone()) {
                 delta.known.push(layout);
             } else {
+                self.lose(lost!(LayoutUnreadable));
                 delta.unknown = Predicate::True;
             }
         }
@@ -1910,11 +1914,32 @@ impl LayoutBuilder<'_> {
             }
         });
         if !lost.is_empty() {
+            self.lose(lost!(LayoutUnreadable));
             contexts.unknown = self.memo.normalize(Predicate::Or(
                 std::iter::once(contexts.unknown.clone())
                     .chain(lost)
                     .collect(),
             ));
+        }
+    }
+
+    /// The bound that stops completing a layout: its work allowance, else the context bound.
+    fn completion_bound(&self) -> &'static crate::losses::Lost {
+        if self.remaining == 0 {
+            lost!(LayoutBudget, LayoutWork)
+        } else {
+            lost!(LayoutOverflow, LayoutContexts)
+        }
+    }
+
+    /// Notes the loss behind a layout that became unknown.
+    fn lose(&self, lost: &'static crate::losses::Lost) {
+        if !crate::losses::enabled() {
+            return;
+        }
+        let mut known = self.lost.borrow_mut();
+        if known.len() < 16 && !known.iter().any(|known| std::ptr::eq(*known, lost)) {
+            known.push(lost);
         }
     }
 
@@ -2272,6 +2297,7 @@ impl LayoutBuilder<'_> {
             return;
         }
         if result.known.len() >= 32 {
+            self.lose(lost!(LayoutOverflow, LayoutContexts));
             result.unknown = self
                 .memo
                 .normalize(Predicate::Or(vec![result.unknown.clone(), condition]));
@@ -2421,19 +2447,18 @@ impl LayoutBuilder<'_> {
         }
         // On overflow or unresolved delta, degrade the smallest contained span locally
         // so sibling keys before and after keep exact placement.
-        if feasible_overflow || delta.known.is_empty() {
-            let condition = if feasible_overflow {
-                Predicate::True
-            } else {
-                delta.unknown.clone()
-            };
-            if let Some(end) = self.degrade_locally(scope, index, suffixes, &mut prefix, &condition)
-            {
-                return (prefix, Some(end));
-            }
-        } else if delta.unknown != Predicate::False
-            && let Some(end) =
-                self.degrade_locally(scope, index, suffixes, &mut prefix, &Predicate::True)
+        let condition = if !feasible_overflow && delta.known.is_empty() {
+            &delta.unknown
+        } else {
+            &Predicate::True
+        };
+        let lost = if feasible_overflow {
+            lost!(LayoutLocalDegradation, LayoutContexts)
+        } else {
+            lost!(LayoutLocalDegradation)
+        };
+        if let Some(end) =
+            self.degrade_locally(scope, index, suffixes, &mut prefix, condition, lost)
         {
             return (prefix, Some(end));
         }
@@ -2447,6 +2472,7 @@ impl LayoutBuilder<'_> {
         suffixes: &mut Option<Vec<Continuation>>,
         contexts: &mut LayoutContexts,
         condition: &Predicate,
+        lost: &'static crate::losses::Lost,
     ) -> Option<usize> {
         let WalkScope {
             graph,
@@ -2525,6 +2551,11 @@ impl LayoutBuilder<'_> {
             }
             if all_contained {
                 if min_col != usize::MAX {
+                    crate::losses::record_with(lost, || {
+                        locality::skipped_inputs(
+                            graph.parts.iter().skip(start_index).take(end - start_index),
+                        )
+                    });
                     for layout in &mut contexts.known {
                         layout.local_unknowns.push(LocalUnknownSpan {
                             at: layout.skeleton.text.len(),
@@ -2577,11 +2608,13 @@ impl LayoutBuilder<'_> {
                 return;
             }
             if result.known.len() >= 32 {
+                self.lose(lost!(LayoutOverflow, LayoutContexts));
                 unknown.push(condition);
                 return;
             }
             let mut prefix = prefix.into_owned();
             if !prefix.extend(suffix.into_owned()) {
+                self.lose(lost!(LayoutUnreadable));
                 unknown.push(condition);
                 return;
             }
@@ -2660,6 +2693,7 @@ impl LayoutBuilder<'_> {
     fn complete_layout(&mut self, initial: LayoutContext) -> Vec<CompletedLayout> {
         if initial.terms.iter().all(|term| term.serializer.is_none()) {
             if self.remaining == 0 {
+                self.lose(lost!(LayoutBudget, LayoutWork));
                 self.unknown.push(initial.condition);
                 return Vec::new();
             }
@@ -2678,6 +2712,7 @@ impl LayoutBuilder<'_> {
         let mut unresolved = Vec::new();
         while let Some(context) = pending.pop() {
             if self.remaining == 0 || seen.len() >= 32 {
+                self.lose(self.completion_bound());
                 unresolved.push(context.condition);
                 unresolved.extend(pending.into_iter().map(|context| context.condition));
                 break;
@@ -2712,6 +2747,7 @@ impl LayoutBuilder<'_> {
                         })
                 });
                 if unowned {
+                    self.lose(lost!(LayoutUnresolved));
                     unresolved.push(context.condition);
                 } else {
                     complete.push(CompletedLayout {
@@ -2730,11 +2766,13 @@ impl LayoutBuilder<'_> {
                     if pending.len() + complete.len() < 32 {
                         pending.push(repaired);
                     } else {
+                        self.lose(lost!(LayoutOverflow, LayoutContexts));
                         self.unknown.push(repaired.condition);
                     }
                 }
             }
             if !changed {
+                self.lose(lost!(LayoutUnresolved));
                 unresolved.push(context.condition);
             }
         }
@@ -2850,6 +2888,7 @@ impl LayoutBuilder<'_> {
             mut removed,
         } = completed;
         if !context.local_selections_complete() {
+            self.lose(lost!(LayoutSelections));
             self.unknown.push(context.condition);
             return;
         }
@@ -2866,6 +2905,7 @@ impl LayoutBuilder<'_> {
             FileOutput::Text => ManifestChunks::default(),
             FileOutput::Manifest => {
                 let Some(documents) = documents else {
+                    self.lose(lost!(LayoutUnreadable));
                     self.unknown.push(condition);
                     return;
                 };
@@ -2887,6 +2927,7 @@ impl LayoutBuilder<'_> {
             && !removed.is_empty()
             && (selections.iter().any(|selection| selection.local) || !local_unknowns.is_empty())
         {
+            self.lose(lost!(LayoutSelections));
             self.unknown.push(condition);
             return;
         }
@@ -6232,7 +6273,7 @@ fn serialization_transfer(
             .value(value, &[])
             .known
             .into_iter()
-            .filter_map(super::relationship::Relationship::destination)
+            .filter_map(|arm| arm.destination().ok())
         {
             if payload.capture.is_some()
                 || !payload.output_path.is_empty()

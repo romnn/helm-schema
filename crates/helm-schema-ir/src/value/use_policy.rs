@@ -3,6 +3,7 @@
 use super::TextBuffer;
 use super::relationship::{Decoder, Preimage, Relationship, TextFormat, ValueOperation};
 use super::text::TextTerm;
+use crate::losses::{Lost, lost};
 use helm_schema_core::{Guard, Predicate, ValuePattern, ValuesPath};
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -33,8 +34,10 @@ struct Transfer<'a> {
 }
 
 impl<'a> Relationship<'a> {
+    /// The destination-facing use of this relationship, or the loss that keeps a destination's
+    /// demand from being pulled back through its transforms.
     #[tracing::instrument(skip_all)]
-    pub(crate) fn destination(self) -> Option<RelationshipUse<'a>> {
+    pub(crate) fn destination(self) -> Result<RelationshipUse<'a>, &'static Lost> {
         let Self {
             condition,
             source,
@@ -84,7 +87,7 @@ impl<'a> Relationship<'a> {
                         if matches!(edge.operation, ValueOperation::Copy | ValueOperation::Member(_))
                 )
             {
-                return None;
+                return Err(lost!(pullback Split));
             }
             match step {
                 Preimage::TemplateSource(_) => {
@@ -102,23 +105,26 @@ impl<'a> Relationship<'a> {
             capture_bound,
             text_opaque: _,
         } = transfer;
-        if decoder.is_some()
-            || trim
-            || capture.is_some() && result.capture.is_none() && !capture_bound
-        {
-            return None;
+        if decoder.is_some() {
+            return Err(lost!(pullback Decode));
+        }
+        if trim {
+            return Err(lost!(pullback TextEdit));
+        }
+        if capture.is_some() && result.capture.is_none() && !capture_bound {
+            return Err(lost!(pullback TextCapture));
         }
         if result.strip_marker {
             for key in &mut result.output_path {
                 *key = key.replace("<no value>", "");
             }
         }
-        Some(result)
+        Ok(result)
     }
 }
 
 impl<'a> Transfer<'a> {
-    fn operation(&mut self, operation: &'a ValueOperation) -> Option<()> {
+    fn operation(&mut self, operation: &'a ValueOperation) -> Result<(), &'static Lost> {
         match operation {
             ValueOperation::Decode(value) if self.decoder.is_none() => {
                 self.opaque_text();
@@ -127,7 +133,7 @@ impl<'a> Transfer<'a> {
             ValueOperation::Copy | ValueOperation::Pick(_) | ValueOperation::Member(_) => {}
             ValueOperation::Format(TextFormat::Value | TextFormat::String) => {
                 if self.serialized && self.decoder.is_none() {
-                    return None;
+                    return Err(lost!(pullback Printf));
                 }
                 self.result.stringified = true;
                 self.result.kind = crate::ValueKind::Serialized;
@@ -143,7 +149,7 @@ impl<'a> Transfer<'a> {
                 // spelling relation is lost, so the row stays with opaque text.
                 if transform
                     .preimage()
-                    .and_then(|inner| self.compose_text(inner))
+                    .and_then(|inner| self.compose_text(inner).ok())
                     .is_none()
                 {
                     self.opaque_text();
@@ -161,27 +167,28 @@ impl<'a> Transfer<'a> {
                 self.result.split_segment = Some(segment);
                 self.result.stringified = true;
             }
-            ValueOperation::Capability { decision: _ }
-            | ValueOperation::Length { nonempty: _ }
-            | ValueOperation::Decode(_)
-            | ValueOperation::SplitLiteral { separator: _ }
-            | ValueOperation::SplitSegment(_)
-            | ValueOperation::Merge { overwrite: _ } => {
-                return None;
+            ValueOperation::Capability { decision: _ } => {
+                return Err(lost!(pullback Capability));
             }
+            ValueOperation::Length { nonempty: _ } => return Err(lost!(pullback Length)),
+            ValueOperation::Decode(_) => return Err(lost!(pullback Decode)),
+            ValueOperation::SplitLiteral { separator: _ } | ValueOperation::SplitSegment(_) => {
+                return Err(lost!(pullback Split));
+            }
+            ValueOperation::Merge { overwrite: _ } => return Err(lost!(pullback Merge)),
         }
-        Some(())
+        Ok(())
     }
 
-    fn compose_text(&mut self, inner: helm_schema_core::TextPreimage) -> Option<()> {
+    fn compose_text(&mut self, inner: helm_schema_core::TextPreimage) -> Result<(), &'static Lost> {
         if self.text_opaque {
-            return Some(());
+            return Ok(());
         }
         self.result.text_preimage = Some(match self.result.text_preimage.take() {
-            Some(outer) => inner.then(&outer)?,
+            Some(outer) => inner.then(&outer).ok_or(lost!(pullback TextEdit))?,
             None => inner,
         });
-        Some(())
+        Ok(())
     }
 
     fn opaque_text(&mut self) {
@@ -189,7 +196,11 @@ impl<'a> Transfer<'a> {
         self.text_opaque = true;
     }
 
-    fn serializer(&mut self, value: &super::FrozenValue, json: Option<bool>) -> Option<()> {
+    fn serializer(
+        &mut self,
+        value: &super::FrozenValue,
+        json: Option<bool>,
+    ) -> Result<(), &'static Lost> {
         self.opaque_text();
         if let Some(decoder) = self.decoder.take() {
             let matching = match decoder {
@@ -197,7 +208,7 @@ impl<'a> Transfer<'a> {
                 Decoder::JsonMap | Decoder::JsonSequence | Decoder::JsonValue => json.is_some(),
             };
             if !matching {
-                return None;
+                return Err(lost!(pullback Decode));
             }
             self.result.condition = Predicate::all(vec![
                 self.result.condition.clone(),
@@ -206,11 +217,12 @@ impl<'a> Transfer<'a> {
                     decoder,
                     &self.result.output_path,
                     &self.result.source,
-                )?,
+                )
+                .ok_or(lost!(pullback Decode))?,
             ]);
         } else {
             if self.serialized {
-                return None;
+                return Err(lost!(pullback Serialize));
             }
             if self.result.kind != crate::ValueKind::TemplatedYamlSerialized {
                 self.result.kind = crate::ValueKind::YamlSerialized;
@@ -221,10 +233,14 @@ impl<'a> Transfer<'a> {
             self.result.flow_node = json.is_some();
         }
         self.trim = false;
-        Some(())
+        Ok(())
     }
 
-    fn text(&mut self, text: &'a TextTerm, capture: Option<&'a super::FrozenValue>) -> Option<()> {
+    fn text(
+        &mut self,
+        text: &'a TextTerm,
+        capture: Option<&'a super::FrozenValue>,
+    ) -> Result<(), &'static Lost> {
         match text {
             TextTerm::Yaml { value, pretty: _ } => self.serializer(value, None)?,
             TextTerm::Json {
@@ -237,8 +253,10 @@ impl<'a> Transfer<'a> {
                 graph,
                 strip_marker: _,
             } => {
-                if self.decoder == Some(Decoder::YamlMap) && capture.is_some() {
-                    self.result.capture = Some((graph, capture?));
+                if self.decoder == Some(Decoder::YamlMap)
+                    && let Some(capture) = capture
+                {
+                    self.result.capture = Some((graph, capture));
                     self.result.kind = crate::ValueKind::Scalar;
                     self.result.strip_marker = false;
                     self.result.flow_node = false;
@@ -254,7 +272,7 @@ impl<'a> Transfer<'a> {
                         self.capture_bound = true;
                     }
                     if self.serialized {
-                        return None;
+                        return Err(lost!(pullback TextCapture));
                     }
                     self.result.stringified = true;
                 }
@@ -285,7 +303,7 @@ impl<'a> Transfer<'a> {
                 result: _,
             } => {}
         }
-        Some(())
+        Ok(())
     }
 }
 impl RelationshipUse<'_> {

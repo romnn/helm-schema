@@ -9,6 +9,7 @@ use super::{
     ScalarType, State, TypeCoverage, UnknownValue, Value, ValueNode,
 };
 use crate::function_semantics::{Method, MethodReceiver};
+use crate::losses::lost;
 
 pub(super) fn method(receiver: &Value, name: &str) -> Method {
     let mut pending = vec![receiver];
@@ -101,9 +102,11 @@ pub(super) fn transfer(invocation: &Invocation, state: &mut State) -> Value {
     match descriptor {
         Method::ValuesAsMap => values_as_map(receiver, inputs, state),
         Method::ValuesTable => unknown_map(MapType::Values, inputs),
-        Method::ValuesYaml => {
-            Value::with_influences(Value::scalar(ScalarType::String, None), inputs)
-        }
+        Method::ValuesYaml => Value::with_influences(
+            Value::scalar(ScalarType::String, None),
+            inputs,
+            lost!(flat HostMethod),
+        ),
         Method::FilesGet
         | Method::FilesGetBytes
         | Method::FilesGlob
@@ -143,8 +146,8 @@ pub(super) fn transfer(invocation: &Invocation, state: &mut State) -> Value {
                 .collect();
             reachable.push(receiver.clone());
             let inputs = super::operations::inputs(&reachable, state);
-            super::operations::widen_operands(&reachable, state);
-            Value::influenced(inputs)
+            super::operations::widen_operands(&reachable, state, lost!(flat HostMethod));
+            Value::influenced(inputs, lost!(flat HostMethod))
         }
     }
 }
@@ -187,6 +190,7 @@ fn values_as_map(
                 target: Some(target),
             }),
             inputs.clone(),
+            lost!(flat HostMethod),
         ),
         None => unknown_map(MapType::Interface, inputs.clone()),
     };
@@ -196,10 +200,18 @@ fn values_as_map(
         state.truth(receiver)
     } {
         Some(true) => converted,
-        Some(false) => Value::with_influences(state.heap.map(Remainder::Closed), inputs),
+        Some(false) => Value::with_influences(
+            state.heap.map(Remainder::Closed),
+            inputs,
+            lost!(flat HostMethod),
+        ),
         None => {
             let decision = state.test(receiver);
-            let empty = Value::with_influences(state.heap.map(Remainder::Closed), inputs);
+            let empty = Value::with_influences(
+                state.heap.map(Remainder::Closed),
+                inputs,
+                lost!(flat HostMethod),
+            );
             Value::select(decision, converted, empty)
         }
     }
@@ -216,6 +228,8 @@ fn unknown_map(
                 aliases: Reach::Top,
             }),
             origin: Origin {
+                lost: (!inputs.is_empty()).then_some(lost!(flat HostMethod)),
+                read: None,
                 derivation: None,
                 identity: None,
                 influences: inputs,

@@ -8,6 +8,7 @@ use super::{
     ScalarType, State, Value,
 };
 use crate::analysis_db::ParsedProgram;
+use crate::losses::lost;
 use helm_schema_core::{GuardValue, Predicate, ValuesPath};
 
 struct HelperBranch {
@@ -27,7 +28,7 @@ impl Executor<'_> {
         let Some(function) = invocation.callee.function_name().map(str::to_string) else {
             let mut state = state;
             state.mark_invocation_incomplete();
-            super::operations::invalidate(&mut state);
+            super::operations::invalidate(&mut state, lost!(HelperTarget, Opaque));
             return Self::complete_executed(
                 invocation,
                 Execution {
@@ -192,15 +193,27 @@ impl Executor<'_> {
                 // what its data argument reaches: Helm executes it against that context alone,
                 // in a cloned template namespace (`engine.go` `tpl`, `include`).
                 let assumed = program.is_some_and(|program| state.assume_action_free(program));
+                let lost = match &target {
+                    HelperTarget::Unknown if program.is_some() => {
+                        lost!(OpaqueTpl, Opaque)
+                    }
+                    HelperTarget::Unknown => lost!(HelperTarget, Opaque),
+                    HelperTarget::Program(_) if recursive => {
+                        lost!(HelperRecursion, CallDepth)
+                    }
+                    HelperTarget::Program(_) | HelperTarget::Abort(_) => {
+                        lost!(HelperTarget)
+                    }
+                };
                 let states = if !assumed && !read_only_inputs {
-                    super::operations::opaque_call(argument, arguments, state)
+                    super::operations::opaque_call(argument, arguments, state, lost)
                 } else {
                     vec![state]
                 };
                 states
                     .into_iter()
                     .flat_map(|mut state| {
-                        let value = unknown_helper_text(influences.clone());
+                        let value = unknown_helper_text(influences.clone(), lost);
                         state.output.emit(state.heap.freeze(&value));
                         normal(state, value)
                     })
@@ -210,7 +223,10 @@ impl Executor<'_> {
     }
 }
 
-fn unknown_helper_text(influences: BTreeSet<ValuesPath>) -> Value {
+fn unknown_helper_text(
+    influences: BTreeSet<ValuesPath>,
+    lost: &'static crate::losses::Lost,
+) -> Value {
     Value {
         node: Rc::new(super::ValueNode::Leaf(super::Leaf {
             datum: super::Datum::Scalar {
@@ -218,6 +234,8 @@ fn unknown_helper_text(influences: BTreeSet<ValuesPath>) -> Value {
                 content: None,
             },
             origin: Origin {
+                lost: (!influences.is_empty()).then_some(lost),
+                read: None,
                 derivation: None,
                 identity: None,
                 influences,

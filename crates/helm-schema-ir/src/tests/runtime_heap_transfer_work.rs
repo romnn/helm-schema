@@ -6,6 +6,7 @@ use helm_schema_core::{Predicate, ValuesPath};
 use test_util::prelude::sim_assert_eq;
 
 use super::{JoinObject, join_object};
+use crate::losses::lost;
 use crate::value::heap_select::MemberJoin;
 use crate::value::work::WorkBudget;
 use crate::value::{
@@ -156,11 +157,13 @@ fn member_join_bound_keeps_its_sibling_and_possible_aliases() -> eyre::Result<()
         Field::Present(Value::with_influences(
             Value::string("second"),
             BTreeSet::from([ValuesPath::parse("second")]),
+            lost!(flat FieldAccess),
         )),
     ));
     let no = make(Field::Present(Value::with_influences(
         Value::string("third"),
         BTreeSet::from([ValuesPath::parse("third")]),
+        lost!(flat FieldAccess),
     )));
     let joined = crate::value::heap::join_data(
         &mut MemberJoin::new(&state.heap.arena, &test("outer")),

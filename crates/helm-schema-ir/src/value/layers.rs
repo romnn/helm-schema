@@ -17,6 +17,7 @@ use super::{
     Coverage, Datum, Field, FrozenTest, FrozenValue, Leaf, MapType, Multiplicity, ObjectData,
     ObjectId, ObjectVersion, Remainder, State, TypeCoverage, UnknownValue, Value, ValueNode,
 };
+use crate::losses::lost;
 
 /// Nested merges deeper than this stop recursing and leave the member unknown.
 const MAX_MERGE_DEPTH: usize = 32;
@@ -378,7 +379,7 @@ impl State {
                     key: key.to_owned(),
                 });
                 let member = if key.is_empty() {
-                    Value::influenced(BTreeSet::from([path.clone()]))
+                    Value::influenced(BTreeSet::from([path.clone()]), lost!(flat MergeLayer))
                 } else {
                     Value::input(child)
                 };
@@ -1361,7 +1362,7 @@ impl State {
             view: MapType::Interface,
             target: Some(id),
         })
-        .with_influences(BTreeSet::from([path.clone()]))
+        .with_influences(BTreeSet::from([path.clone()]), lost!(flat MergeLayer))
     }
 
     fn decoded_input_field(&mut self, object: &ObjectId, path: &ValuesPath, key: &str) -> Field {
@@ -1412,7 +1413,7 @@ impl State {
             types: TypeCoverage::Sequence,
             aliases: super::Reach::Bounded(Rc::default()),
         }))
-        .with_influences(BTreeSet::from([path.clone()]));
+        .with_influences(BTreeSet::from([path.clone()]), lost!(flat MergeLayer));
         Value::select(
             typed("object"),
             map,
@@ -1447,6 +1448,8 @@ impl State {
                     derivation: None,
                     identity: Some(path.clone()),
                     influences: BTreeSet::new(),
+                    lost: None,
+                    read: None,
                 },
             })),
         };
@@ -1528,7 +1531,9 @@ impl State {
                 index: _,
             } => false,
             // Sequences are copied whole by `deepCopy`'s eager path; keep the member's inputs.
-            Datum::Sequence(_) => return Value::influenced(value.inputs()),
+            Datum::Sequence(_) => {
+                return Value::influenced(value.inputs(), lost!(flat MergeLayer));
+            }
         };
         if !map_like {
             return value.clone();

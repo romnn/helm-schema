@@ -67,6 +67,7 @@ use std::rc::Rc;
 use ahash::AHashMap;
 use helm_schema_core::{Predicate, ValuesPath};
 
+use crate::losses::BoundReason;
 use crate::value::scalar_value::ScalarContent;
 use relationship::RawFormatInput;
 
@@ -806,12 +807,33 @@ struct RuntimeRead {
     condition: Predicate,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default)]
 struct Origin {
     derivation: Option<Rc<relationship::Derivation>>,
     identity: Option<ValuesPath>,
     influences: BTreeSet<ValuesPath>,
+    /// The loss that first left `influences` without lineage; a diagnostic that equality ignores.
+    lost: Option<&'static crate::losses::Lost>,
+    /// The values path a member read through unknown storage named, while losses are collected;
+    /// a diagnostic that equality ignores.
+    read: Option<ValuesPath>,
 }
+
+impl PartialEq for Origin {
+    fn eq(&self, other: &Self) -> bool {
+        let Self {
+            derivation,
+            identity,
+            influences,
+            lost: _,
+            read: _,
+        } = self;
+        *derivation == other.derivation
+            && *identity == other.identity
+            && *influences == other.influences
+    }
+}
+impl Eq for Origin {}
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct UnknownValue {
     types: TypeCoverage,
@@ -870,18 +892,6 @@ pub(crate) struct ValueAlternative {
     condition: Predicate,
     value: FrozenValue,
     coverage_exact: bool,
-}
-
-#[derive(Clone, Copy, Debug)]
-enum BoundReason {
-    ObjectClasses,
-    ObjectFields,
-    StringSlots,
-    OutputTerms,
-    BudgetPredicate,
-    BudgetNodes,
-    ExecutionAlternatives,
-    LoopMembers,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

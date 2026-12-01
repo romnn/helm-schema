@@ -17,7 +17,7 @@ impl crate::value::DocumentExecution {
         self.relationships(value, &[], 1024)
             .known
             .into_iter()
-            .filter_map(crate::value::relationship::Relationship::destination)
+            .filter_map(|arm| arm.destination().ok())
             .filter(|payload| {
                 payload.capture.is_none()
                     && payload.output_path.is_empty()
@@ -1209,6 +1209,8 @@ fn modified_descendant_members_are_not_claimed_unchanged() -> eyre::Result<()> {
                 derivation: None,
                 identity: Some(child_path),
                 influences: BTreeSet::new(),
+                lost: None,
+                read: None,
             },
         })),
     };

@@ -11,6 +11,7 @@ use crate::analysis_db::{
     DefinitionInventory, IrAnalysisDb, ParsedProgram, ParsedProgramId, ParsedTemplateSource,
     helm_template_order,
 };
+use crate::losses::lost;
 use helm_schema_core::ValuesPath;
 
 pub(super) struct FileOccurrence {
@@ -432,6 +433,8 @@ fn values_root(state: &mut State, path: &ValuesPath) -> Option<Value> {
                 derivation: None,
                 identity: Some(path.clone()),
                 influences: BTreeSet::default(),
+                lost: None,
+                read: None,
             },
         })),
     })
@@ -630,7 +633,7 @@ fn execute_lookup(
         }
         TemplateResolution::Unknown => {
             state.mark_invocation_incomplete();
-            super::operations::invalidate(&mut state);
+            super::operations::invalidate(&mut state, lost!(HelperTarget, Opaque));
             state.output.emit(state.heap.freeze(&Value::unknown()));
             normal(state, Value::unknown())
         }

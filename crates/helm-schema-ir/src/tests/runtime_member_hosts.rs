@@ -345,6 +345,8 @@ fn receiver_materialization_preserves_the_same_member_obligation() -> eyre::Resu
                 derivation: None,
                 identity: Some(path.clone()),
                 influences: BTreeSet::new(),
+                lost: None,
+                read: None,
             },
         })),
     };

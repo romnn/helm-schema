@@ -403,11 +403,15 @@ fn origins<'value>(
         derivation,
         identity,
         influences,
+        lost: _,
+        read: _,
     } = yes;
     let Origin {
         derivation: other_derivation,
         identity: other_identity,
         influences: other_influences,
+        lost: _,
+        read: _,
     } = no;
     if !budget.charge(influences.len() + other_influences.len() + 1) {
         return None;

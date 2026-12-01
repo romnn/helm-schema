@@ -219,6 +219,7 @@ impl DumpPair {
                 size: _,
                 sha256: _,
                 helm_ready: _,
+                losses: _,
             } = left;
             for (field, same) in [
                 ("kind", *kind == right.kind),

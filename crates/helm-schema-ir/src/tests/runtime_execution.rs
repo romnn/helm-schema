@@ -3,6 +3,7 @@ use std::fmt::Write as _;
 use std::rc::Rc;
 
 use crate::analysis_db::{IrAnalysisDb, ParsedTemplateSource};
+use crate::losses::lost;
 use crate::value::DocumentExecution;
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_ast::DefineIndex;
@@ -411,7 +412,7 @@ fn invalidation_shares_inputs_and_preserves_frozen_objects() -> eyre::Result<()>
     }
 
     // An unknown write that reaches every object.
-    super::operations::invalidate_all(&mut state);
+    super::operations::invalidate_all(&mut state, lost!(UnparsedAction));
     let object = state
         .heap
         .version
@@ -2082,7 +2083,10 @@ mod input_validation_reuse {
         state.heap.write(
             &id,
             "x",
-            Field::Present(Value::influenced(BTreeSet::from([ValuesPath::parse("x")]))),
+            Field::Present(Value::influenced(
+                BTreeSet::from([ValuesPath::parse("x")]),
+                crate::losses::lost!(flat FieldAccess),
+            )),
         );
         let replaced = state.field(&map, "x");
         assert!(replaced.identity().is_none());
@@ -2706,6 +2710,8 @@ mod conditional_input_backing_laws {
                     derivation: None,
                     identity: Some(ValuesPath::parse("obj")),
                     influences: std::collections::BTreeSet::default(),
+                    lost: None,
+                    read: None,
                 },
             })),
         };

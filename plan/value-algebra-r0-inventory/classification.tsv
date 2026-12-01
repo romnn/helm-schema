@@ -3,6 +3,7 @@ alias:contract_normalization.rs:RenderSite	O	render site	O buffer	keep		rework3
 alias:fragment_eval/control.rs:IterationAlternatives	R	range iteration alternatives representation	guarded alternatives	R3b		rework4	
 alias:fragment_eval/control.rs:IterationEntries	F	range iteration entries	guarded alternatives	R3b		rework3	
 alias:fragment_eval/domain.rs:PathCondition	G	output condition	frozen guard	keep		rework3	
+alias:losses.rs:Regions	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
 alias:observed_facts.rs:TypeHints	X	contract hints	-	keep		rework3	
 alias:value/control.rs:Joined	R	representation of Joined	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 alias:value/control.rs:Key	K	normal exit continuation identity	explicit continuation keys; no reconstructed path or declined-pair cache	keep		R3b slice2 structural join audit, 2026-10-28	
@@ -341,6 +342,18 @@ field:helper_meta.rs:HelperOutputMeta.predicates	V	transform program (provenance
 field:helper_meta.rs:HelperOutputMeta.suppress_predicate_paths	V	transform program (provenance)	V provenance	keep		rework2	
 field:helper_meta.rs:RenderedRow.meta	O	rendered row	O buffer	keep		rework2	
 field:helper_meta.rs:RenderedRow.path	O	rendered row	O buffer	keep		rework2	
+field:losses.rs:LossLog.paths	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
+field:losses.rs:LossLog.regions	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
+field:losses.rs:LossLog.sites	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
+field:losses.rs:LossReport.paths	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
+field:losses.rs:LossReport.sites	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
+field:losses.rs:Lost.reason	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
+field:losses.rs:Lost.site	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
+field:losses.rs:LostPart.lost	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
+field:losses.rs:LostPart.paths	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
+field:losses.rs:LostPart.read	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
+field:losses.rs:PathLoss.reason	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
+field:losses.rs:PathLoss.site	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
 field:observed_facts.rs:ActivatedValuesRootOverlay.source_path	X	phase artifact	-	keep		rework2	
 field:observed_facts.rs:ActivatedValuesRootOverlay.target_path	X	phase artifact	-	keep		rework2	
 field:observed_facts.rs:HintGrade.scope	X	contract builder	-	keep		rework3	
@@ -654,6 +667,8 @@ field:value/mod.rs:Operand.value	V	canonical runtime value/control owner Operand
 field:value/mod.rs:Origin.derivation	V	canonical operation source preimage	frozen operation derivation retained on the canonical value origin	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
 field:value/mod.rs:Origin.identity	V	canonical runtime value/control owner Origin.identity	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:Origin.influences	V	canonical runtime value/control owner Origin.influences	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
+field:value/mod.rs:Origin.lost	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
+field:value/mod.rs:Origin.read	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
 field:value/mod.rs:OutputNode.part	R	output graph node with occurrence attribution	canonical TextPart algebra annotated with executed provenance	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/mod.rs:RenderedContainerUse.condition	G	guard context RenderedContainerUse.condition	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:RenderedContainerUse.path	V	canonical runtime value/control owner RenderedContainerUse.path	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
@@ -790,6 +805,7 @@ field:value/relationship.rs:RelationshipQuery.inputs	K	borrowed input-object ind
 field:value/relationship.rs:RelationshipQuery.members	K	bounded member presence memo	same relationship query keys presence by snapshot member and decisions	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
 field:value/relationship.rs:RelationshipQuery.nodes	K	bounded relationship memo	snapshot value requested member and guard decisions key every semantic input	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
 field:value/relationship.rs:Relationships.known	D	proved input relationships	query output over the canonical frozen value graph	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
+field:value/relationship.rs:Relationships.lost	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
 field:value/relationship.rs:Relationships.unknown	D	unknown relationship coverage	unsupported or exhausted coverage remains open	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
 field:value/relationship.rs:Serializable.query	K	borrowed canonical relationship query	encodability fold shares the authoritative frozen graph and work budget	keep		shared JSON fold audit, 2026-11-02	""
 field:value/scalar_value.rs:ExecutedScalarView.projection	D	ephemeral rendered-content query over an executed emission	value owner; opaque fragment-consumer view	keep		C09 builder source audit, 2026-10-28	
@@ -851,6 +867,7 @@ field:value/yaml.rs:Layout.terms	D	graph-node references underlying ownership se
 field:value/yaml.rs:LayoutBuilder.input_objects	K	borrowed input-object path index	canonical arena provenance borrowed during sealed placement	keep		C06b frozen serialization query ownership, 2026-10-29	
 field:value/yaml.rs:LayoutBuilder.layouts	D	per-call shared ownership construction result	bounded projection of completed output; no expression execution	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:LayoutBuilder.lexical	K	per-sealing lexical transfer memo	cache keys include immutable graph node and incoming lexical context	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
+field:value/yaml.rs:LayoutBuilder.lost	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
 field:value/yaml.rs:LayoutBuilder.root_condition	D	enclosing feasible execution domain	file sealing supplies the root execution predicate	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:LayoutBuilder.selections	D	executed branch extents in frozen output	derive manifest-local selection guards without source replay	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:LayoutBuilder.syntax	K	borrowed per-file syntax context cache	cache full stripped skeletons; retain guards and frozen values in each output	keep		C06a shared syntax context and cache-key audit, 2026-10-28	
@@ -1110,6 +1127,9 @@ variant:fragment_eval/domain.rs:StringPart::Taint	O	output fragment	O buffer	kee
 variant:fragment_eval/eval.rs:ParentShell::Entry	O	output structure	O buffer	keep		rework3	
 variant:fragment_eval/summary.rs:StructuralDispatch::Known	E	fragment-to-output fallback	in-walk output	R3b		rework3	
 variant:function_semantics.rs:SuccessType::Fixed	R	fixed normal-return type	catalog return owner	keep		R2-C	
+variant:losses.rs:LossReason::Bound	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
+variant:losses.rs:LossSite::FlatInfluence	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
+variant:losses.rs:LossSite::NoPullback	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
 variant:scalar_value.rs:ScalarRenderPart::Identity	R	rendered text part	V text term	keep		rework3	
 variant:scalar_value.rs:ScalarValue::Identity	R	content leaf	V leaf	keep		rework3	
 variant:scalar_value.rs:ScalarValue::Length	R	content leaf	V leaf	keep		rework3	

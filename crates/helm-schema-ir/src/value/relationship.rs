@@ -9,10 +9,13 @@ use std::rc::Rc;
 
 use helm_schema_core::{Guard, GuardValue, Predicate, PredicateMemo, ValuesPath};
 
+use crate::losses::{Lost, LostPart};
+
 use super::{
     Coverage, Datum, Field, FrozenValue, HeapVersion, InputBacking, Leaf, ObjectData, Remainder,
     Value, ValueNode, guard::RuntimeGuard, scalar_value::ScalarContent,
 };
+use crate::losses::lost;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum DecodeFormat {
@@ -154,6 +157,28 @@ pub(super) enum ValueOperation {
     Merge { overwrite: bool },
 }
 
+impl ValueOperation {
+    /// The loss a consumer that does not follow this derivation reports for its inputs.
+    fn lost(&self) -> &'static Lost {
+        match self {
+            Self::Capability { decision: _ } => lost!(flat Capability),
+            Self::Length { nonempty: _ } => lost!(flat Length),
+            Self::Decode(_) => lost!(flat Decode),
+            Self::Format(_) => lost!(flat Printf),
+            Self::Text(_) | Self::Trim => lost!(flat TextEdit),
+            Self::SplitLiteral { separator: _ } | Self::SplitSegment(_) => {
+                lost!(flat Split)
+            }
+            Self::Numeric(_) => lost!(flat NumericCast),
+            Self::Descriptor { kind_only: _ } => lost!(flat Descriptor),
+            Self::Member(_) => lost!(flat FieldAccess),
+            Self::Copy => lost!(flat DeepCopy),
+            Self::Pick(_) => lost!(flat PickOmit),
+            Self::Merge { overwrite: _ } => lost!(flat Merge),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Derivation {
     pub(super) source: FrozenValue,
@@ -189,6 +214,9 @@ impl Value {
         }
         match Rc::make_mut(&mut self.node) {
             ValueNode::Leaf(Leaf { datum: _, origin }) => {
+                if !inputs.is_empty() {
+                    origin.lost.get_or_insert(operation.lost());
+                }
                 origin.influences.extend(inputs);
                 origin.derivation = Some(Rc::new(Derivation { source, operation }));
             }
@@ -226,18 +254,55 @@ pub(crate) struct Relationship<'a> {
 }
 
 /// Unknown coverage includes unproved relationships and exhausted requests.
-#[derive(Clone, Debug, PartialEq, Eq)]
+///
+/// `lost` names the losses behind `unknown` for reporting; equality ignores it.
+#[derive(Clone, Debug)]
 pub(crate) struct Relationships<'a> {
     pub(crate) known: Vec<Relationship<'a>>,
     pub(crate) unknown: Predicate,
+    pub(crate) lost: Vec<LostPart<'a>>,
 }
 
-impl Relationships<'_> {
-    fn unknown() -> Self {
+impl PartialEq for Relationships<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        let Self {
+            known,
+            unknown,
+            lost: _,
+        } = self;
+        *known == other.known && *unknown == other.unknown
+    }
+}
+impl Eq for Relationships<'_> {}
+
+impl<'a> Relationships<'a> {
+    /// Wholly unknown coverage, lost at `lost`.
+    fn lost(lost: &'static Lost) -> Self {
         Self {
             known: Vec::new(),
             unknown: Predicate::True,
+            lost: crate::losses::parts(lost, None),
         }
+    }
+
+    /// No relationship and no unknown coverage.
+    fn none() -> Self {
+        Self {
+            known: Vec::new(),
+            unknown: Predicate::False,
+            lost: Vec::new(),
+        }
+    }
+
+    /// Widens to wholly unknown coverage, lost at `lost`.
+    fn lose(&mut self, lost: &'static Lost) {
+        self.unknown = Predicate::True;
+        crate::losses::join_parts(&mut self.lost, crate::losses::parts(lost, None));
+    }
+
+    /// Adds `more`'s losses to this view's.
+    fn join_lost(&mut self, more: Vec<LostPart<'a>>) {
+        crate::losses::join_parts(&mut self.lost, more);
     }
 }
 
@@ -497,6 +562,14 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         }
     }
 
+    /// The bound that stops a step at `depth`; within the depth bound it charges `cost`.
+    fn step_loss(&mut self, depth: usize, cost: usize) -> Option<&'static Lost> {
+        if depth >= 128 {
+            return Some(lost!(PlacementDepth, Depth));
+        }
+        (!self.charge(cost)).then_some(lost!(PlacementBudget, PlacementWork))
+    }
+
     pub(super) fn node_value(
         &mut self,
         value: &'a Value,
@@ -522,9 +595,9 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         allowance: usize,
     ) -> Vec<Relationship<'a>> {
         if !matches!(frozen.value.node.as_ref(), ValueNode::Select { .. }) {
-            return self
-                .with_allowance(allowance, |query| query.value(frozen, &[]))
-                .known;
+            let view = self.with_allowance(allowance, |query| query.value(frozen, &[]));
+            crate::losses::record_parts(&view.lost, || frozen.inputs());
+            return view.known;
         }
         let mut pending = vec![(Predicate::True, &frozen.value)];
         let mut known = Vec::new();
@@ -549,6 +622,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             }
             let view =
                 self.with_allowance(allowance, |query| query.node(value, &frozen.heap, &[], 0));
+            crate::losses::record_parts(&view.lost, || frozen.inputs());
             if condition == Predicate::True {
                 known.extend(view.known);
                 continue;
@@ -563,6 +637,9 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             }
         }
         if !pending.is_empty() {
+            crate::losses::record_with(lost!(PlacementAlternatives, Alternatives), || {
+                frozen.inputs()
+            });
             let _bound = tracing::debug_span!(
                 target: "helm_schema_ir::counters",
                 "placed_payload_visit_bound",
@@ -586,14 +663,14 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 .map(|key| 1 + key.len().div_ceil(64))
                 .sum::<usize>()
             + 1;
-        if depth >= 128 || !self.charge(key_cost) {
-            return Relationships::unknown();
+        if let Some(lost) = self.step_loss(depth, key_cost) {
+            return Relationships::lost(lost);
         }
         let key = self.node_key(value, heap, members);
         if let Some((view, work)) = self.nodes.get(&key) {
             let (view, work) = (view.clone(), *work);
             if !self.charge(work) {
-                return Relationships::unknown();
+                return Relationships::lost(lost!(PlacementBudget, PlacementWork));
             }
             return view;
         }
@@ -606,7 +683,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     .insert(key, (view.clone(), before - self.remaining));
             }
         } else {
-            view.unknown = Predicate::True;
+            view.lose(lost!(PlacementBudget, PlacementWork));
         }
         view
     }
@@ -632,8 +709,8 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         members: &[String],
         depth: usize,
     ) -> Relationships<'a> {
-        if depth >= 128 || !self.charge(1) {
-            return Relationships::unknown();
+        if let Some(lost) = self.step_loss(depth, 1) {
+            return Relationships::lost(lost);
         }
         match value.node.as_ref() {
             ValueNode::Select {
@@ -680,10 +757,10 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     if layers.decoded_input().is_none()
                         || !heap.decoded_copy_unchanged(id, || self.charge(1))
                     {
-                        return Relationships::unknown();
+                        return Relationships::lost(lost!(LayeredMap));
                     }
                 }
-                _ => return Relationships::unknown(),
+                _ => return Relationships::lost(lost!(UnknownObject)),
             }
         }
         if let Datum::Unknown(super::UnknownValue {
@@ -692,23 +769,24 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         }) = datum
         {
             for object in objects.iter() {
-                if !self.charge(1)
-                    || matches!(
-                        heap.borrowed_object(object).map(|object| &object.data),
-                        Some(ObjectData::Widened {
-                            inputs: _,
-                            reachable: _,
-                        })
-                    )
-                {
-                    return Relationships::unknown();
+                if !self.charge(1) {
+                    return Relationships::lost(lost!(PlacementBudget, PlacementWork));
+                }
+                if matches!(
+                    heap.borrowed_object(object).map(|object| &object.data),
+                    Some(ObjectData::Widened {
+                        inputs: _,
+                        reachable: _,
+                    })
+                ) {
+                    return Relationships::lost(lost!(WidenedObject));
                 }
             }
         }
         if let Datum::Text(text) = datum {
             let mut view = self.text(text.term(), members, depth + 1);
             if !self.charge(Self::copy_work(&view)) {
-                return Relationships::unknown();
+                return Relationships::lost(lost!(PlacementBudget, PlacementWork));
             }
             for arm in &mut view.known {
                 let repeated_capture = arm.capture.is_none()
@@ -735,10 +813,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 return self.field(field, heap, rest, depth + 1);
             }
             if *remainder == Remainder::Closed && !fields.contains_key(key) {
-                return Relationships {
-                    known: Vec::new(),
-                    unknown: Predicate::False,
-                };
+                return Relationships::none();
             }
         }
         if let Some(path) = &origin.identity
@@ -776,7 +851,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         }
         let mut view = self.node(&source.value, &source.heap, members, depth + 1);
         if members.is_empty() && !self.overlay(&mut view, fields, heap, depth + 1) {
-            return Relationships::unknown();
+            return Relationships::lost(lost!(PlacementBudget, PlacementWork));
         }
         self.refresh_aliases(&mut view, |query, arm| {
             query.omissions_at(
@@ -802,7 +877,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         ) || !members.is_empty()
             && matches!(derivation.operation, ValueOperation::SplitSegment(_))
         {
-            return Relationships::unknown();
+            return Relationships::lost(lost!(SplitText));
         }
         if let ValueOperation::Pick(_) = &derivation.operation {
             return self.pick(datum, heap, members, depth);
@@ -812,7 +887,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             requested.insert(0, key.clone());
         }
         let mut view = if let ValueOperation::Merge { overwrite: _ } = derivation.operation {
-            let mut view = Relationships::unknown();
+            let mut view = Relationships::lost(lost!(flat Merge));
             if let ValueNode::Leaf(Leaf {
                 datum: Datum::Sequence(sequence),
                 origin: _,
@@ -826,6 +901,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     let operand =
                         self.node(argument, &derivation.source.heap, &requested, depth + 1);
                     view.known.extend(operand.known);
+                    view.join_lost(operand.lost);
                 }
             }
             view
@@ -843,7 +919,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             self.refresh_aliases(&mut view, |query, arm| query.omissions(&arm.source, heap));
         }
         if !self.charge(Self::copy_work(&view)) {
-            return Relationships::unknown();
+            return Relationships::lost(lost!(PlacementBudget, PlacementWork));
         }
         for arm in &mut view.known {
             arm.preimage.insert(0, Preimage::Operation(derivation));
@@ -869,9 +945,10 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         view: &mut Relationships<'a>,
         omissions: impl Fn(&mut Self, &Relationship<'a>) -> Option<BTreeSet<String>>,
     ) {
+        let mut lost = Vec::new();
         view.known.retain_mut(|arm| {
             let Some(omitted) = omissions(self, arm) else {
-                view.unknown = Predicate::True;
+                lost.push(lost!(AliasOmission));
                 return false;
             };
             arm.omitted_members.extend(omitted);
@@ -889,6 +966,9 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             }
             true
         });
+        for lost in lost {
+            view.lose(lost);
+        }
     }
 
     fn pick(
@@ -903,31 +983,24 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             view: _,
         } = datum
         else {
-            return Relationships::unknown();
+            return Relationships::lost(lost!(UnknownObject));
         };
         let Some(object) = heap.borrowed_object(id) else {
-            return Relationships::unknown();
+            return Relationships::lost(lost!(UnknownObject));
         };
         let ObjectData::Map {
             fields,
             remainder: _,
         } = &object.data
         else {
-            return Relationships::unknown();
+            return Relationships::lost(lost!(UnknownObject));
         };
         if let Some((key, rest)) = members.split_first() {
-            return fields.get(key).map_or_else(
-                || Relationships {
-                    known: Vec::new(),
-                    unknown: Predicate::False,
-                },
-                |field| self.field(field, heap, rest, depth + 1),
-            );
+            return fields.get(key).map_or_else(Relationships::none, |field| {
+                self.field(field, heap, rest, depth + 1)
+            });
         }
-        let mut view = Relationships {
-            known: Vec::new(),
-            unknown: Predicate::False,
-        };
+        let mut view = Relationships::none();
         self.overlay(&mut view, fields, heap, depth + 1);
         view
     }
@@ -982,12 +1055,9 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
     ) -> Relationships<'a> {
         let path = self.input_path(datum, origin);
         if self.remaining == 0 {
-            return Relationships::unknown();
+            return Relationships::lost(lost!(PlacementBudget, PlacementWork));
         }
-        let mut view = Relationships {
-            known: Vec::new(),
-            unknown: Predicate::False,
-        };
+        let mut view = Relationships::none();
         // A pristine input known not to be a map is a value, not a view of its input region:
         // later writes to the region's maps cannot change it.
         let scalar_copy = members.is_empty()
@@ -1002,10 +1072,10 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             let mut source = path.clone();
             for key in members {
                 if !self.charge(1) {
-                    return Relationships::unknown();
+                    return Relationships::lost(lost!(PlacementBudget, PlacementWork));
                 }
                 if !self.charge(Self::path_work(&source)) {
-                    return Relationships::unknown();
+                    return Relationships::lost(lost!(PlacementBudget, PlacementWork));
                 }
                 source.to_mut().push(key.clone());
             }
@@ -1016,7 +1086,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             };
             if let Some(omitted_members) = omitted {
                 if !self.charge(1) {
-                    return Relationships::unknown();
+                    return Relationships::lost(lost!(PlacementBudget, PlacementWork));
                 }
                 let condition = if omitted_members.is_empty() {
                     Predicate::True
@@ -1036,7 +1106,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     capture: None,
                 });
             } else {
-                view.unknown = Predicate::True;
+                view.lose(lost!(AliasOmission));
             }
         }
         if members.is_empty()
@@ -1048,7 +1118,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             && let ObjectData::Map { fields, remainder } = &object.data
         {
             if path.is_none() && *remainder != Remainder::Closed {
-                view.unknown = Predicate::True;
+                view.lose(lost!(OpenMap));
             }
             self.overlay(&mut view, fields, heap, depth + 1);
             return view;
@@ -1065,7 +1135,14 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 }
             )
         {
+            // The leaf's influences reach this placement without lineage.
             view.unknown = Predicate::True;
+            let lost = origin.lost.unwrap_or(lost!(UnlabeledInfluence));
+            view.join_lost(crate::losses::read_parts(
+                lost,
+                Some(&origin.influences),
+                origin.read.as_ref(),
+            ));
         }
         view
     }
@@ -1079,7 +1156,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
     ) -> bool {
         for (key, field) in fields {
             if !self.charge(1 + key.len().div_ceil(64) + Self::copy_work(view)) {
-                view.unknown = Predicate::True;
+                view.lose(lost!(PlacementBudget, PlacementWork));
                 return false;
             }
             view.known
@@ -1094,6 +1171,9 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 arm.output_path.insert(0, key.clone());
             }
             view.known.extend(member.known);
+            if member.unknown != Predicate::False {
+                view.join_lost(member.lost);
+            }
             view.unknown = self
                 .predicates
                 .normalize(Predicate::Or(vec![view.unknown.clone(), member.unknown]));
@@ -1108,15 +1188,12 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         members: &[String],
         depth: usize,
     ) -> Relationships<'a> {
-        if depth >= 128 || !self.charge(1) {
-            return Relationships::unknown();
+        if let Some(lost) = self.step_loss(depth, 1) {
+            return Relationships::lost(lost);
         }
         match field {
-            Field::Absent => Relationships {
-                known: Vec::new(),
-                unknown: Predicate::False,
-            },
-            Field::Unknown => Relationships::unknown(),
+            Field::Absent => Relationships::none(),
+            Field::Unknown => Relationships::lost(lost!(UnknownField)),
             Field::Present(value) => self.node(value, heap, members, depth + 1),
             Field::Select { decision, yes, no } => self.choice(
                 decision,
@@ -1136,7 +1213,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             return if *taken { yes(self) } else { no(self) };
         }
         if !self.charge(3) {
-            return Relationships::unknown();
+            return Relationships::lost(lost!(PlacementBudget, PlacementWork));
         }
         self.decisions.insert(decision.id, true);
         let yes = yes(self);
@@ -1144,7 +1221,11 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         let no = no(self);
         self.decisions.remove(&decision.id);
         let Some([when_true, when_false]) = decision.certified_guards() else {
-            return self.common(&yes, &no, Predicate::True);
+            let mut view = self.common(&yes, &no, Predicate::True);
+            view.join_lost(crate::losses::parts(lost!(UncertifiedChoice), None));
+            view.join_lost(yes.lost);
+            view.join_lost(no.lost);
+            return view;
         };
         let remainder = if decision.coverage == Coverage::Exact {
             Predicate::False
@@ -1155,12 +1236,11 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             ]))
         };
         let mut view = if remainder == Predicate::False {
-            Relationships {
-                known: Vec::new(),
-                unknown: Predicate::False,
-            }
+            Relationships::none()
         } else {
-            self.common(&yes, &no, remainder)
+            let mut view = self.common(&yes, &no, remainder);
+            view.join_lost(crate::losses::parts(lost!(UncertifiedChoice), None));
+            view
         };
         for (branch, guard) in [(yes, when_true), (no, when_false)] {
             if *guard == Predicate::False {
@@ -1168,7 +1248,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             }
             for mut arm in branch.known {
                 if !self.charge(1) {
-                    view.unknown = Predicate::True;
+                    view.lose(lost!(PlacementBudget, PlacementWork));
                     return view;
                 }
                 arm.condition = self
@@ -1177,6 +1257,9 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 if arm.condition != Predicate::False {
                     view.known.push(arm);
                 }
+            }
+            if branch.unknown != Predicate::False {
+                view.join_lost(branch.lost);
             }
             view.unknown = self.predicates.normalize(Predicate::Or(vec![
                 view.unknown,
@@ -1195,6 +1278,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         let mut view = Relationships {
             known: Vec::new(),
             unknown: remainder,
+            lost: Vec::new(),
         };
         for Relationship {
             condition: left_condition,
@@ -1252,8 +1336,8 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         depth: usize,
     ) -> Relationships<'a> {
         use super::text::TextTerm;
-        if depth >= 128 || !self.charge(1) {
-            return Relationships::unknown();
+        if let Some(lost) = self.step_loss(depth, 1) {
+            return Relationships::lost(lost);
         }
         match term {
             TextTerm::Resolved { term, literal: _ } => self.text(term, members, depth + 1),
@@ -1279,7 +1363,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 let mut view = self.node(&result.value, &result.heap, members, depth + 1);
                 let program = self.node(&source.value, &source.heap, &[], depth + 1);
                 if !self.charge(Self::copy_work(&program)) {
-                    view.unknown = Predicate::True;
+                    view.lose(lost!(PlacementBudget, PlacementWork));
                     return view;
                 }
                 for mut arm in program.known {
@@ -1308,13 +1392,13 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         whole: bool,
     ) -> Relationships<'a> {
         if depth >= 128 {
-            return Relationships::unknown();
+            return Relationships::lost(lost!(PlacementDepth, Depth));
         }
         let mut significant = 0_usize;
         let mut literal = false;
         for part in &buffer.parts {
             if !self.charge(1) {
-                return Relationships::unknown();
+                return Relationships::lost(lost!(PlacementBudget, PlacementWork));
             }
             match part.content() {
                 super::TextPart::Bytes(bytes) => literal |= !bytes.trim().is_empty(),
@@ -1330,19 +1414,16 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         }
         let whole = whole && significant == 1 && !literal;
         if !whole && !members.is_empty() {
-            return Relationships::unknown();
+            return Relationships::lost(lost!(ComposedText));
         }
-        let mut view = Relationships {
-            known: Vec::new(),
-            unknown: if whole {
-                Predicate::False
-            } else {
-                Predicate::True
-            },
+        let mut view = if whole {
+            Relationships::none()
+        } else {
+            Relationships::lost(lost!(ComposedText))
         };
         for part in &buffer.parts {
             if !self.charge(1) {
-                view.unknown = Predicate::True;
+                view.lose(lost!(PlacementBudget, PlacementWork));
                 return view;
             }
             let mut payload = match part.content() {
@@ -1366,13 +1447,23 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     |query| query.capture_parts(yes, members, depth + 1, whole),
                     |query| query.capture_parts(no, members, depth + 1, whole),
                 ),
-                super::TextPart::Unknown(_) | super::TextPart::Repeat(_) => {
-                    Relationships::unknown()
-                }
+                super::TextPart::Unknown(inputs) => Relationships {
+                    known: Vec::new(),
+                    unknown: Predicate::True,
+                    lost: crate::losses::parts(lost!(UnknownText), Some(inputs)),
+                },
+                super::TextPart::Repeat(repeat) => Relationships {
+                    known: Vec::new(),
+                    unknown: Predicate::True,
+                    lost: crate::losses::parts(lost!(RepeatedText), Some(&repeat.inputs)),
+                },
             };
             if !self.charge(Self::copy_work(&payload)) {
-                view.unknown = Predicate::True;
+                view.lose(lost!(PlacementBudget, PlacementWork));
                 return view;
+            }
+            if payload.unknown != Predicate::False {
+                view.join_lost(std::mem::take(&mut payload.lost));
             }
             view.known.append(&mut payload.known);
             view.unknown = self
@@ -1721,7 +1812,7 @@ impl super::DocumentExecution {
     ) -> MemberView<'a> {
         let Some(exit) = self.exits.first() else {
             return MemberView {
-                relationships: Relationships::unknown(),
+                relationships: Relationships::lost(lost!(UnknownObject)),
                 presence: MemberPresence::unknown(),
             };
         };
@@ -1750,7 +1841,7 @@ impl super::DocumentExecution {
         budget: usize,
     ) -> Relationships<'a> {
         let Some(exit) = self.exits.first() else {
-            return Relationships::unknown();
+            return Relationships::lost(lost!(UnknownObject));
         };
         let inputs = exit.state.heap.arena.input_objects.borrow();
         RelationshipQuery::new(&inputs, budget).value(value, members)

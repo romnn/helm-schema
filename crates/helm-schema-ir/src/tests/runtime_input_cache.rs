@@ -7,6 +7,7 @@ use helm_schema_core::{Predicate, ValuesPath};
 use test_util::prelude::sim_assert_eq;
 
 use super::InputCache;
+use crate::losses::lost;
 use crate::value::work::WorkBudget;
 use crate::value::{
     Coverage, Datum, Field, FrozenValue, MapType, Multiplicity, ObjectData, Reach, Remainder,
@@ -97,7 +98,11 @@ fn randomized_roots(state: &mut State, random: &mut usize) -> eyre::Result<Vec<F
         let target = state.map_target(&map).ok_or_eyre("generated map missing")?;
         for field in 0..next(random, 8) {
             let value = match next(random, 6) {
-                0 => Value::with_influences(Value::string("text"), inputs.clone()),
+                0 => Value::with_influences(
+                    Value::string("text"),
+                    inputs.clone(),
+                    lost!(flat FieldAccess),
+                ),
                 1 => values
                     .get(next(random, values.len()))
                     .ok_or_eyre("shared value missing")?
@@ -127,7 +132,11 @@ fn randomized_roots(state: &mut State, random: &mut usize) -> eyre::Result<Vec<F
                             .get(next(random, values.len()))
                             .ok_or_eyre("branch missing")?
                             .clone(),
-                        Value::with_influences(Value::string("other"), inputs.clone()),
+                        Value::with_influences(
+                            Value::string("other"),
+                            inputs.clone(),
+                            lost!(flat FieldAccess),
+                        ),
                     )
                 }
             };
@@ -142,7 +151,11 @@ fn randomized_roots(state: &mut State, random: &mut usize) -> eyre::Result<Vec<F
             let length = next(random, 5);
             let backing = state.heap.allocate(
                 ObjectData::Strings(vec![
-                    Value::with_influences(Value::string("slot"), inputs);
+                    Value::with_influences(
+                        Value::string("slot"),
+                        inputs,
+                        lost!(flat FieldAccess)
+                    );
                     length
                 ]),
                 Multiplicity::Singleton,
