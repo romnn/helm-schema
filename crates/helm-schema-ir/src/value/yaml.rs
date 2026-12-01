@@ -1,7 +1,9 @@
 //! YAML ownership and lexical coverage sealed from the executed output graph.
 
+mod locality;
 mod repetition;
 mod spelling;
+use locality::LocalUnknownSpan;
 pub(crate) use spelling::PayloadShape;
 pub(crate) use spelling::SpellingTransfer;
 use spelling::Spellings;
@@ -178,6 +180,7 @@ pub(super) struct Layout {
     terms: Vec<NodeRef>,
     placeholders: usize,
     invalid: Predicate,
+    local_unknown: Predicate,
     /// Whether skeleton offsets map back to template source.
     source_mapped: bool,
 }
@@ -192,6 +195,7 @@ struct DocumentLayout {
     boundaries: Vec<PrefixBoundary>,
     selections: Vec<SelectedSpan>,
     serializations: Vec<SerializationSite>,
+    local_unknowns: Vec<LocalUnknownSpan>,
 }
 
 #[derive(Debug, Default)]
@@ -539,6 +543,13 @@ impl<'a> PlacedDocument<'a> {
             }
             any = memo.normalize(Predicate::Or(vec![any, active]));
         }
+        locality::apply_local_unknown_overwrites(
+            self.ownership,
+            pairs,
+            &self.document.local_unknowns,
+            &mut survivors,
+            memo,
+        );
         survivors
     }
 
@@ -835,7 +846,7 @@ impl OutputPlacement {
         input_paths: &super::input_paths::InputPaths,
         input_objects: &BTreeMap<ValuesPath, super::InputBacking>,
     ) -> Self {
-        let mut remaining = 1024;
+        let mut remaining = 2048;
         Self::bounded(
             PlacementSource { graph, condition },
             memo,
@@ -868,7 +879,7 @@ impl OutputPlacement {
         remaining: &mut usize,
     ) -> Self {
         let PlacementSource { graph, condition } = source;
-        let limit = (*remaining).min(1024);
+        let limit = (*remaining).min(2048);
         let mut build = LayoutBuilder {
             layouts: Vec::new(),
             unknown: Vec::new(),
@@ -881,13 +892,17 @@ impl OutputPlacement {
             memo,
             syntax,
         };
-        build.lexical.remaining = limit;
+        let lexical_limit = limit.min(1024).saturating_mul(4);
+        build.lexical.remaining = lexical_limit;
         let LayoutContexts { known, unknown } = build.walk(
-            graph,
-            0,
+            WalkScope {
+                graph,
+                indentation: 0,
+                tail: Continuation::End,
+                enclosing: Enclosing::Root,
+            },
             &Rc::new(Vec::new()),
             condition,
-            Continuation::End,
             LayoutContexts::empty_prefix(),
         );
         // Graph-local unknown coverage gains the file's path condition only at sealing.
@@ -899,14 +914,13 @@ impl OutputPlacement {
         // widens itself to unknown, never the alternatives completed after it (ADR 0072 §10).
         let mut cost = limit
             .saturating_sub(build.remaining)
-            .saturating_add(limit.saturating_sub(build.lexical.remaining));
+            .saturating_add(lexical_limit.saturating_sub(build.lexical.remaining));
         for mut context in known {
             context.condition =
                 memo.normalize(Predicate::all(vec![condition.clone(), context.condition]));
             if context.condition != Predicate::False {
                 build.remaining = limit;
-                build.lexical = LexicalTransfers::new(input_paths, build.input_objects);
-                build.lexical.remaining = limit;
+                build.lexical.remaining = lexical_limit;
                 build.finish_layout(context);
                 if build.remaining == 0 || build.lexical.remaining == 0 {
                     let _bound = tracing::debug_span!(
@@ -916,7 +930,7 @@ impl OutputPlacement {
                 }
                 cost = cost
                     .saturating_add(limit.saturating_sub(build.remaining))
-                    .saturating_add(limit.saturating_sub(build.lexical.remaining));
+                    .saturating_add(lexical_limit.saturating_sub(build.lexical.remaining));
             }
         }
         build.markers.incomplete |= !build.unknown.is_empty();
@@ -938,10 +952,18 @@ impl OutputPlacement {
             placeholders: _,
             source_mapped: _,
             invalid,
+            local_unknown,
         } in &self.layouts
         {
-            failures.push(Predicate::all(vec![condition.clone(), invalid.clone()]));
-            survivors.push(Predicate::all(vec![condition.clone(), invalid.negated()]));
+            failures.push(Predicate::all(vec![
+                condition.clone(),
+                local_unknown.negated(),
+                invalid.clone(),
+            ]));
+            survivors.push(Predicate::all(vec![
+                condition.clone(),
+                Predicate::Or(vec![invalid.negated(), local_unknown.clone()]),
+            ]));
         }
         memo.normalize(Predicate::all(vec![
             Predicate::Or(failures),
@@ -963,6 +985,9 @@ impl OutputPlacement {
         for layout in &self.layouts {
             if memo.exactly_implies(&condition, &layout.condition.negated()) {
                 continue;
+            }
+            if layout.local_unknown != Predicate::False {
+                return false;
             }
             for document in &layout.documents {
                 let owned = &document.ownership;
@@ -1009,7 +1034,10 @@ impl OutputPlacement {
             if memo.exactly_implies(&condition, &layout.condition.negated()) {
                 continue;
             }
-            if layout.placeholders != 1 || !layout.block_value(id) {
+            if layout.placeholders != 1
+                || layout.local_unknown != Predicate::False
+                || !layout.block_value(id)
+            {
                 return PlainScalarPlacement::Unknown;
             }
             found = true;
@@ -1307,6 +1335,7 @@ struct LayoutContext {
     skeleton: Skeleton,
     terms: Vec<NodeRef>,
     selections: Vec<SelectedSpan>,
+    local_unknowns: Vec<LocalUnknownSpan>,
     condition: Predicate,
 }
 
@@ -1415,17 +1444,74 @@ fn completion_candidates(
     candidates
 }
 
+#[derive(Clone, Copy)]
+enum Enclosing<'a> {
+    Root,
+    Layer {
+        outer: &'a Enclosing<'a>,
+        prefixes: &'a [LayoutContext],
+    },
+}
+
+impl<'a> Enclosing<'a> {
+    fn push(&'a self, prefixes: &'a [LayoutContext]) -> Self {
+        if prefixes.is_empty()
+            || prefixes
+                .iter()
+                .all(|layout| layout.skeleton.text.is_empty())
+        {
+            *self
+        } else {
+            Self::Layer {
+                outer: self,
+                prefixes,
+            }
+        }
+    }
+
+    fn ends_with_newline(self, prefixes: &[LayoutContext]) -> bool {
+        if prefixes.is_empty() {
+            return match self {
+                Self::Root => false,
+                Self::Layer { outer, prefixes } => outer.ends_with_newline(prefixes),
+            };
+        }
+        prefixes.iter().all(|layout| {
+            if layout.skeleton.text.is_empty() {
+                match self {
+                    Self::Root => false,
+                    Self::Layer { outer, prefixes } => outer.ends_with_newline(prefixes),
+                }
+            } else {
+                layout.skeleton.text.ends_with('\n')
+            }
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
+struct WalkScope<'a> {
+    graph: &'a Rc<TextBuffer>,
+    indentation: usize,
+    tail: Continuation,
+    enclosing: Enclosing<'a>,
+}
+
 impl LayoutBuilder<'_> {
     #[tracing::instrument(skip_all, name = "walk_layouts")]
     fn walk(
         &mut self,
-        graph: &Rc<TextBuffer>,
-        indentation: usize,
+        scope: WalkScope<'_>,
         context: &Rc<Vec<ObservationId>>,
         ambient: &Predicate,
-        tail: Continuation,
         mut contexts: LayoutContexts,
     ) -> LayoutContexts {
+        let WalkScope {
+            graph,
+            indentation,
+            tail,
+            enclosing,
+        } = scope;
         if !self.feasible(ambient, &Predicate::True) {
             return LayoutContexts {
                 known: Vec::new(),
@@ -1433,19 +1519,35 @@ impl LayoutBuilder<'_> {
             };
         }
         let mut suffixes = None;
+        let mut next_index = 0;
         for (index, output) in graph.parts.iter().enumerate() {
+            if index < next_index {
+                continue;
+            }
             if contexts.known.is_empty() {
                 break;
             }
-            if self.remaining == 0 {
-                contexts.unknown = self.memo.normalize(Predicate::Or(
-                    std::iter::once(contexts.unknown)
-                        .chain(contexts.known.drain(..).map(|layout| layout.condition))
-                        .collect(),
-                ));
-                break;
+            if !matches!(output.content(), TextPart::Bytes(_)) {
+                if self.remaining == 0 {
+                    if let Some(end) = self.degrade_locally(
+                        scope,
+                        index,
+                        &mut suffixes,
+                        &mut contexts,
+                        &Predicate::True,
+                    ) {
+                        next_index = end;
+                        continue;
+                    }
+                    contexts.unknown = self.memo.normalize(Predicate::Or(
+                        std::iter::once(contexts.unknown)
+                            .chain(contexts.known.drain(..).map(|layout| layout.condition))
+                            .collect(),
+                    ));
+                    break;
+                }
+                self.remaining -= 1;
             }
-            self.remaining -= 1;
             let node = NodeRef {
                 buffer: Rc::clone(graph),
                 index,
@@ -1458,53 +1560,29 @@ impl LayoutBuilder<'_> {
                 TextPart::Select { decision, yes, no } => {
                     let following = self.following(&node, tail, &mut suffixes, &Predicate::True);
                     let active = self.active(&contexts, ambient);
-                    let mut delta = self.choices(decision, [yes, no], &node, &active, following);
+                    let branch_enclosing = enclosing.push(&contexts.known);
+                    let mut delta = self.choices(
+                        decision,
+                        [yes, no],
+                        &node,
+                        &active,
+                        following,
+                        branch_enclosing,
+                    );
                     self.local_choices(&contexts, &mut delta, following, &node, tail);
-                    contexts = self.then(contexts, delta, ambient);
+                    let (next, jumped) =
+                        self.then_or_degrade(contexts, delta, ambient, scope, index, &mut suffixes);
+                    contexts = next;
+                    if let Some(end) = jumped {
+                        next_index = end;
+                    }
                 }
                 TextPart::Frozen(value) => {
-                    let spelling = self.syntax.frozen_spelling(value);
-                    if let Some(text) = &spelling.text
-                        && spelling.independent
-                    {
-                        self.append(&mut contexts, text, false, &node);
-                        continue;
-                    }
-                    let payload = self.payload(value);
-                    if (payload.known.is_empty() || payload.unknown != Predicate::False)
-                        && let Some(capture) = captured_layout(value, &mut 128)
-                    {
-                        let following =
-                            self.following(&node, tail, &mut suffixes, &Predicate::True);
-                        contexts = self.capture(&capture, &node, ambient, following, contexts);
-                    } else if !payload.known.is_empty() {
-                        let delta = self.payload_layouts(payload, &node);
-                        contexts = self.then(contexts, delta, ambient);
-                    } else if matches!(value.value.node.as_ref(), ValueNode::Select { .. })
-                        && let Some(selected) =
-                            line_start_choices(value, &output.occurrences, &mut 32)
-                    {
-                        let active = self.active(&contexts, ambient);
-                        let following =
-                            self.following(&node, tail, &mut suffixes, &Predicate::True);
-                        let mut delta = self.walk(
-                            &selected,
-                            indentation,
-                            context,
-                            &active,
-                            following,
-                            LayoutContexts::empty_prefix(),
-                        );
-                        self.local_choices(&contexts, &mut delta, following, &node, tail);
-                        contexts = self.then(contexts, delta, ambient);
-                    } else {
-                        let text = spelling.text;
-                        self.append(
-                            &mut contexts,
-                            text.as_deref().unwrap_or("00000000"),
-                            text.is_none(),
-                            &node,
-                        );
+                    let (next, jumped) =
+                        self.walk_frozen(value, &node, ambient, contexts, scope, &mut suffixes);
+                    contexts = next;
+                    if let Some(end) = jumped {
+                        next_index = end;
                     }
                 }
                 TextPart::Bytes(bytes) => self.append(&mut contexts, bytes, false, &node),
@@ -1514,6 +1592,73 @@ impl LayoutBuilder<'_> {
             }
         }
         contexts
+    }
+
+    fn walk_frozen(
+        &mut self,
+        value: &FrozenValue,
+        node: &NodeRef,
+        ambient: &Predicate,
+        mut contexts: LayoutContexts,
+        scope: WalkScope<'_>,
+        suffixes: &mut Option<Vec<Continuation>>,
+    ) -> (LayoutContexts, Option<usize>) {
+        let WalkScope {
+            graph: _,
+            indentation,
+            tail,
+            enclosing,
+        } = scope;
+        let spelling = self.syntax.frozen_spelling(value);
+        if let Some(text) = &spelling.text
+            && spelling.independent
+        {
+            self.append(&mut contexts, text, false, node);
+            return (contexts, None);
+        }
+        let following = self.following(node, tail, suffixes, &Predicate::True);
+        let (payload, shape) =
+            self.payload_for(value, &contexts.known, enclosing, following, indentation);
+        if (payload.known.is_empty() || payload.unknown != Predicate::False)
+            && let Some(capture) = captured_layout(value, &mut 128)
+        {
+            return (
+                self.capture(&capture, node, ambient, following, contexts, enclosing),
+                None,
+            );
+        }
+        if !payload.known.is_empty() {
+            let delta = self.payload_layouts(payload, shape, node);
+            return self.then_or_degrade(contexts, delta, ambient, scope, node.index, suffixes);
+        }
+        let mut delta = if matches!(value.value.node.as_ref(), ValueNode::Select { .. })
+            && let Some(output) = node.node()
+            && let Some(selected) = line_start_choices(value, &output.occurrences, &mut 32)
+        {
+            let active = self.active(&contexts, ambient);
+            self.walk(
+                WalkScope {
+                    graph: &selected,
+                    indentation,
+                    tail: following,
+                    enclosing: enclosing.push(&contexts.known),
+                },
+                &node.context,
+                &active,
+                LayoutContexts::empty_prefix(),
+            )
+        } else {
+            let text = spelling.text;
+            self.append(
+                &mut contexts,
+                text.as_deref().unwrap_or("00000000"),
+                text.is_none(),
+                node,
+            );
+            return (contexts, None);
+        };
+        self.local_choices(&contexts, &mut delta, following, node, tail);
+        self.then_or_degrade(contexts, delta, ambient, scope, node.index, suffixes)
     }
 
     fn following(
@@ -1544,7 +1689,12 @@ impl LayoutBuilder<'_> {
     }
 
     #[tracing::instrument(skip_all)]
-    fn payload_layouts(&self, payload: Spellings, node: &NodeRef) -> LayoutContexts {
+    fn payload_layouts(
+        &self,
+        payload: Spellings,
+        shape: PayloadShape,
+        node: &NodeRef,
+    ) -> LayoutContexts {
         let mut spellings = BTreeMap::<(String, bool), Vec<Predicate>>::new();
         for arm in payload.known {
             spellings
@@ -1560,11 +1710,23 @@ impl LayoutBuilder<'_> {
             let mut layout = LayoutContext::empty();
             layout.condition = self.memo.normalize(Predicate::Or(guards));
             let mut node = node.clone();
-            node.serializer = Some(SerializerSpelling {
-                shape: PayloadShape::Mapping,
-                flow_node,
-            });
-            if layout.append_selected(&spelling, node) {
+            let ok = if spelling.trim().is_empty() {
+                if layout.append(&spelling, false, node) {
+                    layout.selections.push(SelectedSpan {
+                        range: Span::new(0, layout.skeleton.text.len()),
+                        local: false,
+                        condition: layout.condition.clone(),
+                        capability: None,
+                    });
+                    true
+                } else {
+                    false
+                }
+            } else {
+                node.serializer = Some(SerializerSpelling { shape, flow_node });
+                layout.append_selected(&spelling, node)
+            };
+            if ok {
                 delta.known.push(layout);
             } else {
                 delta.unknown = Predicate::True;
@@ -1589,6 +1751,7 @@ impl LayoutBuilder<'_> {
         ambient: &Predicate,
         following: Continuation,
         mut contexts: LayoutContexts,
+        enclosing: Enclosing<'_>,
     ) -> LayoutContexts {
         self.append(&mut contexts, &capture.prefix, false, node);
         let occurrences = node
@@ -1596,18 +1759,120 @@ impl LayoutBuilder<'_> {
             .into_iter()
             .flat_map(|output| &output.occurrences);
         self.walk(
-            &capture.graph,
-            node.indentation.saturating_add(capture.indentation),
+            WalkScope {
+                graph: &capture.graph,
+                indentation: node.indentation.saturating_add(capture.indentation),
+                tail: following,
+                enclosing,
+            },
             &Rc::new(node.context.iter().chain(occurrences).copied().collect()),
             ambient,
-            following,
             contexts,
         )
     }
 
     fn payload(&mut self, value: &FrozenValue) -> Spellings {
+        // Each spelling probe uses a local allowance so one non-serializer expression
+        // never drains the file's layout walk budget (ADR 0072 §10).
+        let mut local = 256_usize;
         self.syntax
-            .payload(value, PayloadShape::Mapping, &mut self.remaining)
+            .payload(value, PayloadShape::Mapping, &mut local)
+    }
+
+    fn payload_for(
+        &mut self,
+        value: &FrozenValue,
+        prefixes: &[LayoutContext],
+        enclosing: Enclosing<'_>,
+        following: Continuation,
+        indentation: usize,
+    ) -> (Spellings, PayloadShape) {
+        let mapping = self.payload(value);
+        if !matches!(self.output, FileOutput::Manifest) || prefixes.is_empty() {
+            return (mapping, PayloadShape::Mapping);
+        }
+        let ends_with_newline = enclosing.ends_with_newline(prefixes);
+        let Some(column) =
+            locality::payload_leading_column(&mapping, indentation, ends_with_newline)
+        else {
+            return (mapping, PayloadShape::Mapping);
+        };
+        let sequence = BlockContribution {
+            kind: YamlNodeKind::Sequence,
+            indentation: column,
+        };
+        let aligned_mapping = BlockContribution {
+            kind: YamlNodeKind::Mapping,
+            indentation: column,
+        };
+        let mut sequence_host = false;
+        let mut mapping_host = false;
+        let following_is_sequence = following
+            == Continuation::Block {
+                indentation: column,
+                kind: Some(YamlNodeKind::Sequence),
+            };
+        for prefix in prefixes {
+            let Some(host) = self.host_with_enclosing(&prefix.skeleton, enclosing, sequence) else {
+                if self.prefix_valid_with_enclosing(&prefix.skeleton, enclosing) {
+                    return (mapping, PayloadShape::Mapping);
+                }
+                continue;
+            };
+            sequence_host |= host == ContributionDestination::Items || following_is_sequence;
+            // An indentless sequence can end at this column and expose a sibling mapping key.
+            // Its mapping spelling already models both placements through sequence_hosts.
+            mapping_host |= self.host_with_enclosing(&prefix.skeleton, enclosing, aligned_mapping)
+                == Some(ContributionDestination::Members);
+        }
+        if sequence_host && !mapping_host {
+            let mut local = 256_usize;
+            let sequence_payload = self
+                .syntax
+                .payload(value, PayloadShape::Sequence, &mut local);
+            if !sequence_payload.known.is_empty() {
+                return (sequence_payload, PayloadShape::Sequence);
+            }
+        }
+        (mapping, PayloadShape::Mapping)
+    }
+
+    fn host_with_enclosing(
+        &mut self,
+        prefix: &Skeleton,
+        enclosing: Enclosing<'_>,
+        block: BlockContribution,
+    ) -> Option<ContributionDestination> {
+        if matches!(enclosing, Enclosing::Root) {
+            return self.syntax.contribution_host(prefix, block);
+        }
+        let combined = collect_enclosing_skeletons(enclosing, prefix, 16, 64 * 1024)?;
+        let mut destination = None;
+        for full in &combined {
+            let dest = self.syntax.contribution_host(full, block)?;
+            if destination.is_some_and(|prev| prev != dest) {
+                return None;
+            }
+            destination = Some(dest);
+        }
+        destination
+    }
+
+    fn prefix_valid_with_enclosing(&mut self, prefix: &Skeleton, enclosing: Enclosing<'_>) -> bool {
+        if matches!(enclosing, Enclosing::Root) {
+            return self
+                .syntax
+                .documents(prefix, &[])
+                .is_some_and(|chunks| !chunks.owned.is_empty());
+        }
+        let Some(combined) = collect_enclosing_skeletons(enclosing, prefix, 16, 64 * 1024) else {
+            return true;
+        };
+        combined.iter().any(|full| {
+            self.syntax
+                .documents(full, &[])
+                .is_some_and(|chunks| !chunks.owned.is_empty())
+        })
     }
 
     fn feasible(&self, ambient: &Predicate, condition: &Predicate) -> bool {
@@ -1660,15 +1925,19 @@ impl LayoutBuilder<'_> {
         node: &NodeRef,
         ambient: &Predicate,
         following: Continuation,
+        enclosing: Enclosing<'_>,
     ) -> LayoutContexts {
         let [yes, no] = branches;
         if Rc::ptr_eq(yes, no) {
             return self.walk(
-                yes,
-                node.indentation,
+                WalkScope {
+                    graph: yes,
+                    indentation: node.indentation,
+                    tail: following,
+                    enclosing,
+                },
                 &node.context,
                 ambient,
-                following,
                 LayoutContexts::empty_prefix(),
             );
         }
@@ -1690,11 +1959,14 @@ impl LayoutBuilder<'_> {
                 possible_layout_guard(decision, taken),
             ]));
             self.walk(
-                graph,
-                node.indentation,
+                WalkScope {
+                    graph,
+                    indentation: node.indentation,
+                    tail: following,
+                    enclosing,
+                },
                 &node.context,
                 &active,
-                following,
                 LayoutContexts::empty_prefix(),
             )
         };
@@ -1857,46 +2129,10 @@ impl LayoutBuilder<'_> {
         {
             return;
         }
-        let mut contribution = None;
-        let mut needs_absent_boundary = false;
-        for branch in &delta.known {
-            if branch.skeleton.text.trim().is_empty() {
-                continue;
-            }
-            let BlockFragment::Block {
-                contribution: found,
-                open_slot,
-            } = self.syntax.block_fragment(&branch.skeleton.text)
-            else {
-                return;
-            };
-            if contribution.is_some_and(|previous| previous != found) {
-                return;
-            }
-            needs_absent_boundary |= !following.allows_contribution(found, open_slot);
-            contribution = Some(found);
-        }
-        let Some(contribution) = contribution else {
+        let Some(contribution) = self.local_contribution(&delta.known, following, node, tail)
+        else {
             return;
         };
-        if needs_absent_boundary {
-            // An optional contribution can own the deeper continuation if omitting it also
-            // removes the continuation that would have used its YAML slot.
-            let empty = delta
-                .known
-                .iter()
-                .filter(|branch| branch.skeleton.text.is_empty());
-            if empty.clone().count() + 1 != delta.known.len() {
-                return;
-            }
-            let absent = self.memo.normalize(Predicate::Or(
-                empty.map(|branch| branch.condition.clone()).collect(),
-            ));
-            let following_absent = self.following(node, tail, &mut None, &absent);
-            if !following_absent.allows_contribution(contribution, true) {
-                return;
-            }
-        }
         if !prefixes.known.iter().all(|prefix| {
             self.syntax
                 .contribution_host(&prefix.skeleton, contribution)
@@ -1927,6 +2163,12 @@ impl LayoutBuilder<'_> {
         let mut covered = Vec::new();
         for mut branch in delta.known.clone() {
             covered.push(branch.condition.clone());
+            for unknown in &mut branch.local_unknowns {
+                unknown.condition = self.memo.normalize(Predicate::all(vec![
+                    unknown.condition.clone(),
+                    branch.condition.clone(),
+                ]));
+            }
             // Keep local ownership and sufficient guards for inexact decisions.
             // Exact decisions inside this arm are already included in its guard.
             branch.selections.retain_mut(|selection| {
@@ -1948,6 +2190,53 @@ impl LayoutBuilder<'_> {
         }
         merged.condition = self.memo.normalize(Predicate::Or(covered));
         delta.known = vec![merged];
+    }
+
+    fn local_contribution(
+        &mut self,
+        branches: &[LayoutContext],
+        following: Continuation,
+        node: &NodeRef,
+        tail: Continuation,
+    ) -> Option<BlockContribution> {
+        let mut contribution = None;
+        let mut needs_absent_boundary = false;
+        for branch in branches {
+            if branch.skeleton.text.trim().is_empty() {
+                continue;
+            }
+            let BlockFragment::Block {
+                contribution: found,
+                open_slot,
+            } = self.syntax.block_fragment(&branch.skeleton.text)
+            else {
+                return None;
+            };
+            if contribution.is_some_and(|previous| previous != found) {
+                return None;
+            }
+            needs_absent_boundary |= !following.allows_contribution(found, open_slot);
+            contribution = Some(found);
+        }
+        let contribution = contribution?;
+        if needs_absent_boundary {
+            // An optional contribution can own the deeper continuation if omitting it also
+            // removes the continuation that would have used its YAML slot.
+            let empty = branches
+                .iter()
+                .filter(|branch| branch.skeleton.text.is_empty());
+            if empty.clone().count() + 1 != branches.len() {
+                return None;
+            }
+            let absent = self.memo.normalize(Predicate::Or(
+                empty.map(|branch| branch.condition.clone()).collect(),
+            ));
+            let following_absent = self.following(node, tail, &mut None, &absent);
+            if !following_absent.allows_contribution(contribution, true) {
+                return None;
+            }
+        }
+        Some(contribution)
     }
 
     fn selected(
@@ -1972,6 +2261,7 @@ impl LayoutBuilder<'_> {
             skeleton,
             terms,
             mut selections,
+            local_unknowns,
             condition,
         } = layout;
         let condition = self.memo.normalize(Predicate::all(vec![
@@ -2022,6 +2312,7 @@ impl LayoutBuilder<'_> {
             skeleton,
             terms,
             selections,
+            local_unknowns,
             condition,
         });
     }
@@ -2037,17 +2328,20 @@ impl LayoutBuilder<'_> {
             skeleton: yes_skeleton,
             terms: yes_terms,
             selections: yes_selections,
+            local_unknowns: yes_local_unknowns,
             condition: yes_condition,
         } = yes;
         let LayoutContext {
             skeleton: no_skeleton,
             terms: no_terms,
             selections: no_selections,
+            local_unknowns: no_local_unknowns,
             condition: no_condition,
         } = no;
         if yes_skeleton != no_skeleton
             || yes_condition != no_condition
             || yes_selections != no_selections
+            || yes_local_unknowns != no_local_unknowns
             || yes_terms.len() != no_terms.len()
         {
             return None;
@@ -2081,10 +2375,168 @@ impl LayoutBuilder<'_> {
             skeleton: yes_skeleton.clone(),
             terms,
             selections,
+            local_unknowns: yes_local_unknowns.clone(),
             condition: self
                 .memo
                 .normalize(Predicate::all(vec![yes_condition.clone(), covered])),
         })
+    }
+
+    fn then_or_degrade(
+        &mut self,
+        mut prefix: LayoutContexts,
+        delta: LayoutContexts,
+        ambient: &Predicate,
+        scope: WalkScope<'_>,
+        index: usize,
+        suffixes: &mut Option<Vec<Continuation>>,
+    ) -> (LayoutContexts, Option<usize>) {
+        let overflows = prefix.known.len().saturating_mul(delta.known.len()) > 32;
+        if delta.unknown == Predicate::False && !overflows {
+            return (self.then(prefix, delta, ambient), None);
+        }
+        // Check whether feasible combinations actually overflow before degrading.
+        let feasible_overflow = if overflows {
+            let mut count = 0_usize;
+            'pairs: for left in &prefix.known {
+                for right in &delta.known {
+                    let combined = self.memo.normalize(Predicate::all(vec![
+                        left.condition.clone(),
+                        right.condition.clone(),
+                    ]));
+                    if self.feasible(ambient, &combined) {
+                        count += 1;
+                        if count > 32 {
+                            break 'pairs;
+                        }
+                    }
+                }
+            }
+            count > 32
+        } else {
+            false
+        };
+        if !feasible_overflow && delta.unknown == Predicate::False {
+            return (self.then(prefix, delta, ambient), None);
+        }
+        // On overflow or unresolved delta, degrade the smallest contained span locally
+        // so sibling keys before and after keep exact placement.
+        if feasible_overflow || delta.known.is_empty() {
+            let condition = if feasible_overflow {
+                Predicate::True
+            } else {
+                delta.unknown.clone()
+            };
+            if let Some(end) = self.degrade_locally(scope, index, suffixes, &mut prefix, &condition)
+            {
+                return (prefix, Some(end));
+            }
+        } else if delta.unknown != Predicate::False
+            && let Some(end) =
+                self.degrade_locally(scope, index, suffixes, &mut prefix, &Predicate::True)
+        {
+            return (prefix, Some(end));
+        }
+        (self.then(prefix, delta, ambient), None)
+    }
+
+    fn degrade_locally(
+        &mut self,
+        scope: WalkScope<'_>,
+        start_index: usize,
+        suffixes: &mut Option<Vec<Continuation>>,
+        contexts: &mut LayoutContexts,
+        condition: &Predicate,
+    ) -> Option<usize> {
+        let WalkScope {
+            graph,
+            indentation,
+            tail,
+            enclosing,
+        } = scope;
+        if !matches!(self.output, FileOutput::Manifest) || contexts.known.is_empty() {
+            return None;
+        }
+        // Populate suffix continuations for every part in `graph` once.
+        let probe_node = NodeRef {
+            buffer: Rc::clone(graph),
+            index: start_index,
+            start: 0,
+            indentation,
+            context: Rc::new(Vec::new()),
+            serializer: None,
+        };
+        let _ = self.following(&probe_node, tail, suffixes, &Predicate::True);
+        let continuations = suffixes.as_ref()?;
+        let total = graph.parts.len();
+        let mut budget = 256_usize;
+        let max_end = total.min(start_index.saturating_add(64));
+        for end in (start_index + 1)..=max_end {
+            let continuation = continuations
+                .get(total - end)
+                .copied()
+                .unwrap_or(Continuation::Opaque);
+            let established = match continuation {
+                Continuation::End if end == total => true,
+                Continuation::Block {
+                    indentation: column,
+                    kind: Some(kind),
+                } if column >= 1 => {
+                    let block = BlockContribution {
+                        kind,
+                        indentation: column,
+                    };
+                    let mut saw_valid = false;
+                    let mut all_valid_established = true;
+                    for prefix in &contexts.known {
+                        if !self.prefix_valid_with_enclosing(&prefix.skeleton, enclosing) {
+                            continue;
+                        }
+                        saw_valid = true;
+                        if !matches!(
+                            self.host_with_enclosing(&prefix.skeleton, enclosing, block),
+                            Some(ContributionDestination::Members | ContributionDestination::Items)
+                        ) {
+                            all_valid_established = false;
+                            break;
+                        }
+                    }
+                    saw_valid && all_valid_established
+                }
+                _ => false,
+            };
+            if !established {
+                continue;
+            }
+            // Verify every part in `start_index..end` is contained above `continuation`.
+            let mut min_col = usize::MAX;
+            let mut all_contained = true;
+            for part in graph.parts.iter().skip(start_index).take(end - start_index) {
+                let Some(part_col) = locality::part_contained_min_column(
+                    part,
+                    indentation,
+                    continuation,
+                    &mut budget,
+                ) else {
+                    all_contained = false;
+                    break;
+                };
+                min_col = min_col.min(part_col);
+            }
+            if all_contained {
+                if min_col != usize::MAX {
+                    for layout in &mut contexts.known {
+                        layout.local_unknowns.push(LocalUnknownSpan {
+                            at: layout.skeleton.text.len(),
+                            min_column: min_col,
+                            condition: condition.clone(),
+                        });
+                    }
+                }
+                return Some(end);
+            }
+        }
+        None
     }
 
     #[tracing::instrument(skip_all, fields(prefixes = prefix.known.len(), suffixes = suffix.known.len()))]
@@ -2405,6 +2857,7 @@ impl LayoutBuilder<'_> {
             mut skeleton,
             terms,
             selections,
+            local_unknowns,
             condition,
         } = context;
         let empty = skeleton.text.trim().is_empty();
@@ -2430,49 +2883,29 @@ impl LayoutBuilder<'_> {
         if matches!(self.output, FileOutput::Manifest) && !empty && owned_documents.is_empty() {
             owned_documents = self.recover_multiline(&mut skeleton, &terms, &mut removed);
         }
+        if !owned_documents.is_empty()
+            && !removed.is_empty()
+            && (selections.iter().any(|selection| selection.local) || !local_unknowns.is_empty())
+        {
+            self.unknown.push(condition);
+            return;
+        }
         let mut documents = Vec::new();
-        for mut document in owned_documents {
-            let ambient = selections.iter().filter(|selection| {
-                !selection.local
-                    && (!removed.is_empty()
-                        || (selection.range.start <= document.scope.end
-                            && document.scope.start <= selection.range.end))
-            });
-            document.condition = self.memo.normalize(Predicate::all(
-                std::iter::once(self.root_condition.clone())
-                    .chain(ambient.clone().map(|span| span.condition.clone()))
-                    .collect(),
-            ));
-            if !removed.is_empty() && selections.iter().any(|selection| selection.local) {
-                self.unknown.push(condition.clone());
-                return;
-            }
-            document.selections = selections
-                .iter()
-                .filter(|span| span.local)
-                .chain(ambient.filter(|span| {
-                    span.condition.contains_approximation() || span.capability.is_some()
-                }))
-                .filter_map(|span| span.in_document(&document, removed.is_empty()))
-                .collect();
-            document.serializations =
-                serialization_sites(&document.ownership, &document.selections, &terms);
-            let result = quoted_tokens(
-                &document.ownership,
-                &document.serializations,
-                &terms,
-                &mut self.lexical,
-                &document.selections,
-                self.memo,
-            );
-            failures.push(result.invalid);
-
-            document.boundaries = result.boundaries;
+        for document in owned_documents {
+            let (document, invalid) =
+                self.seal_document(document, &terms, &selections, &local_unknowns, &removed);
+            failures.push(invalid);
             // Recovery proves only irreversible lexical failure, not resource placement.
             if !recovered {
                 documents.push(document);
             }
         }
+        let local_unknown = self.memo.normalize(Predicate::Or(
+            local_unknowns
+                .iter()
+                .map(|unknown| unknown.condition.clone())
+                .collect(),
+        ));
         self.layouts.push(Layout {
             condition,
             documents,
@@ -2482,9 +2915,61 @@ impl LayoutBuilder<'_> {
                 .filter(|segment| segment.placeholder)
                 .count(),
             invalid: self.memo.normalize(Predicate::Or(failures)),
+            local_unknown,
             source_mapped: removed.is_empty(),
             terms,
         });
+    }
+    fn seal_document(
+        &mut self,
+        mut document: DocumentLayout,
+        terms: &[NodeRef],
+        selections: &[SelectedSpan],
+        local_unknowns: &[LocalUnknownSpan],
+        removed: &[Span],
+    ) -> (DocumentLayout, Predicate) {
+        let ambient = selections.iter().filter(|selection| {
+            !selection.local
+                && (!removed.is_empty()
+                    || (selection.range.start <= document.scope.end
+                        && document.scope.start <= selection.range.end))
+        });
+        document.condition = self.memo.normalize(Predicate::all(
+            std::iter::once(self.root_condition.clone())
+                .chain(ambient.clone().map(|span| span.condition.clone()))
+                .collect(),
+        ));
+        document.local_unknowns = local_unknowns
+            .iter()
+            .filter(|unknown| {
+                document.scope.start <= unknown.at && unknown.at <= document.scope.end
+            })
+            .map(|unknown| LocalUnknownSpan {
+                at: unknown.at.saturating_sub(document.offset),
+                min_column: unknown.min_column,
+                condition: unknown.condition.clone(),
+            })
+            .collect();
+        document.selections = selections
+            .iter()
+            .filter(|span| span.local)
+            .chain(ambient.filter(|span| {
+                span.condition.contains_approximation() || span.capability.is_some()
+            }))
+            .filter_map(|span| span.in_document(&document, removed.is_empty()))
+            .collect();
+        document.serializations =
+            serialization_sites(&document.ownership, &document.selections, terms);
+        let result = quoted_tokens(
+            &document.ownership,
+            &document.serializations,
+            terms,
+            &mut self.lexical,
+            &document.selections,
+            self.memo,
+        );
+        document.boundaries = result.boundaries;
+        (document, result.invalid)
     }
 }
 
@@ -2559,12 +3044,20 @@ impl LayoutContext {
                 term.start = start;
             }
         }
+        let mut local_unknowns = self.local_unknowns.clone();
+        for unknown in &mut local_unknowns {
+            let Some(at) = translate(unknown.at) else {
+                return false;
+            };
+            unknown.at = at;
+        }
         self.skeleton
             .text
             .replace_range(range.start..range.end, spelling);
         self.skeleton.segments = segments;
         self.terms = terms;
         self.selections = selections;
+        self.local_unknowns = local_unknowns;
         true
     }
 
@@ -2596,6 +3089,7 @@ impl LayoutContext {
             },
             terms: Vec::new(),
             selections: Vec::new(),
+            local_unknowns: Vec::new(),
             condition: Predicate::True,
         }
     }
@@ -2605,6 +3099,7 @@ impl LayoutContext {
             mut skeleton,
             terms: mut suffix_terms,
             mut selections,
+            mut local_unknowns,
             condition: _,
         } = suffix;
         let bytes = self.skeleton.text.len();
@@ -2645,6 +3140,15 @@ impl LayoutContext {
             *range = Span::new(bytes + range.start, bytes + range.end);
         }
         self.selections.append(&mut selections);
+        for LocalUnknownSpan {
+            at,
+            min_column: _,
+            condition: _,
+        } in &mut local_unknowns
+        {
+            *at += bytes;
+        }
+        self.local_unknowns.append(&mut local_unknowns);
         true
     }
 
@@ -3065,9 +3569,18 @@ impl SyntaxContexts {
         {
             return host.destination;
         }
-        let destination = self.documents(skeleton, &[]).and_then(|documents| {
-            contribution_host(&documents.owned.last()?.ownership, contribution)
-        });
+        let destination = if let Some(chunk) = indented_last_chunk(&skeleton.text) {
+            helm_schema_syntax::first_document_ownership(Skeleton {
+                text: chunk.to_owned(),
+                segments: Vec::new(),
+            })
+            .ok()
+            .and_then(|owned| contribution_host(&owned, contribution))
+        } else {
+            self.documents(skeleton, &[]).and_then(|documents| {
+                contribution_host(&documents.owned.last()?.ownership, contribution)
+            })
+        };
         if let Some(entry) = self.entries.get_mut(skeleton)
             && entry.hosts.len() < 32
         {
@@ -3204,9 +3717,93 @@ fn documents(skeleton: &Skeleton) -> Option<ManifestChunks> {
             boundaries: Vec::new(),
             selections: Vec::new(),
             serializations: Vec::new(),
+            local_unknowns: Vec::new(),
         });
     }
     Some(chunks)
+}
+
+fn combined_skeleton(outer: &Skeleton, inner: &Skeleton) -> Skeleton {
+    let shift = outer.text.len();
+    let mut text = String::with_capacity(shift + inner.text.len());
+    text.push_str(&outer.text);
+    text.push_str(&inner.text);
+    let mut segments = Vec::with_capacity(outer.segments.len() + inner.segments.len());
+    segments.extend_from_slice(&outer.segments);
+    segments.extend(inner.segments.iter().map(|segment| SkeletonSegment {
+        range: Span::new(shift + segment.range.start, shift + segment.range.end),
+        piece: segment.piece,
+        placeholder: segment.placeholder,
+    }));
+    Skeleton { text, segments }
+}
+
+fn indented_last_chunk(text: &str) -> Option<&str> {
+    let chunk = if let Ok(splitter) = &*SPLITTER {
+        let trimmed = text.trim_start_matches(char::is_whitespace);
+        let trim = text.len() - trimmed.len();
+        let start = splitter
+            .find_iter(trimmed)
+            .last()
+            .map_or(0, |separator| trim + separator.end());
+        text.get(start..)?
+    } else {
+        text
+    };
+    let trimmed = chunk.trim_start_matches(char::is_whitespace);
+    if trimmed.is_empty() {
+        return None;
+    }
+    let offset = chunk.len() - trimmed.len();
+    let line_indent = chunk[..offset]
+        .rsplit(helm_schema_syntax::is_yaml_line_break)
+        .next()
+        .unwrap_or_default();
+    (!line_indent.is_empty()).then_some(chunk)
+}
+
+fn collect_enclosing_skeletons(
+    enclosing: Enclosing<'_>,
+    suffix: &Skeleton,
+    max_variants: usize,
+    max_bytes: usize,
+) -> Option<Vec<Skeleton>> {
+    match enclosing {
+        Enclosing::Root => Some(vec![suffix.clone()]),
+        Enclosing::Layer { outer, prefixes } => {
+            let mut layer = Vec::new();
+            for prefix in prefixes {
+                if prefix.skeleton.text.len().saturating_add(suffix.text.len()) > max_bytes {
+                    return None;
+                }
+                let combined = if prefix.skeleton.text.is_empty() {
+                    suffix.clone()
+                } else if suffix.text.is_empty() {
+                    prefix.skeleton.clone()
+                } else {
+                    combined_skeleton(&prefix.skeleton, suffix)
+                };
+                layer.push(combined);
+                if layer.len() > max_variants {
+                    return None;
+                }
+            }
+            if matches!(outer, Enclosing::Root) {
+                return Some(layer);
+            }
+            let mut all = Vec::new();
+            for item in &layer {
+                let nested = collect_enclosing_skeletons(*outer, item, max_variants, max_bytes)?;
+                for full in nested {
+                    all.push(full);
+                    if all.len() > max_variants {
+                        return None;
+                    }
+                }
+            }
+            Some(all)
+        }
+    }
 }
 
 const REMOVED_MARKER: &str = "<no value>";
@@ -3413,6 +4010,8 @@ impl<'a> LexicalTransfers<'a> {
         {
             quoted::range_key(state, path)
         } else if let Some(states) = domain_states(value, state, &[]) {
+            states
+        } else if let Some(states) = scalar_type_states(node.as_ref(), state, &initial, memo) {
             states
         } else if let Some(derivation) = value.value.operation_preimage() {
             self.derived(derivation, state, memo)
@@ -3758,8 +4357,30 @@ impl<'a> LexicalTransfers<'a> {
             }
             super::text::TextTerm::Encoded { value: _, alphabet } => match alphabet {
                 crate::function_semantics::OutputAlphabet::Hexadecimal
-                | crate::function_semantics::OutputAlphabet::Decimal
-                | crate::function_semantics::OutputAlphabet::Base64 => {
+                | crate::function_semantics::OutputAlphabet::Decimal => {
+                    if matches!(
+                        state,
+                        LexicalState::Double
+                            | LexicalState::Single
+                            | LexicalState::PlainStart
+                            | LexicalState::Plain
+                            | LexicalState::PlainColon
+                            | LexicalState::PlainDash
+                            | LexicalState::PlainDashes
+                            | LexicalState::FlowPlainStart
+                            | LexicalState::FlowPlain
+                            | LexicalState::FlowPlainColon
+                            | LexicalState::FlowPlainDash
+                            | LexicalState::FlowPlainDashes
+                            | LexicalState::TruncatableStart
+                            | LexicalState::TruncatableWord
+                    ) {
+                        quoted::literal(initial, "0", memo)
+                    } else {
+                        States::new()
+                    }
+                }
+                crate::function_semantics::OutputAlphabet::Base64 => {
                     if matches!(state, LexicalState::Double | LexicalState::Single) {
                         initial
                     } else {
@@ -4133,6 +4754,60 @@ impl<'a> LexicalTransfers<'a> {
 }
 
 /// The certified end of a value drawn from a string domain, or `None` when no end is certified.
+fn scalar_type_states(
+    node: &ValueNode,
+    state: LexicalState,
+    initial: &States,
+    memo: &PredicateMemo,
+) -> Option<States> {
+    let ValueNode::Leaf(Leaf {
+        datum: Datum::Scalar {
+            go_type,
+            content: _,
+        },
+        origin: _,
+    }) = node
+    else {
+        return None;
+    };
+    let safe = match go_type {
+        super::ScalarType::Uint8 | super::ScalarType::Uint64 | super::ScalarType::Bool => matches!(
+            state,
+            LexicalState::Double
+                | LexicalState::Single
+                | LexicalState::PlainStart
+                | LexicalState::Plain
+                | LexicalState::PlainColon
+                | LexicalState::PlainDash
+                | LexicalState::PlainDashes
+                | LexicalState::FlowPlainStart
+                | LexicalState::FlowPlain
+                | LexicalState::FlowPlainColon
+                | LexicalState::FlowPlainDash
+                | LexicalState::FlowPlainDashes
+                | LexicalState::TruncatableStart
+                | LexicalState::TruncatableWord
+        ),
+        super::ScalarType::Int | super::ScalarType::Int64 => matches!(
+            state,
+            LexicalState::Double
+                | LexicalState::Single
+                | LexicalState::PlainStart
+                | LexicalState::Plain
+                | LexicalState::PlainColon
+                | LexicalState::FlowPlainStart
+                | LexicalState::FlowPlain
+                | LexicalState::FlowPlainColon
+        ),
+        super::ScalarType::Invalid
+        | super::ScalarType::Nil
+        | super::ScalarType::String
+        | super::ScalarType::Float64
+        | super::ScalarType::Complex128 => return None,
+    };
+    safe.then(|| quoted::literal(initial.clone(), "0", memo))
+}
+
 fn domain_states(
     value: &FrozenValue,
     state: LexicalState,
@@ -5315,7 +5990,11 @@ fn serialization_sites(
             let position = SerializedPosition::new(owned, target, node);
             let member_splice = matches!(node.kind, YamlNodeKind::Pair | YamlNodeKind::Item);
             let peers = if member_splice {
-                coexecuting_structure(owned, index, selections)
+                Predicate::Or(
+                    structural_peers(owned, index)
+                        .map(|(_, span)| selection_guard(selections, span))
+                        .collect(),
+                )
             } else {
                 Predicate::False
             };
@@ -5437,62 +6116,69 @@ fn sequence_hosts(
     hosts
 }
 
-fn coexecuting_structure(
+fn structural_peers(
     owned: &YamlOwnership,
     index: usize,
+) -> impl Iterator<Item = (usize, Span)> + '_ {
+    let parent = owned.nodes.get(index).map(|node| node.parent);
+    owned
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(move |(other, sibling)| *other != index && Some(sibling.parent) == parent)
+        .filter_map(|(other, sibling)| {
+            let span = match sibling.kind {
+                YamlNodeKind::Pair => {
+                    owned
+                        .nodes
+                        .iter()
+                        .find(|key| key.parent == Some(other) && key.key)?
+                        .span
+                }
+                YamlNodeKind::Item => Span::new(sibling.span.start, sibling.span.start + 1),
+                _ => return None,
+            };
+            let text = owned.skeleton.text.get(span.start..span.end)?;
+            (!text.contains('<')
+                && !segments_in(&owned.skeleton, span).any(|segment| segment.placeholder))
+            .then_some((other, span))
+        })
+}
+
+fn scalar_conflict(
+    owned: &YamlOwnership,
+    item: usize,
     selections: &[SelectedSpan],
-) -> Predicate {
-    let Some(node) = owned.nodes.get(index) else {
-        return Predicate::False;
-    };
-    Predicate::Or(
-        owned
-            .nodes
-            .iter()
-            .enumerate()
-            .filter(|(other, sibling)| *other != index && sibling.parent == node.parent)
-            .filter(|(other, sibling)| {
-                let structural = if sibling.kind == YamlNodeKind::Pair {
-                    owned
-                        .nodes
-                        .iter()
-                        .find(|key| key.parent == Some(*other) && key.key)
-                        .map(|key| key.span)
-                } else if sibling.kind == YamlNodeKind::Item {
-                    Some(Span::new(
-                        sibling.span.start,
-                        sibling.span.start.saturating_add(1),
-                    ))
-                } else {
-                    None
-                };
-                structural.is_some_and(|span| {
-                    owned
-                        .skeleton
-                        .text
-                        .get(span.start..span.end)
-                        .is_some_and(|text| !text.contains('<'))
-                        && !owned.skeleton.segments.iter().any(|segment| {
-                            segment.placeholder
-                                && segment.range.start < span.end
-                                && span.start < segment.range.end
-                        })
-                })
-            })
-            .map(|(index, sibling)| {
-                let span = if sibling.kind == YamlNodeKind::Pair {
-                    owned
-                        .nodes
-                        .iter()
-                        .find(|key| key.parent == Some(index) && key.key)
-                        .map_or(sibling.span, |key| key.span)
-                } else {
-                    Span::new(sibling.span.start, sibling.span.start.saturating_add(1))
-                };
-                selection_guard(selections, span)
-            })
-            .collect(),
-    )
+) -> Option<Predicate> {
+    let span = owned.nodes.get(item)?.span;
+    let text = owned.skeleton.text.get(span.start..span.end)?;
+    let mut state = LexicalState::Plain;
+    for (offset, character) in text.char_indices() {
+        if helm_schema_syntax::is_yaml_line_break(character) {
+            return None;
+        }
+        state = state.step(character)?;
+        if state == LexicalState::BlockInvalid {
+            let prefix = Span::new(span.start, span.start + offset + character.len_utf8());
+            if has_placeholder_start(&owned.skeleton, prefix)
+                || segments_in(&owned.skeleton, prefix).any(|segment| segment.placeholder)
+            {
+                return None;
+            }
+            return Some(Predicate::all(
+                selections
+                    .iter()
+                    .filter(|selection| {
+                        selection.local
+                            && selection.range.start < prefix.end
+                            && prefix.start < selection.range.end
+                    })
+                    .map(|selection| selection.condition.clone())
+                    .collect(),
+            ));
+        }
+    }
+    None
 }
 
 #[tracing::instrument(skip_all)]
@@ -5517,6 +6203,21 @@ fn serialization_transfer(
             .map(|(_, condition)| condition)
             .collect(),
     );
+    let scalar_conflicts = if site.position.sequence {
+        Predicate::Or(
+            structural_peers(owned, site.node)
+                .filter_map(|(other, span)| {
+                    if other < site.node {
+                        Some(selection_guard(selections, span))
+                    } else {
+                        scalar_conflict(owned, other, selections)
+                    }
+                })
+                .collect(),
+        )
+    } else {
+        Predicate::False
+    };
     let flow_node = term
         .node
         .serializer
@@ -5548,6 +6249,7 @@ fn serialization_transfer(
                 coverage,
                 !payload.omitted_members.is_empty(),
                 &sequence_continuation,
+                &scalar_conflicts,
                 &mut judged,
             );
         }
@@ -5668,6 +6370,7 @@ impl SerializationSite {
         coverage: Predicate,
         omitted_members: bool,
         sequence_continuation: &Predicate,
+        scalar_conflicts: &Predicate,
         judged: &mut Judged,
     ) {
         let unchanged = payload.unchanged();
@@ -5691,10 +6394,19 @@ impl SerializationSite {
             bad_node,
         ]));
         if self.member_splice {
+            let incompatible_peers = if self.position.sequence {
+                // A following item can fold into a scalar until its bytes force a YAML error.
+                Predicate::Or(vec![
+                    scalar_conflicts.clone(),
+                    Predicate::all(vec![self.peers.clone(), payload.scalar().negated()]),
+                ])
+            } else {
+                self.peers.clone()
+            };
             judged.invalid.push(Predicate::all(vec![
                 coverage,
                 unchanged,
-                self.peers.clone(),
+                incompatible_peers,
                 if payload.flow_node() {
                     Predicate::True
                 } else {

@@ -1251,7 +1251,7 @@ fn ordered_mapping_contributions_withdraw_only_the_overwritten_occurrence() -> e
     Ok(())
 }
 
-/// A following plain sequence spelling can fold into the preceding serialized scalar.
+/// A plain scalar in a sequence's opening slot can absorb a following item (Helm 4.2.3).
 #[test]
 fn scalar_folding_remains_a_survivor_beside_a_sequence_spelling() -> eyre::Result<()> {
     let source = indoc::indoc! {r"
@@ -1273,6 +1273,12 @@ fn scalar_folding_remains_a_survivor_beside_a_sequence_spelling() -> eyre::Resul
     ] {
         sim_assert_eq!(have: rejection(source, &json!({"payload":payload}))?, want: false);
     }
+    let mapping = json!({"payload":{"a":"b"}});
+    sim_assert_eq!(have: rejection(source, &mapping)?, want: true);
+
+    let established = source.replace("  slot:\n", "  slot:\n    - first\n");
+    let word = json!({"payload":"word"});
+    sim_assert_eq!(have: rejection(&established, &word)?, want: true);
     Ok(())
 }
 

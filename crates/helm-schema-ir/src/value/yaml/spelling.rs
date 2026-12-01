@@ -70,17 +70,10 @@ impl SpellingTransfer {
     #[tracing::instrument(skip_all)]
     pub(crate) fn value(&mut self, value: &FrozenValue) -> Spellings {
         let mut view = self.frozen(value);
-        view.known.retain(|arm| {
-            if arm.bytes.trim().is_empty() {
-                view.unknown = self.memo.normalize(Predicate::Or(vec![
-                    view.unknown.clone(),
-                    arm.condition.clone(),
-                ]));
-                false
-            } else {
-                true
-            }
-        });
+        if view.known.iter().all(|arm| arm.bytes.trim().is_empty()) {
+            view.known.clear();
+            view.unknown = Predicate::True;
+        }
         view
     }
     fn frozen(&mut self, value: &FrozenValue) -> Spellings {

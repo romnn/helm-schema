@@ -37,6 +37,7 @@ mod range_modes;
 mod resource_identity;
 mod runtime_heap_transfers;
 mod runtime_invocation;
+mod runtime_layout_locality;
 mod runtime_template_trim;
 mod runtime_yaml_placement;
 mod scalar_kinds;
