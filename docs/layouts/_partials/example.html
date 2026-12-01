@@ -1,0 +1,25 @@
+{{- /* A file the pages show verbatim, as a Markdown code fence: an example chart's file under
+       assets/examples (docs/examples, mounted there), or a schema scripts/schemas.sh generated from one
+       under assets/schemas. Reading the real files keeps a page from drifting from the charts and from
+       what helm-schema writes for them.
+       It takes the shortcode's arguments: the path below assets, alone or as `path`, and with `path`
+       optionally `title`, which defaults to the path below the chart's directory, and `options`, the
+       code block's other options, such as `collapse=40`, as they are written after a fence's language,
+       and `key`, which shows only that top-level member of a JSON file, as `jq .key` prints it.
+       It returns the fence as a string, which html/template would otherwise escape as HTML. */ -}}
+{{- $path := cond .IsNamedParams (.Get "path") (.Get 0) }}
+{{- $file := resources.Get $path }}
+{{- if not $file }}
+  {{- errorf "example: assets/%s does not exist (the schemas come from `task docs:schemas`): %s" $path .Position }}
+{{- end }}
+{{- $ext := strings.TrimPrefix "." (path.Ext $path) }}
+{{- /* A chart's templates are Helm templates; everything else is named by its extension. */}}
+{{- $lang := cond (in $path "/templates/") "helm" $ext }}
+{{- $title := .Get "title" | default (replaceRE `^examples/[^/]+/` "" $path) }}
+{{- $options := slice (printf "title=%q" $title) }}
+{{- with .Get "options" }}{{ $options = $options | append . }}{{ end }}
+{{- $text := strings.TrimSpace $file.Content }}
+{{- with .Get "key" }}
+  {{- $text = index (transform.Unmarshal $file) . | jsonify (dict "indent" "  ") }}
+{{- end }}
+{{- return printf "```%s {%s}\n%s\n```" $lang (delimit $options " ") $text }}

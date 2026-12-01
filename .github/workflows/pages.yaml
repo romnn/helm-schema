@@ -35,16 +35,18 @@ jobs:
       RUSTC_WRAPPER: sccache
     steps:
       # The site as main holds it now, whichever run asked for the deploy.
+      # The full history gives each page its "Last updated" date.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-      # Go, Python, and the extended Hugo build come from mise.
+          fetch-depth: 0
+      # Go, Python, Hugo and illumine come from mise.
       - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
           install: false
           cache: true
           env: false
-      - run: mise install task go python "asdf:NeoHsu/asdf-hugo"
+      - run: mise install task go python hugo "github:romnn/illumine"
       # helm-schema is built from source so the docs render its live output
       # (schema snippets generated from docs/examples by scripts/schemas.sh).
       # Every action is pinned to a commit (its release noted), since this workflow runs
@@ -62,7 +64,7 @@ jobs:
       # site — the same `task docs:build` used locally. mise-action puts the tool
       # shims on PATH, so `task` resolves as in the other workflows.
       - name: Build docs
-        run: task docs:build -- --baseURL "${{ steps.pages.outputs.base_url }}/"
+        run: task docs:build BASE_URL="${{ steps.pages.outputs.base_url }}/"
       # The benchmark dashboard beside the documentation, at /bench/, with the
       # history the bench workflow records on `gh-pages` (read through the API, no checkout).
       # Install after Hugo, which may clean docs/public.

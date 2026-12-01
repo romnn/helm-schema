@@ -2,6 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "properties": {
+    "global": {},
     "replicaCount": {
       "anyOf": [
         {
@@ -14,29 +15,19 @@
           "type": "string"
         }
       ]
-    },
-    "revisionHistoryLimit": {
-      "anyOf": [
-        {
-          "description": "The number of old ReplicaSets to retain to allow rollback. This is a pointer to distinguish between explicit zero and not specified. Defaults to 10.",
-          "format": "int32",
-          "type": "integer"
-        },
-        {
-          "pattern": "^(([+-]_*)?(0|[1-9][0-9_]{0,17}|0[xX][0-9a-fA-F]{1,15}|0[bB][01]{1,62}|0[oO][0-7]{1,20}|0[0-7]{1,20})|[+-]_*0[0-7]{0,8}[89][0-9]{0,8})$",
-          "type": "string"
-        }
-      ]
     }
   },
   "required": [
-    "replicaCount",
-    "revisionHistoryLimit"
+    "replicaCount"
   ],
   "type": "object",
   "x-helm-schema-generated": true,
   "x-helm-schema-policy": {
     "annotation-format-version": 1,
+    "authoring": {
+      "declared-types": "assert",
+      "root": "closed"
+    },
     "modifiers": {
       "overrides": {
         "count": 0,
@@ -45,8 +36,8 @@
       "reference-mode": "fully-inlined"
     },
     "narrowing": [],
-    "policy-fingerprint": "4e6202505d786965bede4b949c4a0b5f7f80a1e2cf66fd3321a17aaf7276b29b",
-    "policy-vocabulary-version": 1,
+    "policy-fingerprint": "8a5e8a392fff0994ab4c850bc117a320c0dfe56736e845b27be81a7404a4384f",
+    "policy-vocabulary-version": 2,
     "requested-profile": "full",
     "resolved": {
       "kind-partitions": true,

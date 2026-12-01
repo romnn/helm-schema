@@ -1,56 +1,74 @@
 ---
 title: CRD schemas
+description: How custom resources are typed from the CRD catalog, strict and loose version lookup, mirrors, and schemas you keep yourself.
 weight: 4
 ---
 
 # CRD schemas
 
-Charts that deploy custom resources — a `ServiceMonitor`, a `Certificate`, an operator's CRD — need schemas that aren't part of the built-in Kubernetes API. `helm-schema` resolves those against a **CRD catalog**, using the same lookup order as built-in resources, with your local overrides at the top.
+Charts that deploy custom resources, such as a `ServiceMonitor` or a `Certificate`, need schemas
+that are not part of Kubernetes. `helm-schema` reads them from a CRD catalog,
+[datreeio/CRDs-catalog](https://github.com/datreeio/CRDs-catalog), fetched when first needed and
+cached on disk.
 
-The lookup order for any grouped resource is:
+For a resource with an API group, the lookup goes, in order, to:
 
-1. **local overrides** (`--crd-override-dir`) — authoritative,
-2. **the CRD catalog** (fetched and cached, per version),
-3. **upstream Kubernetes JSON schemas** (for built-in kinds).
+1. **your local overrides** in `--crd-override-dir`, which always win;
+2. **the CRD catalog;**
+3. **the Kubernetes schemas,** for built-in kinds.
 
-## Version lookup: strict vs loose
+## Strict and loose version lookup
 
-```bash
-helm-schema ./mychart --crd-version-lookup strict   # default
+```sh
 helm-schema ./mychart --crd-version-lookup loose
 ```
 
-- **`strict`** (default) consults only the exact `(group, kind, version)` the chart pinned. A CRD version is never substituted — pinning `v1` and getting a `v1alpha1` schema would be wrong.
-- **`loose`** resolves identically (still no substitution), but additionally scans the local cache for *other* versions of the same `(group, kind)`. When the requested version is missing but others are present, it emits a [`CrdVersionAvailableAtOtherVersions`]({{< relref "/docs/reference/diagnostics.md" >}}) hint — informational only.
+- **`strict`**, the default: only the exact group, kind and version the chart uses are read. Another
+  version is never used in its place: the schema of `v1alpha1` is not the schema of `v1`.
+- **`loose`:** resolves the same way, and also looks through the local cache for other versions of
+  the same group and kind. When the requested version is missing but others are cached, it reports
+  [`CrdVersionAvailableAtOtherVersions`]({{< ref "/docs/reference/diagnostics.md" >}}), for
+  information only.
 
-`--strict-crd-version` is a short alias for `--crd-version-lookup=strict`, kept for symmetry with the other strict flags.
+`--strict-crd-version` is a short form of `--crd-version-lookup strict`.
 
 ## Mirrors and caching
 
-```bash
-helm-schema ./mychart --crd-catalog-mirror https://my.mirror/crds
+`--crd-catalog-mirror` adds another source of CRD schemas. It repeats, and works in both lookup
+modes:
+
+```sh
+helm-schema ./mychart --crd-catalog-mirror https://schemas.example.com/crds
 ```
 
-`--crd-catalog-mirror` (repeatable) adds alternate upstream catalog sources, available in both modes. As with Kubernetes mirrors, per-source cache namespacing keeps mirror entries from masking the default catalog.
+Each mirror is cached in its own directory, so its files never take the place of the default
+catalog's. Two more flags control the cache:
 
-`--crd-catalog-cache-dir` sets the managed cache root for CRD schemas — a separate root from the Kubernetes cache, versioned and invalidated independently. See [Caching]({{< relref "/docs/reference/caching.md" >}}).
-
-`--crd-cache-record-source` writes a `<schema>.json.meta` sidecar next to each cache entry recording the fetch URL and timestamp — useful when debugging which mirror answered.
+- **`--crd-catalog-cache-dir`:** the cache directory for CRD schemas, separate from the Kubernetes
+  one; see [Caching]({{< ref "/docs/reference/caching.md" >}}).
+- **`--crd-cache-record-source`:** writes a `<schema>.json.meta` file beside each cached schema
+  with the address it came from and when, to find out which mirror answered.
 
 ## Local overrides
 
-`--crd-override-dir` is a hand-maintained layer that sits at the **top** of the lookup chain, ahead of both the catalog and the Kubernetes provider. Anything placed here is authoritative.
+`--crd-override-dir` is a directory of schemas you keep yourself, read before the catalog and the
+Kubernetes schemas:
 
-```bash
+```sh
 helm-schema ./mychart --crd-override-dir ./schema-overrides
 ```
 
-Files are keyed by `(group, version, kind)` at `<group>/<kind>_<version>.json`. Despite the historical `crd-` prefix, this layer accepts a schema for **any** grouped resource — a CRD you patched locally, or even a built-in Kubernetes resource whose upstream schema you deliberately want to shadow (to add constraints, lock to a historical schema, or work around an upstream bug).
+Each file is `<group>/<kind>_<version>.json`, such as
+`monitoring.coreos.com/servicemonitor_v1.json`. Despite the `crd-` in its name, the directory takes
+a schema for any resource with a group: a CRD you patched, or a built-in resource whose schema you
+want to replace, to add constraints, keep an older schema, or work around an upstream bug.
 
-Two things to know:
-
-- This directory is **never wiped** and is not subject to the cache invalidation contract — it is your content, not a managed cache. Do not point it at a directory you don't control.
-- If an override file *claims* a resource but is unreadable, the chain emits [`LocalOverrideUnreadable`]({{< relref "/docs/reference/diagnostics.md" >}}) and **does not fall through** to the catalog or upstream. Silently substituting a different schema for one you pinned would be wrong.
+- **It is never cleared.** Unlike the caches, it is your content, so point it only at a directory
+  you control.
+- **An unreadable file stops the lookup.** When an override exists but cannot be read,
+  `helm-schema` reports `LocalOverrideUnreadable` and does not fall back to the catalog, since that
+  would put a different schema in place of the one you chose.
 
 > [!NOTE]
-> The old `--crd-catalog-dir` flag has been **removed**. Use `--crd-override-dir` for hand-maintained schemas and/or `--crd-catalog-cache-dir` for the managed cache root. Passing the old flag fails CLI validation with a hint pointing to the replacements.
+> `--crd-catalog-dir` was removed. Use `--crd-override-dir` for schemas you keep, and
+> `--crd-catalog-cache-dir` for the cache. The old flag fails with a message that names both.

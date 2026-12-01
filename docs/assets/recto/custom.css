@@ -1,0 +1,159 @@
+/* The landing page: the name, what it does and how to install it, then a template and its schema. */
+.intro__header {
+  margin: 1rem 0 2.5rem;
+}
+
+.intro__title {
+  margin: 0 0 0.75rem;
+  font-size: clamp(2.25rem, 6vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.intro__lead {
+  max-width: 38rem;
+  margin: 0 0 1.75rem;
+  color: var(--muted);
+  font-size: 1.15rem;
+  line-height: 1.5;
+}
+
+.intro__lead strong {
+  color: var(--body-color);
+  font-weight: 600;
+}
+
+/* The theme styles inline code only in prose, so the lead's gets the same chip. */
+.intro__lead code {
+  padding: 0.1em 0.3em;
+  border-radius: 0.3rem;
+  background: var(--code-background);
+  color: var(--body-color);
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+}
+
+/* The install commands as plain rows: how each one installs, the command, and a copy button. */
+.commands {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  border-top: 1px solid var(--gray-200);
+}
+
+.command {
+  display: contents;
+}
+
+.command > * {
+  display: flex;
+  align-items: center;
+  min-height: 2.6rem;
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.command__via {
+  padding-right: 1.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.command__line {
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* The button is a cell of its row, so it keeps the row's straight rule rather than its own
+   rounded corners. */
+.command .icon-button {
+  width: auto;
+  height: auto;
+  padding-left: 0.75rem;
+  border-radius: 0;
+  color: var(--muted);
+}
+
+.command .icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* The template, its schema and Helm's answer open the prose as the page's picture, each joined to
+   the next by one short line that says how. */
+.intro .prose > .code:first-child {
+  margin-top: 0;
+}
+
+.intro .prose > .code:first-child + p {
+  position: relative;
+  margin: 0.9rem 0 0.9rem 1.1rem;
+  padding-left: 1.4rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* The arrow points from the template down to the schema. */
+.intro .prose > .code:first-child + p::before {
+  content: "\2193";
+  position: absolute;
+  top: -0.1rem;
+  left: 0;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+}
+
+.intro .prose > .code:first-child + p + .code {
+  margin-top: 0;
+}
+
+/* The schema leads on to Helm's answer, joined the same way. */
+.intro .prose > .code:first-child + p + .code + p {
+  position: relative;
+  margin: 0.9rem 0 0.9rem 1.1rem;
+  padding-left: 1.4rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.intro .prose > .code:first-child + p + .code + p::before {
+  content: "\2193";
+  position: absolute;
+  top: -0.1rem;
+  left: 0;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+}
+
+.intro .prose > .code:first-child + p + .code + p + .code {
+  margin-top: 0;
+}
+
+/* The paragraph after the three blocks is their caption. */
+.intro .prose > .code:first-child + p + .code + p + .code + p {
+  margin-top: 0.75rem;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 40rem) {
+  /* A phone puts each label above its command, which then has the row to itself. */
+  .commands {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .command__via {
+    grid-column: 1 / -1;
+    min-height: 0 !important;
+    padding-top: 0.6rem;
+    border-bottom: 0 !important;
+    font-size: 0.8rem;
+  }
+
+  .command__line,
+  .command .icon-button {
+    padding-bottom: 0.6rem;
+  }
+}

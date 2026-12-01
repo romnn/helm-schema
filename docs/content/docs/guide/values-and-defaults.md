@@ -1,63 +1,101 @@
 ---
-title: Values & defaults
+title: Values and defaults
+description: The composed values document, types from default literals, declared defaults, the closed values root, and required fields.
 weight: 2
 ---
 
-# Values & defaults
+# Values and defaults
 
-Beyond where a value is *used*, `helm-schema` looks at how the chart *defaults* it — both the composed `values.yaml` document and `default` expressions in templates.
+Beyond where a value is used, `helm-schema` reads how the chart sets its defaults: in the composed
+`values.yaml` and in `default` calls in the templates.
 
-## The composed values document
+## The composed values
 
-Before analysis, the tool builds one effective values document:
+Before analysis, `helm-schema` builds one values document, as Helm does, from:
 
-- the root `values.yaml`,
-- each subchart's defaults merged under its dependency key,
-- subchart `global` merged into the top-level `global`.
+- the chart's own `values.yaml`;
+- each subchart's defaults, under its dependency key;
+- each subchart's `global` values, merged into the top-level `global`.
 
-This composed document seeds the schema's shape and supplies the default value for each path. Use `--no-subchart-values` to omit vendored subchart defaults under `charts/` (see [Subcharts]({{< relref "subcharts.md" >}})).
+It shapes the schema and gives each path its default. `--no-subchart-values` leaves out the defaults
+of the subcharts under `charts/`; see [Subcharts]({{< ref "subcharts.md" >}}).
 
-Additional files passed with `-f`/`--values` are treated as **documentation metadata only**: their *comments* can layer into schema `description`s, but they never contribute types or accepted paths.
+Values files passed with `-f` or `--values` only add documentation: their comments can become
+`description`s, but they never add a type or a key.
 
-## `default`-literal type inference
+## Types from `default` literals
 
-A very common Helm idiom is to ship a `null` (or absent) placeholder in `values.yaml` and fall back to a literal at render time:
+A common Helm pattern ships `null` in `values.yaml` and falls back to a literal in the template:
 
-{{< chartfile "defaults/values.yaml" >}}
+{{% example "examples/defaults/values.yaml" %}}
 
-{{< chartfile "defaults/templates/deployment.yaml" >}}
+{{% example "examples/defaults/templates/deployment.yaml" %}}
 
-When a template uses `default <literal> .Values.X` — or the pipeline form `.Values.X | default <literal>` — the literal reveals `X`'s type: string, integer, number, or boolean. Combined with a `null`/absent default, the result is a **nullable union**:
+In `default <literal> .Values.X`, or `.Values.X | default <literal>`, the literal gives `X` its
+type: a string, an integer, a number or a boolean. With the `null` default, the schema is a union:
 
-{{< schema "defaults" >}}
+{{% example path="schemas/defaults.json" title="values.schema.json" options="collapse=40" %}}
 
-Both `replicaCount` and `nameOverride` become "the literal's type, *or* null, *or* a falsy value". That first `not: { … }` arm is the falsy placeholder — `null`, `""`, `0`, `false`, or an empty collection — the value the chart's `default` is there to catch. Admitting it means the schema accepts exactly the inputs the template is built to handle, without flagging the intended `null` as an error.
+`replicaCount` and `nameOverride` each accept:
 
-Non-literal fallbacks don't get a type hint — the tool can't statically know the type of `default .Chart.Name .Values.X` or `default (printf "%s" .Y) .Values.X` — but they are still recognized as fallbacks (which matters for required-field inference below).
+- **a value Helm treats as empty:** `null`, `""`, `0`, `false` or an empty list or map, which the
+  `default` replaces. This is the first member, `not` of the non-empty forms.
+- **`null`**, the shipped placeholder.
+- **the literal's type:** an integer for `replicaCount`, a string for `nameOverride`.
+
+A fallback that is not a literal, such as `default .Chart.Name .Values.X` or
+`default (printf "%s" .Y) .Values.X`, gives no type, since its type is only known when Helm runs.
+It still counts as a fallback for [required fields](#required-fields).
+
+## Declared defaults and the closed root
+
+Two checks in the default schema come from how the chart is written rather than from what Helm needs
+([How it works]({{< ref "/docs/how-it-works.md#recovered-constraints-and-authoring-assertions" >}})
+explains the difference). Each has a flag that turns it off without changing any other constraint:
+
+- **`--open-root`:** leaves out `additionalProperties: false` at the values root, so a top-level key
+  that no template reads passes, misspelled or not. Nested objects, Kubernetes types and requirements
+  stay as they are, and a dependency's values stay open either way.
+- **`--declared-types annotate`:** keeps each default in `values.yaml` as documentation, with its
+  name and description, but no longer asserts its type. With the default, `assert`, a chart that
+  ships `replicas: 1` rejects `replicas: "3"` where nothing else types the value.
+
+The schema records both settings in its `x-helm-schema-policy` annotation, under `authoring`.
+
+Helm's `global` is always allowed at the values root and at every dependency's root, in any shape.
+Where templates read members of it, those members are checked, and the rest stays open to the values
+other charts share.
 
 ## Required fields
 
-By default the schema marks **nothing** as `required`: the generated schema stays as permissive as the template logic allows, because a value with a default is, by definition, optional.
+The schema requires a value that the templates always render, where a missing value would fail the
+render or give an invalid resource. Helm checks the values merged with the chart's defaults, so a
+key the chart's `values.yaml` sets is only missing when a user sets it to `null`.
 
-`--infer-required` opts into inferring requiredness from the templates. A path is marked `required` on its parent object when the chart checks it **unconditionally** — at the top of a template, with no enclosing guard:
+`--infer-required` also requires the values a template tests unconditionally, at its top and inside
+no other condition:
 
-```gotmpl
-{{- if .Values.provider }}          {{/* provider is checked unconditionally */}}
+```helm
+{{- if .Values.provider }}
 ...
 {{- end }}
 ```
 
-```bash
+```sh
 helm-schema ./mychart --infer-required
 ```
 
-Paths reachable through **any** `default <expr> .Values.X` fallback are excluded from requiredness — literal or not — because the chart explicitly handles them being unset:
+A value with any `default` fallback is never required this way, since the chart handles it being
+unset:
 
-```gotmpl
-{{ default "myapp" .Values.nameOverride }}   {{/* never required: has a fallback */}}
+```helm
+{{ default "myapp" .Values.nameOverride }}
 ```
 
-This makes `--infer-required` safe to turn on: it only tightens paths the chart itself treats as mandatory, and never a path the chart is prepared to see absent.
+`--infer-required` goes beyond what Helm needs, so it is off by default and only the command line
+turns it on; `helm-schema.yaml` cannot.
 
 > [!NOTE]
-> Requiredness is inferred from **unconditional guards**, not from "has no default". A value with no default that is only used inside another guard is not promoted, because the template doesn't actually require it in every code path.
+> Requiredness comes from unconditional tests, not from a missing default. A value without a default
+> that is only used inside another condition is not required, since the template does not need it in
+> every render.

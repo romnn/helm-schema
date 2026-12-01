@@ -1,42 +1,83 @@
 ---
 title: How it works
-weight: 4
+description: The three signals a schema is built from, what that catches that values.yaml cannot, and what it never guesses.
+weight: 2
 ---
 
 # How it works
 
-You don't need to know any of this to use `helm-schema` — but it explains *why* the schema is more accurate than one derived from `values.yaml`, and what to expect from the output.
+This page explains where each part of a generated schema comes from, so you can predict it and tell
+a real problem from a deliberate choice. Using `helm-schema` does not require it.
 
-The short version: it reads your chart the way Helm does, follows each value to where it is actually used, and types it from what's expected there.
+## Why not read `values.yaml`
 
-## It combines three signals
+A chart's `values.yaml` says what each value is set to, never what it may be:
 
-For every value, `helm-schema` looks at:
+```yaml {title="values.yaml"}
+service:
+  port: 80 # an integer, or would "http" work too?
+replicas: 1 # a number, or could "1" pass?
+ingress:
+  enabled: false # a boolean, or any value that is empty or not?
+```
 
-1. **How your templates use it.** Which resource field the value renders into, and the control flow around it (`if`, `with`, `range`, `default`, `eq`, `not`, `or`).
-2. **Your composed defaults.** The root `values.yaml` merged with each subchart's defaults and `global` — the same composition Helm does.
-3. **What Kubernetes expects there.** Once a value is traced to a resource field, its type comes from the upstream Kubernetes JSON schema (or the CRD schema) for that field.
+The answers are in the templates. `values.yaml` also cannot show a value the templates read but
+the file never sets, or tell an object from a map that happens to be empty.
 
-These are merged into one Draft-07 schema rooted at the values object. That's the whole idea — the contract is recovered from what the chart *does*, not from what its defaults happen to be.
+## Three signals
 
-## What that buys you
+For every value, `helm-schema` combines:
 
-Compared with reading `values.yaml`, following the templates catches things a defaults-only tool can't:
+1. **How the templates use it.** The resource field it renders into, and the `if`, `with`, `range`,
+   `default`, `eq`, `not` and `or` around it.
+2. **The composed defaults.** The chart's `values.yaml`, each subchart's defaults under its key, and
+   `global`, merged the way Helm merges them.
+3. **What Kubernetes expects there.** Once a value is traced to a resource field, its type and
+   description come from the Kubernetes or CRD schema of that field.
 
-- **Values with no default.** A value the chart reads but doesn't ship a default for still appears in the schema, correctly typed.
-- **Real types, not sample types.** A port that happens to be `80` isn't "an integer because 80 looks numeric" — it's an integer because the Service field it lands in *is* one. The schema even carries Kubernetes' own description for that field.
-- **Control flow.** A value only used behind `{{ if .Values.x.enabled }}` is only constrained when that guard is on — exactly as the template behaves.
-- **Whole subtrees.** A block poured into a typed field with `{{ toYaml .Values.resources | nindent … }}` expands to the full shape Kubernetes expects there (all of `limits`, `requests`, `claims`), not just the keys your defaults set.
-- **Typos.** The root is closed (`additionalProperties: false`), so a key the chart never reads — `replicaCont` instead of `replicaCount` — is rejected instead of silently ignored.
+The result is one Draft-07 schema for the values object.
 
-## When it can't be sure, it doesn't guess
+## What that catches
 
-Accuracy also means not inventing answers:
+- **Values without a default.** A value the templates read appears in the schema even when
+  `values.yaml` does not set it.
+- **Real types.** A port is an integer because the Service field it lands in is one, not because
+  `80` looks like a number.
+- **Conditions.** A value only used inside `{{ if .Values.x.enabled }}` is only checked when that
+  condition holds, as the template only renders it then.
+- **Whole subtrees.** A block poured into a typed field with `toYaml` gets the full shape Kubernetes
+  expects there, not only the keys the defaults set.
+- **Misspelled keys.** The values root is closed, so a key that no template reads is reported.
 
-- A genuinely ambiguous value stays a **union** (or an explicit "unknown") rather than being collapsed to a convenient type.
-- Anything that can't be resolved — a value behind a computed key, an `apiVersion` that can't be pinned — is surfaced as a [diagnostic]({{< relref "reference/diagnostics.md" >}}) on stderr, never quietly guessed. For those residual cases you can add a [schema override]({{< relref "guide/overrides.md" >}}).
+## Recovered constraints and authoring assertions
 
-## Two guarantees worth knowing
+A schema holds two kinds of constraint:
 
-- **It ignores any shipped `values.schema.json`.** A schema a chart or dependency already ships is another author's assertion — possibly stale, incomplete, or written for a different purpose. `helm-schema` never reads it as input; the schema is always recovered from the chart itself. (If you *want* to inject assertions, that's what [`--override-schema`]({{< relref "guide/overrides.md" >}}) is for — applied explicitly, by you.)
-- **The output is deterministic.** The same chart, options, and upstream schemas always produce byte-identical output, so it diffs cleanly and is safe to commit and check in CI.
+- **Recovered constraints** follow from what the chart does. A value a template passes to `trunc`,
+  ranges over, or renders into a typed Kubernetes field is rejected when Helm would fail or render an
+  invalid resource with it.
+- **Authoring assertions** follow from how the chart is written. The closed root reports a key no
+  template reads, and a declared default asserts its type, so `replicas: "3"` is reported when the
+  chart ships `replicas: 1`.
+
+Helm can render values that an authoring assertion rejects; the assertions are there to catch
+mistakes in values files. `--open-root` and `--declared-types annotate` turn them off, as
+[Values and defaults]({{< ref "guide/values-and-defaults.md#declared-defaults-and-the-closed-root" >}})
+describes.
+
+## It does not guess
+
+- **An ambiguous value stays open.** A value that can be several things stays a union, or stays
+  unconstrained, rather than taking the type that looks most likely.
+- **A gap is reported.** A value behind a computed key, or a resource whose `apiVersion` cannot be
+  pinned, is reported as a [diagnostic]({{< ref "reference/diagnostics.md" >}}) on standard error.
+  A [schema override]({{< ref "guide/overrides.md" >}}) fills such a gap by hand.
+
+## Two guarantees
+
+- **A shipped `values.schema.json` is never read.** A schema that the chart or a dependency already
+  ships may be stale or written for another purpose, so the schema always comes from the chart's
+  templates and values. [`--override-schema`]({{< ref "guide/overrides.md" >}}) adds your own
+  assertions on purpose.
+- **The output is deterministic.** The same chart, options and upstream schemas give the same bytes,
+  so the file diffs cleanly and is safe to check in CI.

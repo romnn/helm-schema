@@ -99,6 +99,11 @@ gate command's own exit code, never a trailing pipe's. Follow the
 - Adjudicate every corpus acceptance flip against real `helm template` before adopting fixtures; a tightening is a direction, not a verdict.
 - Probe coalesced values composed over chart defaults with null-deletion semantics; bare `{}` means every declared key null-deleted, not defaults applied.
 
+## Documentation site
+
+- `task docs` previews the documentation site in `docs/` (Hugo with the recto theme) at
+  http://localhost:1314/helm-schema/, and `task docs:build` builds it as the pages workflow does.
+
 ## Where to read more
 
 Start with the [ADR index](docs/adr/README.md); read the relevant decisions before changing a subsystem.

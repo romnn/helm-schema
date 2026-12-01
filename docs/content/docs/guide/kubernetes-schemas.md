@@ -1,97 +1,125 @@
 ---
 title: Kubernetes schemas
+description: Choosing the Kubernetes version, falling back to older versions, mirrors, working offline, and inferring a missing apiVersion.
 weight: 3
 ---
 
 # Kubernetes schemas
 
-When a value flows into a built-in Kubernetes resource field, `helm-schema` types it from the upstream Kubernetes JSON schema for that resource. This is what turns `spec.replicas` into an `int32` with the API's own description, or a `resources` block into the full `ResourceRequirements` shape.
+When a value flows into a field of a built-in Kubernetes resource, `helm-schema` types it from the
+Kubernetes JSON schema of that resource. That turns `spec.replicas` into an `int32` with the API's
+own description, and a `resources` block into the whole `ResourceRequirements` shape.
 
-Schemas are fetched on demand from the upstream catalog and cached locally. The upstream source is authoritative; the [cache]({{< relref "/docs/reference/caching.md" >}}) only makes repeat lookups fast.
+The schemas come from
+[yannh/kubernetes-json-schema](https://github.com/yannh/kubernetes-json-schema), fetched when first
+needed and [cached]({{< ref "/docs/reference/caching.md" >}}) on disk. A cold and a warm cache give
+the same schema.
 
 ## Choosing the version
 
-```bash
+`--k8s-version` picks the Kubernetes version whose schemas are read. The default is `v1.35.0`:
+
+```sh
 helm-schema ./mychart --k8s-version v1.34.0
 ```
 
-`--k8s-version` selects the Kubernetes minor version whose schemas are consulted. The default is **`v1.35.0`**.
+The flag repeats, in order of preference: the first version is the primary, and the others are
+read, in order, for a resource the primary does not have:
 
-The flag is **repeatable** and order matters: the first value is the primary version, and any further values are explicit fallbacks consulted in order when the primary doesn't hold a resource.
-
-```bash
-# Try 1.34 first, then fall back to 1.28 for anything 1.34 lacks
+```sh
 helm-schema ./mychart --k8s-version v1.34.0 --k8s-version v1.28.0
 ```
 
 ## Automatic version fallback
 
-Charts in the wild still ship resources on APIs that were removed from recent Kubernetes — for example `policy/v1beta1` (`PodDisruptionBudget`) or `networking.k8s.io/v1beta1` (`Ingress`), both removed in v1.25. `--k8s-version-fallback` auto-extends a single `--k8s-version` with older minors so those lookups still resolve:
+Charts still ship resources on APIs that recent Kubernetes removed, such as `policy/v1beta1` and
+`networking.k8s.io/v1beta1`, both removed in v1.25. `--k8s-version-fallback` adds older minor
+versions after a single `--k8s-version`, so their schemas are still found:
 
-```bash
-# Extend the primary version with a default-sized window of older minors
+```sh
+# The default window of 15 older minor versions
 helm-schema ./mychart --k8s-version-fallback auto
 
-# Or an explicit number of older minors
+# Or a window of your own
 helm-schema ./mychart --k8s-version-fallback 5
 ```
 
-`auto` uses a default window (15 minors), sized to cover the realistic deprecation horizon. The lookup then falls back through `v1.34.0 → v1.33.0 → …` until it finds the schema.
+The lookup then goes from `v1.35.0` to `v1.34.0`, `v1.33.0` and on, until one has the schema, and
+reports [`ResolvedFromFallbackVersion`]({{< ref "/docs/reference/diagnostics.md" >}}).
 
-- It is **mutually exclusive** with `--strict-k8s-version`, and is rejected if combined with multiple explicit `--k8s-version` values (spell the list out explicitly in that case).
-- Auto-fallback versions are an escape valve for the **schema-lookup layer only**. They do not participate in apiVersion inference, so a chart missing an `apiVersion` won't silently pick up a fallback's deprecated API and become ambiguous.
-
-`--strict-k8s-version` disables the auto-fallback chain entirely:
-
-```bash
-helm-schema ./mychart --strict-k8s-version
-```
+- **Only with one `--k8s-version`:** with several, list the versions yourself instead.
+- **Not with `--strict-k8s-version`,** which turns fallback off.
+- **Only for schema lookup.** Fallback versions never take part in
+  [`apiVersion` inference](#apiversion-inference).
 
 ## Mirrors
 
-Add alternate upstream sources with `--k8s-schema-mirror` (repeatable). Mirrors are alternate exact-version sources, not heuristics, so they work in both strict and loose modes. Per-source cache namespacing keeps a mirror's entries from masking the default catalog — the default catalog always wins at lookup time.
+`--k8s-schema-mirror` adds another source of the same schemas, such as an internal copy. It repeats,
+and works with and without `--strict-k8s-version`:
 
-```bash
-helm-schema ./mychart --k8s-schema-mirror https://my.mirror/schemas
+```sh
+helm-schema ./mychart --k8s-schema-mirror https://schemas.example.com/kubernetes
 ```
+
+The default source always wins. Each mirror is cached in its own directory, so its files never take
+the place of the default's.
 
 ## Working offline
 
-The cache makes fully offline runs possible once it is warm. To guarantee no network access:
+Once the cache holds what a chart needs, `--offline` runs without network access:
 
-```bash
+```sh
 helm-schema ./mychart \
   --offline \
   --k8s-schema-cache-dir ./k8s-schema-cache \
   --output values.schema.json
 ```
 
-- `--offline` disables all network access and uses only local caches. (Equivalent to setting `HELM_SCHEMA_ALLOW_NET=0`.)
-- `--k8s-schema-cache-dir` points at a managed cache root you control — warm it once online, then reuse it in a sealed environment. See [Caching]({{< relref "/docs/reference/caching.md" >}}).
-- `--no-cache` does the opposite: bypass cache **reads** and re-check upstream directly (successful responses and authoritative 404s still refresh the cache, so this repairs stale entries).
+- **`--offline`:** never fetches, and only reads the caches. A schema the cache lacks is reported as
+  missing, never treated as nonexistent.
+- **`--k8s-schema-cache-dir`:** a cache directory you control, filled once online and reused in a
+  sealed environment; see [Caching]({{< ref "/docs/reference/caching.md" >}}).
+- **`--no-cache`:** the opposite; skips reading the cache and asks the source again. Answers still
+  update the cache, which repairs a stale entry.
 
-To skip Kubernetes schemas altogether and rely purely on template analysis:
+To leave Kubernetes types out entirely and keep only what the templates imply:
 
-```bash
+```sh
 helm-schema ./mychart --no-k8s-schemas
 ```
 
-This is fully offline and deterministic, and is the right choice when you only care about the template-implied shape.
+## `apiVersion` inference
 
-## apiVersion inference
+To type a resource's fields, `helm-schema` needs its `apiVersion` and `kind`. It reads them from
+the manifest whenever it can, including across `if` and `else` branches and from helpers that
+return one of a few literals.
 
-To type a resource field, the analyzer needs the resource's `apiVersion` and `kind`. It recovers these structurally from the manifest whenever possible — including across `if`/`else` branches and from helpers that resolve to a finite set of literals.
+When the `apiVersion` is templated from something unknown, or missing, the lookup fails with
+`apiVersion unknown`. `--api-version-guess` turns on a bounded inference:
 
-When the `apiVersion` genuinely can't be pinned (it's templated or absent), the lookup normally fails with `apiVersion unknown`. `--api-version-guess` enables a bounded, three-tier inference:
-
-1. a hardcoded canonical `kind → apiVersion` shortlist for unambiguous Kubernetes and Prometheus-operator kinds,
-2. a scan across the configured local caches,
-3. a kind-scoped probe against the CRD catalog mirrors (only for kinds in the extended shortlist — no blind group sweeps).
-
-```bash
+```sh
 helm-schema ./mychart --api-version-guess
 ```
 
-When exactly one `apiVersion` is implied, it emits an [`InferredApiVersion`]({{< relref "/docs/reference/diagnostics.md" >}}) diagnostic. When several are plausible (e.g. `Ingress` in both `networking.k8s.io/v1` and `extensions/v1beta1`), it **abstains** and emits `AmbiguousApiVersion` rather than guessing wrong.
+It takes candidates from, in this order:
 
-`--strict-api-versions` disables inference entirely (mutually exclusive with `--api-version-guess`), so an unpinnable `apiVersion` is always left unresolved.
+1. **your local overrides** in `--crd-override-dir`;
+2. **CRDs the chart bundles;**
+3. **a built-in list** of Kubernetes and Prometheus Operator kinds that have one obvious
+   `apiVersion`, and for a few of them a request to the CRD catalog mirrors.
+
+The first local source that has the kind decides, when it holds exactly one version of it. Otherwise
+exactly one candidate across the other sources must remain. A unique answer is reported as
+[`InferredApiVersion`]({{< ref "/docs/reference/diagnostics.md" >}}), and several as
+`AmbiguousApiVersion`, in which case the resource stays untyped.
+
+Kinds outside the built-in list, including `Ingress` and `PodDisruptionBudget`, need an
+`apiVersion` the template states or a local source; a warm cache never supplies one.
+`--strict-api-versions` turns inference off, and cannot be combined with `--api-version-guess`.
+
+## `.Capabilities.APIVersions`
+
+A template that tests `.Capabilities.APIVersions.Has "group/version"` is answered from the
+schemas of the primary version, by looking up a resource of that API; a test that names a resource,
+such as `"apps/v1/Deployment"`, looks up that kind. Offline, an answer the cache cannot give stays
+unknown rather than false.
