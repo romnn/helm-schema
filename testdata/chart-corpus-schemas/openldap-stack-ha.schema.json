@@ -71,6 +71,118 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+17more"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                    }
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+17more"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride@8"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride:t"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more"
+              },
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
+                    },
+                    {
+                      "not": {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "if": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1phpldapadmin.initContainers!=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd.initContainers!=null"
+            }
+          ]
+        },
+        "then": false
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1phpldapadmin.fullnameOverride:t"
@@ -1380,6 +1492,80 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "properties": {
+              "service": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global=null"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global=null"
+              },
+              {
+                "$ref": "#/definitions/when~1global:t~1then~1service.enableLdapPort:t+service.enableSslLdapPort:t+tags.bitnami-common=false+1more~1else~1any"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
+            "not": {
+              "properties": {
+                "service": {}
+              },
+              "required": [
+                "service"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "then": false
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1ltb-passwd.fullnameOverride"
@@ -1601,118 +1787,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more"
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
-                    },
-                    {
-                      "not": {
-                        "allOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more@2"
-                          }
-                        ]
-                      }
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@8"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride:t"
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+17more"
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+17more"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t"
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "if": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1phpldapadmin.initContainers!=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ltb-passwd.initContainers!=null"
-            }
-          ]
-        },
-        "then": false
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "not": {
@@ -1899,80 +1973,6 @@
           }
         ]
       }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "properties": {
-              "service": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "service"
-            ],
-            "type": "object"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global=null"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global=null"
-              },
-              {
-                "$ref": "#/definitions/when~1global:t~1then~1service.enableLdapPort:t+service.enableSslLdapPort:t+tags.bitnami-common=false+1more~1else~1any"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "not": {
-              "properties": {
-                "service": {}
-              },
-              "required": [
-                "service"
-              ],
-              "type": "object"
-            }
-          }
-        ]
-      },
-      "then": false
     },
     {
       "if": {
@@ -3232,6 +3232,40 @@
     "constrains/fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+17more": {
       "allOf": [
         {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+8more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride+global+global.ldapPort+global.ldapPort=false+9more@2"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+16more@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                }
+              ]
+            }
+          ]
+        },
+        {
           "not": {
             "anyOf": [
               {
@@ -3239,18 +3273,6 @@
                   {
                     "not": {
                       "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+8more"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+16more@2"
                     }
                   },
                   {
@@ -3269,61 +3291,26 @@
                     }
                   }
                 ]
+              },
+              {
+                "allOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+16more@2"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                  }
+                ]
               }
             ]
           }
-        },
-        {
-          "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+8more"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+16more@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+global+global.ldapPort+global.ldapPort=false+9more@2"
-                }
-              ]
-            }
-          ]
         }
       ]
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.ldapPort+global.ldapPort=false+18more": {
       "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+8more@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1readOnlyReplicaCount"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
-            }
-          ]
-        },
         {
           "allOf": [
             {
@@ -3347,6 +3334,19 @@
             },
             {
               "$ref": "#/definitions/constrains~1readOnlyReplicaCount"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+8more@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1readOnlyReplicaCount"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
             }
           ]
         }
@@ -3419,6 +3419,25 @@
               "$ref": "#/definitions/constrains~1fullnameOverride"
             },
             {
+              "$ref": "#/definitions/constrains~1global+global.sslLdapPort@4"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+2more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceReadOnly.headlessEnableSslLdapPort:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride"
+            },
+            {
               "$ref": "#/definitions/constrains~1global+global.sslLdapPort@2"
             },
             {
@@ -3439,6 +3458,22 @@
             },
             {
               "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride"
+            },
+            {
+              "$ref": "#/definitions/constrains~1serviceReadOnly.headlessEnableLdapPort:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort@5"
             },
             {
               "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
@@ -3478,6 +3513,41 @@
             },
             {
               "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+2more@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.sslLdapPort@4"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort@5"
             },
             {
               "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
@@ -3537,7 +3607,7 @@
             "global": {
               "properties": {
                 "ldapPort": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@4"
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@5"
                 }
               },
               "required": [
@@ -3552,12 +3622,53 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/constrains~1global+global.ldapPort@2"
+          "$ref": "#/definitions/constrains~1global+global.ldapPort@4"
         }
       ]
     },
     "constrains/global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+16more": {
       "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceReadOnly.headlessEnableLdapPort:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.initContainers:t+phpldapadmin+phpldapadmin.enabled+3more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceReadOnly.headlessEnableSslLdapPort:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.sslLdapPort@4"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+2more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.initContainers:t+phpldapadmin+phpldapadmin.enabled+3more"
+            }
+          ]
+        },
         {
           "allOf": [
             {
@@ -3589,7 +3700,7 @@
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort@5"
             },
             {
               "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
@@ -3603,6 +3714,44 @@
     },
     "constrains/global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+16more@2": {
       "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort@5"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.initContainers:t+phpldapadmin+phpldapadmin.enabled+3more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+ltb-passwd.initContainers:t+phpldapadmin+phpldapadmin.enabled+3more"
+            }
+          ]
+        },
         {
           "allOf": [
             {
@@ -3628,13 +3777,16 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+2more@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
             },
             {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+1more"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
+              "$ref": "#/definitions/constrains~1global+global.sslLdapPort@4"
             },
             {
               "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
@@ -3691,10 +3843,39 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+2more@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1service.enableSslLdapPort:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.sslLdapPort@4"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
             },
             {
               "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1service.enableLdapPort:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort@5"
             },
             {
               "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
@@ -3711,7 +3892,36 @@
               "$ref": "#/definitions/constrains~1serviceReadOnly.headlessEnableLdapPort:t"
             },
             {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort@5"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceReadOnly.headlessEnableLdapPort:t"
+            },
+            {
               "$ref": "#/definitions/constrains~1global+global.ldapPort@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceReadOnly.headlessEnableSslLdapPort:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.sslLdapPort@4"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort+global.ldapPort=false+global.ldapPort=null+2more"
             },
             {
               "$ref": "#/definitions/constrains~1ltb-passwd+phpldapadmin.enabled=false+phpldapadmin.enabled=true+1more"
@@ -3742,22 +3952,10 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@3"
-              },
-              {
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1array+not~1array@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@8"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d@2"
@@ -3768,7 +3966,7 @@
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1array"
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@3"
           }
         }
       ]
@@ -3777,29 +3975,6 @@
       "allOf": [
         {
           "not": {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@3"
-          }
-        },
-        {
-          "items": {
-            "anyOf": [
-              false,
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d@2"
-              }
-            ]
-          },
-          "type": "array"
-        }
-      ]
-    },
-    "constrains/global+global.ldapPort/allOf/array+not/array@3": {
-      "allOf": [
-        {
-          "not": {
             "$ref": "#/definitions/constrains~1global+global.ldapPort~1array"
           }
         },
@@ -3807,7 +3982,10 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@5"
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1array+not~1array"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@3"
@@ -3816,38 +3994,13 @@
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
               },
               {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1array+not~1array@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object"
-              }
-            ]
-          },
-          "type": "array"
-        }
-      ]
-    },
-    "constrains/global+global.ldapPort/allOf/array+not/array@4": {
-      "allOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@3"
-          }
-        },
-        {
-          "items": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
-              },
-              {
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d@3"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@5"
               }
             ]
           },
@@ -3865,7 +4018,7 @@
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
               },
               {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a@2"
               }
             ]
           },
@@ -3890,27 +4043,37 @@
         {
           "additionalProperties": {
             "anyOf": [
-              false,
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1array+not~1array"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@3"
+              },
               {
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
               },
               {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a@2"
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@5"
               }
             ]
           },
           "propertyNames": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d"
-              }
-            ]
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x2d"
           },
           "type": "object"
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@4"
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object"
           }
         }
       ]
@@ -3921,47 +4084,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1array+not~1array@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
-              }
-            ]
-          },
-          "propertyNames": {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x2d"
-          },
-          "type": "object"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@2"
-          }
-        }
-      ]
-    },
-    "constrains/global+global.ldapPort/allOf/not/object+object@4": {
-      "allOf": [
-        {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1object"
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@2"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@2"
@@ -3970,38 +4093,7 @@
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
               },
               {
-                "allOf": [
-                  {
-                    "items": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@7"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1array+not~1array@3"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1array"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@2"
-                        }
-                      ]
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@2"
-                    }
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
@@ -4010,124 +4102,32 @@
                 "allOf": [
                   {
                     "not": {
-                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1object"
+                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@2"
                     }
                   },
                   {
                     "additionalProperties": {
                       "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1array+not~1array@2"
+                        },
                         {
                           "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
                         },
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@7"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1array+not~1array@3"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1array"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@2"
-                        }
-                      ]
-                    },
-                    "propertyNames": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d"
-                        }
-                      ]
-                    },
-                    "type": "object"
-                  }
-                ]
-              }
-            ]
-          },
-          "propertyNames": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d"
-              }
-            ]
-          },
-          "type": "object"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@3"
-          }
-        }
-      ]
-    },
-    "constrains/global+global.ldapPort/allOf/not/object+object@5": {
-      "allOf": [
-        {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a@2"
-              }
-            ]
-          },
-          "propertyNames": {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x2d"
-          },
-          "type": "object"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@4"
-          }
-        }
-      ]
-    },
-    "constrains/global+global.ldapPort/allOf/not/object+object@6": {
-      "allOf": [
-        {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1object"
-                    }
-                  },
-                  {
-                    "additionalProperties": {
-                      "anyOf": [
                         {
                           "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@3"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1array+not~1array"
-                        },
-                        {
                           "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@2"
                         },
                         {
                           "$ref": "#/definitions/constrains~1global+global.ldapPort~1array"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@2"
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1object"
                         }
                       ]
                     },
@@ -4139,24 +4139,12 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1object"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
-              },
-              {
                 "allOf": [
                   {
                     "items": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@3"
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1array+not~1array@2"
                         },
                         {
                           "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
@@ -4165,16 +4153,16 @@
                           "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d@3"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1array+not~1array"
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d@2"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d@2"
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@2"
                         },
                         {
                           "$ref": "#/definitions/constrains~1global+global.ldapPort~1array"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@2"
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1object"
                         }
                       ]
                     },
@@ -4186,9 +4174,6 @@
                     }
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
               }
             ]
           },
@@ -4204,62 +4189,44 @@
         }
       ]
     },
-    "constrains/global+global.ldapPort/allOf/not/object+object@7": {
+    "constrains/global+global.ldapPort/allOf/not/object+object@4": {
       "allOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@2"
-          }
-        },
         {
           "additionalProperties": {
             "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@3"
-              },
               {
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
               },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1array+not~1array@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object"
-              }
-            ]
-          },
-          "propertyNames": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d"
-              }
-            ]
-          },
-          "type": "object"
-        }
-      ]
-    },
-    "constrains/global+global.ldapPort/allOf/not/object+object@8": {
-      "allOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@5"
-          }
-        },
-        {
-          "additionalProperties": {
-            "anyOf": [
               {
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a"
               },
               {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a@2"
+              }
+            ]
+          },
+          "propertyNames": {
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x2d"
+          },
+          "type": "object"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@5"
+          }
+        }
+      ]
+    },
+    "constrains/global+global.ldapPort/allOf/not/object+object@5": {
+      "allOf": [
+        {
+          "additionalProperties": {
+            "anyOf": [
+              {
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a"
               },
               {
                 "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
@@ -4270,6 +4237,11 @@
             "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x2d"
           },
           "type": "object"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@4"
+          }
         }
       ]
     },
@@ -4279,39 +4251,32 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x"
-            }
-          ],
-          "minItems": 3,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
+            },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x0a-x0d"
             }
           ],
-          "minItems": 1,
+          "minItems": 4,
           "type": "array"
         },
         {
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x0a-x0d"
             },
             true
           ],
@@ -4322,10 +4287,10 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x0a-x0d"
             },
             true
           ],
@@ -4333,19 +4298,32 @@
           "type": "array"
         },
         {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x0a-x0d"
+            }
+          ],
+          "minItems": 2,
+          "type": "array"
+        },
+        {
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x0a-x0d"
             },
             true
           ],
@@ -4353,23 +4331,10 @@
           "type": "array"
         },
         {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x"
-            }
-          ],
-          "minItems": 2,
-          "type": "array"
-        },
-        {
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x0a-x0d"
             },
             true
           ],
@@ -4380,19 +4345,26 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x0a-x0d"
             }
           ],
-          "minItems": 4,
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x0a-x0d"
+            }
+          ],
+          "minItems": 3,
           "type": "array"
         }
       ]
@@ -4400,10 +4372,45 @@
     "constrains/global+global.ldapPort/anyOf/array@2": {
       "anyOf": [
         {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d"
+            }
+          ],
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d"
+            }
+          ],
+          "minItems": 4,
+          "type": "array"
+        },
+        {
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x20-x"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d"
             },
             true
           ],
@@ -4414,51 +4421,26 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x20-x"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d"
             }
           ],
-          "minItems": 3,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x20-x"
-            }
-          ],
-          "minItems": 4,
+          "minItems": 1,
           "type": "array"
         },
         {
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x20-x"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d"
             },
             true
           ],
@@ -4466,30 +4448,29 @@
           "type": "array"
         },
         {
-          "additionalItems": true,
+          "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x20-x"
-            },
-            true
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d"
+            }
           ],
-          "minItems": 3,
+          "minItems": 2,
           "type": "array"
         },
         {
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x20-x"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d"
             },
             true
           ],
@@ -4497,34 +4478,25 @@
           "type": "array"
         },
         {
-          "additionalItems": false,
+          "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x20-x"
-            }
-          ],
-          "minItems": 1,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x20-x@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1object+string;pattern-x20-x"
-            }
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1string;pattern-x0a-x0d"
+            },
+            true
           ],
-          "minItems": 2,
+          "minItems": 3,
           "type": "array"
         }
       ]
     },
-    "constrains/global+global.ldapPort/anyOf/object+string;pattern-x20-x": {
+    "constrains/global+global.ldapPort/anyOf/object+string;pattern-x0a-x0d": {
       "anyOf": [
         {
-          "pattern": "^(?:(?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
+          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
           "type": "string"
         },
         {
@@ -4534,10 +4506,18 @@
         }
       ]
     },
-    "constrains/global+global.ldapPort/anyOf/string;pattern-x20-x": {
+    "constrains/global+global.ldapPort/anyOf/string;pattern-x0a-x0d": {
       "anyOf": [
         {
-          "pattern": "^(?:(?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*))$",
+          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))$",
+          "type": "string"
+        }
+      ]
+    },
+    "constrains/global+global.ldapPort/anyOf/string;pattern-x0a-x0d@2": {
+      "anyOf": [
+        {
+          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*))$",
           "type": "string"
         }
       ]
@@ -4552,19 +4532,11 @@
         }
       ]
     },
-    "constrains/global+global.ldapPort/anyOf/string;pattern-x20-x@2": {
-      "anyOf": [
-        {
-          "pattern": "^(?:(?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*(?:|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*))$",
-          "type": "string"
-        }
-      ]
-    },
     "constrains/global+global.ldapPort/array": {
       "items": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@5"
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@4"
           },
           {
             "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@3"
@@ -4592,7 +4564,7 @@
             "$ref": "#/definitions/constrains~1global+global.ldapPort~1array"
           },
           {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@2"
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object"
           }
         ]
       },
@@ -4622,29 +4594,7 @@
       "additionalProperties": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1array"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@2"
-          }
-        ]
-      },
-      "propertyNames": {
-        "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d"
-      },
-      "type": "object"
-    },
-    "constrains/global+global.ldapPort/object@2": {
-      "additionalProperties": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@5"
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@4"
           },
           {
             "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@3"
@@ -4662,11 +4612,33 @@
       },
       "type": "object"
     },
+    "constrains/global+global.ldapPort/object@2": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1array"
+          },
+          {
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object"
+          }
+        ]
+      },
+      "propertyNames": {
+        "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d"
+      },
+      "type": "object"
+    },
     "constrains/global+global.ldapPort/object@3": {
       "additionalProperties": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object"
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@2"
           },
           {
             "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@2"
@@ -4691,7 +4663,7 @@
             "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
           },
           {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a@2"
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
           }
         ]
       },
@@ -4707,7 +4679,7 @@
             "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
           },
           {
-            "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a@2"
           }
         ]
       },
@@ -4717,11 +4689,11 @@
       "type": "object"
     },
     "constrains/global+global.ldapPort/string;pattern-x20": {
-      "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
+      "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
       "type": "string"
     },
     "constrains/global+global.ldapPort/string;pattern-x20-x25": {
-      "pattern": "^(?:(?:[\\x20])*[\\x25][\\x21](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
+      "pattern": "^(?:(?:[\\x20])*[\\x25][\\x21](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
       "type": "string"
     },
     "constrains/global+global.ldapPort/string;pattern-x20-x2d": {
@@ -4733,19 +4705,19 @@
       "type": "string"
     },
     "constrains/global+global.ldapPort/string;pattern-x20-x2d@3": {
-      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
+      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
       "type": "string"
     },
     "constrains/global+global.ldapPort/string;pattern-x20-x5b": {
-      "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*))$",
+      "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
       "type": "string"
     },
-    "constrains/global+global.ldapPort/string;pattern-x20-x5b@2": {
-      "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
+    "constrains/global+global.ldapPort/string;pattern-x20@2": {
+      "pattern": "^(?:(?:[\\x20])*(?:[\\x7b](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x7d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)))$",
       "type": "string"
     },
     "constrains/global+global.ldapPort/string;pattern-x3a": {
-      "pattern": "^(?:(?:(?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*|(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*))$",
+      "pattern": "^(?:(?:(?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))$",
       "type": "string"
     },
     "constrains/global+global.ldapPort/string;pattern-x3a-x2d": {
@@ -4757,6 +4729,42 @@
       "type": "string"
     },
     "constrains/global+global.ldapPort@2": {
+      "allOf": [
+        {
+          "properties": {
+            "global": {
+              "properties": {
+                "ldapPort": {
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object"
+                }
+              },
+              "required": [
+                "ldapPort"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "global"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global+global.ldapPort@4"
+        }
+      ]
+    },
+    "constrains/global+global.ldapPort@3": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1global.ldapPort@5"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global+global.ldapPort@2"
+        }
+      ]
+    },
+    "constrains/global+global.ldapPort@4": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1global.ldapPort"
@@ -4783,14 +4791,33 @@
         }
       ]
     },
-    "constrains/global+global.ldapPort@3": {
+    "constrains/global+global.ldapPort@5": {
       "anyOf": [
         {
           "properties": {
             "global": {
               "properties": {
                 "ldapPort": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x25"
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@3"
+                }
+              },
+              "required": [
+                "ldapPort"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "global"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "global": {
+              "properties": {
+                "ldapPort": {
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20@2"
                 }
               },
               "required": [
@@ -4828,7 +4855,26 @@
             "global": {
               "properties": {
                 "ldapPort": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20"
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x25"
+                }
+              },
+              "required": [
+                "ldapPort"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "global"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "global": {
+              "properties": {
+                "ldapPort": {
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x5b"
                 }
               },
               "required": [
@@ -4862,11 +4908,14 @@
           "type": "object"
         },
         {
+          "$ref": "#/definitions/constrains~1global.ldapPort@5"
+        },
+        {
           "properties": {
             "global": {
               "properties": {
                 "ldapPort": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@4"
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20"
                 }
               },
               "required": [
@@ -4881,42 +4930,7 @@
           "type": "object"
         },
         {
-          "properties": {
-            "global": {
-              "properties": {
-                "ldapPort": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@6"
-                }
-              },
-              "required": [
-                "ldapPort"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "global"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "global": {
-              "properties": {
-                "ldapPort": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x5b@2"
-                }
-              },
-              "required": [
-                "ldapPort"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "global"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1global+global.ldapPort@2"
         },
         {
           "allOf": [
@@ -4925,7 +4939,7 @@
                 "global": {
                   "properties": {
                     "ldapPort": {
-                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@2"
+                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@4"
                     }
                   },
                   "required": [
@@ -4940,58 +4954,49 @@
               "type": "object"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort@2"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort@4"
             }
           ]
-        },
-        {
-          "allOf": [
-            {
-              "properties": {
-                "global": {
-                  "properties": {
-                    "ldapPort": {
-                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@5"
-                    }
-                  },
-                  "required": [
-                    "ldapPort"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "global"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort@2"
-            }
-          ]
-        },
-        {
-          "properties": {
-            "global": {
-              "properties": {
-                "ldapPort": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x5b"
-                }
-              },
-              "required": [
-                "ldapPort"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "global"
-          ],
-          "type": "object"
         }
       ]
     },
     "constrains/global+global.sslLdapPort": {
+      "allOf": [
+        {
+          "properties": {
+            "global": {
+              "properties": {
+                "sslLdapPort": {
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object"
+                }
+              },
+              "required": [
+                "sslLdapPort"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "global"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global+global.sslLdapPort@3"
+        }
+      ]
+    },
+    "constrains/global+global.sslLdapPort@2": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1global.sslLdapPort"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global+global.sslLdapPort"
+        }
+      ]
+    },
+    "constrains/global+global.sslLdapPort@3": {
       "anyOf": [
         {
           "not": {
@@ -5034,14 +5039,14 @@
         }
       ]
     },
-    "constrains/global+global.sslLdapPort@2": {
+    "constrains/global+global.sslLdapPort@4": {
       "anyOf": [
         {
           "properties": {
             "global": {
               "properties": {
                 "sslLdapPort": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20"
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1array@2"
                 }
               },
               "required": [
@@ -5060,7 +5065,7 @@
             "global": {
               "properties": {
                 "sslLdapPort": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@6"
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20@2"
                 }
               },
               "required": [
@@ -5098,7 +5103,7 @@
             "global": {
               "properties": {
                 "sslLdapPort": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1anyOf~1array@2"
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x25"
                 }
               },
               "required": [
@@ -5113,30 +5118,14 @@
           "type": "object"
         },
         {
-          "properties": {
-            "global": {
-              "properties": {
-                "sslLdapPort": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@4"
-                }
-              },
-              "required": [
-                "sslLdapPort"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "global"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1global.sslLdapPort"
         },
         {
           "properties": {
             "global": {
               "properties": {
                 "sslLdapPort": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x5b@2"
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@3"
                 }
               },
               "required": [
@@ -5170,30 +5159,7 @@
           "type": "object"
         },
         {
-          "allOf": [
-            {
-              "properties": {
-                "global": {
-                  "properties": {
-                    "sslLdapPort": {
-                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@2"
-                    }
-                  },
-                  "required": [
-                    "sslLdapPort"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "global"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global+global.sslLdapPort"
-            }
-          ]
+          "$ref": "#/definitions/constrains~1global+global.sslLdapPort"
         },
         {
           "allOf": [
@@ -5202,7 +5168,7 @@
                 "global": {
                   "properties": {
                     "sslLdapPort": {
-                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@5"
+                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1allOf~1not~1object+object@4"
                     }
                   },
                   "required": [
@@ -5217,7 +5183,7 @@
               "type": "object"
             },
             {
-              "$ref": "#/definitions/constrains~1global+global.sslLdapPort"
+              "$ref": "#/definitions/constrains~1global+global.sslLdapPort@3"
             }
           ]
         },
@@ -5226,7 +5192,7 @@
             "global": {
               "properties": {
                 "sslLdapPort": {
-                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x25"
+                  "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20"
                 }
               },
               "required": [
@@ -5369,6 +5335,244 @@
         "type": "object"
       }
     },
+    "constrains/global.ldapPort/allOf/array+not/array": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@3"
+          }
+        },
+        {
+          "items": {
+            "anyOf": [
+              false,
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d@2"
+              }
+            ]
+          },
+          "type": "array"
+        }
+      ]
+    },
+    "constrains/global.ldapPort/allOf/array+not/array@2": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1array"
+          }
+        },
+        {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.ldapPort~1allOf~1array+not~1array"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.ldapPort~1allOf~1not~1object+object"
+              }
+            ]
+          },
+          "type": "array"
+        }
+      ]
+    },
+    "constrains/global.ldapPort/allOf/not/object+object": {
+      "allOf": [
+        {
+          "additionalProperties": {
+            "anyOf": [
+              false,
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
+              }
+            ]
+          },
+          "propertyNames": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d"
+              }
+            ]
+          },
+          "type": "object"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@4"
+          }
+        }
+      ]
+    },
+    "constrains/global.ldapPort/allOf/not/object+object@2": {
+      "allOf": [
+        {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
+              },
+              {
+                "allOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global.ldapPort~1allOf~1not~1object+object@3"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global.ldapPort~1allOf~1array+not~1array@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1array"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1object"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@2"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
+              },
+              {
+                "allOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@2"
+                    }
+                  },
+                  {
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global.ldapPort~1allOf~1not~1object+object@3"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global.ldapPort~1allOf~1array+not~1array@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1array"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1object"
+                        }
+                      ]
+                    },
+                    "propertyNames": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d"
+                        }
+                      ]
+                    },
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          "propertyNames": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d"
+              }
+            ]
+          },
+          "type": "object"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@3"
+          }
+        }
+      ]
+    },
+    "constrains/global.ldapPort/allOf/not/object+object@3": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1global+global.ldapPort~1object"
+          }
+        },
+        {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1array@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1null,boolean,number"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.ldapPort~1allOf~1array+not~1array"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x3a-x2d"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.ldapPort~1allOf~1not~1object+object"
+              }
+            ]
+          },
+          "propertyNames": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global.ldapPort~1string;pattern-x20-x2d"
+              }
+            ]
+          },
+          "type": "object"
+        }
+      ]
+    },
     "constrains/global.ldapPort/string;pattern-x20": {
       "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*)$",
       "type": "string"
@@ -5506,7 +5710,7 @@
         "global": {
           "properties": {
             "ldapPort": {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@3"
+              "$ref": "#/definitions/constrains~1global.ldapPort~1allOf~1not~1object+object@2"
             }
           },
           "required": [
@@ -5525,7 +5729,7 @@
         "global": {
           "properties": {
             "ldapPort": {
-              "type": "null"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@3"
             }
           },
           "required": [
@@ -5544,11 +5748,49 @@
         "global": {
           "properties": {
             "ldapPort": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "ldapPort"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "global"
+      ],
+      "type": "object"
+    },
+    "constrains/global.ldapPort@8": {
+      "properties": {
+        "global": {
+          "properties": {
+            "ldapPort": {
               "type": "number"
             }
           },
           "required": [
             "ldapPort"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "global"
+      ],
+      "type": "object"
+    },
+    "constrains/global.sslLdapPort": {
+      "properties": {
+        "global": {
+          "properties": {
+            "sslLdapPort": {
+              "$ref": "#/definitions/constrains~1global.ldapPort~1allOf~1not~1object+object@2"
+            }
+          },
+          "required": [
+            "sslLdapPort"
           ],
           "type": "object"
         }
@@ -5607,13 +5849,13 @@
           "$ref": "#/definitions/constrains~1global.ldapPort@4"
         },
         {
-          "$ref": "#/definitions/constrains~1global.ldapPort@5"
-        },
-        {
           "$ref": "#/definitions/constrains~1global.ldapPort@6"
         },
         {
           "$ref": "#/definitions/constrains~1global.ldapPort@7"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global.ldapPort@8"
         }
       ]
     },
@@ -5809,33 +6051,10 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.enabled+phpldapadmin.enabled!=false+phpldapadmin.enabled!=true+1more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t@2"
               },
               {
                 "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1ltb-passwd.enabled+ltb-passwd.enabled!=false+ltb-passwd.enabled!=true+1more"
-                      }
-                    ]
-                  },
                   {
                     "allOf": [
                       {
@@ -5864,8 +6083,31 @@
                         ]
                       }
                     ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1ltb-passwd.enabled+ltb-passwd.enabled!=false+ltb-passwd.enabled!=true+1more"
+                      }
+                    ]
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ltb-passwd.initContainers:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.enabled+phpldapadmin.enabled!=false+phpldapadmin.enabled!=true+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1phpldapadmin.initContainers:t@2"
               }
             ]
           }
@@ -6059,7 +6301,7 @@
                     "ltb-passwd": {
                       "properties": {
                         "nameOverride": {
-                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@4"
+                          "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@5"
                         }
                       },
                       "required": [
@@ -6790,9 +7032,6 @@
                       ]
                     },
                     {
-                      "$ref": "#/definitions/constrains~1nameOverride"
-                    },
-                    {
                       "not": {
                         "anyOf": [
                           {
@@ -6820,6 +7059,9 @@
                           }
                         ]
                       }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride"
                     }
                   ]
                 },
@@ -7692,7 +7934,7 @@
         "service": {
           "properties": {
             "loadBalancerIP": {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@4"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@5"
             }
           },
           "required": [
@@ -8124,7 +8366,7 @@
         "service": {
           "properties": {
             "type": {
-              "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@4"
+              "$ref": "#/definitions/constrains~1global+global.ldapPort~1object@5"
             }
           },
           "required": [

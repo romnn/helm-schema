@@ -3007,6 +3007,17 @@
         {
           "properties": {
             "clusterName": {
+              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array"
+            }
+          },
+          "required": [
+            "clusterName"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "clusterName": {
               "type": "number"
             }
           },
@@ -3051,17 +3062,6 @@
         {
           "properties": {
             "clusterName": {
-              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@3"
-            }
-          },
-          "required": [
-            "clusterName"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "clusterName": {
               "enum": [
                 false
               ]
@@ -3075,7 +3075,7 @@
         {
           "properties": {
             "clusterName": {
-              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
+              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@3"
             }
           },
           "required": [
@@ -3113,7 +3113,9 @@
         {
           "properties": {
             "clusterName": {
-              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array"
+              "enum": [
+                true
+              ]
             }
           },
           "required": [
@@ -3124,9 +3126,7 @@
         {
           "properties": {
             "clusterName": {
-              "enum": [
-                true
-              ]
+              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
             }
           },
           "required": [
@@ -3138,6 +3138,19 @@
     },
     "constrains/clusterName+clusterName=false+clusterName=null+clusterName=true/anyOf/array": {
       "anyOf": [
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array+object+string;pattern-x09-x"
+            }
+          ],
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array@5"
+        },
         {
           "additionalItems": false,
           "items": [
@@ -3158,32 +3171,6 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array+object+string;pattern-x09-x"
-            }
-          ],
-          "minItems": 1,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array+object+string;pattern-x09-x@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array+object+string;pattern-x09-x"
-            }
-          ],
-          "minItems": 2,
-          "type": "array"
-        },
-        {
-          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array@5"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
               "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array+object+string;pattern-x09-x@2"
             },
             {
@@ -3198,14 +3185,24 @@
           ],
           "minItems": 4,
           "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array+object+string;pattern-x09-x@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array+object+string;pattern-x09-x"
+            }
+          ],
+          "minItems": 2,
+          "type": "array"
         }
       ]
     },
     "constrains/clusterName+clusterName=false+clusterName=null+clusterName=true/anyOf/array+null,boolean,number+object+string;pattern-x09-x": {
       "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1alertmanager+alertmanager.service+alertmanager.service.loadBalancerIP+4more~1null,boolean,number"
-        },
         {
           "additionalProperties": {
             "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
@@ -3214,6 +3211,9 @@
             "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x"
           },
           "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1alertmanager+alertmanager.service+alertmanager.service.loadBalancerIP+4more~1null,boolean,number"
         },
         {
           "items": {
@@ -3229,9 +3229,6 @@
     "constrains/clusterName+clusterName=false+clusterName=null+clusterName=true/anyOf/array+null,boolean,number+object+string;pattern-x09-x@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1alertmanager+alertmanager.service+alertmanager.service.loadBalancerIP+4more~1null,boolean,number"
-        },
-        {
           "items": {
             "anyOf": [
               {
@@ -3245,60 +3242,63 @@
           "type": "array"
         },
         {
-          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@2"
         },
         {
-          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@2"
+          "$ref": "#/definitions/constrains~1alertmanager+alertmanager.service+alertmanager.service.loadBalancerIP+4more~1null,boolean,number"
+        },
+        {
+          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
         }
       ]
     },
     "constrains/clusterName+clusterName=false+clusterName=null+clusterName=true/anyOf/array+object+string;pattern-x09-x": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array"
+          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@2"
         },
         {
           "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array@5"
         },
         {
-          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array"
         },
         {
           "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array@4"
         },
         {
           "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x"
         }
       ]
     },
     "constrains/clusterName+clusterName=false+clusterName=null+clusterName=true/anyOf/array+object+string;pattern-x09-x@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array"
-        },
-        {
-          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@2"
+          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@2"
         },
         {
           "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array@5"
         },
         {
-          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@2"
+          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array"
         },
         {
           "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array@4"
         },
         {
           "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1array@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@2"
         }
       ]
     },
@@ -3441,13 +3441,13 @@
             "$ref": "#/definitions/constrains~1alertmanager+alertmanager.service+alertmanager.service.loadBalancerIP+4more~1null,boolean,number"
           },
           {
+            "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
+          },
+          {
             "items": {
               "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
             },
             "type": "array"
-          },
-          {
-            "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
           }
         ]
       },
@@ -3457,15 +3457,15 @@
       "type": "object"
     },
     "constrains/clusterName+clusterName=false+clusterName=null+clusterName=true/string;pattern-x09-x": {
-      "pattern": "^(?:(?:(?:(?:[\\x09\\x20-\\x21\\x23-\\x3b\\x3d-\\x5b\\x5d-\\x7e]|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])|(?:[\\x5c]|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x5c])*(?:(?:[\\x09\\x20\\x22\\x27\\x30\\x4c\\x4e\\x50\\x5c\\x5f\\x61-\\x62\\x65-\\x66\\x6e\\x72\\x74\\x76]|(?:(?:[\\x78]|(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x44\\x64][\\x30-\\x37])|(?:(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x30-\\x39\\x41-\\x43\\x45-\\x46\\x61-\\x63\\x65-\\x66]|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66][\\x30-\\x39\\x41-\\x46\\x61-\\x66])|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])))*(?:(?:|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*)|(?:[\\x5c]|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x5c])*[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*))$",
+      "pattern": "^(?:(?:(?:(?:[\\x09\\x20-\\x21\\x23-\\x3b\\x3d-\\x5b\\x5d-\\x7e]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])|(?:[\\x5c]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])*(?:(?:[\\x09\\x20\\x22\\x27\\x30\\x4c\\x4e\\x50\\x5c\\x5f\\x61-\\x62\\x65-\\x66\\x6e\\x72\\x74\\x76]|(?:(?:[\\x78]|(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x44\\x64][\\x30-\\x37])|(?:(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x30-\\x39\\x41-\\x43\\x45-\\x46\\x61-\\x63\\x65-\\x66]|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66][\\x30-\\x39\\x41-\\x46\\x61-\\x66])|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])))*(?:(?:|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*)|(?:[\\x5c]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])*[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*))$",
       "type": "string"
     },
     "constrains/clusterName+clusterName=false+clusterName=null+clusterName=true/string;pattern-x09-x@2": {
-      "pattern": "^(?:(?:(?:(?:[\\x09\\x20-\\x21\\x23-\\x3b\\x3d-\\x5b\\x5d-\\x7e]|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])|(?:[\\x5c]|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x5c])*(?:(?:[\\x09\\x20\\x22\\x27\\x30\\x4c\\x4e\\x50\\x5c\\x5f\\x61-\\x62\\x65-\\x66\\x6e\\x72\\x74\\x76]|(?:(?:[\\x78]|(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x44\\x64][\\x30-\\x37])|(?:(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x30-\\x39\\x41-\\x43\\x45-\\x46\\x61-\\x63\\x65-\\x66]|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66][\\x30-\\x39\\x41-\\x46\\x61-\\x66])|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])))*(?:|(?:[\\x5c]|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x5c])*))$",
+      "pattern": "^(?:(?:(?:(?:[\\x09\\x20-\\x21\\x23-\\x3b\\x3d-\\x5b\\x5d-\\x7e]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])|(?:[\\x5c]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])*(?:(?:[\\x09\\x20\\x22\\x27\\x30\\x4c\\x4e\\x50\\x5c\\x5f\\x61-\\x62\\x65-\\x66\\x6e\\x72\\x74\\x76]|(?:(?:[\\x78]|(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x44\\x64][\\x30-\\x37])|(?:(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x30-\\x39\\x41-\\x43\\x45-\\x46\\x61-\\x63\\x65-\\x66]|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66][\\x30-\\x39\\x41-\\x46\\x61-\\x66])|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])))*(?:|(?:[\\x5c]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])*))$",
       "type": "string"
     },
     "constrains/clusterName+clusterName=false+clusterName=null+clusterName=true/string;pattern-x09-x@3": {
-      "pattern": "^(?:(?:(?:(?:[\\x09\\x20-\\x21\\x23-\\x3b\\x3d-\\x5b\\x5d-\\x7e]|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])|(?:[\\x5c]|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x5c])*(?:(?:[\\x09\\x20\\x22\\x27\\x30\\x4c\\x4e\\x50\\x5c\\x5f\\x61-\\x62\\x65-\\x66\\x6e\\x72\\x74\\x76]|(?:(?:[\\x78]|(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x44\\x64][\\x30-\\x37])|(?:(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x30-\\x39\\x41-\\x43\\x45-\\x46\\x61-\\x63\\x65-\\x66]|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66][\\x30-\\x39\\x41-\\x46\\x61-\\x66])|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])))*)$",
+      "pattern": "^(?:(?:(?:(?:[\\x09\\x20-\\x21\\x23-\\x3b\\x3d-\\x5b\\x5d-\\x7e]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])|(?:[\\x5c]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])*(?:(?:[\\x09\\x20\\x22\\x27\\x30\\x4c\\x4e\\x50\\x5c\\x5f\\x61-\\x62\\x65-\\x66\\x6e\\x72\\x74\\x76]|(?:(?:[\\x78]|(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x44\\x64][\\x30-\\x37])|(?:(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x30-\\x39\\x41-\\x43\\x45-\\x46\\x61-\\x63\\x65-\\x66]|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66][\\x30-\\x39\\x41-\\x46\\x61-\\x66])|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])))*)$",
       "type": "string"
     },
     "constrains/create:t": {
@@ -10472,15 +10472,9 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1nameOverride@6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride=true"
-        },
-        {
           "properties": {
             "nameOverride": {
-              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@3"
+              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
             }
           },
           "required": [
@@ -10489,12 +10483,18 @@
           "type": "object"
         },
         {
+          "$ref": "#/definitions/constrains~1nameOverride@6"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride=true"
+        },
+        {
           "$ref": "#/definitions/constrains~1nameOverride=false"
         },
         {
           "properties": {
             "nameOverride": {
-              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
+              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@3"
             }
           },
           "required": [
@@ -11020,7 +11020,7 @@
         {
           "properties": {
             "nodeGroup": {
-              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
+              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array"
             }
           },
           "required": [
@@ -11118,7 +11118,7 @@
         {
           "properties": {
             "nodeGroup": {
-              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array"
+              "type": "number"
             }
           },
           "required": [
@@ -11140,7 +11140,7 @@
         {
           "properties": {
             "nodeGroup": {
-              "type": "number"
+              "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
             }
           },
           "required": [
@@ -11164,7 +11164,7 @@
       ]
     },
     "constrains/nodeGroup/string;pattern-x09-x": {
-      "pattern": "^(?:(?:(?:(?:[\\x09\\x20-\\x21\\x23-\\x3b\\x3d-\\x5b\\x5d-\\x7e]|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])|(?:[\\x5c]|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x5c])*(?:(?:[\\x09\\x20\\x22\\x27\\x30\\x4c\\x4e\\x50\\x5c\\x5f\\x61-\\x62\\x65-\\x66\\x6e\\x72\\x74\\x76]|(?:(?:[\\x78]|(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x44\\x64][\\x30-\\x37])|(?:(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x30-\\x39\\x41-\\x43\\x45-\\x46\\x61-\\x63\\x65-\\x66]|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66][\\x30-\\x39\\x41-\\x46\\x61-\\x66])|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])))*(?:[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*|(?:[\\x5c]|[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*[\\x5c])*[\\x0a\\x85 - ](?:[\\x09-\\x0a\\x20\\x85 - ])*))$",
+      "pattern": "^(?:(?:(?:(?:[\\x09\\x20-\\x21\\x23-\\x3b\\x3d-\\x5b\\x5d-\\x7e]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])|(?:[\\x5c]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])*(?:(?:[\\x09\\x20\\x22\\x27\\x30\\x4c\\x4e\\x50\\x5c\\x5f\\x61-\\x62\\x65-\\x66\\x6e\\x72\\x74\\x76]|(?:(?:[\\x78]|(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x44\\x64][\\x30-\\x37])|(?:(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x30-\\x39\\x41-\\x43\\x45-\\x46\\x61-\\x63\\x65-\\x66]|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66][\\x30-\\x39\\x41-\\x46\\x61-\\x66])|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])))*(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*|(?:[\\x5c]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])*[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*))$",
       "type": "string"
     },
     "constrains/nodeGroup@2": {
@@ -12955,7 +12955,7 @@
                 "service": {
                   "properties": {
                     "clusterIP": {
-                      "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
+                      "$ref": "#/definitions/constrains~1nodeGroup~1string;pattern-x09-x"
                     }
                   },
                   "required": [
@@ -13038,7 +13038,7 @@
                 "service": {
                   "properties": {
                     "clusterIP": {
-                      "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array"
+                      "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@3"
                     }
                   },
                   "required": [
@@ -13065,7 +13065,34 @@
                 "service": {
                   "properties": {
                     "clusterIP": {
-                      "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@3"
+                      "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
+                    }
+                  },
+                  "required": [
+                    "clusterIP"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "service"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "prometheus-node-exporter"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "prometheus-node-exporter": {
+              "properties": {
+                "service": {
+                  "properties": {
+                    "clusterIP": {
+                      "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array"
                     }
                   },
                   "required": [
@@ -13179,33 +13206,6 @@
                   ]
                 }
               ]
-            }
-          },
-          "required": [
-            "prometheus-node-exporter"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "prometheus-node-exporter": {
-              "properties": {
-                "service": {
-                  "properties": {
-                    "clusterIP": {
-                      "$ref": "#/definitions/constrains~1nodeGroup~1string;pattern-x09-x"
-                    }
-                  },
-                  "required": [
-                    "clusterIP"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "service"
-              ],
-              "type": "object"
             }
           },
           "required": [
@@ -21233,25 +21233,6 @@
                               {
                                 "allOf": [
                                   {
-                                    "properties": {
-                                      "rbac": {
-                                        "properties": {
-                                          "serviceAccountName": {
-                                            "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object"
-                                          }
-                                        },
-                                        "required": [
-                                          "serviceAccountName"
-                                        ],
-                                        "type": "object"
-                                      }
-                                    },
-                                    "required": [
-                                      "rbac"
-                                    ],
-                                    "type": "object"
-                                  },
-                                  {
                                     "anyOf": [
                                       {
                                         "properties": {
@@ -21276,6 +21257,25 @@
                                         "$ref": "#/definitions/constrains~1rbac.serviceAccountName"
                                       }
                                     ]
+                                  },
+                                  {
+                                    "properties": {
+                                      "rbac": {
+                                        "properties": {
+                                          "serviceAccountName": {
+                                            "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object"
+                                          }
+                                        },
+                                        "required": [
+                                          "serviceAccountName"
+                                        ],
+                                        "type": "object"
+                                      }
+                                    },
+                                    "required": [
+                                      "rbac"
+                                    ],
+                                    "type": "object"
                                   }
                                 ]
                               },
@@ -21319,26 +21319,7 @@
                                   "rbac": {
                                     "properties": {
                                       "serviceAccountName": {
-                                        "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
-                                      }
-                                    },
-                                    "required": [
-                                      "serviceAccountName"
-                                    ],
-                                    "type": "object"
-                                  }
-                                },
-                                "required": [
-                                  "rbac"
-                                ],
-                                "type": "object"
-                              },
-                              {
-                                "properties": {
-                                  "rbac": {
-                                    "properties": {
-                                      "serviceAccountName": {
-                                        "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@3"
+                                        "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array"
                                       }
                                     },
                                     "required": [
@@ -21360,6 +21341,25 @@
                                         "enum": [
                                           false
                                         ]
+                                      }
+                                    },
+                                    "required": [
+                                      "serviceAccountName"
+                                    ],
+                                    "type": "object"
+                                  }
+                                },
+                                "required": [
+                                  "rbac"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "properties": {
+                                  "rbac": {
+                                    "properties": {
+                                      "serviceAccountName": {
+                                        "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
                                       }
                                     },
                                     "required": [
@@ -21416,7 +21416,7 @@
                                   "rbac": {
                                     "properties": {
                                       "serviceAccountName": {
-                                        "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1anyOf~1array"
+                                        "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@3"
                                       }
                                     },
                                     "required": [
@@ -21512,17 +21512,6 @@
                                       {
                                         "properties": {
                                           "fullnameOverride": {
-                                            "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
-                                          }
-                                        },
-                                        "required": [
-                                          "fullnameOverride"
-                                        ],
-                                        "type": "object"
-                                      },
-                                      {
-                                        "properties": {
-                                          "fullnameOverride": {
                                             "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1object@3"
                                           }
                                         },
@@ -21568,6 +21557,17 @@
                                         "properties": {
                                           "fullnameOverride": {
                                             "type": "null"
+                                          }
+                                        },
+                                        "required": [
+                                          "fullnameOverride"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      {
+                                        "properties": {
+                                          "fullnameOverride": {
+                                            "$ref": "#/definitions/constrains~1clusterName+clusterName=false+clusterName=null+clusterName=true~1string;pattern-x09-x@3"
                                           }
                                         },
                                         "required": [
@@ -21699,10 +21699,10 @@
                                             "$ref": "#/definitions/constrains~1nameOverride+nameOverride=false+nameOverride=null+nameOverride=true"
                                           },
                                           {
-                                            "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                                            "$ref": "#/definitions/constrains~1nodeGroup@2"
                                           },
                                           {
-                                            "$ref": "#/definitions/constrains~1nodeGroup@2"
+                                            "$ref": "#/definitions/constrains~1nameOverride:t@2"
                                           }
                                         ]
                                       },

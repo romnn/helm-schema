@@ -16,6 +16,182 @@
       }
     },
     {
+      "additionalProperties": {},
+      "properties": {
+        "storageClasses": {
+          "description": "Additional node DaemonSets, using the node config structure\nSee docs/additional-daemonsets.md for more information\nexample:\nnodeSelector:\nnode.kubernetes.io/instance-type: c5.large\nvolumeAttachLimit: 15\nAdd StorageClass resources like:\n- name: ebs-sc\nannotation metadata\nannotations:\nstorageclass.kubernetes.io/is-default-class: \"true\"\nlabel metadata\nlabels:\nmy-label-is: supercool\ndefaults to WaitForFirstConsumer\nvolumeBindingMode: WaitForFirstConsumer\ndefaults to Delete\nreclaimPolicy: Retain\nparameters:\nencrypted: \"true\"",
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "controller": {
+            "additionalProperties": {},
+            "properties": {
+              "serviceAccount": {
+                "additionalProperties": {},
+                "properties": {
+                  "annotations": {
+                    "type": [
+                      "array",
+                      "null",
+                      "object"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1controller.serviceAccount.annotations:t~1then~1controller.serviceAccount.create:t+node+node.enableLinux:t+nodeComponentOnly:t+3more~1else~1any"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "sidecars": {
+            "additionalProperties": {},
+            "properties": {
+              "nodeDriverRegistrar": {
+                "$ref": "#/definitions/constrains~1image"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+2more"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "node": {
+                "additionalProperties": {},
+                "properties": {
+                  "serviceAccount": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "automountServiceAccountToken": {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "pattern": "^[A-Za-z]+\\n[A-Za-z]+$"
+                            },
+                            "pattern": "[\\r\\n]",
+                            "type": "string"
+                          },
+                          {
+                            "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$",
+                            "type": "string"
+                          },
+                          {
+                            "description": "AutomountServiceAccountToken indicates whether pods running as this service account should have an API token automatically mounted. Can be overridden at the pod level.",
+                            "type": "null"
+                          },
+                          {
+                            "pattern": "^&[A-Za-z0-9_-]+[ \\t]*(#.*)?$",
+                            "type": "string"
+                          },
+                          {
+                            "description": "AutomountServiceAccountToken indicates whether pods running as this service account should have an API token automatically mounted. Can be overridden at the pod level.",
+                            "type": "boolean"
+                          },
+                          {
+                            "pattern": "^[ \\t]*(#.*)?$",
+                            "type": "string"
+                          },
+                          {
+                            "pattern": "^(~|null|Null|NULL)([ \\t]+#.*)?$",
+                            "type": "string"
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/t"
+                            }
+                          }
+                        ],
+                        "description": "Enable if EKS IAM for SA is used\neks.amazonaws.com/role-arn: arn:<partition>:iam::<account>:role/ebs-csi-role"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "node": {
+                "additionalProperties": {},
+                "properties": {
+                  "serviceAccount": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "annotations": {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1:helm-marker-free"
+                            }
+                          },
+                          {
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "description": "Annotations is an unstructured key value map stored with a resource that may be set by external tools to store and retrieve arbitrary metadata. They are not queryable and should be preserved when modifying objects. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations",
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/t"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
       "if": {
         "allOf": [
           {
@@ -84,178 +260,6 @@
                     "description": "Enable if EKS IAM for SA is used\neks.amazonaws.com/role-arn: arn:<partition>:iam::<account>:role/ebs-csi-role"
                   }
                 }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "storageClasses": {
-          "description": "Additional node DaemonSets, using the node config structure\nSee docs/additional-daemonsets.md for more information\nexample:\nnodeSelector:\nnode.kubernetes.io/instance-type: c5.large\nvolumeAttachLimit: 15\nAdd StorageClass resources like:\n- name: ebs-sc\nannotation metadata\nannotations:\nstorageclass.kubernetes.io/is-default-class: \"true\"\nlabel metadata\nlabels:\nmy-label-is: supercool\ndefaults to WaitForFirstConsumer\nvolumeBindingMode: WaitForFirstConsumer\ndefaults to Delete\nreclaimPolicy: Retain\nparameters:\nencrypted: \"true\"",
-          "type": [
-            "array",
-            "integer",
-            "null",
-            "object"
-          ]
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
-          },
-          {
-            "properties": {
-              "node": {
-                "properties": {
-                  "serviceAccount": {
-                    "properties": {
-                      "automountServiceAccountToken": {
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "automountServiceAccountToken"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "serviceAccount"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "node"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "node": {
-            "additionalProperties": {},
-            "properties": {
-              "serviceAccount": {
-                "additionalProperties": {},
-                "properties": {
-                  "automountServiceAccountToken": {
-                    "anyOf": [
-                      {
-                        "allOf": [
-                          {
-                            "not": {
-                              "additionalProperties": {
-                                "$ref": "#/definitions/values~1anyOf~1array+null,boolean,number+object+string"
-                              },
-                              "propertyNames": {
-                                "$ref": "#/definitions/values~1string"
-                              },
-                              "type": "object"
-                            }
-                          },
-                          {
-                            "not": {
-                              "additionalProperties": {
-                                "not": {
-                                  "pattern": "[^A-Za-z0-9_.$/+: \t-]"
-                                },
-                                "pattern": "^[A-Za-z0-9_.$/+-]+:[ \t]+[A-Za-z0-9_.$/+-]+$",
-                                "type": "string"
-                              },
-                              "maxProperties": 1,
-                              "minProperties": 1,
-                              "propertyNames": {
-                                "minLength": 1,
-                                "not": {
-                                  "pattern": "[^A-Za-z0-9_.$/+-]"
-                                },
-                                "type": "string"
-                              },
-                              "type": "object"
-                            }
-                          }
-                        ]
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/t"
-                        }
-                      }
-                    ],
-                    "description": "Enable if EKS IAM for SA is used\neks.amazonaws.com/role-arn: arn:<partition>:iam::<account>:role/ebs-csi-role"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "controller": {
-            "additionalProperties": {},
-            "properties": {
-              "serviceAccount": {
-                "additionalProperties": {},
-                "properties": {
-                  "annotations": {
-                    "type": [
-                      "array",
-                      "null",
-                      "object"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/when~1controller.serviceAccount.annotations:t~1then~1controller.serviceAccount.create:t+node+node.enableLinux:t+nodeComponentOnly:t+3more~1else~1any"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "sidecars": {
-            "additionalProperties": {},
-            "properties": {
-              "nodeDriverRegistrar": {
-                "$ref": "#/definitions/constrains~1image"
               }
             }
           }
@@ -424,6 +428,373 @@
       }
     },
     {
+      "additionalProperties": {},
+      "properties": {
+        "node": {
+          "additionalProperties": {},
+          "properties": {
+            "serviceAccount": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1controller.serviceAccount.annotations:t~1then~1controller.serviceAccount.create:t+node+node.enableLinux:t+nodeComponentOnly:t+2more~1else~1any@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "sidecars": {
+            "additionalProperties": {},
+            "properties": {
+              "livenessProbe": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1controller"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "controller": {
+            "additionalProperties": {},
+            "properties": {
+              "podDisruptionBudget": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "properties": {
+              "storageClasses": {
+                "maxItems": 1,
+                "maxProperties": 1
+              }
+            },
+            "required": [
+              "storageClasses"
+            ],
+            "type": "object"
+          },
+          {
+            "not": {
+              "properties": {
+                "storageClasses": {}
+              },
+              "required": [
+                "storageClasses"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "storageClasses": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "items": {
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "maximum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Additional node DaemonSets, using the node config structure\nSee docs/additional-daemonsets.md for more information\nexample:\nnodeSelector:\nnode.kubernetes.io/instance-type: c5.large\nvolumeAttachLimit: 15\nAdd StorageClass resources like:\n- name: ebs-sc\nannotation metadata\nannotations:\nstorageclass.kubernetes.io/is-default-class: \"true\"\nlabel metadata\nlabels:\nmy-label-is: supercool\ndefaults to WaitForFirstConsumer\nvolumeBindingMode: WaitForFirstConsumer\ndefaults to Delete\nreclaimPolicy: Retain\nparameters:\nencrypted: \"true\""
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/constrains~1node+node.enableLinux:t+node.otelTracing+node.otelTracing:t+1more"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t@2"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1node+node.enableLinux:t+node.otelTracing+node.otelTracing:t+1more"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1node+node.otelTracing+node.otelTracing=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nodeComponentOnly:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1node.otelTracing:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1node.enableLinux:t"
+              }
+            ]
+          }
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "node": {
+            "additionalProperties": {},
+            "properties": {
+              "otelTracing": {
+                "description": "containers to be run before the csi-node's container starts.\nExample:\n- name: wait\nimage: public.ecr.aws/amazonlinux/amazonlinux\ncommand: [ 'sh', '-c', \"sleep 20\" ]\nEnable opentelemetry tracing for the plugin running on the daemonset\notelServiceName: ebs-csi-node\notelExporterEndpoint: \"http://localhost:4317\"",
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "else": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1controller+controller.podDisruptionBudget+4more@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.podDisruptionBudget.minAvailable:t"
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1controller.podDisruptionBudget.maxUnavailable:t"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1controller+controller.podDisruptionBudget+4more@2"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1controller.podDisruptionBudget.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "controller": {
+            "additionalProperties": {},
+            "properties": {
+              "podDisruptionBudget": {
+                "additionalProperties": {},
+                "properties": {
+                  "minAvailable": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1controller.serviceAccount.annotations:t~1then~1controller.serviceAccount.create:t+image+node+node.enableLinux:t+1more~1else~1any"
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1image"
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/constrains~1imagePullSecrets+imagePullSecrets:t+node+node.enableLinux:t"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t@2"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1imagePullSecrets+imagePullSecrets:t+node+node.enableLinux:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1imagePullSecrets+node"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nodeComponentOnly:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1node.enableLinux:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1imagePullSecrets:t"
+              }
+            ]
+          }
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "imagePullSecrets": {
+            "type": [
+              "array",
+              "integer",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "else": true,
+        "if": {
+          "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t@2"
+        },
+        "then": {
+          "else": true,
+          "if": {
+            "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1nodeComponentOnly:t@2"
+          }
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "additionalDaemonSets": {
+            "type": [
+              "array",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1controller.serviceAccount.annotations:t~1then~1controller.serviceAccount.create:t+node+node.enableLinux:t+nodeComponentOnly:t~1else~1any"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "node": {
+            "additionalProperties": {},
+            "properties": {
+              "kubeletPath": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "controller": {
+          "additionalProperties": {},
+          "properties": {
+            "serviceAccount": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "else": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1controller+controller.podDisruptionBudget+4more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.podDisruptionBudget.minAvailable:t"
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1controller.podDisruptionBudget.maxUnavailable:t"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1controller+controller.podDisruptionBudget+4more"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1controller.podDisruptionBudget.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "controller": {
+            "additionalProperties": {},
+            "properties": {
+              "podDisruptionBudget": {
+                "additionalProperties": {},
+                "properties": {
+                  "maxUnavailable": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "if": {
         "anyOf": [
           {
@@ -555,6 +926,95 @@
               {
                 "anyOf": [
                   {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1controller+controller.serviceAccount+controller.serviceAccount.annotations:t+9more"
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride@4"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nodeComponentOnly:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride:t"
+                        }
+                      ]
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1controller+controller.serviceAccount+controller.serviceAccount.annotations:t+9more"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+node.serviceAccount.create:t"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1customLabels+customLabels:t+customLabels=null+nameOverride:t+node+8more"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+node.serviceAccount.create:t"
+                    }
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1customLabels+customLabels:t+customLabels=null+nameOverride:t+node+8more"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
                     "not": {
                       "properties": {
                         "sidecars": {
@@ -662,60 +1122,6 @@
               ],
               "type": "object"
             }
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1controller+controller.serviceAccount+controller.serviceAccount.annotations:t+9more"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1controller+controller.serviceAccount+controller.serviceAccount.annotations:t+9more"
-                      }
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride@4"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nodeComponentOnly:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride:t"
-                        }
-                      ]
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+node.serviceAccount.create:t"
-                    }
-                  ]
-                }
-              }
-            ]
           },
           {
             "allOf": [
@@ -1342,252 +1748,10 @@
           },
           {
             "$ref": "#/definitions/constrains~1node@3"
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+9more"
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+node.serviceAccount.create:t"
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+9more"
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
           }
         ]
       },
       "then": false
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "node": {
-          "additionalProperties": {},
-          "properties": {
-            "serviceAccount": {
-              "type": "object"
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/when~1controller.serviceAccount.annotations:t~1then~1controller.serviceAccount.create:t+node+node.enableLinux:t+nodeComponentOnly:t+2more~1else~1any@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "sidecars": {
-            "additionalProperties": {},
-            "properties": {
-              "livenessProbe": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1controller"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "controller": {
-            "additionalProperties": {},
-            "properties": {
-              "podDisruptionBudget": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "properties": {
-              "storageClasses": {
-                "maxItems": 1,
-                "maxProperties": 1
-              }
-            },
-            "required": [
-              "storageClasses"
-            ],
-            "type": "object"
-          },
-          {
-            "not": {
-              "properties": {
-                "storageClasses": {}
-              },
-              "required": [
-                "storageClasses"
-              ],
-              "type": "object"
-            }
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "storageClasses": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "object"
-                },
-                "type": "object"
-              },
-              {
-                "items": {
-                  "type": "object"
-                },
-                "type": "array"
-              },
-              {
-                "maximum": 0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Additional node DaemonSets, using the node config structure\nSee docs/additional-daemonsets.md for more information\nexample:\nnodeSelector:\nnode.kubernetes.io/instance-type: c5.large\nvolumeAttachLimit: 15\nAdd StorageClass resources like:\n- name: ebs-sc\nannotation metadata\nannotations:\nstorageclass.kubernetes.io/is-default-class: \"true\"\nlabel metadata\nlabels:\nmy-label-is: supercool\ndefaults to WaitForFirstConsumer\nvolumeBindingMode: WaitForFirstConsumer\ndefaults to Delete\nreclaimPolicy: Retain\nparameters:\nencrypted: \"true\""
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "$ref": "#/definitions/constrains~1node+node.enableLinux:t+node.otelTracing+node.otelTracing:t+1more"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t@2"
-        },
-        "then": {
-          "else": {
-            "$ref": "#/definitions/constrains~1node+node.enableLinux:t+node.otelTracing+node.otelTracing:t+1more"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
-          },
-          "then": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1node+node.otelTracing+node.otelTracing=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nodeComponentOnly:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1node.otelTracing:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1node.enableLinux:t"
-              }
-            ]
-          }
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "node": {
-            "additionalProperties": {},
-            "properties": {
-              "otelTracing": {
-                "description": "containers to be run before the csi-node's container starts.\nExample:\n- name: wait\nimage: public.ecr.aws/amazonlinux/amazonlinux\ncommand: [ 'sh', '-c', \"sleep 20\" ]\nEnable opentelemetry tracing for the plugin running on the daemonset\notelServiceName: ebs-csi-node\notelExporterEndpoint: \"http://localhost:4317\"",
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "else": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1controller+controller.podDisruptionBudget+4more@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.podDisruptionBudget.minAvailable:t"
-                }
-              ]
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1controller.podDisruptionBudget.maxUnavailable:t"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1controller+controller.podDisruptionBudget+4more@2"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1controller.podDisruptionBudget.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "controller": {
-            "additionalProperties": {},
-            "properties": {
-              "podDisruptionBudget": {
-                "additionalProperties": {},
-                "properties": {
-                  "minAvailable": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
     },
     {
       "if": {
@@ -1686,166 +1850,6 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/when~1controller.serviceAccount.annotations:t~1then~1controller.serviceAccount.create:t+image+node+node.enableLinux:t+1more~1else~1any"
-      },
-      "then": {
-        "$ref": "#/definitions/constrains~1image"
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "$ref": "#/definitions/constrains~1imagePullSecrets+imagePullSecrets:t+node+node.enableLinux:t"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t@2"
-        },
-        "then": {
-          "else": {
-            "$ref": "#/definitions/constrains~1imagePullSecrets+imagePullSecrets:t+node+node.enableLinux:t"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
-          },
-          "then": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1imagePullSecrets+node"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nodeComponentOnly:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1node.enableLinux:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1imagePullSecrets:t"
-              }
-            ]
-          }
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "imagePullSecrets": {
-            "type": [
-              "array",
-              "integer",
-              "null",
-              "object"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "else": true,
-        "if": {
-          "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t@2"
-        },
-        "then": {
-          "else": true,
-          "if": {
-            "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
-          },
-          "then": {
-            "$ref": "#/definitions/constrains~1nodeComponentOnly:t@2"
-          }
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "additionalDaemonSets": {
-            "type": [
-              "array",
-              "null",
-              "object"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/when~1controller.serviceAccount.annotations:t~1then~1controller.serviceAccount.create:t+node+node.enableLinux:t+nodeComponentOnly:t~1else~1any"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "node": {
-            "additionalProperties": {},
-            "properties": {
-              "kubeletPath": {
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "controller": {
-          "additionalProperties": {},
-          "properties": {
-            "serviceAccount": {
-              "type": "object"
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "else": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1controller+controller.podDisruptionBudget+4more"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.podDisruptionBudget.minAvailable:t"
-                }
-              ]
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1controller.podDisruptionBudget.maxUnavailable:t"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1controller+controller.podDisruptionBudget+4more"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1controller.podDisruptionBudget.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "controller": {
-            "additionalProperties": {},
-            "properties": {
-              "podDisruptionBudget": {
-                "additionalProperties": {},
-                "properties": {
-                  "maxUnavailable": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "$ref": "#/definitions/when~1controller.serviceAccount.annotations:t~1then~1controller.serviceAccount.create:t+node+node.enableLinux:t+nodeComponentOnly:t+3more~1else~1any@2"
       },
       "then": {
@@ -1864,109 +1868,105 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+2more"
-      },
-      "then": {
         "allOf": [
           {
-            "additionalProperties": {},
-            "properties": {
-              "node": {
-                "additionalProperties": {},
-                "properties": {
-                  "serviceAccount": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "automountServiceAccountToken": {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "pattern": "^[A-Za-z]+\\n[A-Za-z]+$"
-                            },
-                            "pattern": "[\\r\\n]",
-                            "type": "string"
-                          },
-                          {
-                            "pattern": "^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)$",
-                            "type": "string"
-                          },
-                          {
-                            "description": "AutomountServiceAccountToken indicates whether pods running as this service account should have an API token automatically mounted. Can be overridden at the pod level.",
-                            "type": "null"
-                          },
-                          {
-                            "pattern": "^&[A-Za-z0-9_-]+[ \\t]*(#.*)?$",
-                            "type": "string"
-                          },
-                          {
-                            "description": "AutomountServiceAccountToken indicates whether pods running as this service account should have an API token automatically mounted. Can be overridden at the pod level.",
-                            "type": "boolean"
-                          },
-                          {
-                            "pattern": "^[ \\t]*(#.*)?$",
-                            "type": "string"
-                          },
-                          {
-                            "pattern": "^(~|null|Null|NULL)([ \\t]+#.*)?$",
-                            "type": "string"
-                          },
-                          {
-                            "not": {
-                              "$ref": "#/definitions/t"
-                            }
-                          }
-                        ],
-                        "description": "Enable if EKS IAM for SA is used\neks.amazonaws.com/role-arn: arn:<partition>:iam::<account>:role/ebs-csi-role"
-                      }
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
           },
           {
-            "additionalProperties": {},
             "properties": {
               "node": {
-                "additionalProperties": {},
                 "properties": {
                   "serviceAccount": {
-                    "additionalProperties": {},
                     "properties": {
-                      "annotations": {
-                        "anyOf": [
+                      "automountServiceAccountToken": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "automountServiceAccountToken"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "serviceAccount"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "node"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "node": {
+            "additionalProperties": {},
+            "properties": {
+              "serviceAccount": {
+                "additionalProperties": {},
+                "properties": {
+                  "automountServiceAccountToken": {
+                    "anyOf": [
+                      {
+                        "allOf": [
                           {
                             "not": {
-                              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null~1:helm-marker-free"
+                              "additionalProperties": {
+                                "$ref": "#/definitions/values~1anyOf~1array+null,boolean,number+object+string"
+                              },
+                              "propertyNames": {
+                                "$ref": "#/definitions/values~1string"
+                              },
+                              "type": "object"
                             }
                           },
                           {
-                            "additionalProperties": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "description": "Annotations is an unstructured key value map stored with a resource that may be set by external tools to store and retrieve arbitrary metadata. They are not queryable and should be preserved when modifying objects. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations",
-                            "type": [
-                              "object",
-                              "null"
-                            ]
-                          },
-                          {
                             "not": {
-                              "$ref": "#/definitions/t"
+                              "additionalProperties": {
+                                "not": {
+                                  "pattern": "[^A-Za-z0-9_.$/+: \t-]"
+                                },
+                                "pattern": "^[A-Za-z0-9_.$/+-]+:[ \t]+[A-Za-z0-9_.$/+-]+$",
+                                "type": "string"
+                              },
+                              "maxProperties": 1,
+                              "minProperties": 1,
+                              "propertyNames": {
+                                "minLength": 1,
+                                "not": {
+                                  "pattern": "[^A-Za-z0-9_.$/+-]"
+                                },
+                                "type": "string"
+                              },
+                              "type": "object"
                             }
                           }
                         ]
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/t"
+                        }
                       }
-                    }
+                    ],
+                    "description": "Enable if EKS IAM for SA is used\neks.amazonaws.com/role-arn: arn:<partition>:iam::<account>:role/ebs-csi-role"
                   }
                 }
               }
             }
           }
-        ]
+        }
       }
     }
   ],
@@ -2111,6 +2111,35 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1controller.serviceAccount"
+            },
+            {
+              "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1controller"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.automountServiceAccountToken"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller+controller.serviceAccount+1more"
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1nameOverride:t@2"
             },
             {
@@ -2165,10 +2194,37 @@
                       "$ref": "#/definitions/constrains~1controller"
                     }
                   ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1controller.serviceAccount"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
+                    },
+                    {
+                      "properties": {
+                        "controller": {
+                          "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@14"
+                        }
+                      },
+                      "required": [
+                        "controller"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1controller"
+                    }
+                  ]
                 }
               ]
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+1more"
         },
         {
           "allOf": [
@@ -2196,153 +2252,6 @@
                         {
                           "properties": {
                             "controller": {
-                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@9"
-                            }
-                          },
-                          "required": [
-                            "controller"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1controller.serviceAccount.automountServiceAccountToken"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1controller+controller.serviceAccount+1more"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1controller.serviceAccount"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1controller"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "properties": {
-                            "controller": {
-                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@4"
-                            }
-                          },
-                          "required": [
-                            "controller"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "allOf": [
-                            {
-                              "properties": {
-                                "controller": {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@3"
-                                }
-                              },
-                              "required": [
-                                "controller"
-                              ],
-                              "type": "object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1controller.serviceAccount+controller.serviceAccount.automountServiceAccountToken"
-                            }
-                          ]
-                        },
-                        {
-                          "properties": {
-                            "controller": {
-                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@8"
-                            }
-                          },
-                          "required": [
-                            "controller"
-                          ],
-                          "type": "object"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1controller.serviceAccount"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1controller"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "properties": {
-                            "controller": {
-                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@6"
-                            }
-                          },
-                          "required": [
-                            "controller"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "properties": {
-                            "controller": {
-                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@13"
-                            }
-                          },
-                          "required": [
-                            "controller"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1controller.serviceAccount.automountServiceAccountToken"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1controller+controller.serviceAccount+1more"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1controller.serviceAccount"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1controller"
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "properties": {
-                            "controller": {
-                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@5"
-                            }
-                          },
-                          "required": [
-                            "controller"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "properties": {
-                            "controller": {
                               "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@10"
                             }
                           },
@@ -2360,13 +2269,157 @@
                       ]
                     }
                   ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1controller.serviceAccount"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1controller"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1controller.serviceAccount.automountServiceAccountToken"
+                        },
+                        {
+                          "properties": {
+                            "controller": {
+                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@6"
+                            }
+                          },
+                          "required": [
+                            "controller"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1controller+controller.serviceAccount+1more"
+                        },
+                        {
+                          "properties": {
+                            "controller": {
+                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@9"
+                            }
+                          },
+                          "required": [
+                            "controller"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1controller.serviceAccount"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1controller"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "controller": {
+                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@8"
+                            }
+                          },
+                          "required": [
+                            "controller"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "controller": {
+                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@2"
+                            }
+                          },
+                          "required": [
+                            "controller"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "properties": {
+                                "controller": {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@4"
+                                }
+                              },
+                              "required": [
+                                "controller"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1controller.serviceAccount+controller.serviceAccount.automountServiceAccountToken"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1controller.serviceAccount"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1controller"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "controller": {
+                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@13"
+                            }
+                          },
+                          "required": [
+                            "controller"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1controller.serviceAccount.automountServiceAccountToken"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1controller+controller.serviceAccount+1more"
+                        },
+                        {
+                          "properties": {
+                            "controller": {
+                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@5"
+                            }
+                          },
+                          "required": [
+                            "controller"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+1more"
         }
       ]
     },
@@ -2377,154 +2430,6 @@
     },
     "constrains/controller+controller.serviceAccount+controller.serviceAccount.annotations:t+9more": {
       "allOf": [
-        {
-          "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@3"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@3"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.automountServiceAccountToken:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller+controller.serviceAccount+controller.serviceAccount.annotations:t+6more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.automountServiceAccountToken:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller+controller.serviceAccount+controller.serviceAccount.annotations:t+6more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@3"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.automountServiceAccountToken:t"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@3"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1controller.serviceAccount.automountServiceAccountToken:t"
-                }
-              ]
-            }
-          ]
-        },
         {
           "not": {
             "anyOf": [
@@ -2668,6 +2573,154 @@
               }
             ]
           }
+        },
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@3"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.automountServiceAccountToken:t"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@3"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.automountServiceAccountToken:t"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@3"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@3"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.automountServiceAccountToken:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller+controller.serviceAccount+controller.serviceAccount.annotations:t+6more"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.automountServiceAccountToken:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nodeComponentOnly:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.annotations:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller.serviceAccount.create:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1controller+controller.serviceAccount+controller.serviceAccount.annotations:t+6more"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -2931,7 +2984,7 @@
           "not": {
             "properties": {
               "controller": {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@14"
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@15"
               }
             },
             "required": [
@@ -2961,7 +3014,7 @@
     "constrains/controller.serviceAccount.automountServiceAccountToken": {
       "properties": {
         "controller": {
-          "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@2"
+          "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@3"
         }
       },
       "required": [
@@ -3084,38 +3137,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.automountServiceAccountToken@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1node.serviceAccount.annotations:t"
             },
             {
@@ -3128,13 +3149,61 @@
               "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
             },
             {
-              "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.annotations"
-            },
-            {
               "$ref": "#/definitions/constrains~1node.serviceAccount.annotations"
             },
             {
               "$ref": "#/definitions/constrains~1node.serviceAccount.annotations+node.serviceAccount.annotations=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.annotations"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@3"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@4"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@2"
             }
           ]
         }
@@ -3144,205 +3213,6 @@
       "not": {
         "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+8more"
       }
-    },
-    "constrains/customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+9more": {
-      "allOf": [
-        {
-          "not": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1node.serviceAccount.create:t"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+8more@2"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1customLabels:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null+node+6more"
-                    }
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1customLabels:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null+nameOverride:t+node+6more"
-                    }
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+8more@2"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1customLabels:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.annotations+5more"
-                    }
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+node+6more"
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null+node+6more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+8more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null+nameOverride:t+node+6more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+node+6more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.annotations+5more"
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1nameOverride:t"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+8more"
-                }
-              ]
-            }
-          ]
-        }
-      ]
     },
     "constrains/customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+node+6more": {
       "anyOf": [
@@ -3355,7 +3225,7 @@
               "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
             },
             {
-              "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.automountServiceAccountToken@2"
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@3"
             }
           ]
         },
@@ -3368,7 +3238,17 @@
               "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
             },
             {
-              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken"
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@4"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1customLabels:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@3"
             }
           ]
         },
@@ -3384,23 +3264,26 @@
               "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
             },
             {
-              "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.annotations"
-            },
-            {
               "$ref": "#/definitions/constrains~1node.serviceAccount.annotations"
             },
             {
               "$ref": "#/definitions/constrains~1node.serviceAccount.annotations+node.serviceAccount.annotations=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.annotations"
             }
           ]
         },
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1customLabels:t@2"
+              "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken:t"
             },
             {
-              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@3"
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@2"
             }
           ]
         }
@@ -3445,7 +3328,32 @@
               "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@4"
             },
             {
-              "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.automountServiceAccountToken@2"
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@3"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1group-0"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.annotations"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node.serviceAccount.annotations"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node.serviceAccount.annotations+node.serviceAccount.annotations=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node.serviceAccount.annotations:helm-marker-free"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node.serviceAccount.annotations:t"
             }
           ]
         },
@@ -3477,32 +3385,29 @@
               "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@4"
             },
             {
-              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken"
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@2"
             }
           ]
         },
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-0"
+              "$ref": "#/definitions/constrains~1customLabels@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1customLabels@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken:t"
             },
             {
               "$ref": "#/definitions/constrains~1nameOverride:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.annotations"
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@4"
             },
             {
-              "$ref": "#/definitions/constrains~1node.serviceAccount.annotations"
-            },
-            {
-              "$ref": "#/definitions/constrains~1node.serviceAccount.annotations+node.serviceAccount.annotations=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1node.serviceAccount.annotations:helm-marker-free"
-            },
-            {
-              "$ref": "#/definitions/constrains~1node.serviceAccount.annotations:t"
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@4"
             }
           ]
         }
@@ -3531,7 +3436,7 @@
               "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@4"
             },
             {
-              "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.automountServiceAccountToken@2"
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@4"
             }
           ]
         },
@@ -3550,7 +3455,26 @@
               "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@4"
             },
             {
-              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken"
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1customLabels@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1customLabels@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null@4"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@3"
             }
           ]
         },
@@ -3659,6 +3583,205 @@
         },
         {
           "$ref": "#/definitions/constrains~1customLabels=null"
+        }
+      ]
+    },
+    "constrains/customLabels+customLabels:t+customLabels=null+nameOverride:t+node+8more": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.annotations+5more"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+8more"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null+node+6more"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null+nameOverride:t+node+6more"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+node+6more"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1nameOverride:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+8more"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1node.serviceAccount.create:t"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1customLabels:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null+node+6more"
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1customLabels:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels=null+nameOverride:t+node+6more"
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+node+6more"
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+8more@2"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1customLabels+customLabels:helm-marker-free+customLabels:t+customLabels=null+8more@2"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1node.serviceAccount.create:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1customLabels:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.annotations+5more"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
         }
       ]
     },
@@ -4044,68 +4167,84 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@4"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@3"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "$ref": "#/definitions/constrains~1node.serviceAccount.annotations:t"
             },
             {
               "$ref": "#/definitions/constrains~1node.serviceAccount.annotations:helm-marker-free"
             },
             {
-              "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.annotations"
-            },
-            {
               "$ref": "#/definitions/constrains~1node.serviceAccount.annotations"
             },
             {
               "$ref": "#/definitions/constrains~1node.serviceAccount.annotations+node.serviceAccount.annotations=null"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken:t"
             },
             {
-              "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.automountServiceAccountToken@2"
+              "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.annotations"
             }
           ]
         }
       ]
     },
     "constrains/node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken": {
+      "allOf": [
+        {
+          "properties": {
+            "node": {
+              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken"
+            }
+          },
+          "required": [
+            "node"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.automountServiceAccountToken"
+        }
+      ]
+    },
+    "constrains/node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@2": {
       "anyOf": [
         {
-          "properties": {
-            "node": {
-              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@6"
-            }
-          },
-          "required": [
-            "node"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken"
         },
         {
-          "properties": {
-            "node": {
-              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@10"
-            }
-          },
-          "required": [
-            "node"
-          ],
-          "type": "object"
-        },
+          "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken"
+        }
+      ]
+    },
+    "constrains/node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@3": {
+      "anyOf": [
         {
           "properties": {
             "node": {
@@ -4131,29 +4270,7 @@
         {
           "properties": {
             "node": {
-              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@8"
-            }
-          },
-          "required": [
-            "node"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "node": {
-              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@4"
-            }
-          },
-          "required": [
-            "node"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "node": {
-              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@2"
+              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@6"
             }
           },
           "required": [
@@ -4173,29 +4290,50 @@
           "type": "object"
         },
         {
-          "allOf": [
-            {
-              "properties": {
-                "node": {
-                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@3"
-                }
-              },
-              "required": [
-                "node"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.automountServiceAccountToken"
+          "properties": {
+            "node": {
+              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@10"
             }
-          ]
+          },
+          "required": [
+            "node"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1node.serviceAccount.automountServiceAccountToken"
+        },
+        {
+          "properties": {
+            "node": {
+              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@2"
+            }
+          },
+          "required": [
+            "node"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "node": {
+              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@8"
+            }
+          },
+          "required": [
+            "node"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken"
         },
         {
           "allOf": [
             {
               "properties": {
                 "node": {
-                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken"
+                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@4"
                 }
               },
               "required": [
@@ -4207,6 +4345,43 @@
               "$ref": "#/definitions/constrains~1node.serviceAccount+node.serviceAccount.automountServiceAccountToken"
             }
           ]
+        }
+      ]
+    },
+    "constrains/node+node.serviceAccount+node.serviceAccount.automountServiceAccountToken@4": {
+      "anyOf": [
+        {
+          "properties": {
+            "node": {
+              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@14"
+            }
+          },
+          "required": [
+            "node"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "node": {
+              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@11"
+            }
+          },
+          "required": [
+            "node"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "node": {
+              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@12"
+            }
+          },
+          "required": [
+            "node"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -4513,7 +4688,7 @@
           "not": {
             "properties": {
               "node": {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@14"
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@15"
               }
             },
             "required": [
@@ -4521,32 +4696,6 @@
             ],
             "type": "object"
           }
-        }
-      ]
-    },
-    "constrains/node.serviceAccount+node.serviceAccount.automountServiceAccountToken@2": {
-      "anyOf": [
-        {
-          "properties": {
-            "node": {
-              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@11"
-            }
-          },
-          "required": [
-            "node"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "node": {
-              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@12"
-            }
-          },
-          "required": [
-            "node"
-          ],
-          "type": "object"
         }
       ]
     },
@@ -4690,6 +4839,17 @@
         ],
         "type": "object"
       }
+    },
+    "constrains/node.serviceAccount.automountServiceAccountToken": {
+      "properties": {
+        "node": {
+          "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken@3"
+        }
+      },
+      "required": [
+        "node"
+      ],
+      "type": "object"
     },
     "constrains/node.serviceAccount.automountServiceAccountToken:t": {
       "properties": {
@@ -4852,22 +5012,10 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@3"
-              },
-              {
                 "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
               },
               {
                 "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x20-x2d@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1array+not~1array@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1not~1object+object@4"
               },
               {
                 "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x20-x2d@2"
@@ -4878,7 +5026,7 @@
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array"
+            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@3"
           }
         }
       ]
@@ -4920,6 +5068,43 @@
                 "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@3"
               },
               {
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1array+not~1array"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x20-x2d@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x20-x2d@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1not~1object+object@3"
+              }
+            ]
+          },
+          "type": "array"
+        }
+      ]
+    },
+    "constrains/serviceAccount.automountServiceAccountToken/allOf/array+not/array@4": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array"
+          }
+        },
+        {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@3"
+              },
+              {
                 "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@3"
               },
               {
@@ -4933,31 +5118,6 @@
               },
               {
                 "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1not~1object+object"
-              }
-            ]
-          },
-          "type": "array"
-        }
-      ]
-    },
-    "constrains/serviceAccount.automountServiceAccountToken/allOf/array+not/array@4": {
-      "allOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@3"
-          }
-        },
-        {
-          "items": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x20-x2d@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x20-x2d@2"
               }
             ]
           },
@@ -5004,19 +5164,47 @@
                 "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@3"
               },
               {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@3"
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1array+not~1array"
               },
               {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a"
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@3"
               },
               {
                 "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
               },
               {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1array+not~1array@4"
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a"
               },
               {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1not~1object+object@4"
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a-x2d"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1not~1object+object@3"
+              }
+            ]
+          },
+          "propertyNames": {
+            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x2d"
+          },
+          "type": "object"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object"
+          }
+        }
+      ]
+    },
+    "constrains/serviceAccount.automountServiceAccountToken/allOf/not/object+object@3": {
+      "allOf": [
+        {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a"
               },
               {
                 "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a-x2d"
@@ -5030,16 +5218,16 @@
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@2"
+            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@3"
           }
         }
       ]
     },
-    "constrains/serviceAccount.automountServiceAccountToken/allOf/not/object+object@3": {
+    "constrains/serviceAccount.automountServiceAccountToken/allOf/not/object+object@4": {
       "allOf": [
         {
           "not": {
-            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@2"
+            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object"
           }
         },
         {
@@ -5076,38 +5264,10 @@
         }
       ]
     },
-    "constrains/serviceAccount.automountServiceAccountToken/allOf/not/object+object@4": {
-      "allOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@3"
-          }
-        },
-        {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a-x2d"
-              }
-            ]
-          },
-          "propertyNames": {
-            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x2d"
-          },
-          "type": "object"
-        }
-      ]
-    },
-    "constrains/serviceAccount.automountServiceAccountToken/anyOf/object+string;pattern-x20-x": {
+    "constrains/serviceAccount.automountServiceAccountToken/anyOf/object+string;pattern-x0a-x0d": {
       "anyOf": [
         {
-          "pattern": "^(?:(?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
+          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
           "type": "string"
         },
         {
@@ -5117,10 +5277,18 @@
         }
       ]
     },
-    "constrains/serviceAccount.automountServiceAccountToken/anyOf/string;pattern-x20-x": {
+    "constrains/serviceAccount.automountServiceAccountToken/anyOf/string;pattern-x0a-x0d": {
       "anyOf": [
         {
-          "pattern": "^(?:(?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*))$",
+          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))$",
+          "type": "string"
+        }
+      ]
+    },
+    "constrains/serviceAccount.automountServiceAccountToken/anyOf/string;pattern-x0a-x0d@2": {
+      "anyOf": [
+        {
+          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*))$",
           "type": "string"
         }
       ]
@@ -5132,14 +5300,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x20-x2d"
-        }
-      ]
-    },
-    "constrains/serviceAccount.automountServiceAccountToken/anyOf/string;pattern-x20-x@2": {
-      "anyOf": [
-        {
-          "pattern": "^(?:(?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*(?:|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*))$",
-          "type": "string"
         }
       ]
     },
@@ -5175,7 +5335,7 @@
             "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array"
           },
           {
-            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@2"
+            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object"
           }
         ]
       },
@@ -5199,7 +5359,7 @@
         "additionalProperties": {
           "anyOf": [
             {
-              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object"
+              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@2"
             },
             {
               "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@2"
@@ -5247,16 +5407,16 @@
       "additionalProperties": {
         "anyOf": [
           {
+            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@3"
+          },
+          {
             "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
           },
           {
             "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a-x2d"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@2"
           }
         ]
       },
@@ -5269,16 +5429,16 @@
       "additionalProperties": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@3"
-          },
-          {
             "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
           },
           {
             "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a-x2d"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object"
           }
         ]
       },
@@ -5312,11 +5472,11 @@
       "type": "string"
     },
     "constrains/serviceAccount.automountServiceAccountToken/string;pattern-x20-x2d@3": {
-      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
+      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
       "type": "string"
     },
     "constrains/serviceAccount.automountServiceAccountToken/string;pattern-x3a": {
-      "pattern": "^(?:(?:(?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*|(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*))$",
+      "pattern": "^(?:(?:(?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))$",
       "type": "string"
     },
     "constrains/serviceAccount.automountServiceAccountToken/string;pattern-x3a-x2d": {
@@ -5351,7 +5511,7 @@
         "serviceAccount": {
           "properties": {
             "automountServiceAccountToken": {
-              "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*))$",
+              "pattern": "^(?:(?:[\\x20])*[\\x25][\\x21](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
               "type": "string"
             }
           },
@@ -5371,7 +5531,7 @@
         "serviceAccount": {
           "properties": {
             "automountServiceAccountToken": {
-              "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*)$",
+              "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*)$",
               "type": "string"
             }
           },
@@ -5391,7 +5551,7 @@
         "serviceAccount": {
           "properties": {
             "automountServiceAccountToken": {
-              "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*)$",
+              "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*)$",
               "type": "string"
             }
           },
@@ -5411,7 +5571,7 @@
         "serviceAccount": {
           "properties": {
             "automountServiceAccountToken": {
-              "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x20]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
+              "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
               "type": "string"
             }
           },
@@ -5427,6 +5587,26 @@
       "type": "object"
     },
     "constrains/serviceAccount.automountServiceAccountToken@14": {
+      "properties": {
+        "serviceAccount": {
+          "properties": {
+            "automountServiceAccountToken": {
+              "pattern": "^(?:(?:[\\x20])*[\\x7b](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*)$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "automountServiceAccountToken"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "serviceAccount"
+      ],
+      "type": "object"
+    },
+    "constrains/serviceAccount.automountServiceAccountToken@15": {
       "properties": {
         "serviceAccount": {
           "properties": {
@@ -5453,7 +5633,132 @@
                   "additionalProperties": {
                     "anyOf": [
                       {
-                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object"
+                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a-x2d"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@2"
+                            }
+                          },
+                          {
+                            "additionalProperties": {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1array+not~1array@3"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a-x2d"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1not~1object+object@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object"
+                                }
+                              ]
+                            },
+                            "propertyNames": {
+                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x2d"
+                            },
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1array+not~1array@3"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x20-x2d@3"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x20-x2d@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1not~1object+object@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object"
+                                }
+                              ]
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "not": {
+                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@2"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "propertyNames": {
+                    "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x2d"
+                  },
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1not~1object"
+                }
+              ]
+            }
+          },
+          "required": [
+            "automountServiceAccountToken"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "serviceAccount"
+      ],
+      "type": "object"
+    },
+    "constrains/serviceAccount.automountServiceAccountToken@3": {
+      "properties": {
+        "serviceAccount": {
+          "properties": {
+            "automountServiceAccountToken": {
+              "allOf": [
+                {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@2"
@@ -5470,19 +5775,19 @@
                                   "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1not~1object+object@3"
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1not~1object+object@4"
                                 },
                                 {
                                   "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x20-x2d@2"
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1array+not~1array@3"
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1array+not~1array@4"
                                 },
                                 {
                                   "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array"
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@2"
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object"
                                 }
                               ]
                             },
@@ -5502,7 +5807,7 @@
                         "allOf": [
                           {
                             "not": {
-                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object"
+                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@2"
                             }
                           },
                           {
@@ -5512,19 +5817,19 @@
                                   "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1not~1object+object@3"
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1not~1object+object@4"
                                 },
                                 {
                                   "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a-x2d"
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1array+not~1array@3"
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1array+not~1array@4"
                                 },
                                 {
                                   "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array"
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@2"
+                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object"
                                 }
                               ]
                             },
@@ -5567,7 +5872,7 @@
       ],
       "type": "object"
     },
-    "constrains/serviceAccount.automountServiceAccountToken@3": {
+    "constrains/serviceAccount.automountServiceAccountToken@4": {
       "properties": {
         "serviceAccount": {
           "properties": {
@@ -5577,10 +5882,10 @@
                   "additionalProperties": {
                     "anyOf": [
                       {
-                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a"
+                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
+                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a"
                       },
                       {
                         "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a@2"
@@ -5609,131 +5914,6 @@
       ],
       "type": "object"
     },
-    "constrains/serviceAccount.automountServiceAccountToken@4": {
-      "properties": {
-        "serviceAccount": {
-          "properties": {
-            "automountServiceAccountToken": {
-              "allOf": [
-                {
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "allOf": [
-                          {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object"
-                            }
-                          },
-                          {
-                            "additionalProperties": {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1not~1object+object@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1array+not~1array"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a-x2d"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@2"
-                                }
-                              ]
-                            },
-                            "propertyNames": {
-                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x2d"
-                            },
-                            "type": "object"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "items": {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1not~1object+object@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1null,boolean,number"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x20-x2d@3"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1allOf~1array+not~1array"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x20-x2d@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1object@2"
-                                }
-                              ]
-                            },
-                            "type": "array"
-                          },
-                          {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1array@2"
-                            }
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1string;pattern-x3a-x2d"
-                      }
-                    ]
-                  },
-                  "propertyNames": {
-                    "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x2d"
-                  },
-                  "type": "object"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1not~1object"
-                }
-              ]
-            }
-          },
-          "required": [
-            "automountServiceAccountToken"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "serviceAccount"
-      ],
-      "type": "object"
-    },
     "constrains/serviceAccount.automountServiceAccountToken@5": {
       "properties": {
         "serviceAccount": {
@@ -5744,39 +5924,32 @@
                   "additionalItems": false,
                   "items": [
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x"
-                    }
-                  ],
-                  "minItems": 3,
-                  "type": "array"
-                },
-                {
-                  "additionalItems": false,
-                  "items": [
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
+                    },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x0a-x0d"
                     }
                   ],
-                  "minItems": 1,
+                  "minItems": 4,
                   "type": "array"
                 },
                 {
                   "additionalItems": true,
                   "items": [
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x0a-x0d"
                     },
                     true
                   ],
@@ -5787,10 +5960,10 @@
                   "additionalItems": true,
                   "items": [
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x0a-x0d"
                     },
                     true
                   ],
@@ -5798,19 +5971,32 @@
                   "type": "array"
                 },
                 {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x0a-x0d"
+                    }
+                  ],
+                  "minItems": 2,
+                  "type": "array"
+                },
+                {
                   "additionalItems": true,
                   "items": [
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x0a-x0d"
                     },
                     true
                   ],
@@ -5818,23 +6004,10 @@
                   "type": "array"
                 },
                 {
-                  "additionalItems": false,
-                  "items": [
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x"
-                    }
-                  ],
-                  "minItems": 2,
-                  "type": "array"
-                },
-                {
                   "additionalItems": true,
                   "items": [
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x0a-x0d"
                     },
                     true
                   ],
@@ -5845,19 +6018,26 @@
                   "additionalItems": false,
                   "items": [
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x0a-x0d"
                     }
                   ],
-                  "minItems": 4,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x0a-x0d"
+                    }
+                  ],
+                  "minItems": 3,
                   "type": "array"
                 }
               ]
@@ -5881,10 +6061,45 @@
             "automountServiceAccountToken": {
               "anyOf": [
                 {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d"
+                    }
+                  ],
+                  "minItems": 3,
+                  "type": "array"
+                },
+                {
+                  "additionalItems": false,
+                  "items": [
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d"
+                    }
+                  ],
+                  "minItems": 4,
+                  "type": "array"
+                },
+                {
                   "additionalItems": true,
                   "items": [
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x20-x"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d"
                     },
                     true
                   ],
@@ -5895,51 +6110,26 @@
                   "additionalItems": false,
                   "items": [
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x20-x"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d"
                     }
                   ],
-                  "minItems": 3,
-                  "type": "array"
-                },
-                {
-                  "additionalItems": false,
-                  "items": [
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x20-x"
-                    }
-                  ],
-                  "minItems": 4,
+                  "minItems": 1,
                   "type": "array"
                 },
                 {
                   "additionalItems": true,
                   "items": [
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x20-x"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d"
                     },
                     true
                   ],
@@ -5947,30 +6137,29 @@
                   "type": "array"
                 },
                 {
-                  "additionalItems": true,
+                  "additionalItems": false,
                   "items": [
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x20-x"
-                    },
-                    true
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d"
+                    }
                   ],
-                  "minItems": 3,
+                  "minItems": 2,
                   "type": "array"
                 },
                 {
                   "additionalItems": true,
                   "items": [
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x20-x"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d"
                     },
                     true
                   ],
@@ -5978,26 +6167,17 @@
                   "type": "array"
                 },
                 {
-                  "additionalItems": false,
+                  "additionalItems": true,
                   "items": [
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x20-x"
-                    }
-                  ],
-                  "minItems": 1,
-                  "type": "array"
-                },
-                {
-                  "additionalItems": false,
-                  "items": [
-                    {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x20-x@2"
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d@2"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1object+string;pattern-x20-x"
-                    }
+                      "$ref": "#/definitions/constrains~1serviceAccount.automountServiceAccountToken~1anyOf~1string;pattern-x0a-x0d"
+                    },
+                    true
                   ],
-                  "minItems": 2,
+                  "minItems": 3,
                   "type": "array"
                 }
               ]
@@ -6039,7 +6219,7 @@
         "serviceAccount": {
           "properties": {
             "automountServiceAccountToken": {
-              "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
+              "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
               "type": "string"
             }
           },
@@ -6059,7 +6239,7 @@
         "serviceAccount": {
           "properties": {
             "automountServiceAccountToken": {
-              "pattern": "^(?:(?:[\\x20])*[\\x25][\\x21](?:[\\x09-\\x0a\\x20-\\x7e\\x85 - ])*)$",
+              "pattern": "^(?:(?:[\\x20])*(?:[\\x7b](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x7d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)))$",
               "type": "string"
             }
           },
