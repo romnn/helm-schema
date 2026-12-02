@@ -1,12 +1,13 @@
-//! Ranks open false-acceptance documents by the first typed loss that reached their values path.
+//! Ranks typed losses that reached census documents the candidate schema still accepts.
 //!
 //! The producer writes one loss report per whole-chart artifact
 //! (`internal/<artifact>.losses.json`, see [`crate::manifest::losses_file`]). Each lists, per
-//! values path, the distinct losses that reached it with the ordinal of their first event. A
-//! document matches the losses recorded on its own path, on an ancestor (the loss covered the
-//! whole region) or on a descendant (the loss covered part of it); a `*` segment matches any one
-//! segment. Its first loss is the earliest match in the first non-empty tier of: the path or a
-//! strict ancestor other than the root, a descendant, the root.
+//! values path, the distinct site and reason combinations and their first event ordinals.
+//! A document matches losses recorded on its own path, on an ancestor, or on a descendant.
+//! A `*` segment matches any one segment.
+//! Its first loss is the earliest match in the first non-empty tier, searching the path and its
+//! non-root ancestors first, then descendants, then the root.
+//! The sole-loss and pair rankings count distinct sites across all tiers and reasons.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -14,6 +15,9 @@ use std::path::{Path, PathBuf};
 
 use helm_schema_core::{Segment, ValuesPath};
 use serde::{Deserialize, Serialize};
+
+use crate::corpus_replay::{self, ReplayError};
+use crate::manifest::{MANIFEST_FILE, Manifest};
 
 /// Why the join could not run.
 #[derive(Debug, thiserror::Error)]
@@ -37,6 +41,9 @@ pub enum JoinError {
     /// The command line is incomplete.
     #[error("{0}")]
     Usage(String),
+    /// The candidate schema or saved document could not be replayed.
+    #[error(transparent)]
+    Replay(#[from] ReplayError),
 }
 
 /// The census fields the join reads.
@@ -52,6 +59,12 @@ pub struct CensusDocument {
     pub chart: String,
     /// The document's identity.
     pub document_sha256: String,
+    /// Digest of the document as serialized by replay, when the census records it.
+    pub replay_sha256: Option<String>,
+    /// Evidence file relative to the replay snapshot.
+    pub document_path: PathBuf,
+    /// Field containing the coalesced document when saved inside a verdict file.
+    pub document_field: Option<String>,
     /// The values path its probe changed; absent for a whole-document probe.
     pub values_path: Option<String>,
 }
@@ -171,11 +184,17 @@ fn matches_segment(loss: &Segment, document: &Segment) -> bool {
     }
 }
 
-/// The ranked first-loss histogram over a census.
+/// The ranked loss counts over a census.
 #[derive(Debug, Default, Serialize)]
 pub struct Histogram {
-    /// Documents joined.
+    /// Census documents the candidate schema still accepts.
     pub documents: usize,
+    /// Census documents the candidate schema rejects.
+    pub rejected: usize,
+    /// Rejected documents per chart, ranked by count.
+    pub rejected_charts: Vec<(String, usize)>,
+    /// Rejected documents per first-loss site and reason, including unresolved documents.
+    pub rejected_sites: Vec<(String, usize)>,
     /// Documents of charts without a loss report.
     pub without_report: usize,
     /// Documents no loss reached.
@@ -184,6 +203,10 @@ pub struct Histogram {
     pub sites: Vec<SiteRow>,
     /// Per site, the documents it reached in any tier.
     pub exposure: Vec<(String, usize)>,
+    /// Sites that reached documents alone, ranked by document count.
+    pub sole_loss: Vec<(String, usize)>,
+    /// Unordered pairs that reached documents with exactly two sites, ranked by document count.
+    pub pairs: Vec<([String; 2], usize)>,
     /// Unresolved documents per chart.
     pub unresolved_charts: Vec<(String, usize)>,
     /// Each document's first loss, in census order per chart; written to its own file.
@@ -238,13 +261,14 @@ pub struct Witness {
     pub at: String,
 }
 
-/// Joins the census at `census` with the loss reports in `dump`.
+/// Ranks the census documents from `evidence` that the schemas in `dump` still accept.
 ///
 /// # Errors
 ///
-/// Returns an error when the census or a report cannot be read.
-pub fn join(dump: &Path, census: &Path) -> Result<Histogram, JoinError> {
-    let census: Census = read_json(census)?;
+/// Returns an error when an input cannot be read, a saved digest differs, or a schema cannot compile.
+pub fn join(dump: &Path, census: &Path, evidence: &Path) -> Result<Histogram, JoinError> {
+    let manifest: Manifest = corpus_replay::json(&dump.join(MANIFEST_FILE))?;
+    let census: Census = corpus_replay::json(census)?;
     let mut by_chart = BTreeMap::<String, Vec<CensusDocument>>::new();
     for document in census.documents {
         by_chart
@@ -252,84 +276,161 @@ pub fn join(dump: &Path, census: &Path) -> Result<Histogram, JoinError> {
             .or_default()
             .push(document);
     }
-    let mut histogram = Histogram::default();
-    let mut rows = BTreeMap::<String, SiteRow>::new();
-    let mut charts = BTreeMap::<String, BTreeMap<String, usize>>::new();
-    let mut exposure = BTreeMap::<String, usize>::new();
-    let mut unresolved_charts = BTreeMap::<String, usize>::new();
+    let mut counts = JoinCounts::default();
     for (chart, documents) in by_chart {
-        histogram.documents += documents.len();
-        let report = dump
-            .join(crate::manifest::INTERNAL_DIR)
-            .join(format!("helm-schema.cli.chart-corpus.{chart}.losses.json"));
-        if !report.is_file() {
-            histogram.without_report += documents.len();
-            histogram.unresolved += documents.len();
-            *unresolved_charts.entry(chart.clone()).or_default() += documents.len();
-            histogram.per_document.extend(
-                documents
-                    .iter()
-                    .map(|document| DocumentLoss::new(document, None)),
-            );
-            continue;
-        }
-        let report: LossReport = read_json(&report)?;
-        let losses = ChartLosses::new(report.paths);
-        for document in documents {
-            let path: Vec<Segment> = document
-                .values_path
-                .as_deref()
-                .map(|path| ValuesPath::parse(path).segments().cloned().collect())
-                .unwrap_or_default();
-            for site in losses.exposures(&path) {
-                *exposure.entry(site.to_owned()).or_default() += 1;
+        let key = format!("chart/{chart}");
+        let entry = manifest
+            .artifacts
+            .iter()
+            .find(|entry| entry.key == key)
+            .ok_or_else(|| ReplayError::Input(format!("candidate missing {key}")))?;
+        let schema = corpus_replay::candidate_schema(dump, entry)?;
+        let validator = corpus_replay::compile(&schema, &key)?;
+        let losses = entry
+            .losses
+            .as_ref()
+            .map(|file| corpus_replay::companion_json::<LossReport>(dump, file))
+            .transpose()?
+            .map(|report| ChartLosses::new(report.paths));
+        for document in &documents {
+            let value = corpus_replay::saved_document(
+                evidence,
+                &document.document_path,
+                document.document_field.as_deref(),
+            )?;
+            if let Some(expected) = &document.replay_sha256
+                && corpus_replay::document_digest(&value, &document.document_path)? != *expected
+            {
+                return Err(ReplayError::Input(format!(
+                    "saved document digest differs: {}",
+                    document.document_path.display()
+                ))
+                .into());
             }
-            let Some((tier, loss)) = losses.first_loss(&path) else {
-                histogram.unresolved += 1;
-                *unresolved_charts.entry(chart.clone()).or_default() += 1;
-                histogram
-                    .per_document
-                    .push(DocumentLoss::new(&document, None));
-                continue;
-            };
-            let key = format!("{} [{}]", loss.site, loss.reason);
-            histogram
-                .per_document
-                .push(DocumentLoss::new(&document, Some((tier, loss))));
-            let row = rows.entry(key.clone()).or_default();
-            row.documents += 1;
-            *row.tiers.entry(format!("{tier:?}")).or_default() += 1;
-            *charts
-                .entry(key)
-                .or_default()
-                .entry(chart.clone())
-                .or_default() += 1;
-            let witnessed = row.witnesses.iter().any(|known| known.chart == chart);
-            if row.witnesses.len() < 2 && !witnessed {
-                row.witnesses.push(Witness {
-                    chart: chart.clone(),
-                    document_sha256: document.document_sha256.clone(),
-                    values_path: document.values_path.clone().unwrap_or_default(),
-                    tier,
-                    at: loss.at.clone(),
-                });
-            }
+            counts.record(document, losses.as_ref(), validator.is_valid(&value));
         }
     }
-    for (key, mut row) in rows {
-        row.site.clone_from(&key);
-        row.charts = ranked(charts.remove(&key).unwrap_or_default(), 3);
-        histogram.sites.push(row);
+    Ok(counts.finish())
+}
+
+#[derive(Default)]
+struct JoinCounts {
+    histogram: Histogram,
+    rows: BTreeMap<String, SiteCounts>,
+    exposure: BTreeMap<String, usize>,
+    sole_loss: BTreeMap<String, usize>,
+    pairs: BTreeMap<[String; 2], usize>,
+    unresolved_charts: BTreeMap<String, usize>,
+    rejected_charts: BTreeMap<String, usize>,
+    rejected_sites: BTreeMap<String, usize>,
+}
+
+#[derive(Default)]
+struct SiteCounts {
+    row: SiteRow,
+    charts: BTreeMap<String, usize>,
+}
+
+impl JoinCounts {
+    fn record(&mut self, document: &CensusDocument, losses: Option<&ChartLosses>, accepted: bool) {
+        let path: Vec<Segment> = document
+            .values_path
+            .as_deref()
+            .map(|path| ValuesPath::parse(path).segments().cloned().collect())
+            .unwrap_or_default();
+        let first = losses.and_then(|losses| losses.first_loss(&path));
+        let chart = &document.chart;
+        if !accepted {
+            self.histogram.rejected += 1;
+            *self.rejected_charts.entry(chart.clone()).or_default() += 1;
+            let key = first.map_or_else(|| "Unresolved".to_owned(), |(_, loss)| loss.label());
+            *self.rejected_sites.entry(key).or_default() += 1;
+            return;
+        }
+
+        self.histogram.documents += 1;
+        self.histogram
+            .per_document
+            .push(DocumentLoss::new(document, first));
+        if let Some(losses) = losses {
+            self.record_exposure(losses.exposures(&path));
+        } else {
+            self.histogram.without_report += 1;
+        }
+        let Some((tier, loss)) = first else {
+            self.histogram.unresolved += 1;
+            *self.unresolved_charts.entry(chart.clone()).or_default() += 1;
+            return;
+        };
+        let SiteCounts { row, charts } = self.rows.entry(loss.label()).or_default();
+        row.documents += 1;
+        *row.tiers.entry(format!("{tier:?}")).or_default() += 1;
+        *charts.entry(chart.clone()).or_default() += 1;
+        let witnessed = row.witnesses.iter().any(|known| known.chart == *chart);
+        if row.witnesses.len() < 2 && !witnessed {
+            row.witnesses.push(Witness {
+                chart: chart.clone(),
+                document_sha256: document.document_sha256.clone(),
+                values_path: document.values_path.clone().unwrap_or_default(),
+                tier,
+                at: loss.at.clone(),
+            });
+        }
     }
-    histogram.sites.sort_by(|left, right| {
-        right
-            .documents
-            .cmp(&left.documents)
-            .then_with(|| left.site.cmp(&right.site))
-    });
-    histogram.exposure = ranked(exposure, usize::MAX);
-    histogram.unresolved_charts = ranked(unresolved_charts, 10);
-    Ok(histogram)
+
+    fn record_exposure(&mut self, sites: BTreeSet<&str>) {
+        for &site in &sites {
+            *self.exposure.entry(site.to_owned()).or_default() += 1;
+        }
+        let mut sites = sites.into_iter();
+        match (sites.next(), sites.next(), sites.next()) {
+            (Some(site), None, None) => *self.sole_loss.entry(site.to_owned()).or_default() += 1,
+            (Some(first), Some(second), None) => {
+                *self
+                    .pairs
+                    .entry([first.to_owned(), second.to_owned()])
+                    .or_default() += 1;
+            }
+            _ => {}
+        }
+    }
+
+    fn finish(self) -> Histogram {
+        let Self {
+            mut histogram,
+            rows,
+            exposure,
+            sole_loss,
+            pairs,
+            unresolved_charts,
+            rejected_charts,
+            rejected_sites,
+        } = self;
+        for (site, SiteCounts { mut row, charts }) in rows {
+            row.site = site;
+            row.charts = ranked(charts, 3);
+            histogram.sites.push(row);
+        }
+        histogram.sites.sort_by(|left, right| {
+            right
+                .documents
+                .cmp(&left.documents)
+                .then_with(|| left.site.cmp(&right.site))
+        });
+        histogram.exposure = ranked(exposure, usize::MAX);
+        histogram.sole_loss = ranked(sole_loss, usize::MAX);
+        histogram.pairs = ranked(pairs, usize::MAX);
+        histogram.unresolved_charts = ranked(unresolved_charts, 10);
+        histogram.rejected_charts = ranked(rejected_charts, usize::MAX);
+        histogram.rejected_sites = ranked(rejected_sites, usize::MAX);
+        histogram
+    }
+}
+
+impl ReportedLoss {
+    fn label(&self) -> String {
+        format!("{} [{}]", self.site, self.reason)
+    }
 }
 
 impl DocumentLoss {
@@ -338,16 +439,20 @@ impl DocumentLoss {
             chart: document.chart.clone(),
             document_sha256: document.document_sha256.clone(),
             values_path: document.values_path.clone(),
-            first_loss: first.map(|(_, loss)| format!("{} [{}]", loss.site, loss.reason)),
+            first_loss: first.map(|(_, loss)| loss.label()),
             tier: first.map(|(tier, _)| tier),
             at: first.map(|(_, loss)| loss.at.clone()),
         }
     }
 }
 
-fn ranked(counts: BTreeMap<String, usize>, limit: usize) -> Vec<(String, usize)> {
+fn ranked<K: Ord>(counts: BTreeMap<K, usize>, limit: usize) -> Vec<(K, usize)> {
     let mut counts = counts.into_iter().collect::<Vec<_>>();
-    counts.sort_by(|left, right| right.1.cmp(&left.1).then_with(|| left.0.cmp(&right.0)));
+    counts.sort_by(|(left_key, left_count), (right_key, right_count)| {
+        right_count
+            .cmp(left_count)
+            .then_with(|| left_key.cmp(right_key))
+    });
     counts.truncate(limit);
     counts
 }
@@ -370,8 +475,9 @@ impl Histogram {
         };
         let _ = writeln!(
             out,
-            "{} documents; {resolved} reached by a typed loss, {} unresolved ({:.1}%), {} of them in charts without a report.\n",
+            "{} still-open documents, {} rejected by the candidate. Of the still-open documents, {resolved} were reached by a typed loss and {} were unresolved ({:.1}%), including {} in charts without a report.\n",
             self.documents,
+            self.rejected,
             self.unresolved,
             share(self.unresolved),
             self.without_report,
@@ -421,27 +527,28 @@ impl Histogram {
                 share(row.documents),
             );
         }
-        let _ = writeln!(out, "\n| Site exposure (any tier) | Documents |");
-        let _ = writeln!(out, "|---|---:|");
-        for (site, count) in &self.exposure {
-            let _ = writeln!(out, "| {site} | {count} |");
+        write_ranking(&mut out, "Site exposure (any tier)", &self.exposure);
+        write_ranking(&mut out, "Unresolved chart", &self.unresolved_charts);
+        write_ranking(&mut out, "Sole-loss site", &self.sole_loss);
+        let _ = writeln!(out, "\n| Pair site 1 | Pair site 2 | Documents |");
+        let _ = writeln!(out, "|---|---|---:|");
+        for ([first, second], count) in &self.pairs {
+            let _ = writeln!(out, "| {first} | {second} | {count} |");
         }
-        let _ = writeln!(out, "\n| Unresolved chart | Documents |");
-        let _ = writeln!(out, "|---|---:|");
-        for (chart, count) in &self.unresolved_charts {
-            let _ = writeln!(out, "| {chart} | {count} |");
-        }
+        write_ranking(&mut out, "Rejected by chart", &self.rejected_charts);
+        write_ranking(
+            &mut out,
+            "Rejected by first loss [reason]",
+            &self.rejected_sites,
+        );
         out
     }
 }
 
-fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, JoinError> {
-    let bytes = std::fs::read(path).map_err(|source| JoinError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    serde_json::from_slice(&bytes).map_err(|source| JoinError::Json {
-        path: path.to_path_buf(),
-        source,
-    })
+fn write_ranking(out: &mut String, heading: &str, counts: &[(String, usize)]) {
+    let _ = writeln!(out, "\n| {heading} | Documents |");
+    let _ = writeln!(out, "|---|---:|");
+    for (name, count) in counts {
+        let _ = writeln!(out, "| {name} | {count} |");
+    }
 }

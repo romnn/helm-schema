@@ -92,6 +92,23 @@ fn optional_json(path: &Path) -> Result<Value, ReplayError> {
     }
 }
 
+pub(crate) fn saved_document(
+    root: &Path,
+    path: &Path,
+    field: Option<&str>,
+) -> Result<Value, ReplayError> {
+    let path = saved_path(root, root, path)?;
+    let mut value: Value = json(&path)?;
+    if let Some(field) = field {
+        value
+            .get_mut(field)
+            .map(Value::take)
+            .ok_or_else(|| ReplayError::Input(format!("missing {field} in {}", path.display())))
+    } else {
+        Ok(value)
+    }
+}
+
 fn saved_path(root: &Path, directory: &Path, path: &Path) -> Result<PathBuf, ReplayError> {
     if path.is_relative() {
         let resolved = directory.join(path);

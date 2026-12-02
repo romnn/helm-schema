@@ -231,18 +231,49 @@ pub(super) fn read(path: &Path) -> Result<Vec<u8>, ReplayError> {
         source,
     })
 }
-pub(super) fn json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, ReplayError> {
-    serde_json::from_slice(&read(path)?).map_err(|source| ReplayError::Json {
-        path: path.into(),
-        source,
-    })
+pub(crate) fn json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, ReplayError> {
+    parse(&read(path)?, path)
 }
-fn parse(bytes: &[u8], path: &Path) -> Result<Value, ReplayError> {
+fn parse<T: serde::de::DeserializeOwned>(bytes: &[u8], path: &Path) -> Result<T, ReplayError> {
     serde_json::from_slice(bytes).map_err(|source| ReplayError::Json {
         path: path.into(),
         source,
     })
 }
+
+pub(crate) fn companion_json<T: serde::de::DeserializeOwned>(
+    directory: &Path,
+    file: &manifest::CompanionFile,
+) -> Result<T, ReplayError> {
+    parse(
+        &dump::companion(directory, file)?,
+        &directory.join(&file.file),
+    )
+}
+
+pub(crate) fn candidate_schema(
+    directory: &Path,
+    entry: &manifest::ManifestEntry,
+) -> Result<Value, ReplayError> {
+    if let Some(helm_ready) = &entry.helm_ready {
+        companion_json(directory, &helm_ready.schema)
+    } else {
+        parse(
+            &dump::artifact(directory, entry)?,
+            &directory.join(&entry.file),
+        )
+    }
+}
+
+pub(crate) fn document_digest(value: &Value, path: &Path) -> Result<String, ReplayError> {
+    let bytes = serde_json::to_vec(value).map_err(|source| ReplayError::Json {
+        path: path.into(),
+        source,
+    })?;
+    Ok(sha256_hex(&bytes))
+}
+
+pub(crate) use evidence::saved_document;
 
 /// Compiles a schema with the repository's pinned validator and explicit Draft 7.
 ///
@@ -486,19 +517,18 @@ fn replay_chart(
             output.stdout
         }
     };
-    let after = dump::artifact(&options.candidate, entry)?;
     let mut before_schema = parse(&before, Path::new(fixture))?;
     helm_schema_core::normalize_schema_pattern_dialects(&mut before_schema);
     let mut report = replay_saved(&SavedInputs {
         chart,
         baseline: &before_schema,
-        candidate: &parse(&after, Path::new(&entry.file))?,
+        candidate: &candidate_schema(&options.candidate, entry)?,
         evidence: &options.evidence,
         classes,
         include_unchanged: options.include_unchanged,
     })?;
     report.baseline_sha256 = sha256_hex(&before);
-    report.candidate_sha256 = sha256_hex(&after);
+    report.candidate_sha256.clone_from(&entry.sha256);
     Ok(report)
 }
 
@@ -567,11 +597,7 @@ pub fn replay_saved(inputs: &SavedInputs<'_>) -> Result<ChartReport, ReplayError
             oracle,
         } = document;
         seen.insert(source.clone());
-        let bytes = serde_json::to_vec(value.as_ref()).map_err(|err| ReplayError::Json {
-            path: source_path(&source),
-            source: err,
-        })?;
-        let digest = sha256_hex(&bytes);
+        let digest = document_digest(&value, &source_path(&source))?;
         let verdicts = cache.entry(digest.clone()).or_insert_with(|| {
             let before = before_validator.is_valid(&value);
             let after = if identical {

@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path};
 
 use super::{ReplayError, read};
-use crate::manifest::{self, Manifest, ManifestEntry};
+use crate::manifest::{self, CompanionFile, Manifest, ManifestEntry};
 
 pub(super) struct VerifiedDump {
     pub(super) manifest: Manifest,
@@ -120,9 +120,20 @@ fn safe_path(path: &str) -> Result<(), ReplayError> {
 
 /// Verifies the exact artifact read by a worker, even if another process races the initial check.
 pub(super) fn artifact(directory: &Path, entry: &ManifestEntry) -> Result<Vec<u8>, ReplayError> {
+    safe_path(&entry.file)?;
     let path = directory.join(&entry.file);
     let bytes = read(&path)?;
     if !entry.matches_bytes(&bytes) {
+        return Err(manifest::ProvenanceError::ArtifactBytes { path }.into());
+    }
+    Ok(bytes)
+}
+
+pub(super) fn companion(directory: &Path, file: &CompanionFile) -> Result<Vec<u8>, ReplayError> {
+    safe_path(&file.file)?;
+    let path = directory.join(&file.file);
+    let bytes = read(&path)?;
+    if *file != CompanionFile::new(file.file.clone(), &bytes) {
         return Err(manifest::ProvenanceError::ArtifactBytes { path }.into());
     }
     Ok(bytes)
