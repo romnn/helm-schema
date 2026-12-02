@@ -2227,10 +2227,8 @@ fn unquoted_slots_bound_the_lexical_language_of_their_source() {
                     serde_json::json!({ "extraEnvVars": { "BAD: KEY": "x" } }),
                     false,
                 ),
-                (
-                    serde_json::json!({ "extraEnvVars": { "A #b": "x" } }),
-                    false,
-                ),
+                // Helm 4.2.3 renders `name: A #b`, with the env name decoded as `A`.
+                (serde_json::json!({ "extraEnvVars": { "A #b": "x" } }), true),
                 (
                     serde_json::json!({ "extraEnvVars": { "GOOD.KEY": "x" } }),
                     true,

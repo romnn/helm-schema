@@ -17,6 +17,7 @@ pub(super) enum LexicalState {
     Directive,
     DirectiveInvalid,
     FlowEmptyStart,
+    FlowMappingStart,
     /// A word inside the one flow sequence a plain start opened (`[` at the start of a scalar).
     FlowSequenceWord,
     FlowEnd,
@@ -25,6 +26,10 @@ pub(super) enum LexicalState {
     SingleEnd,
     Closed,
     Separated,
+    Comment,
+    LineStart,
+    LineWord,
+    LineInvalid,
     ClosedCollection,
     CollectionInvalid,
     BlockInvalid,
@@ -73,6 +78,9 @@ impl LexicalState {
                 && plain.step(character) == Some(Self::Plain))
             .then_some(Self::TruncatableWord);
         }
+        if helm_schema_syntax::is_yaml_line_break(character) {
+            return self.line_break();
+        }
         if let Some(block) = self.flow_plain_as_block() {
             let next = block.step(character)?;
             return match next.flow_plain() {
@@ -85,25 +93,37 @@ impl LexicalState {
         self.step_block(character)
     }
 
+    fn line_break(self) -> Option<Self> {
+        Some(match self {
+            Self::Double | Self::Escape | Self::FoldedDouble => Self::FoldedDouble,
+            Self::FlowEmptyStart | Self::FlowMappingStart | Self::FlowSequenceWord => self,
+            Self::Closed | Self::SingleEnd | Self::Separated | Self::Comment | Self::LineStart => {
+                Self::LineStart
+            }
+            Self::LineWord => Self::LineInvalid,
+            _ => return None,
+        })
+    }
+
     fn step_block(self, character: char) -> Option<Self> {
         use LexicalState::{
-            BlockInvalid, Closed, ClosedCollection, CollectionInvalid, Directive, DirectiveInvalid,
-            Double, Escape, FlowEmptyStart, FlowEnd, FlowPlain, FlowPlainColon, FlowPlainDash,
-            FlowPlainDashes, FlowPlainStart, FlowSequenceWord, FoldedDouble, Hex1, Hex2, Hex3,
-            Hex4, Invalid, Plain, PlainColon, PlainDash, PlainDashes, PlainStart, Separated,
-            Single, SingleEnd, Surrogate3, Unicode4, Unicode5, Unicode5Max, Unicode6, Unicode7,
-            Unicode8,
+            BlockInvalid, Closed, ClosedCollection, CollectionInvalid, Comment, Directive,
+            DirectiveInvalid, Double, Escape, FlowEmptyStart, FlowEnd, FlowMappingStart, FlowPlain,
+            FlowPlainColon, FlowPlainDash, FlowPlainDashes, FlowPlainStart, FlowSequenceWord,
+            FoldedDouble, Hex1, Hex2, Hex3, Hex4, Invalid, LineInvalid, LineStart, LineWord, Plain,
+            PlainColon, PlainDash, PlainDashes, PlainStart, Separated, Single, SingleEnd,
+            Surrogate3, Unicode4, Unicode5, Unicode5Max, Unicode6, Unicode7, Unicode8,
         };
         // Removing Helm's marker cannot change any transition in this alphabet.
-        if character == '<' || !alphabet().any(|allowed| allowed == character) {
+        if character == '<' || !matches!(character, '\t' | ' '..='~') {
             return None;
-        }
-        if matches!(character, '\n' | '\u{85}' | '\u{2028}' | '\u{2029}') {
-            return matches!(self, Double | Escape | FoldedDouble).then_some(FoldedDouble);
         }
         Some(match self {
             PlainStart if character == ' ' => PlainStart,
             PlainStart if character == '[' => FlowEmptyStart,
+            PlainStart if character == '{' => FlowMappingStart,
+            FlowMappingStart if matches!(character, ' ' | '\t') => FlowMappingStart,
+            FlowMappingStart if character == '}' => FlowEnd,
             FlowEmptyStart | FlowSequenceWord => return self.flow_sequence_step(character),
             PlainStart if character == '%' => Directive,
             Directive if character == '!' => DirectiveInvalid,
@@ -156,9 +176,15 @@ impl LexicalState {
                 ' ' | '\t' => Separated,
                 ',' | ':' | '[' | '{' => BlockInvalid,
                 ']' | '}' => ClosedCollection,
-                '#' => return None,
+                '#' => Comment,
                 _ => Invalid,
             },
+            Comment => Comment,
+            // A word at column zero may still become a simple key.
+            LineStart if character.is_ascii_alphanumeric() || character == '_' => LineWord,
+            LineStart if character == '#' => Comment,
+            LineWord if character != ':' => LineWord,
+            FlowMappingStart | LineStart | LineWord => return None,
             ClosedCollection | FlowEnd => match character {
                 ' ' | '\t' => self,
                 ']' | '}' | ',' | ':' | '#' => return None,
@@ -179,7 +205,7 @@ impl LexicalState {
             Unicode8 if character == '0' => Unicode7,
             Surrogate3 if matches!(character, '0'..='7') => Hex2,
             Unicode5Max | Unicode6 | Unicode7 | Unicode8 | Surrogate3 => Invalid,
-            BlockInvalid | CollectionInvalid | DirectiveInvalid | Invalid => self,
+            BlockInvalid | CollectionInvalid | DirectiveInvalid | Invalid | LineInvalid => self,
         })
     }
 
@@ -226,7 +252,11 @@ impl LexicalState {
     pub(super) fn is_absorbing(self) -> bool {
         matches!(
             self,
-            Self::Invalid | Self::BlockInvalid | Self::CollectionInvalid | Self::DirectiveInvalid
+            Self::Invalid
+                | Self::BlockInvalid
+                | Self::CollectionInvalid
+                | Self::DirectiveInvalid
+                | Self::LineInvalid
         )
     }
 
@@ -260,6 +290,10 @@ impl LexicalState {
         }
     }
 
+    pub(super) fn depends_on_column_zero(self) -> bool {
+        matches!(self, Self::LineStart | Self::LineWord | Self::LineInvalid)
+    }
+
     pub(super) fn is_unterminated(self) -> bool {
         match self {
             Self::PlainStart
@@ -278,6 +312,10 @@ impl LexicalState {
             | Self::Closed
             | Self::SingleEnd
             | Self::Separated
+            | Self::Comment
+            | Self::LineStart
+            | Self::LineWord
+            | Self::LineInvalid
             | Self::ClosedCollection
             | Self::CollectionInvalid
             | Self::BlockInvalid
@@ -286,6 +324,7 @@ impl LexicalState {
             | Self::TruncatableWord => false,
             Self::Double
             | Self::FlowEmptyStart
+            | Self::FlowMappingStart
             | Self::FlowSequenceWord
             | Self::FoldedDouble
             | Self::Single
@@ -317,7 +356,7 @@ fn escape(character: char) -> LexicalState {
 }
 
 fn alphabet() -> impl Iterator<Item = char> {
-    ['\t', '\n']
+    ['\t', '\n', '\r']
         .into_iter()
         .chain(' '..='~')
         .chain(['\u{85}', '\u{2028}', '\u{2029}'])
@@ -462,8 +501,15 @@ pub(super) fn input(states: States, path: &ValuesPath, memo: &PredicateMemo) -> 
     )
 }
 
-pub(super) fn range_key(start: LexicalState, path: &ValuesPath) -> States {
-    mapped_languages(start, &[""], &[])
+pub(super) fn range_key(
+    start: LexicalState,
+    path: &ValuesPath,
+    transforms: &[TextTransform],
+) -> States {
+    if !transforms.iter().all(TextTransform::maps_characters) {
+        return States::new();
+    }
+    mapped_languages(start, &[""], transforms)
         .iter()
         .map(|(end, pattern)| {
             (
@@ -616,13 +662,18 @@ fn scalar_boundary(state: LexicalState) -> Option<LexicalState> {
         LexicalState::ClosedCollection | LexicalState::FlowEnd => {
             Some(LexicalState::CollectionInvalid)
         }
-        LexicalState::Invalid
+        LexicalState::Comment
+        | LexicalState::Invalid
+        | LexicalState::LineInvalid
         | LexicalState::BlockInvalid
         | LexicalState::CollectionInvalid
         | LexicalState::DirectiveInvalid => Some(state),
         // A negative number after two dashes may spell Helm's document separator.
         LexicalState::PlainDashes
         | LexicalState::FlowPlainDashes
+        | LexicalState::LineStart
+        | LexicalState::LineWord
+        | LexicalState::FlowMappingStart
         | LexicalState::Escape
         | LexicalState::Directive
         | LexicalState::Hex1
@@ -929,7 +980,24 @@ fn preimage_language(
         states: states.len(),
     }
     .eliminate()
-    .map(|text| format!("^(?:{text})$"))
+    .map(|body| portable_lexical_pattern(&body))
+}
+
+fn portable_lexical_pattern(body: &str) -> String {
+    let pattern = format!("^(?:{body})$");
+    if helm_schema_core::re2_to_ecma_pattern(&pattern).is_some() {
+        return pattern;
+    }
+    // The HIR shares common prefixes between alternatives from state elimination.
+    let Ok(factored) = regex_syntax::Parser::new().parse(body) else {
+        return pattern;
+    };
+    let factored = format!("^(?:{factored})$");
+    if helm_schema_core::re2_to_ecma_pattern(&factored).is_some() {
+        factored
+    } else {
+        pattern
+    }
 }
 
 pub(super) fn serialized_input(

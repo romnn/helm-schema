@@ -3986,6 +3986,21 @@ fn has_placeholder_start(skeleton: &Skeleton, span: Span) -> bool {
         .any(|segment| segment.placeholder)
 }
 
+fn lexical_range_key(node: &ValueNode) -> Option<&ValuesPath> {
+    let ValueNode::Leaf(Leaf {
+        datum:
+            Datum::Scalar {
+                go_type: _,
+                content: Some(super::scalar_value::ScalarContent::RangeKey(path)),
+            },
+        origin: _,
+    }) = node
+    else {
+        return None;
+    };
+    Some(path)
+}
+
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct BufferContext {
     graph: *const TextBuffer,
@@ -4040,16 +4055,8 @@ impl<'a> LexicalTransfers<'a> {
             initial
         } else if let Some(helm_schema_core::GuardValue::String(text)) = value.literal() {
             quoted::literal(initial, text, memo)
-        } else if let ValueNode::Leaf(Leaf {
-            datum:
-                Datum::Scalar {
-                    go_type: _,
-                    content: Some(super::scalar_value::ScalarContent::RangeKey(path)),
-                },
-            origin: _,
-        }) = node.as_ref()
-        {
-            quoted::range_key(state, path)
+        } else if let Some(path) = lexical_range_key(node) {
+            quoted::range_key(state, path, &[])
         } else if let Some(states) = domain_states(value, state, &[]) {
             states
         } else if let Some(states) = scalar_type_states(node.as_ref(), state, &initial, memo) {
@@ -4232,6 +4239,9 @@ impl<'a> LexicalTransfers<'a> {
             return transformed.map_or_else(States::new, |text| {
                 quoted::literal(BTreeMap::from([(state, Predicate::True)]), &text, memo)
             });
+        }
+        if let Some(path) = lexical_range_key(&value.value.node) {
+            return quoted::range_key(state, path, transforms);
         }
         if let Some(path) = value.identity() {
             return quoted::transformed_input(state, path, transforms, memo);
@@ -4451,7 +4461,13 @@ impl<'a> LexicalTransfers<'a> {
             } => {
                 let prefix = super::text::indent("", *width, *newline);
                 let states = quoted::literal(initial, &prefix, memo);
-                quoted::compose(states, |start| self.value(value, start, memo), memo)
+                let mut states =
+                    quoted::compose(states, |start| self.value(value, start, memo), memo);
+                if *width > 0 {
+                    // Indentation changes the starting column of each later line.
+                    states.retain(|state, _| !state.depends_on_column_zero());
+                }
+                states
             }
             super::text::TextTerm::Tpl { source, result } => {
                 let mut outcomes = self.value(result, state, memo);
@@ -4590,7 +4606,12 @@ impl<'a> LexicalTransfers<'a> {
                         .collect(),
                     memo,
                 );
-                return invalid_states(owned, node, &mut states);
+                let invalid = invalid_states(owned, node, &mut states);
+                return if ends_document(owned, ancestor.span) {
+                    Predicate::Or(vec![invalid, unterminated_tokens(&states)])
+                } else {
+                    invalid
+                };
             }
             parent = ancestor.parent;
         }
@@ -4635,7 +4656,13 @@ impl<'a> LexicalTransfers<'a> {
         };
         quoted::compose(
             states,
-            |start| self.part(node.content(), start, &[], memo),
+            |start| {
+                let mut ends = self.part(node.content(), start, &[], memo);
+                if term.indentation > 0 && !start.is_absorbing() {
+                    ends.retain(|state, _| !state.depends_on_column_zero());
+                }
+                ends
+            },
             memo,
         )
     }
@@ -5198,16 +5225,45 @@ fn token_failures(
     states: &mut States,
 ) -> Vec<Predicate> {
     let mut failures = vec![invalid_states(owned, node, states)];
-    if ends_document(owned, node.span) {
-        failures.push(Predicate::Or(
+    let at_end = ends_document(owned, node.span);
+    if node.key && implicit_block_key(owned, node) {
+        for end in [LexicalState::PlainStart, LexicalState::FlowEnd] {
+            failures.push(states.remove(&end).unwrap_or(Predicate::False));
+        }
+    }
+    if !node.key && block_parent(owned, node) == Some(YamlNodeKind::Pair) {
+        failures.push(
             states
-                .iter()
-                .filter(|(state, _)| state.is_unterminated())
-                .map(|(_, condition)| condition.clone())
-                .collect(),
-        ));
+                .remove(&LexicalState::LineInvalid)
+                .unwrap_or(Predicate::False),
+        );
+        let next_line = owned
+            .skeleton
+            .text
+            .get(node.span.end..)
+            .is_some_and(|tail| tail.starts_with(helm_schema_syntax::is_yaml_line_break));
+        if at_end || next_line {
+            failures.push(
+                states
+                    .remove(&LexicalState::LineWord)
+                    .unwrap_or(Predicate::False),
+            );
+        }
+    }
+    if at_end {
+        failures.push(unterminated_tokens(states));
     }
     failures
+}
+
+fn unterminated_tokens(states: &States) -> Predicate {
+    Predicate::Or(
+        states
+            .iter()
+            .filter(|(state, _)| state.is_unterminated())
+            .map(|(_, condition)| condition.clone())
+            .collect(),
+    )
 }
 
 fn selection_guard(selections: &[SelectedSpan], span: Span) -> Predicate {
@@ -5480,6 +5536,9 @@ fn ends_document(owned: &YamlOwnership, span: Span) -> bool {
         .text
         .get(span.end..document_end)
         .is_some_and(|tail| tail.trim().is_empty())
+        && !owned.skeleton.segments.iter().any(|segment| {
+            zero_width_hole(segment) && (span.end..=document_end).contains(&segment.range.start)
+        })
 }
 
 /// The innermost flow collection enclosing `node`.
@@ -5511,6 +5570,14 @@ fn inline_pair_value(owned: &YamlOwnership, node: &helm_schema_syntax::YamlNode)
                     .text
                     .get(parent.span.start..node.span.start)
                     .is_some_and(|text| !text.contains(helm_schema_syntax::is_yaml_line_break))
+        })
+}
+
+fn implicit_block_key(owned: &YamlOwnership, node: &helm_schema_syntax::YamlNode) -> bool {
+    node.parent
+        .and_then(|parent| owned.nodes.get(parent))
+        .is_some_and(|parent| {
+            parent.kind == YamlNodeKind::Pair && parent.span.start == node.span.start
         })
 }
 

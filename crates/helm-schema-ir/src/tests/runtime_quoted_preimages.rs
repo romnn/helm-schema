@@ -241,3 +241,51 @@ fn string_domains_certify_only_an_end_every_word_reaches() {
         );
     }
 }
+
+#[test]
+fn a_line_break_keeps_an_open_flow_collection() {
+    for (open, close) in [('[', ']'), ('{', '}')] {
+        let prefix = format!("{open}\r\n");
+        let state = prefix
+            .chars()
+            .try_fold(LexicalState::PlainStart, LexicalState::step);
+        assert!(state.is_some_and(LexicalState::is_unterminated));
+        sim_assert_eq!(
+            have: state.and_then(|state| state.step(close)),
+            want: Some(LexicalState::FlowEnd),
+        );
+    }
+}
+
+#[test]
+fn a_comment_keeps_the_closed_quote_until_a_line_break() {
+    let memo = PredicateMemo::new();
+    let initial = States::from([(LexicalState::Double, Predicate::True)]);
+    let commented = literal(initial, "a\" # : \"", &memo);
+    sim_assert_eq!(have: commented, want: States::from([(LexicalState::Comment, Predicate::True)]));
+    let bare_line = indoc::indoc! {r#"
+
+        d""#};
+    let next_line = literal(commented, bare_line, &memo);
+    sim_assert_eq!(have: next_line, want: States::from([(LexicalState::LineWord, Predicate::True)]));
+    assert!(literal(next_line.clone(), ": value", &memo).is_empty());
+    sim_assert_eq!(
+        have: literal(next_line, "\n", &memo),
+        want: States::from([(LexicalState::LineInvalid, Predicate::True)]),
+    );
+}
+
+#[test]
+fn invalid_quote_continuations_have_portable_preimages() -> eyre::Result<()> {
+    for start in [LexicalState::Escape, LexicalState::FoldedDouble] {
+        let language = preimage_language(start, LexicalState::Invalid, &[""], &[])
+            .ok_or_eyre("missing invalid continuation language")?;
+        let portable = helm_schema_core::re2_to_ecma_pattern(&language)
+            .ok_or_eyre("invalid continuation language must fit the portable dialect")?;
+        let regex = regress::Regex::new(&portable)?;
+        for (text, want) in [("a\"b", true), ("n", false), ("a\" # c", false)] {
+            sim_assert_eq!(have: regex.find(text).is_some(), want: want, "{start:?} {text:?}");
+        }
+    }
+    Ok(())
+}

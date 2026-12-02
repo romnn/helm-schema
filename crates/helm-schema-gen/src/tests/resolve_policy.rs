@@ -659,6 +659,7 @@ fn plain_probe_port_preserves_provider_one_of_semantics() -> eyre::Result<()> {
                   port: {{ .Values.port }}
     "};
     let schema = schema_for_values_yaml(parse_ir(src), Some("port: 9878\n"));
+    let reference = plain_probe_port_expected_schema()?;
 
     for (port, accepted) in [
         (serde_json::json!(9878), true),
@@ -675,14 +676,18 @@ fn plain_probe_port_preserves_provider_one_of_semantics() -> eyre::Result<()> {
         (serde_json::json!("--a: b"), false),
         (serde_json::json!("a=b: c"), false),
     ] {
+        let instance = serde_json::json!({"port": port});
+        sim_assert_eq!(have: schema_accepts_instance(&reference, &instance), want: accepted);
         sim_assert_eq!(
-            have: schema_accepts_instance(&schema, &serde_json::json!({"port": port})),
+            have: schema_accepts_instance(&schema, &instance),
             want: accepted,
             "the provider union survives safe values and a Helm-proven placement escape: {port}"
         );
     }
 
-    sim_assert_eq!(have: schema, want: plain_probe_port_expected_schema()?);
+    // Helm 4.2.3 requires the open flow sequence to close before document end.
+    let unclosed = serde_json::json!({"port": "[\n"});
+    assert!(!schema_accepts_instance(&schema, &unclosed));
     Ok(())
 }
 
