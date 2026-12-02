@@ -6869,6 +6869,35 @@
         }
       ],
       "description": "https://github.com/jaegertracing/spark-dependencies",
+      "properties": {
+        "activeDeadlineSeconds": {},
+        "annotations": {},
+        "concurrencyPolicy": {},
+        "enabled": {},
+        "failedJobsHistoryLimit": {},
+        "image": {},
+        "podAnnotations": {},
+        "podLabels": {
+          "description": "Additional pod labels\nref: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/\nttlSecondsAfterFinished: 120"
+        },
+        "schedule": {
+          "description": "- name: ES_NODES_WAN_ONLY\nvalue: 'true'\n- name: ES_CLIENT_NODE_ONLY\nvalue: 'false'\n- name: ES_INDEX_PREFIX\nvalue: 'jaeger'\n- name: ES_INDEX_DATE_SEPARATOR\nvalue: '-'\n- name: ES_TIME_RANGE\nvalue: '24h'\n- name: ES_USE_ALIASES\nvalue: 'false'"
+        },
+        "serviceAccount": {
+          "additionalProperties": {},
+          "description": "limits:\ncpu: 500m\nmemory: 512Mi\nrequests:\ncpu: 256m\nmemory: 128Mi",
+          "properties": {
+            "annotations": {},
+            "automountServiceAccountToken": {
+              "description": "Explicitly mounts the API credentials for the Service Account"
+            },
+            "create": {},
+            "name": {}
+          }
+        },
+        "successfulJobsHistoryLimit": {},
+        "ttlSecondsAfterFinished": {}
+      },
       "type": "object"
     },
     "storage": {

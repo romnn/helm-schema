@@ -1980,9 +1980,6 @@
           "$ref": "#/definitions/t"
         }
       ]
-    },
-    "values/podDisruptionBudget.name": {
-      "description": "defaults to \"{{ include \"nats.fullname\" $ }}\""
     }
   },
   "properties": {
@@ -2043,12 +2040,7 @@
     },
     "configMap": {
       "additionalProperties": {},
-      "description": "config map",
-      "properties": {
-        "name": {
-          "description": "defaults to \"{{ include \"nats.fullname\" $ }}-config\""
-        }
-      }
+      "description": "config map"
     },
     "container": {
       "description": "stateful set -> pod template -> nats container"
@@ -2064,12 +2056,7 @@
     },
     "headlessService": {
       "additionalProperties": {},
-      "description": "headless service",
-      "properties": {
-        "name": {
-          "description": "defaults to \"{{ include \"nats.fullname\" $ }}-headless\""
-        }
-      }
+      "description": "headless service"
     },
     "nameOverride": {
       "description": "Common options\noverride name of the chart"
@@ -2121,12 +2108,7 @@
     },
     "podDisruptionBudget": {
       "additionalProperties": {},
-      "description": "pod disruption budget",
-      "properties": {
-        "name": {
-          "$ref": "#/definitions/values~1podDisruptionBudget.name"
-        }
-      }
+      "description": "pod disruption budget"
     },
     "podTemplate": {
       "description": "stateful set -> pod template"
@@ -2140,7 +2122,7 @@
           "description": "prometheus pod monitor",
           "properties": {
             "name": {
-              "$ref": "#/definitions/values~1podDisruptionBudget.name"
+              "description": "defaults to \"{{ include \"nats.fullname\" $ }}\""
             }
           }
         }
@@ -2151,30 +2133,15 @@
     },
     "service": {
       "additionalProperties": {},
-      "description": "service",
-      "properties": {
-        "name": {
-          "$ref": "#/definitions/values~1podDisruptionBudget.name"
-        }
-      }
+      "description": "service"
     },
     "serviceAccount": {
       "additionalProperties": {},
-      "description": "service account",
-      "properties": {
-        "name": {
-          "$ref": "#/definitions/values~1podDisruptionBudget.name"
-        }
-      }
+      "description": "service account"
     },
     "statefulSet": {
       "additionalProperties": {},
-      "description": "stateful set",
-      "properties": {
-        "name": {
-          "$ref": "#/definitions/values~1podDisruptionBudget.name"
-        }
-      }
+      "description": "stateful set"
     },
     "tlsCA": {
       "description": "reference a common CA Certificate or Bundle in all nats config `tls` blocks and nats-box contexts\nnote: `tls.verify` still must be set in the appropriate nats config `tls` blocks to require mTLS"

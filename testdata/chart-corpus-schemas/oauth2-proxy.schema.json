@@ -92,7 +92,7 @@
               "$ref": "#/definitions/constrains~1redis-ha.redis.masterGroupName:t"
             },
             {
-              "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.auth:t+4more~1else~1any@2"
+              "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.auth:t+4more~1else~1any"
             },
             {
               "not": {
@@ -251,40 +251,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
-              },
-              {
-                "$ref": "#/definitions/when~1redis-ha.sentinel.auth:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.existingSecret+1more~1else~1any"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis-ha.enabled=false+redis-ha.redis.tlsPort:t+redis-ha.sentinel.auth:t+2more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "redis-ha": {
-            "additionalProperties": {},
-            "description": "Enables and configure the automatic deployment of the redis-ha subchart",
-            "properties": {
-              "tls": {
-                "description": "Fill the name of secret if you want to use your own TLS certificates.\nThe secret should contains keys named by \"tls.certFile\" - the certificate, \"tls.keyFile\" - the private key, \"tls.caCertFile\" - the certificate of CA and \"tls.dhParamsFile\" - the dh parameter file\nSupports templates like \"{{ .Release.Name }}-tls\"\nThis secret will be generated using files from certs folder if the secretName is not set and redis.tlsPort is set\nsecretName: tls-secret",
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t@2"
@@ -317,152 +283,6 @@
             }
           }
         }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis-ha.enabled=false+redis-ha.enabled=true+7more"
-          },
-          {
-            "properties": {
-              "redis-ha": {
-                "properties": {
-                  "haproxy": {
-                    "properties": {
-                      "networkPolicy": {
-                        "$ref": "#/definitions/constrains~1annotations:t"
-                      }
-                    },
-                    "required": [
-                      "networkPolicy"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "haproxy"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "redis-ha"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "redis-ha": {
-            "additionalProperties": {},
-            "description": "Enables and configure the automatic deployment of the redis-ha subchart",
-            "properties": {
-              "haproxy": {
-                "additionalProperties": {},
-                "description": "Enables a HA Proxy for better LoadBalancing / Sentinel Master support. Automatically proxies to Redis master.\nRecommend for externally exposed Redis clusters.\nref: https://cbonte.github.io/haproxy-dconv/1.9/intro.html",
-                "properties": {
-                  "networkPolicy": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "annotations": {
-                        "description": "Annotations for Haproxy NetworkPolicy",
-                        "type": [
-                          "array",
-                          "null",
-                          "object"
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis-ha.enabled=false+redis-ha.enabled=true+7more"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "redis-ha": {
-                "additionalProperties": {},
-                "description": "Enables and configure the automatic deployment of the redis-ha subchart",
-                "properties": {
-                  "haproxy": {
-                    "additionalProperties": {},
-                    "description": "Enables a HA Proxy for better LoadBalancing / Sentinel Master support. Automatically proxies to Redis master.\nRecommend for externally exposed Redis clusters.\nref: https://cbonte.github.io/haproxy-dconv/1.9/intro.html",
-                    "properties": {
-                      "networkPolicy": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "egressRules": {
-                            "description": "user can define egress rules too, uses the same structure as ingressRules",
-                            "type": [
-                              "array",
-                              "integer",
-                              "null",
-                              "object"
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "redis-ha": {
-                "additionalProperties": {},
-                "description": "Enables and configure the automatic deployment of the redis-ha subchart",
-                "properties": {
-                  "haproxy": {
-                    "additionalProperties": {},
-                    "description": "Enables a HA Proxy for better LoadBalancing / Sentinel Master support. Automatically proxies to Redis master.\nRecommend for externally exposed Redis clusters.\nref: https://cbonte.github.io/haproxy-dconv/1.9/intro.html",
-                    "properties": {
-                      "networkPolicy": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "labels": {
-                            "description": "Labels for Haproxy NetworkPolicy",
-                            "type": [
-                              "array",
-                              "null",
-                              "object"
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
       }
     },
     {
@@ -583,6 +403,36 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/when~1redis-ha.enabled=false~1then~1redis-ha.enabled=true~1else~1any"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis-ha.enabled+redis-ha.enabled!=false+redis-ha.enabled!=true+10more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "redis-ha": {
+            "additionalProperties": {},
+            "description": "Enables and configure the automatic deployment of the redis-ha subchart",
+            "properties": {
+              "sentinel": {
+                "description": "Sentinel specific configuration options",
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "not": {
@@ -655,6 +505,40 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
+              },
+              {
+                "$ref": "#/definitions/when~1redis-ha.sentinel.auth:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.existingSecret+1more~1else~1any"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis-ha.enabled=false+redis-ha.redis.tlsPort:t+redis-ha.sentinel.auth:t+2more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "redis-ha": {
+            "additionalProperties": {},
+            "description": "Enables and configure the automatic deployment of the redis-ha subchart",
+            "properties": {
+              "tls": {
+                "description": "Fill the name of secret if you want to use your own TLS certificates.\nThe secret should contains keys named by \"tls.certFile\" - the certificate, \"tls.keyFile\" - the private key, \"tls.caCertFile\" - the certificate of CA and \"tls.dhParamsFile\" - the dh parameter file\nSupports templates like \"{{ .Release.Name }}-tls\"\nThis secret will be generated using files from certs folder if the secretName is not set and redis.tlsPort is set\nsecretName: tls-secret",
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1redis-ha.haproxy.customConfig:t"
@@ -715,228 +599,6 @@
                 "properties": {
                   "tls": {
                     "description": "Enable TLS termination on HAproxy, This will create a volume mount",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t@2"
-                }
-              },
-              {
-                "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.redis+5more~1else~1any"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-31"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-29"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-28"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-31"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-29"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-31"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-30"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-28"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "redis-ha": {
-            "additionalProperties": {},
-            "description": "Enables and configure the automatic deployment of the redis-ha subchart",
-            "properties": {
-              "redis": {
-                "additionalProperties": {},
-                "description": "Redis specific configuration options",
-                "properties": {
-                  "updateStrategy": {
-                    "description": "Update strategy for Redis StatefulSet\nref: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#update-strategies",
                     "type": "object"
                   }
                 }
@@ -1058,198 +720,39 @@
     },
     {
       "if": {
-        "anyOf": [
+        "allOf": [
           {
-            "$ref": "#/definitions/when~1redis-ha.sentinel.auth:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.existingSecret+1more~1else~1any"
+            "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1redis-ha.enabled+redis-ha.enabled!=false+redis-ha.enabled!=true+10more"
+            "$ref": "#/definitions/constrains~1redis-ha.enabled=false+redis-ha.enabled=true+7more"
           },
           {
-            "$ref": "#/definitions/constrains~1redis-ha.enabled=false+redis-ha.sentinel.auth:t+redis-ha.sentinel.existingSecret+1more@2"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-31"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-29"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t"
+            "properties": {
+              "redis-ha": {
+                "properties": {
+                  "haproxy": {
+                    "properties": {
+                      "networkPolicy": {
+                        "$ref": "#/definitions/constrains~1annotations:t"
+                      }
+                    },
+                    "required": [
+                      "networkPolicy"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "haproxy"
+                ],
+                "type": "object"
               }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-31"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-29"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-27"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-31"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-30"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-27"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.redis@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
-              }
-            ]
+            },
+            "required": [
+              "redis-ha"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -1260,9 +763,24 @@
             "additionalProperties": {},
             "description": "Enables and configure the automatic deployment of the redis-ha subchart",
             "properties": {
-              "redis": {
-                "description": "Redis specific configuration options",
-                "type": "object"
+              "haproxy": {
+                "additionalProperties": {},
+                "description": "Enables a HA Proxy for better LoadBalancing / Sentinel Master support. Automatically proxies to Redis master.\nRecommend for externally exposed Redis clusters.\nref: https://cbonte.github.io/haproxy-dconv/1.9/intro.html",
+                "properties": {
+                  "networkPolicy": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "annotations": {
+                        "description": "Annotations for Haproxy NetworkPolicy",
+                        "type": [
+                          "array",
+                          "null",
+                          "object"
+                        ]
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -1429,14 +947,213 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1customLabels:t+metrics.enabled:t+metrics.serviceMonitor+1more"
+        "anyOf": [
+          {
+            "$ref": "#/definitions/when~1redis-ha.sentinel.auth:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.existingSecret+1more~1else~1any"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis-ha.enabled=false+redis-ha.sentinel.auth:t+redis-ha.sentinel.existingSecret+1more@2"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-32"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-30"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-32"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-30"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-29"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-32"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-31"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-29"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis-ha.enabled+redis-ha.enabled!=false+redis-ha.enabled!=true+10more"
+          }
+        ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "serviceAccount": {
-            "description": "Create or use ServiceAccount",
-            "type": "object"
+          "redis-ha": {
+            "additionalProperties": {},
+            "description": "Enables and configure the automatic deployment of the redis-ha subchart",
+            "properties": {
+              "redis": {
+                "description": "Redis specific configuration options",
+                "type": "object"
+              }
+            }
           }
         }
       }
@@ -1445,36 +1162,9 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t@2"
-          },
-          {
             "properties": {
               "redis-ha": {
-                "properties": {
-                  "haproxy": {
-                    "properties": {
-                      "service": {
-                        "properties": {
-                          "externalIPs": {
-                            "$ref": "#/definitions/t"
-                          }
-                        },
-                        "required": [
-                          "externalIPs"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "service"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "haproxy"
-                ],
-                "type": "object"
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
               }
             },
             "required": [
@@ -1494,21 +1184,93 @@
             "additionalProperties": {},
             "description": "Enables and configure the automatic deployment of the redis-ha subchart",
             "properties": {
-              "haproxy": {
+              "fullnameOverride": {
+                "description": "Full name of the Redis HA Resources",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.auth:t+4more~1else~1any"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "redis-ha": {
                 "additionalProperties": {},
-                "description": "Enables a HA Proxy for better LoadBalancing / Sentinel Master support. Automatically proxies to Redis master.\nRecommend for externally exposed Redis clusters.\nref: https://cbonte.github.io/haproxy-dconv/1.9/intro.html",
+                "description": "Enables and configure the automatic deployment of the redis-ha subchart",
                 "properties": {
-                  "service": {
+                  "haproxy": {
                     "additionalProperties": {},
-                    "description": "Service for HAProxy",
+                    "description": "Enables a HA Proxy for better LoadBalancing / Sentinel Master support. Automatically proxies to Redis master.\nRecommend for externally exposed Redis clusters.\nref: https://cbonte.github.io/haproxy-dconv/1.9/intro.html",
                     "properties": {
-                      "externalIPs": {
-                        "description": "HAProxy external IPs",
-                        "type": [
-                          "array",
-                          "null",
-                          "object"
-                        ]
+                      "additionalPorts": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "type": "object"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "items": {
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Additional ports to expose on HAProxy service and deployment\nEach port should have a name, containerPort, and optionally servicePort (defaults to containerPort)\nExample:\nadditionalPorts:\n- name: custom-port\ncontainerPort: 8080\nservicePort: 8080\n- name: another-port\ncontainerPort: 9090"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "redis-ha": {
+                "additionalProperties": {},
+                "description": "Enables and configure the automatic deployment of the redis-ha subchart",
+                "properties": {
+                  "haproxy": {
+                    "additionalProperties": {},
+                    "description": "Enables a HA Proxy for better LoadBalancing / Sentinel Master support. Automatically proxies to Redis master.\nRecommend for externally exposed Redis clusters.\nref: https://cbonte.github.io/haproxy-dconv/1.9/intro.html",
+                    "properties": {
+                      "service": {
+                        "additionalProperties": {},
+                        "description": "Service for HAProxy",
+                        "properties": {
+                          "labels": {
+                            "description": "HAProxy service labels",
+                            "type": [
+                              "array",
+                              "null",
+                              "object"
+                            ]
+                          }
+                        }
                       }
                     }
                   }
@@ -1516,7 +1278,7 @@
               }
             }
           }
-        }
+        ]
       }
     },
     {
@@ -1534,7 +1296,7 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.auth:t+4more~1else~1any"
+            "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.auth:t+4more~1else~1any@2"
           }
         ]
       },
@@ -1560,10 +1322,13 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-24"
+                "$ref": "#/definitions/constrains~1group-26"
               },
               {
-                "$ref": "#/definitions/constrains~1group-23"
+                "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.metricRelabelings:t"
               },
               {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.tlsConfig:t"
@@ -1573,10 +1338,10 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-22"
+                "$ref": "#/definitions/constrains~1group-24"
               },
               {
-                "$ref": "#/definitions/constrains~1group-21"
+                "$ref": "#/definitions/constrains~1group-23"
               },
               {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scheme:t"
@@ -1586,7 +1351,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-19"
+                "$ref": "#/definitions/constrains~1group-21"
               },
               {
                 "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@5"
@@ -1599,13 +1364,26 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-18"
+                "$ref": "#/definitions/constrains~1group-20"
               },
               {
-                "$ref": "#/definitions/constrains~1group-21"
+                "$ref": "#/definitions/constrains~1group-19"
               },
               {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.tlsConfig:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-20"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-23"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-18"
               }
             ]
           },
@@ -1615,20 +1393,7 @@
                 "$ref": "#/definitions/constrains~1group-17"
               },
               {
-                "$ref": "#/definitions/constrains~1group-21"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-16"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-15"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-23"
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.metricRelabelings:t"
               },
               {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scheme:t"
@@ -1638,10 +1403,10 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-14"
+                "$ref": "#/definitions/constrains~1group-16"
               },
               {
-                "$ref": "#/definitions/constrains~1group-13"
+                "$ref": "#/definitions/constrains~1group-14"
               },
               {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.tlsConfig:t"
@@ -1651,13 +1416,49 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-18"
+                "$ref": "#/definitions/constrains~1group-13"
               },
               {
                 "$ref": "#/definitions/constrains~1group-12"
               },
               {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.tlsConfig:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-11"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-15"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-10"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-15"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.tlsConfig:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-9"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scheme:t"
               }
             ]
           },
@@ -1668,65 +1469,9 @@
               },
               {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.bearerTokenFile:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-19"
               },
               {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.bearerTokenFile:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.tlsConfig:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-22"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-12"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scheme:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-9"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.bearerTokenFile:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-16"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-23"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-21"
+                "$ref": "#/definitions/constrains~1group-18"
               }
             ]
           },
@@ -1736,20 +1481,40 @@
                 "$ref": "#/definitions/constrains~1group-17"
               },
               {
-                "$ref": "#/definitions/constrains~1group-12"
+                "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@5"
               },
               {
-                "$ref": "#/definitions/constrains~1group-16"
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.metricRelabelings:t"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-6"
+                "$ref": "#/definitions/constrains~1group-24"
               },
               {
-                "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@5"
+                "$ref": "#/definitions/constrains~1group-19"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-13"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-18"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-7"
               },
               {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scheme:t"
@@ -1759,7 +1524,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-24"
+                "$ref": "#/definitions/constrains~1group-6"
               },
               {
                 "$ref": "#/definitions/constrains~1group-5"
@@ -1775,17 +1540,20 @@
                 "$ref": "#/definitions/constrains~1group-4"
               },
               {
-                "$ref": "#/definitions/constrains~1group-13"
+                "$ref": "#/definitions/constrains~1group-14"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-15"
+                "$ref": "#/definitions/constrains~1group-3"
               },
               {
-                "$ref": "#/definitions/constrains~1group-5"
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.bearerTokenFile:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.metricRelabelings:t"
               },
               {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scheme:t"
@@ -1795,10 +1563,13 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-14"
+                "$ref": "#/definitions/constrains~1group-2"
               },
               {
-                "$ref": "#/definitions/constrains~1group-3"
+                "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelings:t"
               },
               {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.tlsConfig:t"
@@ -1808,95 +1579,13 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scheme:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1group-1"
               },
               {
-                "$ref": "#/definitions/constrains~1group-5"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-16"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-23"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-16"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-13"
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelings:t"
               },
               {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scheme:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-13"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-16"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-12"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-5"
               }
             ]
           },
@@ -1909,6 +1598,38 @@
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.bearerTokenFile:t"
               },
               {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.metricRelabelings:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-18"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-26"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.metricRelabelings:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-18"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.bearerTokenFile:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelings:t"
+              },
+              {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scheme:t"
               }
             ]
@@ -1916,23 +1637,29 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-3"
-              },
-              {
                 "$ref": "#/definitions/constrains~1group-16"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.bearerTokenFile:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelings:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-18"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-10"
+                "$ref": "#/definitions/constrains~1group-1"
               },
               {
                 "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@5"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelings:t"
               }
             ]
           },
@@ -1942,10 +1669,63 @@
                 "$ref": "#/definitions/constrains~1group-9"
               },
               {
-                "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@5"
+                "$ref": "#/definitions/constrains~1group-12"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-3"
               },
               {
-                "$ref": "#/definitions/constrains~1group-16"
+                "$ref": "#/definitions/constrains~1group-5"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-11"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.bearerTokenFile:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scheme:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelings:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-18"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@5"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-21"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-18"
               }
             ]
           }
@@ -2061,39 +1841,92 @@
     },
     {
       "if": {
-        "else": {
-          "else": {
-            "$ref": "#/definitions/when~1redis-ha.haproxy.podDisruptionBudget:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.redis.tlsPort:t+5more~1else~1redis-ha.extraLabels"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1redis-ha.haproxy.metrics.enabled:t"
-          },
-          "then": {
-            "else": {
-              "$ref": "#/definitions/when~1redis-ha.haproxy.podDisruptionBudget:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.redis.tlsPort:t+5more~1else~1redis-ha.extraLabels"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1redis-ha.haproxy.metrics.serviceMonitor.disableAPICheck:t"
-            },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/when~1redis-ha.haproxy.podDisruptionBudget:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.redis.tlsPort:t+5more~1else~1redis-ha.extraLabels"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1redis-ha.haproxy.metrics.serviceMonitor.enabled:t"
-              },
-              "then": {
-                "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.auth:t+4more~1else~1any"
+        "allOf": [
+          {
+            "properties": {
+              "redis-ha": {
+                "properties": {
+                  "haproxy": {
+                    "$ref": "#/definitions/constrains~1metrics.enabled:t"
+                  }
+                },
+                "required": [
+                  "haproxy"
+                ],
+                "type": "object"
               }
-            }
+            },
+            "required": [
+              "redis-ha"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "redis-ha": {
+                "properties": {
+                  "haproxy": {
+                    "properties": {
+                      "metrics": {
+                        "properties": {
+                          "serviceMonitor": {
+                            "properties": {
+                              "disableAPICheck": {
+                                "$ref": "#/definitions/t"
+                              }
+                            },
+                            "required": [
+                              "disableAPICheck"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "serviceMonitor"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "metrics"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "haproxy"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "redis-ha"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "redis-ha": {
+                "properties": {
+                  "haproxy": {
+                    "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+                  }
+                },
+                "required": [
+                  "haproxy"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "redis-ha"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.auth:t+4more~1else~1any"
           }
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t@2"
-        },
-        "then": {
-          "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.auth:t+4more~1else~1any"
-        }
+        ]
       },
       "then": {
         "additionalProperties": {},
@@ -2102,13 +1935,30 @@
             "additionalProperties": {},
             "description": "Enables and configure the automatic deployment of the redis-ha subchart",
             "properties": {
-              "extraLabels": {
-                "description": "Labels added here are applied to all created resources",
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
+              "haproxy": {
+                "additionalProperties": {},
+                "description": "Enables a HA Proxy for better LoadBalancing / Sentinel Master support. Automatically proxies to Redis master.\nRecommend for externally exposed Redis clusters.\nref: https://cbonte.github.io/haproxy-dconv/1.9/intro.html",
+                "properties": {
+                  "metrics": {
+                    "additionalProperties": {},
+                    "description": "Official HAProxy embedded prometheus metrics settings.\nRef: https://github.com/haproxy/haproxy/tree/master/contrib/prometheus-exporter",
+                    "properties": {
+                      "serviceMonitor": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "labels": {
+                            "description": "Set labels for the ServiceMonitor, use this to define your scrape label for Prometheus Operator",
+                            "type": [
+                              "array",
+                              "null",
+                              "object"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -2118,6 +1968,59 @@
     {
       "if": {
         "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1serviceAccount.enabled:t@2"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1customLabels:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1customLabels:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1metrics.serviceMonitor.annotations:t"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.annotations:t@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
           {
             "allOf": [
               {
@@ -2169,31 +2072,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.annotations:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.annotations:t"
               },
               {
@@ -2237,6 +2115,31 @@
             ]
           },
           {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.annotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              }
+            ]
+          },
+          {
             "not": {
               "properties": {
                 "metrics": {}
@@ -2246,59 +2149,6 @@
               ],
               "type": "object"
             }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1serviceAccount.enabled:t@2"
-                }
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1customLabels:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1metrics.serviceMonitor.annotations:t"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.annotations:t@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1customLabels:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
           }
         ]
       },
@@ -2308,13 +2158,199 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/when~1redis-ha.enabled=false~1then~1redis-ha.enabled=true~1else~1any"
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t@2"
+                }
+              },
+              {
+                "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.redis+5more~1else~1any"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
+              }
+            ]
           },
           {
-            "$ref": "#/definitions/constrains~1redis-ha.enabled+redis-ha.enabled!=false+redis-ha.enabled!=true+10more"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-32"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-30"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-32"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-31"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-32"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-30"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-0"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.redis@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t"
+              }
+            ]
           }
         ]
       },
@@ -2325,101 +2361,19 @@
             "additionalProperties": {},
             "description": "Enables and configure the automatic deployment of the redis-ha subchart",
             "properties": {
-              "sentinel": {
-                "description": "Sentinel specific configuration options",
-                "type": "object"
+              "redis": {
+                "additionalProperties": {},
+                "description": "Redis specific configuration options",
+                "properties": {
+                  "updateStrategy": {
+                    "description": "Update strategy for Redis StatefulSet\nref: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#update-strategies",
+                    "type": "object"
+                  }
+                }
               }
             }
           }
         }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.auth:t+4more~1else~1any@2"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "redis-ha": {
-                "additionalProperties": {},
-                "description": "Enables and configure the automatic deployment of the redis-ha subchart",
-                "properties": {
-                  "haproxy": {
-                    "additionalProperties": {},
-                    "description": "Enables a HA Proxy for better LoadBalancing / Sentinel Master support. Automatically proxies to Redis master.\nRecommend for externally exposed Redis clusters.\nref: https://cbonte.github.io/haproxy-dconv/1.9/intro.html",
-                    "properties": {
-                      "additionalPorts": {
-                        "anyOf": [
-                          {
-                            "additionalProperties": {
-                              "type": "object"
-                            },
-                            "type": "object"
-                          },
-                          {
-                            "items": {
-                              "type": "object"
-                            },
-                            "type": "array"
-                          },
-                          {
-                            "maximum": 0,
-                            "type": "integer"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "Additional ports to expose on HAProxy service and deployment\nEach port should have a name, containerPort, and optionally servicePort (defaults to containerPort)\nExample:\nadditionalPorts:\n- name: custom-port\ncontainerPort: 8080\nservicePort: 8080\n- name: another-port\ncontainerPort: 9090"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "redis-ha": {
-                "additionalProperties": {},
-                "description": "Enables and configure the automatic deployment of the redis-ha subchart",
-                "properties": {
-                  "haproxy": {
-                    "additionalProperties": {},
-                    "description": "Enables a HA Proxy for better LoadBalancing / Sentinel Master support. Automatically proxies to Redis master.\nRecommend for externally exposed Redis clusters.\nref: https://cbonte.github.io/haproxy-dconv/1.9/intro.html",
-                    "properties": {
-                      "service": {
-                        "additionalProperties": {},
-                        "description": "Service for HAProxy",
-                        "properties": {
-                          "labels": {
-                            "description": "HAProxy service labels",
-                            "type": [
-                              "array",
-                              "null",
-                              "object"
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
       }
     },
     {
@@ -2534,9 +2488,36 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t@2"
+          },
+          {
             "properties": {
               "redis-ha": {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                "properties": {
+                  "haproxy": {
+                    "properties": {
+                      "service": {
+                        "properties": {
+                          "externalIPs": {
+                            "$ref": "#/definitions/t"
+                          }
+                        },
+                        "required": [
+                          "externalIPs"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "service"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "haproxy"
+                ],
+                "type": "object"
               }
             },
             "required": [
@@ -2556,9 +2537,96 @@
             "additionalProperties": {},
             "description": "Enables and configure the automatic deployment of the redis-ha subchart",
             "properties": {
-              "fullnameOverride": {
-                "description": "Full name of the Redis HA Resources",
-                "type": "string"
+              "haproxy": {
+                "additionalProperties": {},
+                "description": "Enables a HA Proxy for better LoadBalancing / Sentinel Master support. Automatically proxies to Redis master.\nRecommend for externally exposed Redis clusters.\nref: https://cbonte.github.io/haproxy-dconv/1.9/intro.html",
+                "properties": {
+                  "service": {
+                    "additionalProperties": {},
+                    "description": "Service for HAProxy",
+                    "properties": {
+                      "externalIPs": {
+                        "description": "HAProxy external IPs",
+                        "type": [
+                          "array",
+                          "null",
+                          "object"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1redis-ha.enabled+redis-ha.enabled!=false+redis-ha.enabled!=true"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis-ha.enabled+redis-ha.enabled!=false+redis-ha.enabled!=true+8more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis-ha.enabled=false+redis-ha.redis.tlsPort:t+redis-ha.sentinel.auth:t+2more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis-ha.enabled=false+redis-ha.sentinel.auth:t+redis-ha.sentinel.existingSecret+1more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1redis-ha.enabled=true@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "redis-ha": {
+            "description": "Enables and configure the automatic deployment of the redis-ha subchart",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1customLabels:t+metrics.enabled:t+metrics.serviceMonitor+1more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "description": "Create or use ServiceAccount",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.auth:t+4more~1else~1any@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "redis-ha": {
+            "additionalProperties": {},
+            "description": "Enables and configure the automatic deployment of the redis-ha subchart",
+            "properties": {
+              "extraLabels": {
+                "description": "Labels added here are applied to all created resources",
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
               }
             }
           }
@@ -2658,74 +2726,64 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1redis-ha.enabled+redis-ha.enabled!=false+redis-ha.enabled!=true"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis-ha.enabled+redis-ha.enabled!=false+redis-ha.enabled!=true+8more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis-ha.enabled=false+redis-ha.redis.tlsPort:t+redis-ha.sentinel.auth:t+2more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis-ha.enabled=false+redis-ha.sentinel.auth:t+redis-ha.sentinel.existingSecret+1more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis-ha.enabled=true@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "redis-ha": {
-            "description": "Enables and configure the automatic deployment of the redis-ha subchart",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1redis-ha.haproxy.metrics.enabled:t"
+            "$ref": "#/definitions/constrains~1redis-ha.haproxy.enabled:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1redis-ha.haproxy.metrics.serviceMonitor.disableAPICheck:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1redis-ha.haproxy.metrics.serviceMonitor.enabled:t"
-          },
-          {
-            "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.auth:t+4more~1else~1any@2"
+            "$ref": "#/definitions/constrains~1redis-ha.enabled=false+redis-ha.enabled=true+7more"
           }
         ]
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "redis-ha": {
+        "allOf": [
+          {
             "additionalProperties": {},
-            "description": "Enables and configure the automatic deployment of the redis-ha subchart",
             "properties": {
-              "haproxy": {
+              "redis-ha": {
                 "additionalProperties": {},
-                "description": "Enables a HA Proxy for better LoadBalancing / Sentinel Master support. Automatically proxies to Redis master.\nRecommend for externally exposed Redis clusters.\nref: https://cbonte.github.io/haproxy-dconv/1.9/intro.html",
+                "description": "Enables and configure the automatic deployment of the redis-ha subchart",
                 "properties": {
-                  "metrics": {
+                  "haproxy": {
                     "additionalProperties": {},
-                    "description": "Official HAProxy embedded prometheus metrics settings.\nRef: https://github.com/haproxy/haproxy/tree/master/contrib/prometheus-exporter",
+                    "description": "Enables a HA Proxy for better LoadBalancing / Sentinel Master support. Automatically proxies to Redis master.\nRecommend for externally exposed Redis clusters.\nref: https://cbonte.github.io/haproxy-dconv/1.9/intro.html",
                     "properties": {
-                      "serviceMonitor": {
+                      "networkPolicy": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "egressRules": {
+                            "description": "user can define egress rules too, uses the same structure as ingressRules",
+                            "type": [
+                              "array",
+                              "integer",
+                              "null",
+                              "object"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "redis-ha": {
+                "additionalProperties": {},
+                "description": "Enables and configure the automatic deployment of the redis-ha subchart",
+                "properties": {
+                  "haproxy": {
+                    "additionalProperties": {},
+                    "description": "Enables a HA Proxy for better LoadBalancing / Sentinel Master support. Automatically proxies to Redis master.\nRecommend for externally exposed Redis clusters.\nref: https://cbonte.github.io/haproxy-dconv/1.9/intro.html",
+                    "properties": {
+                      "networkPolicy": {
                         "additionalProperties": {},
                         "properties": {
                           "labels": {
-                            "description": "Set labels for the ServiceMonitor, use this to define your scrape label for Prometheus Operator",
+                            "description": "Labels for Haproxy NetworkPolicy",
                             "type": [
                               "array",
                               "null",
@@ -2740,7 +2798,7 @@
               }
             }
           }
-        }
+        ]
       }
     },
     {
@@ -2828,68 +2886,6 @@
                 "$ref": "#/definitions/constrains~1metrics"
               },
               {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.tlsConfig:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels:t@2"
-          }
-        ]
-      }
-    },
-    "constrains/customLabels:t+metrics+metrics.serviceMonitor+2more@2": {
-      "not": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1customLabels:t+metrics.serviceMonitor.annotations:t"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.annotations:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scheme:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1customLabels:t@2"
-          }
-        ]
-      }
-    },
-    "constrains/customLabels:t+metrics+metrics.serviceMonitor+2more@3": {
-      "not": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1customLabels:t+metrics.serviceMonitor.annotations:t"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.annotations:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1customLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics"
-              },
-              {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelings:t"
               },
               {
@@ -2903,7 +2899,7 @@
         ]
       }
     },
-    "constrains/customLabels:t+metrics+metrics.serviceMonitor+2more@4": {
+    "constrains/customLabels:t+metrics+metrics.serviceMonitor+2more@2": {
       "not": {
         "anyOf": [
           {
@@ -2934,7 +2930,7 @@
         ]
       }
     },
-    "constrains/customLabels:t+metrics+metrics.serviceMonitor+2more@5": {
+    "constrains/customLabels:t+metrics+metrics.serviceMonitor+2more@3": {
       "not": {
         "anyOf": [
           {
@@ -2950,6 +2946,68 @@
               },
               {
                 "$ref": "#/definitions/constrains~1metrics.serviceMonitor.bearerTokenFile:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels:t@2"
+          }
+        ]
+      }
+    },
+    "constrains/customLabels:t+metrics+metrics.serviceMonitor+2more@4": {
+      "not": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1customLabels:t+metrics.serviceMonitor.annotations:t"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.annotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.tlsConfig:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1customLabels:t@2"
+          }
+        ]
+      }
+    },
+    "constrains/customLabels:t+metrics+metrics.serviceMonitor+2more@5": {
+      "not": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1customLabels:t+metrics.serviceMonitor.annotations:t"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.annotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1customLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scheme:t"
               },
               {
                 "$ref": "#/definitions/constrains~1metrics"
@@ -3080,10 +3138,10 @@
     "constrains/enabled=false+haproxy.service+haproxy.service.type+haproxy.service.type=null+7more": {
       "allOf": [
         {
-          "$ref": "#/definitions/when~1redis.tlsPort:t~1then~1enabled=false+haproxy.service+haproxy.service.type+haproxy.service.type=null+5more~1else~1any"
+          "$ref": "#/definitions/constrains~1redis.masterGroupName:t"
         },
         {
-          "$ref": "#/definitions/constrains~1redis.masterGroupName:t"
+          "$ref": "#/definitions/when~1redis.tlsPort:t~1then~1enabled=false+haproxy.service+haproxy.service.type+haproxy.service.type=null+5more~1else~1any"
         }
       ]
     },
@@ -3124,124 +3182,124 @@
     "constrains/group-0": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1redis-ha.tls.secretName"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@4"
+          "$ref": "#/definitions/constrains~1redis-ha.redis@3"
         }
       ]
     },
     "constrains/group-1": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1group-28"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-27"
+        },
+        {
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@2"
         },
         {
           "$ref": "#/definitions/constrains~1group-25"
-        },
-        {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@3"
         }
       ]
     },
     "constrains/group-10": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1group-28"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
-          "$ref": "#/definitions/constrains~1group-11"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-20"
+          "$ref": "#/definitions/constrains~1group-22"
         }
       ]
     },
     "constrains/group-11": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more"
+          "$ref": "#/definitions/constrains~1group-28"
         },
         {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@2"
-        }
-      ]
-    },
-    "constrains/group-12": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.bearerTokenFile:t"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.metricRelabelings:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelings:t"
-        }
-      ]
-    },
-    "constrains/group-13": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.bearerTokenFile:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelings:t"
-        }
-      ]
-    },
-    "constrains/group-14": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-26"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-25"
-        },
-        {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@2"
+          "$ref": "#/definitions/constrains~1group-22"
         },
         {
           "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@4"
         }
       ]
     },
+    "constrains/group-12": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-15"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-23"
+        }
+      ]
+    },
+    "constrains/group-13": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-28"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-27"
+        }
+      ]
+    },
+    "constrains/group-14": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-15"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelings:t"
+        }
+      ]
+    },
     "constrains/group-15": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
-        },
-        {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@3"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.bearerTokenFile:t"
         }
       ]
     },
     "constrains/group-16": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scheme:t"
+          "$ref": "#/definitions/constrains~1group-28"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.tlsConfig:t"
+          "$ref": "#/definitions/constrains~1group-27"
+        },
+        {
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@2"
         }
       ]
     },
     "constrains/group-17": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1group-28"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-27"
+        },
+        {
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more"
         },
         {
           "$ref": "#/definitions/constrains~1group-25"
@@ -3251,63 +3309,80 @@
     "constrains/group-18": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scheme:t"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
-        },
-        {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@2"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.tlsConfig:t"
         }
       ]
     },
     "constrains/group-19": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
-        },
-        {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-20"
+          "$ref": "#/definitions/constrains~1group-23"
         }
       ]
     },
     "constrains/group-2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1group-28"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more"
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@4"
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@3"
         }
       ]
     },
     "constrains/group-20": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@3"
+          "$ref": "#/definitions/constrains~1group-28"
         },
         {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@4"
+          "$ref": "#/definitions/constrains~1group-27"
+        },
+        {
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@3"
         }
       ]
     },
     "constrains/group-21": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@5"
+          "$ref": "#/definitions/constrains~1group-28"
         },
+        {
+          "$ref": "#/definitions/constrains~1group-27"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-22"
+        },
+        {
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@3"
+        }
+      ]
+    },
+    "constrains/group-22": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@2"
+        }
+      ]
+    },
+    "constrains/group-23": {
+      "allOf": [
         {
           "$ref": "#/definitions/constrains~1metrics.serviceMonitor.metricRelabelings:t"
         },
@@ -3316,46 +3391,46 @@
         }
       ]
     },
-    "constrains/group-22": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-26"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-25"
-        },
-        {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more"
-        }
-      ]
-    },
-    "constrains/group-23": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@5"
-        },
-        {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.metricRelabelings:t"
-        }
-      ]
-    },
     "constrains/group-24": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1group-28"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
           "$ref": "#/definitions/constrains~1group-25"
+        }
+      ]
+    },
+    "constrains/group-25": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@3"
         },
         {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@2"
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@4"
+        }
+      ]
+    },
+    "constrains/group-26": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-28"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-27"
+        },
+        {
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more"
         },
         {
           "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@3"
         }
       ]
     },
-    "constrains/group-25": {
+    "constrains/group-27": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1metrics.serviceMonitor.labels:t"
@@ -3371,7 +3446,7 @@
         }
       ]
     },
-    "constrains/group-26": {
+    "constrains/group-28": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1customLabels:t"
@@ -3399,7 +3474,7 @@
         }
       ]
     },
-    "constrains/group-27": {
+    "constrains/group-29": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1redis-ha.tls.secretName"
@@ -3412,23 +3487,26 @@
         }
       ]
     },
-    "constrains/group-28": {
+    "constrains/group-3": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1redis-ha.tls.secretName"
+          "$ref": "#/definitions/constrains~1group-28"
         },
         {
-          "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t@2"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
-          "$ref": "#/definitions/constrains~1redis-ha.redis@3"
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@4"
         }
       ]
     },
-    "constrains/group-29": {
+    "constrains/group-30": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-30"
+          "$ref": "#/definitions/constrains~1group-31"
         },
         {
           "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret"
@@ -3438,17 +3516,7 @@
         }
       ]
     },
-    "constrains/group-3": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@5"
-        },
-        {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelings:t"
-        }
-      ]
-    },
-    "constrains/group-30": {
+    "constrains/group-31": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
@@ -3458,7 +3526,7 @@
         }
       ]
     },
-    "constrains/group-31": {
+    "constrains/group-32": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
@@ -3471,13 +3539,13 @@
     "constrains/group-4": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1group-28"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
-          "$ref": "#/definitions/constrains~1group-11"
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@2"
         },
         {
           "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@4"
@@ -3487,7 +3555,7 @@
     "constrains/group-5": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.bearerTokenFile:t"
+          "$ref": "#/definitions/constrains~1group-15"
         },
         {
           "$ref": "#/definitions/constrains~1metrics.serviceMonitor.metricRelabelings:t"
@@ -3497,58 +3565,52 @@
     "constrains/group-6": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1group-28"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
           "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-20"
         }
       ]
     },
     "constrains/group-7": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1group-28"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-27"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-22"
         },
         {
           "$ref": "#/definitions/constrains~1group-25"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-11"
         }
       ]
     },
     "constrains/group-8": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.bearerTokenFile:t"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-11"
-        },
-        {
-          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@3"
+          "$ref": "#/definitions/constrains~1group-23"
         }
       ]
     },
     "constrains/group-9": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-26"
+          "$ref": "#/definitions/constrains~1group-28"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1group-27"
         },
         {
-          "$ref": "#/definitions/constrains~1group-20"
+          "$ref": "#/definitions/constrains~1customLabels:t+metrics+metrics.serviceMonitor+2more@4"
         }
       ]
     },
@@ -4280,7 +4342,7 @@
           "$ref": "#/definitions/constrains~1redis-ha.haproxy.networkPolicy.enabled:t"
         },
         {
-          "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.auth:t+4more~1else~1any@2"
+          "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.auth:t+4more~1else~1any"
         }
       ]
     },
@@ -4438,6 +4500,25 @@
               "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
             },
             {
+              "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
+            },
+            {
               "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
             },
             {
@@ -4455,25 +4536,6 @@
             },
             {
               "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
             },
             {
               "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
@@ -4538,7 +4600,10 @@
               "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
             },
             {
-              "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
+              "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
             }
           ]
         },
@@ -4548,10 +4613,7 @@
               "$ref": "#/definitions/constrains~1redis-ha.enabled=false"
             },
             {
-              "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
+              "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t"
             }
           ]
         }
@@ -4593,57 +4655,6 @@
         "redis-ha"
       ],
       "type": "object"
-    },
-    "constrains/redis-ha.extraLabels": {
-      "not": {
-        "properties": {
-          "redis-ha": {
-            "properties": {
-              "extraLabels": {
-                "type": "object"
-              }
-            },
-            "required": [
-              "extraLabels"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "redis-ha"
-        ],
-        "type": "object"
-      }
-    },
-    "constrains/redis-ha.extraLabels+redis-ha.sentinel.existingSecret": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1redis-ha.extraLabels"
-        }
-      ]
-    },
-    "constrains/redis-ha.extraLabels+redis-ha.sentinel.existingSecret+redis-ha.tls.secretName": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1redis-ha.extraLabels+redis-ha.tls.secretName"
-        }
-      ]
-    },
-    "constrains/redis-ha.extraLabels+redis-ha.tls.secretName": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1redis-ha.tls.secretName@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1redis-ha.extraLabels"
-        }
-      ]
     },
     "constrains/redis-ha.haproxy": {
       "$ref": "#/definitions/constrains~1redis-ha.haproxy@3"
@@ -4768,87 +4779,6 @@
       "properties": {
         "redis-ha": {
           "$ref": "#/definitions/constrains~1haproxy.enabled:t@2"
-        }
-      },
-      "required": [
-        "redis-ha"
-      ],
-      "type": "object"
-    },
-    "constrains/redis-ha.haproxy.metrics.enabled:t": {
-      "properties": {
-        "redis-ha": {
-          "properties": {
-            "haproxy": {
-              "$ref": "#/definitions/constrains~1metrics.enabled:t"
-            }
-          },
-          "required": [
-            "haproxy"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "redis-ha"
-      ],
-      "type": "object"
-    },
-    "constrains/redis-ha.haproxy.metrics.serviceMonitor.disableAPICheck:t": {
-      "properties": {
-        "redis-ha": {
-          "properties": {
-            "haproxy": {
-              "properties": {
-                "metrics": {
-                  "properties": {
-                    "serviceMonitor": {
-                      "properties": {
-                        "disableAPICheck": {
-                          "$ref": "#/definitions/t"
-                        }
-                      },
-                      "required": [
-                        "disableAPICheck"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "serviceMonitor"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "metrics"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "haproxy"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "redis-ha"
-      ],
-      "type": "object"
-    },
-    "constrains/redis-ha.haproxy.metrics.serviceMonitor.enabled:t": {
-      "properties": {
-        "redis-ha": {
-          "properties": {
-            "haproxy": {
-              "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
-            }
-          },
-          "required": [
-            "haproxy"
-          ],
-          "type": "object"
         }
       },
       "required": [
@@ -5564,157 +5494,6 @@
         "$ref": "#/definitions/constrains~1redis-ha.enabled=true@2"
       }
     },
-    "when/redis-ha.haproxy.podDisruptionBudget:t/then/redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.redis.tlsPort:t+5more/else/redis-ha.extraLabels": {
-      "else": {
-        "else": {
-          "else": {
-            "else": {
-              "$ref": "#/definitions/constrains~1redis-ha.extraLabels"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1redis-ha.enabled=false@2"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1redis-ha.extraLabels"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1redis-ha.enabled=true@2"
-                }
-              ]
-            }
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
-          },
-          "then": {
-            "else": {
-              "$ref": "#/definitions/when~1redis-ha.enabled=false~1then~1redis-ha.enabled=true~1else~1any"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t@2"
-            },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/constrains~1redis-ha.extraLabels+redis-ha.sentinel.existingSecret"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1redis-ha.enabled=false@2"
-              },
-              "then": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1redis-ha.extraLabels+redis-ha.sentinel.existingSecret"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1redis-ha.enabled=true@2"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1redis-ha.redis.tlsPort:t@2"
-        },
-        "then": {
-          "else": {
-            "else": {
-              "$ref": "#/definitions/when~1redis-ha.enabled=false~1then~1redis-ha.enabled=true~1else~1any"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t@2"
-            },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/constrains~1redis-ha.extraLabels+redis-ha.tls.secretName"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1redis-ha.enabled=false@2"
-              },
-              "then": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1redis-ha.extraLabels+redis-ha.tls.secretName"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1redis-ha.enabled=true@2"
-                  }
-                ]
-              }
-            }
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1redis-ha.sentinel.auth:t@2"
-          },
-          "then": {
-            "else": {
-              "$ref": "#/definitions/when~1redis-ha.enabled=false~1then~1redis-ha.enabled=true~1else~1any"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t@2"
-            },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/when~1redis-ha.enabled=false~1then~1redis-ha.enabled=true+redis-ha.sentinel.existingSecret~1else~1any"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1redis-ha.tls.secretName:t@2"
-              },
-              "then": {
-                "else": {
-                  "$ref": "#/definitions/constrains~1redis-ha.extraLabels+redis-ha.sentinel.existingSecret+redis-ha.tls.secretName"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1redis-ha.enabled=false@2"
-                },
-                "then": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1redis-ha.extraLabels+redis-ha.sentinel.existingSecret+redis-ha.tls.secretName"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1redis-ha.enabled=true@2"
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "if": {
-        "properties": {
-          "redis-ha": {
-            "properties": {
-              "haproxy": {
-                "properties": {
-                  "podDisruptionBudget": {
-                    "$ref": "#/definitions/t"
-                  }
-                },
-                "required": [
-                  "podDisruptionBudget"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "haproxy"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "redis-ha"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/when~1redis-ha.redis.tlsPort:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.sentinel.auth:t+4more~1else~1any"
-      }
-    },
     "when/redis-ha.redis.tlsPort:t/then/redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.haproxy+5more/else/any": {
       "else": {
         "else": {
@@ -5863,7 +5642,7 @@
         },
         "then": {
           "else": {
-            "$ref": "#/definitions/when~1redis-ha.enabled=false~1then~1redis-ha.enabled=true~1else~1any"
+            "$ref": "#/definitions/when~1redis-ha.tls.secretName:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.tls.secretName~1else~1any"
           },
           "if": {
             "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t@2"
@@ -5890,7 +5669,7 @@
         },
         "then": {
           "else": {
-            "$ref": "#/definitions/when~1redis-ha.tls.secretName:t~1then~1redis-ha.enabled=false+redis-ha.enabled=true+redis-ha.tls.secretName~1else~1any"
+            "$ref": "#/definitions/when~1redis-ha.enabled=false~1then~1redis-ha.enabled=true~1else~1any"
           },
           "if": {
             "$ref": "#/definitions/constrains~1redis-ha.sentinel.existingSecret:t@2"
@@ -6318,7 +6097,120 @@
       "allOf": [
         {
           "if": {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1haproxy.customConfig:t"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1haproxy.enabled:t"
+                  },
+                  {
+                    "$ref": "#/definitions/when~1redis.tlsPort:t~1then~1enabled=false+haproxy.service+haproxy.service.type+haproxy.service.type=null+5more~1else~1any"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1haproxy.customConfig:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1haproxy.enabled:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1haproxy.networkPolicy.enabled:t"
+                  },
+                  {
+                    "$ref": "#/definitions/when~1redis.tlsPort:t~1then~1enabled=false+haproxy.service+haproxy.service.type+haproxy.service.type=null+5more~1else~1any"
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "if": {
+              "$ref": "#/definitions/constrains~1sentinel.existingSecret!=null"
+            },
+            "then": false
+          }
+        },
+        {
+          "if": {
             "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1haproxy.enabled:t"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1haproxy.networkPolicy.enabled:t"
+                }
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1redis.authClients:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled=false+haproxy.service+haproxy.service.type+haproxy.service.type=null+7more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1haproxy.customConfig:t"
+              }
+            ]
+          },
+          "then": {
+            "if": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1sentinel.existingSecret!=null"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1haproxy.networkPolicy.enabled!=null"
+                },
+                {
+                  "properties": {
+                    "redis": {
+                      "properties": {
+                        "authClients": {
+                          "not": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "authClients"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "redis"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1redis.masterGroupName!=null"
+                }
+              ]
+            },
+            "then": false
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1haproxy.customConfig:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1haproxy.enabled:t"
+              },
               {
                 "not": {
                   "$ref": "#/definitions/constrains~1haproxy.networkPolicy.enabled:t"
@@ -6334,6 +6226,36 @@
                 "then": {
                   "$ref": "#/definitions/constrains~1enabled=false+haproxy.service+haproxy.service.type+haproxy.service.type=null+7more"
                 }
+              }
+            ]
+          },
+          "then": {
+            "if": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1sentinel.existingSecret!=null"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1redis.masterGroupName!=null"
+                }
+              ]
+            },
+            "then": false
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1haproxy.networkPolicy.enabled:t"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled=false+haproxy.service+haproxy.service.type+haproxy.service.type=null+7more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1redis.authClients:t"
               },
               {
                 "$ref": "#/definitions/constrains~1haproxy.enabled:t"
@@ -6348,6 +6270,9 @@
               "allOf": [
                 {
                   "$ref": "#/definitions/constrains~1sentinel.existingSecret!=null"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1haproxy.networkPolicy.enabled!=null"
                 },
                 {
                   "$ref": "#/definitions/constrains~1redis.masterGroupName!=null"
@@ -6437,152 +6362,6 @@
             ]
           },
           "then": false
-        },
-        {
-          "if": {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1haproxy.networkPolicy.enabled:t"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled=false+haproxy.service+haproxy.service.type+haproxy.service.type=null+7more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis.authClients:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1haproxy.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1haproxy.customConfig:t"
-              }
-            ]
-          },
-          "then": {
-            "if": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1sentinel.existingSecret!=null"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1haproxy.networkPolicy.enabled!=null"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1redis.masterGroupName!=null"
-                }
-              ]
-            },
-            "then": false
-          }
-        },
-        {
-          "if": {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1haproxy.networkPolicy.enabled:t"
-                }
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1redis.authClients:t"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled=false+haproxy.service+haproxy.service.type+haproxy.service.type=null+7more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1haproxy.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1haproxy.customConfig:t"
-              }
-            ]
-          },
-          "then": {
-            "if": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1sentinel.existingSecret!=null"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1haproxy.networkPolicy.enabled!=null"
-                },
-                {
-                  "properties": {
-                    "redis": {
-                      "properties": {
-                        "authClients": {
-                          "not": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        }
-                      },
-                      "required": [
-                        "authClients"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "redis"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1redis.masterGroupName!=null"
-                }
-              ]
-            },
-            "then": false
-          }
-        },
-        {
-          "if": {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1haproxy.customConfig:t"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1haproxy.enabled:t"
-                  },
-                  {
-                    "$ref": "#/definitions/when~1redis.tlsPort:t~1then~1enabled=false+haproxy.service+haproxy.service.type+haproxy.service.type=null+5more~1else~1any"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1haproxy.networkPolicy.enabled:t"
-                  },
-                  {
-                    "$ref": "#/definitions/when~1redis.tlsPort:t~1then~1enabled=false+haproxy.service+haproxy.service.type+haproxy.service.type=null+5more~1else~1any"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1haproxy.enabled:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1haproxy.customConfig:t"
-                  }
-                ]
-              }
-            ]
-          },
-          "then": {
-            "if": {
-              "$ref": "#/definitions/constrains~1sentinel.existingSecret!=null"
-            },
-            "then": false
-          }
         }
       ],
       "description": "Enables and configure the automatic deployment of the redis-ha subchart",

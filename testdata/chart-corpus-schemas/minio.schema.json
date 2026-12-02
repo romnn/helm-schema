@@ -4,19 +4,31 @@
   "allOf": [
     {
       "if": {
-        "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+2more~1else~1customCommands:t+policies+policies:t+svcaccts:t+users:t"
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1existingSecret:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1mode=distributed@4"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1existingSecret:t+ignoreChartChecksums:t+mode=distributed+persistence+2more"
+          }
+        ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "postJob": {
-            "additionalProperties": {},
-            "description": "Merge jobs",
-            "properties": {
-              "securityContext": {
-                "type": "object"
-              }
-            }
+          "etcd": {
+            "description": "ETCD settings: https://github.com/minio/minio/blob/master/docs/sts/etcd.md\nDefine endpoints to enable this section.",
+            "type": "object"
           }
         }
       }
@@ -73,56 +85,6 @@
     },
     {
       "if": {
-        "else": {
-          "else": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global:t"
-              },
-              {
-                "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+policies+policies:t+3more~1else~1any"
-              }
-            ]
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1customCommands:t"
-          },
-          "then": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global:t"
-              },
-              {
-                "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+policies+securityContext+1more~1else~1any"
-              }
-            ]
-          }
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1buckets:t@2"
-        },
-        "then": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1global:t"
-            },
-            {
-              "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+securityContext~1else~1any"
-            }
-          ]
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1mode=distributed@2"
@@ -159,6 +121,25 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+2more~1else~1customCommands:t+policies:t+svcaccts:t+users:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "postJob": {
+            "additionalProperties": {},
+            "description": "Merge jobs",
+            "properties": {
+              "securityContext": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1mode=distributed@4"
       },
       "then": {
@@ -187,7 +168,725 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1buckets:t@2"
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1customCommands:t"
+            }
+          },
+          {
+            "else": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1ingress.enabled:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1ingress+mode=distributed+persistence+podDisruptionBudget.enabled:t+policies:t+3more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1ingress.tls:t"
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1ingress.enabled:t"
+                },
+                {
+                  "$ref": "#/definitions/when~1persistence.enabled:t~1then~1ingress+mode=distributed+persistence+podDisruptionBudget+policies:t+3more~1else~1any"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1ingress.tls:t"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "additionalProperties": {},
+            "properties": {
+              "tls": {
+                "description": "- secretName: chart-example-tls\nhosts:\n- chart-example.local",
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+1more~1else~1customCommands:t+policies:t+svcaccts:t+users:t"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "users": {
+                "description": "List of users to be created after minio install",
+                "type": "array"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "postJob": {
+                "description": "Merge jobs",
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.imagePullSecrets:t"
+              },
+              {
+                "else": {
+                  "else": {
+                    "$ref": "#/definitions/when~1svcaccts:t~1then~1global+mode=distributed+persistence+securityContext~1else~1users:t"
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1policies:t"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/constrains~1global+mode=distributed+persistence+securityContext"
+                  }
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+                },
+                "then": {
+                  "else": {
+                    "else": {
+                      "$ref": "#/definitions/when~1svcaccts:t~1then~1global+mode=distributed~1else~1users:t"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1policies:t"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/constrains~1global+mode=distributed"
+                    }
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1persistence.enabled:t@2"
+                  },
+                  "then": {
+                    "else": {
+                      "else": {
+                        "$ref": "#/definitions/when~1svcaccts:t~1then~1global+mode=distributed~1else~1users:t"
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1securityContext.enabled:t@2"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/when~1svcaccts:t~1then~1global+mode=distributed+persistence+securityContext~1else~1users:t"
+                      }
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1policies:t"
+                    },
+                    "then": {
+                      "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1global+mode=distributed+persistence+securityContext~1else~1global"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1customCommands:t"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1global+global.imagePullSecrets:t+global:t+ignoreChartChecksums:t+4more"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1buckets:t@2"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1global+global.imagePullSecrets:t+global:t+ignoreChartChecksums:t+4more"
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "additionalProperties": {},
+            "properties": {
+              "imagePullSecrets": {
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1buckets:t@2"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed@4"
+          },
+          {
+            "properties": {
+              "buckets": {
+                "$ref": "#/definitions/helm-no-template-actions"
+              }
+            },
+            "required": [
+              "buckets"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "buckets": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "items": {
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "List of buckets to be created after minio install\nName of the bucket\n- name: bucket1\nPolicy to be set on the\nbucket [none|download|upload|public]\npolicy: none\nPurge if bucket exists already\npurge: false\nset versioning for\nbucket [true|false]\nversioning: false # remove this key if you do not want versioning feature\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false\n- name: bucket2\npolicy: none\npurge: false\nversioning: true\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "buckets": {
+                "anyOf": [
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "additionalProperties": {
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "items": {
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                ],
+                "description": "List of buckets to be created after minio install\nName of the bucket\n- name: bucket1\nPolicy to be set on the\nbucket [none|download|upload|public]\npolicy: none\nPurge if bucket exists already\npurge: false\nset versioning for\nbucket [true|false]\nversioning: false # remove this key if you do not want versioning feature\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false\n- name: bucket2\npolicy: none\npurge: false\nversioning: true\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext+svcaccts:t"
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+        },
+        "then": {
+          "else": {
+            "$ref": "#/definitions/constrains~1mode=distributed+svcaccts:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1persistence.enabled:t@2"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1mode=distributed+svcaccts:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1securityContext.enabled:t@2"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext+svcaccts:t"
+            }
+          }
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "svcaccts": {
+            "description": "List of service accounts to be created after minio install\naccessKey, secretKey and parent user to be assigned to the service accounts\nAdd new service accounts as explained here https://min.io/docs/minio/kubernetes/upstream/administration/identity-access-management/minio-user-management.html#service-accounts\n- accessKey: console-svcacct\nsecretKey: console123\nuser: console\nOr you can refer to specific secret\n- accessKey: externalSecret\nexistingSecret: my-secret\nexistingSecretKey: password\nuser: console\nYou also can pass custom policy\n- accessKey: console-svcacct\nsecretKey: console123\nuser: console\npolicy:\nstatements:\n- resources:\n- 'arn:aws:s3:::example*/*'\nactions:\n- \"s3:AbortMultipartUpload\"\n- \"s3:GetObject\"\n- \"s3:DeleteObject\"\n- \"s3:PutObject\"\n- \"s3:ListMultipartUploadParts\"",
+            "type": "array"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1buckets:t@2"
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1customCommands:t"
+            }
+          },
+          {
+            "else": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1ingress.enabled:t"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1ingress+mode=distributed+persistence+podDisruptionBudget.enabled:t+policies:t+3more"
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1ingress.enabled:t"
+                },
+                {
+                  "$ref": "#/definitions/when~1persistence.enabled:t~1then~1ingress+mode=distributed+persistence+podDisruptionBudget+policies:t+3more~1else~1any"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "additionalProperties": {},
+            "properties": {
+              "hosts": {
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "environment": {
+                "description": "Use this field to add environment variables relevant to MinIO server. These fields will be passed on to MinIO container(s)\nwhen Chart is deployed\nPlease refer for comprehensive list https://min.io/docs/minio/linux/reference/minio-server/minio-server.html\nMINIO_SUBNET_LICENSE: \"License key obtained from https://subnet.min.io\"\nMINIO_BROWSER: \"off\"",
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraArgs": {
+                "description": "Additional arguments to pass to minio binary\nexample for enabling FTP:\n- --ftp=\\\"address=:8021\\\"\n- --ftp=\\\"passive-port-range=10000-10010\\\"",
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "service": {
+                "properties": {
+                  "externalIPs": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "externalIPs"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "additionalProperties": {},
+            "description": "Expose the MinIO service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
+            "properties": {
+              "externalIPs": {
+                "type": [
+                  "array",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1mode=distributed"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postJob@2"
+              },
+              {
+                "properties": {
+                  "postJob": {
+                    "$ref": "#/definitions/constrains~1securityContext.enabled:t@2"
+                  }
+                },
+                "required": [
+                  "postJob"
+                ],
+                "type": "object"
+              },
+              {
+                "not": {
+                  "properties": {
+                    "postJob": {
+                      "$ref": "#/definitions/constrains~1securityContext@2"
+                    }
+                  },
+                  "required": [
+                    "postJob"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1persistence.enabled:t@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1persistence@2"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1securityContext.enabled:t@2"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1securityContext"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1securityContext@2"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1persistence"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1persistence.enabled:t"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1svcaccts:t"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1svcaccts:t"
+                        }
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1customCommands:t"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1policies:t"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1users:t"
+                                          },
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1buckets:t@2"
+                                              },
+                                              {
+                                                "not": {
+                                                  "$ref": "#/definitions/constrains~1users:t"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1policies:t"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1customCommands:t"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1persistence.enabled:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1persistence"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1persistence@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+securityContext"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1persistence.enabled:t@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1persistence"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1persistence@2"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1securityContext"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1securityContext.enabled:t@2"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+securityContext"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
           {
             "allOf": [
               {
@@ -305,7 +1004,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+1more~1else~1customCommands:t+policies+policies:t+svcaccts:t+users:t"
+                "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+1more~1else~1customCommands:t+policies:t+svcaccts:t+users:t"
               }
             ]
           },
@@ -340,7 +1039,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+2more~1else~1customCommands:t+policies+policies:t+svcaccts:t+users:t"
+                "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+2more~1else~1customCommands:t+policies:t+svcaccts:t+users:t"
               }
             ]
           },
@@ -353,6 +1052,41 @@
               },
               {
                 "$ref": "#/definitions/constrains~1mode"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "ingress": {}
+                      },
+                      "required": [
+                        "ingress"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "ingress": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ingress"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1buckets:t+customCommands:t+ignoreChartChecksums:t+mode=distributed+persistence+6more"
               }
             ]
           },
@@ -422,7 +1156,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1buckets:t+customCommands:t+ignoreChartChecksums:t+mode=distributed+persistence+6more"
+                "$ref": "#/definitions/constrains~1buckets:t+customCommands:t+ignoreChartChecksums:t+mode=distributed+persistence+5more"
               }
             ]
           },
@@ -566,7 +1300,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+1more~1else~1customCommands:t+policies+policies:t+svcaccts:t+users:t"
+                "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+1more~1else~1customCommands:t+policies:t+svcaccts:t+users:t"
               }
             ]
           },
@@ -577,6 +1311,41 @@
               },
               {
                 "$ref": "#/definitions/constrains~1persistence+persistence=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "networkPolicy": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "networkPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "networkPolicy": {}
+                      },
+                      "required": [
+                        "networkPolicy"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1buckets:t+customCommands:t+ignoreChartChecksums:t+mode=distributed+persistence+6more"
               }
             ]
           },
@@ -687,6 +1456,22 @@
                                   {
                                     "allOf": [
                                       {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1nameOverride@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1nameOverride"
+                                      },
+                                      {
                                         "anyOf": [
                                           {
                                             "$ref": "#/definitions/constrains~1nameOverride:t@2"
@@ -705,22 +1490,6 @@
                                             ]
                                           }
                                         ]
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1nameOverride"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1nameOverride@2"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride"
                                       }
                                     ]
                                   }
@@ -914,6 +1683,54 @@
                     {
                       "allOf": [
                         {
+                          "$ref": "#/definitions/constrains~1mode+mode=null@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+metrics+metrics.serviceMonitor+3more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+mode=distributed"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t+mode=distributed+nameOverride+nameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mode=distributed+nameOverride+nameOverride:t"
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1mode+mode=null@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+metrics+metrics.serviceMonitor+3more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t+mode=distributed@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mode=distributed+nameOverride+nameOverride:t"
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1group-51"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1mode=distributed+nameOverride+nameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t+mode=distributed@2"
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
                           "$ref": "#/definitions/constrains~1group-51"
                         },
                         {
@@ -924,25 +1741,6 @@
                         },
                         {
                           "$ref": "#/definitions/constrains~1fullnameOverride:t+mode=distributed+nameOverride+nameOverride:t"
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t+mode=distributed+nameOverride+nameOverride:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+mode=distributed"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mode+mode=null@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+metrics+metrics.serviceMonitor+3more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mode=distributed+nameOverride+nameOverride:t"
                         }
                       ]
                     },
@@ -962,21 +1760,48 @@
                     {
                       "allOf": [
                         {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+mode=distributed"
+                          "$ref": "#/definitions/constrains~1mode+mode=null@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+metrics+metrics.serviceMonitor+3more"
                         },
                         {
                           "$ref": "#/definitions/constrains~1fullnameOverride:t+mode=distributed"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1mode+mode=null@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+metrics+metrics.serviceMonitor+3more"
+                          "$ref": "#/definitions/constrains~1fullnameOverride+mode=distributed"
                         }
                       ]
                     },
                     {
                       "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1mode+mode=null@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+ignoreChartChecksums:t+metrics+6more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride:t+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+5more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+ignoreChartChecksums:t+metrics+5more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+ignoreChartChecksums:t+metrics+5more@2"
+                        },
+                        {
+                          "not": {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride+fullnameOverride:t+ignoreChartChecksums:t+metrics+14more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride+fullnameOverride:t+ignoreChartChecksums:t+metrics+14more@2"
+                              }
+                            ]
+                          }
+                        },
                         {
                           "anyOf": [
                             {
@@ -1016,18 +1841,6 @@
                           ]
                         },
                         {
-                          "not": {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride+fullnameOverride:t+ignoreChartChecksums:t+metrics+14more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride+fullnameOverride:t+ignoreChartChecksums:t+metrics+14more@2"
-                              }
-                            ]
-                          }
-                        },
-                        {
                           "anyOf": [
                             {
                               "$ref": "#/definitions/constrains~1mode=distributed@4"
@@ -1061,50 +1874,6 @@
                               "$ref": "#/definitions/constrains~1fullnameOverride"
                             }
                           ]
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+ignoreChartChecksums:t+metrics+6more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mode+mode=null@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+ignoreChartChecksums:t+metrics+5more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+5more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+ignoreChartChecksums:t+metrics+5more@2"
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1mode+mode=null@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+metrics+metrics.serviceMonitor+3more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t+mode=distributed@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mode=distributed+nameOverride+nameOverride:t"
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1group-51"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1mode=distributed+nameOverride+nameOverride:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride:t+mode=distributed@2"
                         }
                       ]
                     }
@@ -1245,392 +2014,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1buckets:t@2"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1mode=distributed@4"
-          },
-          {
-            "properties": {
-              "buckets": {
-                "$ref": "#/definitions/helm-no-template-actions"
-              }
-            },
-            "required": [
-              "buckets"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "buckets": {
-                "anyOf": [
-                  {
-                    "additionalProperties": {
-                      "type": "object"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "items": {
-                      "type": "object"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "List of buckets to be created after minio install\nName of the bucket\n- name: bucket1\nPolicy to be set on the\nbucket [none|download|upload|public]\npolicy: none\nPurge if bucket exists already\npurge: false\nset versioning for\nbucket [true|false]\nversioning: false # remove this key if you do not want versioning feature\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false\n- name: bucket2\npolicy: none\npurge: false\nversioning: true\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "buckets": {
-                "anyOf": [
-                  {
-                    "maximum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "additionalProperties": {
-                      "properties": {
-                        "name": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "name"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "items": {
-                      "properties": {
-                        "name": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "name"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
-                ],
-                "description": "List of buckets to be created after minio install\nName of the bucket\n- name: bucket1\nPolicy to be set on the\nbucket [none|download|upload|public]\npolicy: none\nPurge if bucket exists already\npurge: false\nset versioning for\nbucket [true|false]\nversioning: false # remove this key if you do not want versioning feature\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false\n- name: bucket2\npolicy: none\npurge: false\nversioning: true\nset objectlocking for\nbucket [true|false] NOTE: versioning is enabled by default if you use locking\nobjectlocking: false"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "service": {
-                "properties": {
-                  "externalIPs": {
-                    "$ref": "#/definitions/t"
-                  }
-                },
-                "required": [
-                  "externalIPs"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "service"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1mode=distributed@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "additionalProperties": {},
-            "description": "Expose the MinIO service to be accessed from outside the cluster (LoadBalancer service).\nor access it from within the cluster (ClusterIP service). Set the service type and the port to serve it.\nref: http://kubernetes.io/docs/user-guide/services/",
-            "properties": {
-              "externalIPs": {
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1existingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1mode=distributed@4"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1existingSecret:t+ignoreChartChecksums:t+mode=distributed+persistence+2more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "etcd": {
-            "description": "ETCD settings: https://github.com/minio/minio/blob/master/docs/sts/etcd.md\nDefine endpoints to enable this section.",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1mode=distributed@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "environment": {
-                "description": "Use this field to add environment variables relevant to MinIO server. These fields will be passed on to MinIO container(s)\nwhen Chart is deployed\nPlease refer for comprehensive list https://min.io/docs/minio/linux/reference/minio-server/minio-server.html\nMINIO_SUBNET_LICENSE: \"License key obtained from https://subnet.min.io\"\nMINIO_BROWSER: \"off\"",
-                "type": [
-                  "array",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraArgs": {
-                "description": "Additional arguments to pass to minio binary\nexample for enabling FTP:\n- --ftp=\\\"address=:8021\\\"\n- --ftp=\\\"passive-port-range=10000-10010\\\"",
-                "type": [
-                  "array",
-                  "integer",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "else": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.imagePullSecrets:t"
-              },
-              {
-                "else": {
-                  "else": {
-                    "$ref": "#/definitions/when~1svcaccts:t~1then~1global+mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1policies:t"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed+persistence+securityContext~1else~1policies"
-                  }
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
-                },
-                "then": {
-                  "else": {
-                    "else": {
-                      "$ref": "#/definitions/when~1svcaccts:t~1then~1global+mode=distributed+policies+users:t~1else~1any"
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1policies:t"
-                    },
-                    "then": {
-                      "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed~1else~1policies"
-                    }
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1persistence.enabled:t"
-                  },
-                  "then": {
-                    "else": {
-                      "else": {
-                        "$ref": "#/definitions/when~1svcaccts:t~1then~1global+mode=distributed+policies+users:t~1else~1any"
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1securityContext.enabled:t"
-                      },
-                      "then": {
-                        "$ref": "#/definitions/when~1svcaccts:t~1then~1global+mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
-                      }
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1policies:t"
-                    },
-                    "then": {
-                      "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1global+mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
-                    }
-                  }
-                }
-              }
-            ]
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1customCommands:t"
-          },
-          "then": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.imagePullSecrets:t"
-              },
-              {
-                "else": {
-                  "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed+persistence+securityContext~1else~1policies"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
-                },
-                "then": {
-                  "else": {
-                    "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed~1else~1policies"
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1persistence.enabled:t"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1global+mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
-                  }
-                }
-              }
-            ]
-          }
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1buckets:t@2"
-        },
-        "then": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1global:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global.imagePullSecrets:t"
-            },
-            {
-              "else": {
-                "$ref": "#/definitions/constrains~1global+mode=distributed+persistence+securityContext"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
-              },
-              "then": {
-                "else": {
-                  "$ref": "#/definitions/constrains~1global+mode=distributed"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1persistence.enabled:t"
-                },
-                "then": {
-                  "else": {
-                    "$ref": "#/definitions/constrains~1global+mode=distributed"
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1securityContext.enabled:t"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1global+mode=distributed+persistence+securityContext"
-                  }
-                }
-              }
-            }
-          ]
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
-            "additionalProperties": {},
-            "properties": {
-              "imagePullSecrets": {
-                "type": [
-                  "array",
-                  "integer",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1mode=distributed@2"
           },
           {
@@ -1660,6 +2043,106 @@
               "null",
               "object"
             ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+metrics+mode=distributed@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "metrics": {
+            "additionalProperties": {},
+            "properties": {
+              "serviceMonitor": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1buckets:t+customCommands:t+ignoreChartChecksums:t+mode=distributed+persistence+6more"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "networkPolicy": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "else": {
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global:t"
+              },
+              {
+                "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+policies:t+securityContext+2more~1else~1any"
+              }
+            ]
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1customCommands:t"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1global:t+ignoreChartChecksums:t+mode=distributed+persistence+2more"
+          }
+        },
+        "if": {
+          "$ref": "#/definitions/constrains~1buckets:t@2"
+        },
+        "then": {
+          "$ref": "#/definitions/constrains~1global:t+ignoreChartChecksums:t+mode=distributed+persistence+2more"
+        }
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode+mode=distributed+mode=standalone+persistence+securityContext+1more~1else~1any"
+          },
+          {
+            "$ref": "#/definitions/constrains~1mode=distributed@4"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "persistence": {
+            "description": "Enable persistence using Persistent Volume Claims\nref: http://kubernetes.io/docs/user-guide/persistent-volumes/",
+            "type": "object"
           }
         }
       }
@@ -1701,131 +2184,13 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/when~1buckets:t~1then~1ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+1more~1else~1customCommands:t+policies+policies:t+svcaccts:t+users:t"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "users": {
-                "description": "List of users to be created after minio install",
-                "type": "array"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "postJob": {
-                "description": "Merge jobs",
-                "type": "object"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1buckets:t+customCommands:t+ignoreChartChecksums:t+mode=distributed+persistence+6more"
+        "$ref": "#/definitions/constrains~1buckets:t+customCommands:t+ignoreChartChecksums:t+mode=distributed+persistence+5more"
       },
       "then": {
         "additionalProperties": {},
         "properties": {
           "podDisruptionBudget": {
             "description": "PodDisruptionBudget settings\nref: https://kubernetes.io/docs/concepts/workloads/pods/disruptions/",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "else": {
-          "else": {
-            "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies+securityContext+svcaccts:t+users:t"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
-          },
-          "then": {
-            "else": {
-              "$ref": "#/definitions/constrains~1mode=distributed+policies+svcaccts:t+users:t"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1persistence.enabled:t"
-            },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/constrains~1mode=distributed+policies+svcaccts:t+users:t"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1securityContext.enabled:t"
-              },
-              "then": {
-                "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies+securityContext+svcaccts:t+users:t"
-              }
-            }
-          }
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1buckets:t@2"
-        },
-        "then": {
-          "else": {
-            "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext+svcaccts:t"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
-          },
-          "then": {
-            "else": {
-              "$ref": "#/definitions/constrains~1mode=distributed+svcaccts:t"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1persistence.enabled:t"
-            },
-            "then": {
-              "else": {
-                "$ref": "#/definitions/constrains~1mode=distributed+svcaccts:t"
-              },
-              "if": {
-                "$ref": "#/definitions/constrains~1securityContext.enabled:t"
-              },
-              "then": {
-                "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext+svcaccts:t"
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "svcaccts": {
-            "description": "List of service accounts to be created after minio install\naccessKey, secretKey and parent user to be assigned to the service accounts\nAdd new service accounts as explained here https://min.io/docs/minio/kubernetes/upstream/administration/identity-access-management/minio-user-management.html#service-accounts\n- accessKey: console-svcacct\nsecretKey: console123\nuser: console\nOr you can refer to specific secret\n- accessKey: externalSecret\nexistingSecret: my-secret\nexistingSecretKey: password\nuser: console\nYou also can pass custom policy\n- accessKey: console-svcacct\nsecretKey: console123\nuser: console\npolicy:\nstatements:\n- resources:\n- 'arn:aws:s3:::example*/*'\nactions:\n- \"s3:AbortMultipartUpload\"\n- \"s3:GetObject\"\n- \"s3:DeleteObject\"\n- \"s3:PutObject\"\n- \"s3:ListMultipartUploadParts\"",
-            "type": "array"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode+mode=distributed+mode=standalone+persistence+securityContext+1more~1else~1any"
-          },
-          {
-            "$ref": "#/definitions/constrains~1mode=distributed@4"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "persistence": {
-            "description": "Enable persistence using Persistent Volume Claims\nref: http://kubernetes.io/docs/user-guide/persistent-volumes/",
             "type": "object"
           }
         }
@@ -1867,24 +2232,6 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+metrics+mode=distributed@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "metrics": {
-            "additionalProperties": {},
-            "properties": {
-              "serviceMonitor": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
       },
       "then": {
@@ -1904,6 +2251,39 @@
         "$ref": "#/definitions/constrains~1buckets:t@2"
       }
     },
+    "constrains/buckets:t+customCommands:t+ignoreChartChecksums:t+mode=distributed+persistence+5more": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1buckets:t@2"
+          }
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1customCommands:t"
+          }
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies:t+securityContext+svcaccts:t+users:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1mode=distributed+policies:t+svcaccts:t+users:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1persistence.enabled:t@2"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies:t+securityContext+3more"
+            }
+          }
+        }
+      ]
+    },
     "constrains/buckets:t+customCommands:t+ignoreChartChecksums:t+mode=distributed+persistence+6more": {
       "allOf": [
         {
@@ -1920,12 +2300,10 @@
           "else": {
             "allOf": [
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1policies:t"
-                }
+                "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies+securityContext+svcaccts:t+users:t@2"
+                "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies:t+securityContext+svcaccts:t+users:t"
               }
             ]
           },
@@ -1936,35 +2314,23 @@
             "else": {
               "allOf": [
                 {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1policies:t"
-                  }
+                  "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1mode=distributed+policies+svcaccts:t+users:t@2"
+                  "$ref": "#/definitions/constrains~1mode=distributed+policies:t+svcaccts:t+users:t"
                 }
               ]
             },
             "if": {
-              "$ref": "#/definitions/constrains~1persistence.enabled:t"
+              "$ref": "#/definitions/constrains~1persistence.enabled:t@2"
             },
             "then": {
               "allOf": [
                 {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1policies:t"
-                  }
+                  "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t"
                 },
                 {
-                  "else": {
-                    "$ref": "#/definitions/constrains~1mode=distributed+policies+svcaccts:t+users:t@2"
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1securityContext.enabled:t"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies+securityContext+svcaccts:t+users:t@2"
-                  }
+                  "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies:t+securityContext+3more"
                 }
               ]
             }
@@ -1980,19 +2346,41 @@
               "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride:t+ignoreChartChecksums:t+metrics+mode=distributed+tls+1more@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+2more"
+              "$ref": "#/definitions/constrains~1mode=distributed@4"
             },
             {
               "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+mode=distributed@3"
             },
             {
+              "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+mode=distributed"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+2more"
+            },
+            {
               "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+2more@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride:t+ignoreChartChecksums:t+metrics+mode=distributed+tls+1more@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+mode=distributed@3"
             },
             {
               "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+mode=distributed"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+2more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+2more@2"
             }
           ]
         },
@@ -2005,38 +2393,16 @@
               "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride:t+ignoreChartChecksums:t+metrics+13more"
             },
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+2more"
-            },
-            {
               "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+mode=distributed@3"
             },
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+2more@2"
-            },
-            {
               "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+mode=distributed"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1mode=distributed@4"
             },
             {
               "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+2more"
             },
             {
-              "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+mode=distributed@3"
-            },
-            {
               "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+2more@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+mode=distributed"
             }
           ]
         }
@@ -2046,239 +2412,9 @@
       "not": {
         "anyOf": [
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-46"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-43"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-46"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-42"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-41"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-39"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-38"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-37"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-38"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-36"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-46"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-33"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-46"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-32"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-38"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-31"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-38"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-39"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-29"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-27"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-26"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-24"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-23"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-22"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-23"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-21"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-26"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-20"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-26"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-19"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-23"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-18"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-23"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-27"
-              }
-            ]
-          },
-          {
             "not": {
               "$ref": "#/definitions/constrains~1metrics.serviceMonitor.annotations:t"
             }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-17"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-42"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-17"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-43"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-17"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-32"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-17"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-33"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-41"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-31"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-41"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-36"
-              }
-            ]
           },
           {
             "allOf": [
@@ -2288,178 +2424,12 @@
                     "$ref": "#/definitions/constrains~1mode=distributed@4"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride:t+ignoreChartChecksums:t+metrics+mode=distributed+tls"
-                  },
-                  {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-16"
+                        "$ref": "#/definitions/constrains~1group-46"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-15"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-16"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-14"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-16"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-13"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-29"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-12"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-16"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-11"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-29"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-9"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-29"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-8"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-29"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-7"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-26"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-15"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-23"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-7"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-38"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-23"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-8"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-23"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-9"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-26"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-11"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-23"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-12"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-26"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-13"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-26"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-14"
+                        "$ref": "#/definitions/constrains~1group-44"
                       }
                     ]
                   },
@@ -2469,7 +2439,7 @@
                         "$ref": "#/definitions/constrains~1group-46"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-6"
+                        "$ref": "#/definitions/constrains~1group-42"
                       }
                     ]
                   },
@@ -2479,7 +2449,7 @@
                         "$ref": "#/definitions/constrains~1group-46"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-5"
+                        "$ref": "#/definitions/constrains~1group-41"
                       }
                     ]
                   },
@@ -2489,14 +2459,134 @@
                         "$ref": "#/definitions/constrains~1group-46"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-4"
+                        "$ref": "#/definitions/constrains~1group-40"
                       }
                     ]
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-38"
+                        "$ref": "#/definitions/constrains~1group-39"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-37"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-39"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-36"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-39"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-34"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-39"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-33"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-32"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-41"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-32"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-40"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-32"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-42"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-32"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-44"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-31"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-33"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-31"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-34"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-29"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-28"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-29"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-27"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-26"
                       },
                       {
                         "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t@2"
@@ -2509,7 +2599,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-41"
+                        "$ref": "#/definitions/constrains~1group-26"
                       },
                       {
                         "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t@2"
@@ -2522,7 +2612,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-41"
+                        "$ref": "#/definitions/constrains~1group-26"
                       },
                       {
                         "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t"
@@ -2535,7 +2625,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-41"
+                        "$ref": "#/definitions/constrains~1group-26"
                       },
                       {
                         "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t"
@@ -2548,20 +2638,70 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-46"
+                        "$ref": "#/definitions/constrains~1group-31"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-3"
+                        "$ref": "#/definitions/constrains~1group-36"
                       }
                     ]
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-38"
+                        "$ref": "#/definitions/constrains~1group-31"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t@2"
+                        "$ref": "#/definitions/constrains~1group-37"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-25"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-27"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-25"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-28"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-25"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-24"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-25"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-23"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-22"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t"
                       },
                       {
                         "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
@@ -2571,7 +2711,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-38"
+                        "$ref": "#/definitions/constrains~1group-22"
                       },
                       {
                         "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t"
@@ -2584,7 +2724,20 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-41"
+                        "$ref": "#/definitions/constrains~1group-22"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1group-22"
                       },
                       {
                         "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t@2"
@@ -2597,45 +2750,28 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-17"
+                        "$ref": "#/definitions/constrains~1group-29"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-4"
+                        "$ref": "#/definitions/constrains~1group-24"
                       }
                     ]
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1group-17"
+                        "$ref": "#/definitions/constrains~1group-29"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-5"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-17"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-6"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1group-17"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-3"
+                        "$ref": "#/definitions/constrains~1group-23"
                       }
                     ]
                   },
                   {
                     "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride:t+ignoreChartChecksums:t+metrics+mode=distributed+tls+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride:t+ignoreChartChecksums:t+metrics+mode=distributed+tls"
                   }
                 ]
               },
@@ -2707,7 +2843,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-16"
+                "$ref": "#/definitions/constrains~1group-46"
               },
               {
                 "$ref": "#/definitions/constrains~1group-20"
@@ -2717,7 +2853,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-16"
+                "$ref": "#/definitions/constrains~1group-46"
               },
               {
                 "$ref": "#/definitions/constrains~1group-19"
@@ -2727,10 +2863,170 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-16"
+                "$ref": "#/definitions/constrains~1group-39"
               },
               {
-                "$ref": "#/definitions/constrains~1group-24"
+                "$ref": "#/definitions/constrains~1group-16"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-39"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-15"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-39"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-13"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-39"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-12"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-31"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-12"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-32"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-11"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-32"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-19"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-32"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-20"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-46"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-10"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-46"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-11"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-31"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-13"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-31"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-15"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-31"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-16"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-26"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-9"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-26"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-26"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-26"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-6"
               }
             ]
           },
@@ -2740,7 +3036,7 @@
                 "$ref": "#/definitions/constrains~1group-29"
               },
               {
-                "$ref": "#/definitions/constrains~1group-21"
+                "$ref": "#/definitions/constrains~1group-5"
               }
             ]
           },
@@ -2750,14 +3046,54 @@
                 "$ref": "#/definitions/constrains~1group-29"
               },
               {
-                "$ref": "#/definitions/constrains~1group-18"
+                "$ref": "#/definitions/constrains~1group-4"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-16"
+                "$ref": "#/definitions/constrains~1group-29"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-22"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-25"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-25"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-5"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-29"
               },
               {
                 "$ref": "#/definitions/constrains~1group-2"
@@ -2767,10 +3103,40 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1group-29"
+                "$ref": "#/definitions/constrains~1group-22"
               },
               {
+                "$ref": "#/definitions/constrains~1group-8"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1group-22"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-9"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-25"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-25"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-4"
               }
             ]
           },
@@ -2816,30 +3182,30 @@
           "$ref": "#/definitions/constrains~1mode=distributed@4"
         },
         {
-          "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride:t+ignoreChartChecksums:t+metrics+mode=distributed+tls"
-        },
-        {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-26"
+              "$ref": "#/definitions/constrains~1group-22"
             },
             {
-              "$ref": "#/definitions/constrains~1group-2"
+              "$ref": "#/definitions/constrains~1group-6"
             }
           ]
         },
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1group-41"
+              "$ref": "#/definitions/constrains~1group-32"
             },
             {
-              "$ref": "#/definitions/constrains~1group-37"
+              "$ref": "#/definitions/constrains~1group-10"
             }
           ]
         },
         {
           "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride:t+ignoreChartChecksums:t+metrics+mode=distributed+tls+1more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride:t+ignoreChartChecksums:t+metrics+mode=distributed+tls"
         }
       ]
     },
@@ -2896,10 +3262,10 @@
           "$ref": "#/definitions/constrains~1mode=distributed@4"
         },
         {
-          "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride:t+ignoreChartChecksums:t+metrics+mode=distributed+tls"
+          "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride:t+ignoreChartChecksums:t+metrics+mode=distributed+tls+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride:t+ignoreChartChecksums:t+metrics+mode=distributed+tls+1more"
+          "$ref": "#/definitions/constrains~1buckets:t+fullnameOverride:t+ignoreChartChecksums:t+metrics+mode=distributed+tls"
         }
       ]
     },
@@ -3090,6 +3456,9 @@
         {
           "allOf": [
             {
+              "$ref": "#/definitions/constrains~1fullnameOverride"
+            },
+            {
               "anyOf": [
                 {
                   "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
@@ -3105,9 +3474,6 @@
                   ]
                 }
               ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride"
             }
           ]
         },
@@ -3333,16 +3699,16 @@
             "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+2more"
-          },
-          {
             "$ref": "#/definitions/constrains~1ignoreChartChecksums:t+mode=distributed@3"
           },
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+2more@2"
+            "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+mode=distributed"
           },
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+mode=distributed"
+            "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+2more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+ignoreChartChecksums:t+metrics+metrics.serviceMonitor+2more@2"
           }
         ]
       }
@@ -3476,16 +3842,34 @@
       ],
       "type": "object"
     },
-    "constrains/global": {
-      "properties": {
-        "global": {
-          "type": "object"
+    "constrains/global+global.imagePullSecrets:t+global:t+ignoreChartChecksums:t+4more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1global:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global.imagePullSecrets:t"
+        },
+        {
+          "else": {
+            "$ref": "#/definitions/constrains~1global+mode=distributed+persistence+securityContext"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+          },
+          "then": {
+            "else": {
+              "$ref": "#/definitions/constrains~1global+mode=distributed"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1persistence.enabled:t@2"
+            },
+            "then": {
+              "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1global+mode=distributed+persistence+securityContext~1else~1global"
+            }
+          }
         }
-      },
-      "required": [
-        "global"
-      ],
-      "type": "object"
+      ]
     },
     "constrains/global+mode=distributed": {
       "allOf": [
@@ -3493,7 +3877,15 @@
           "$ref": "#/definitions/constrains~1mode=distributed@3"
         },
         {
-          "$ref": "#/definitions/constrains~1global"
+          "properties": {
+            "global": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "global"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -3506,7 +3898,15 @@
           "$ref": "#/definitions/when~1persistence~1then~1securityContext~1else~1any"
         },
         {
-          "$ref": "#/definitions/constrains~1global"
+          "properties": {
+            "global": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "global"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -3539,6 +3939,16 @@
         "global"
       ],
       "type": "object"
+    },
+    "constrains/global:t+ignoreChartChecksums:t+mode=distributed+persistence+2more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1global:t"
+        },
+        {
+          "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+securityContext~1else~1any"
+        }
+      ]
     },
     "constrains/group-0": {
       "anyOf": [
@@ -3578,156 +3988,134 @@
     "constrains/group-10": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.public:t@2"
+          "$ref": "#/definitions/constrains~1group-18"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t@2"
+          "$ref": "#/definitions/constrains~1group-45"
         }
       ]
     },
     "constrains/group-11": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t@2"
+          "$ref": "#/definitions/constrains~1group-18"
         },
         {
-          "$ref": "#/definitions/constrains~1group-28"
+          "$ref": "#/definitions/constrains~1group-43"
         }
       ]
     },
     "constrains/group-12": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-35"
+          "$ref": "#/definitions/constrains~1group-14"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1group-43"
         }
       ]
     },
     "constrains/group-13": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t"
+          "$ref": "#/definitions/constrains~1group-14"
         },
         {
-          "$ref": "#/definitions/constrains~1group-28"
+          "$ref": "#/definitions/constrains~1group-45"
         }
       ]
     },
     "constrains/group-14": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t@2"
+          "$ref": "#/definitions/constrains~1group-35"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigsCluster:t"
         }
       ]
     },
     "constrains/group-15": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t"
+          "$ref": "#/definitions/constrains~1group-17"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1group-43"
         }
       ]
     },
     "constrains/group-16": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-48"
+          "$ref": "#/definitions/constrains~1group-17"
         },
         {
-          "$ref": "#/definitions/constrains~1group-30"
-        },
-        {
-          "$ref": "#/definitions/constrains~1buckets:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.interval:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.public:t"
+          "$ref": "#/definitions/constrains~1group-45"
         }
       ]
     },
     "constrains/group-17": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-48"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.public:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1group-47"
-        },
-        {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.interval:t@2"
+          "$ref": "#/definitions/constrains~1group-18"
         }
       ]
     },
     "constrains/group-18": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-44"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigsCluster:t"
         }
       ]
     },
     "constrains/group-19": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-45"
+          "$ref": "#/definitions/constrains~1group-21"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1group-45"
         }
       ]
     },
     "constrains/group-2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-45"
+          "$ref": "#/definitions/constrains~1group-17"
         },
         {
-          "$ref": "#/definitions/constrains~1group-28"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t@2"
         }
       ]
     },
     "constrains/group-20": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-40"
+          "$ref": "#/definitions/constrains~1group-21"
         },
         {
-          "$ref": "#/definitions/constrains~1group-28"
+          "$ref": "#/definitions/constrains~1group-43"
         }
       ]
     },
     "constrains/group-21": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-34"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t"
         },
         {
-          "$ref": "#/definitions/constrains~1group-28"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigsCluster:t"
         }
       ]
     },
     "constrains/group-22": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-34"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-25"
-        }
-      ]
-    },
-    "constrains/group-23": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1group-48"
@@ -3736,30 +4124,43 @@
           "$ref": "#/definitions/constrains~1group-30"
         },
         {
-          "$ref": "#/definitions/constrains~1buckets:t"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.interval:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.interval:t@2"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.public:t"
+        }
+      ]
+    },
+    "constrains/group-23": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-38"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t@2"
         }
       ]
     },
     "constrains/group-24": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-40"
+          "$ref": "#/definitions/constrains~1group-38"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
         }
       ]
     },
     "constrains/group-25": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
+          "$ref": "#/definitions/constrains~1group-48"
         },
         {
-          "$ref": "#/definitions/constrains~1tls.enabled:t@2"
+          "$ref": "#/definitions/constrains~1group-30"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.interval:t@2"
         }
       ]
     },
@@ -3772,10 +4173,7 @@
           "$ref": "#/definitions/constrains~1group-30"
         },
         {
-          "$ref": "#/definitions/constrains~1buckets:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.interval:t@2"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.interval:t"
         },
         {
           "$ref": "#/definitions/constrains~1metrics.serviceMonitor.public:t"
@@ -3785,20 +4183,20 @@
     "constrains/group-27": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-44"
+          "$ref": "#/definitions/constrains~1group-35"
         },
         {
-          "$ref": "#/definitions/constrains~1group-28"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
         }
       ]
     },
     "constrains/group-28": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t@2"
+          "$ref": "#/definitions/constrains~1group-35"
         },
         {
-          "$ref": "#/definitions/constrains~1tls.enabled:t@2"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t@2"
         }
       ]
     },
@@ -3811,9 +4209,6 @@
           "$ref": "#/definitions/constrains~1group-30"
         },
         {
-          "$ref": "#/definitions/constrains~1buckets:t"
-        },
-        {
           "$ref": "#/definitions/constrains~1metrics.serviceMonitor.interval:t"
         }
       ]
@@ -3821,7 +4216,7 @@
     "constrains/group-3": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-10"
+          "$ref": "#/definitions/constrains~1group-14"
         },
         {
           "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t@2"
@@ -3838,36 +4233,54 @@
         },
         {
           "$ref": "#/definitions/constrains~1tls@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1buckets:t@2"
         }
       ]
     },
     "constrains/group-31": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-40"
+          "$ref": "#/definitions/constrains~1group-48"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t@2"
+          "$ref": "#/definitions/constrains~1group-47"
+        },
+        {
+          "$ref": "#/definitions/constrains~1buckets:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.interval:t@2"
         }
       ]
     },
     "constrains/group-32": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-34"
+          "$ref": "#/definitions/constrains~1group-48"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
+          "$ref": "#/definitions/constrains~1group-47"
+        },
+        {
+          "$ref": "#/definitions/constrains~1buckets:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.interval:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.public:t"
         }
       ]
     },
     "constrains/group-33": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-34"
+          "$ref": "#/definitions/constrains~1group-35"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t@2"
+          "$ref": "#/definitions/constrains~1group-45"
         }
       ]
     },
@@ -3877,7 +4290,7 @@
           "$ref": "#/definitions/constrains~1group-35"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigsCluster:t"
+          "$ref": "#/definitions/constrains~1group-43"
         }
       ]
     },
@@ -3894,24 +4307,34 @@
     "constrains/group-36": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-45"
+          "$ref": "#/definitions/constrains~1group-38"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
+          "$ref": "#/definitions/constrains~1group-45"
         }
       ]
     },
     "constrains/group-37": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-45"
+          "$ref": "#/definitions/constrains~1group-38"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t@2"
+          "$ref": "#/definitions/constrains~1group-43"
         }
       ]
     },
     "constrains/group-38": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.public:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t@2"
+        }
+      ]
+    },
+    "constrains/group-39": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1group-48"
@@ -3920,27 +4343,17 @@
           "$ref": "#/definitions/constrains~1group-47"
         },
         {
+          "$ref": "#/definitions/constrains~1buckets:t"
+        },
+        {
           "$ref": "#/definitions/constrains~1metrics.serviceMonitor.interval:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.public:t"
-        }
-      ]
-    },
-    "constrains/group-39": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-40"
-        },
-        {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
         }
       ]
     },
     "constrains/group-4": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-35"
+          "$ref": "#/definitions/constrains~1group-17"
         },
         {
           "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
@@ -3950,53 +4363,47 @@
     "constrains/group-40": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigsCluster:t"
+          "$ref": "#/definitions/constrains~1group-45"
         }
       ]
     },
     "constrains/group-41": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-48"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1group-47"
-        },
-        {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.interval:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.public:t"
+          "$ref": "#/definitions/constrains~1group-43"
         }
       ]
     },
     "constrains/group-42": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-44"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
+          "$ref": "#/definitions/constrains~1group-43"
         }
       ]
     },
     "constrains/group-43": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-44"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t@2"
+          "$ref": "#/definitions/constrains~1tls.enabled:t@2"
         }
       ]
     },
     "constrains/group-44": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.public:t@2"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t"
         },
         {
           "$ref": "#/definitions/constrains~1group-45"
@@ -4006,10 +4413,10 @@
     "constrains/group-45": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigs:t@2"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.relabelConfigsCluster:t"
+          "$ref": "#/definitions/constrains~1tls.enabled:t@2"
         }
       ]
     },
@@ -4022,7 +4429,13 @@
           "$ref": "#/definitions/constrains~1group-47"
         },
         {
+          "$ref": "#/definitions/constrains~1buckets:t"
+        },
+        {
           "$ref": "#/definitions/constrains~1metrics.serviceMonitor.interval:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.public:t"
         }
       ]
     },
@@ -4036,9 +4449,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1tls@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1buckets:t@2"
         }
       ]
     },
@@ -4071,10 +4481,10 @@
     "constrains/group-5": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-35"
+          "$ref": "#/definitions/constrains~1group-14"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t@2"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
         }
       ]
     },
@@ -4145,40 +4555,40 @@
     "constrains/group-6": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-10"
+          "$ref": "#/definitions/constrains~1group-18"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t@2"
         }
       ]
     },
     "constrains/group-7": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-10"
+          "$ref": "#/definitions/constrains~1group-18"
         },
         {
-          "$ref": "#/definitions/constrains~1group-28"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
         }
       ]
     },
     "constrains/group-8": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-35"
+          "$ref": "#/definitions/constrains~1group-21"
         },
         {
-          "$ref": "#/definitions/constrains~1group-28"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t@2"
         }
       ]
     },
     "constrains/group-9": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-10"
+          "$ref": "#/definitions/constrains~1group-21"
         },
         {
-          "$ref": "#/definitions/constrains~1group-25"
+          "$ref": "#/definitions/constrains~1metrics.serviceMonitor.scrapeTimeout:t"
         }
       ]
     },
@@ -4311,6 +4721,23 @@
         }
       ]
     },
+    "constrains/ignoreChartChecksums:t+securityContext": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1securityContext"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1securityContext@2"
+            }
+          ]
+        }
+      ]
+    },
     "constrains/ignoreChartChecksums:t@2": {
       "properties": {
         "ignoreChartChecksums": {
@@ -4319,6 +4746,110 @@
       },
       "required": [
         "ignoreChartChecksums"
+      ],
+      "type": "object"
+    },
+    "constrains/ingress+mode=distributed+persistence+podDisruptionBudget.enabled:t+policies:t+3more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1policies:t"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress+mode=distributed+persistence+securityContext+svcaccts:t+users:t"
+        }
+      ]
+    },
+    "constrains/ingress+mode=distributed+persistence+securityContext+svcaccts:t+users:t": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1svcaccts:t"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed@3"
+        },
+        {
+          "$ref": "#/definitions/when~1persistence~1then~1securityContext~1else~1any"
+        },
+        {
+          "properties": {
+            "ingress": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "ingress"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1users:t"
+          }
+        }
+      ]
+    },
+    "constrains/ingress+mode=distributed+svcaccts:t+users:t": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1svcaccts:t"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed@3"
+        },
+        {
+          "properties": {
+            "ingress": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "ingress"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1users:t"
+          }
+        }
+      ]
+    },
+    "constrains/ingress.enabled:t": {
+      "properties": {
+        "ingress": {
+          "$ref": "#/definitions/constrains~1enabled:t"
+        }
+      },
+      "required": [
+        "ingress"
+      ],
+      "type": "object"
+    },
+    "constrains/ingress.tls:t": {
+      "properties": {
+        "ingress": {
+          "properties": {
+            "tls": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "tls"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "ingress"
       ],
       "type": "object"
     },
@@ -5916,40 +6447,35 @@
         ]
       }
     },
-    "constrains/mode=distributed+persistence+policies+securityContext": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/when~1persistence~1then~1policies+securityContext~1else~1any"
-        },
-        {
-          "$ref": "#/definitions/constrains~1mode=distributed@3"
-        }
-      ]
-    },
-    "constrains/mode=distributed+persistence+policies+securityContext+svcaccts:t+users:t": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1svcaccts:t"
-        },
-        {
-          "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+securityContext~1else~1policies"
-        }
-      ]
-    },
-    "constrains/mode=distributed+persistence+policies+securityContext+svcaccts:t+users:t@2": {
+    "constrains/mode=distributed+persistence+policies:t+securityContext+3more": {
       "allOf": [
         {
           "not": {
-            "$ref": "#/definitions/constrains~1svcaccts:t"
+            "$ref": "#/definitions/constrains~1policies:t"
           }
         },
         {
-          "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies+securityContext"
-        },
+          "else": {
+            "$ref": "#/definitions/constrains~1mode=distributed+svcaccts:t+users:t"
+          },
+          "if": {
+            "$ref": "#/definitions/constrains~1securityContext.enabled:t@2"
+          },
+          "then": {
+            "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext+svcaccts:t+users:t"
+          }
+        }
+      ]
+    },
+    "constrains/mode=distributed+persistence+policies:t+securityContext+svcaccts:t+users:t": {
+      "allOf": [
         {
           "not": {
-            "$ref": "#/definitions/constrains~1users:t"
+            "$ref": "#/definitions/constrains~1policies:t"
           }
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext+svcaccts:t+users:t"
         }
       ]
     },
@@ -5966,7 +6492,14 @@
             "$ref": "#/definitions/constrains~1persistence@2"
           },
           "then": {
-            "$ref": "#/definitions/constrains~1postJob+securityContext"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1securityContext"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postJob@2"
+              }
+            ]
           }
         }
       ]
@@ -5991,27 +6524,7 @@
         }
       ]
     },
-    "constrains/mode=distributed+policies": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1policies"
-        },
-        {
-          "$ref": "#/definitions/constrains~1mode=distributed@3"
-        }
-      ]
-    },
-    "constrains/mode=distributed+policies+svcaccts:t+users:t": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1svcaccts:t"
-        },
-        {
-          "$ref": "#/definitions/when~1users:t~1then~1mode=distributed~1else~1policies"
-        }
-      ]
-    },
-    "constrains/mode=distributed+policies+svcaccts:t+users:t@2": {
+    "constrains/mode=distributed+persistence+securityContext+svcaccts:t+users:t": {
       "allOf": [
         {
           "not": {
@@ -6019,12 +6532,24 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1mode=distributed+policies"
+          "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext"
         },
         {
           "not": {
             "$ref": "#/definitions/constrains~1users:t"
           }
+        }
+      ]
+    },
+    "constrains/mode=distributed+policies:t+svcaccts:t+users:t": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1policies:t"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed+svcaccts:t+users:t"
         }
       ]
     },
@@ -6066,6 +6591,23 @@
         },
         {
           "$ref": "#/definitions/constrains~1mode=distributed"
+        }
+      ]
+    },
+    "constrains/mode=distributed+svcaccts:t+users:t": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1svcaccts:t"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1mode=distributed"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1users:t"
+          }
         }
       ]
     },
@@ -6167,6 +6709,11 @@
       ]
     },
     "constrains/persistence.enabled:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1persistence.enabled:t@2"
+      }
+    },
+    "constrains/persistence.enabled:t@2": {
       "properties": {
         "persistence": {
           "$ref": "#/definitions/constrains~1enabled:t"
@@ -6188,18 +6735,18 @@
       ],
       "type": "object"
     },
-    "constrains/policies": {
-      "$ref": "#/definitions/constrains~1policies@2"
-    },
-    "constrains/policies+postJob": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1policies@2"
+    "constrains/podDisruptionBudget.enabled:t": {
+      "not": {
+        "properties": {
+          "podDisruptionBudget": {
+            "$ref": "#/definitions/constrains~1enabled:t"
+          }
         },
-        {
-          "$ref": "#/definitions/constrains~1postJob"
-        }
-      ]
+        "required": [
+          "podDisruptionBudget"
+        ],
+        "type": "object"
+      }
     },
     "constrains/policies:t": {
       "properties": {
@@ -6212,20 +6759,10 @@
       ],
       "type": "object"
     },
-    "constrains/policies@2": {
-      "not": {
-        "properties": {
-          "policies": {
-            "type": "object"
-          }
-        },
-        "required": [
-          "policies"
-        ],
-        "type": "object"
-      }
-    },
     "constrains/postJob": {
+      "$ref": "#/definitions/constrains~1postJob@2"
+    },
+    "constrains/postJob@2": {
       "properties": {
         "postJob": {
           "type": "object"
@@ -6236,30 +6773,17 @@
       ],
       "type": "object"
     },
-    "constrains/postJob+securityContext": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1securityContext"
-        },
-        {
-          "properties": {
-            "postJob": {
-              "type": "object"
-            }
-          },
-          "required": [
-            "postJob"
-          ],
-          "type": "object"
-        }
-      ]
-    },
     "constrains/securityContext": {
       "not": {
         "$ref": "#/definitions/constrains~1securityContext@2"
       }
     },
     "constrains/securityContext.enabled:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1securityContext.enabled:t@2"
+      }
+    },
+    "constrains/securityContext.enabled:t@2": {
       "properties": {
         "securityContext": {
           "$ref": "#/definitions/constrains~1enabled:t"
@@ -6614,16 +7138,16 @@
         }
       ]
     },
-    "when/buckets:t/then/ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+1more/else/customCommands:t+policies+policies:t+svcaccts:t+users:t": {
+    "when/buckets:t/then/ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+1more/else/customCommands:t+policies:t+svcaccts:t+users:t": {
       "else": {
         "else": {
-          "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+policies+policies:t+3more~1else~1any"
+          "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+policies:t+securityContext+2more~1else~1any"
         },
         "if": {
           "$ref": "#/definitions/constrains~1customCommands:t"
         },
         "then": {
-          "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+policies+securityContext+1more~1else~1any"
+          "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+securityContext~1else~1any"
         }
       },
       "if": {
@@ -6633,18 +7157,18 @@
         "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+securityContext~1else~1any"
       }
     },
-    "when/buckets:t/then/ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+2more/else/customCommands:t+policies+policies:t+svcaccts:t+users:t": {
+    "when/buckets:t/then/ignoreChartChecksums:t+mode=distributed+persistence+persistence.enabled:t+2more/else/customCommands:t+policies:t+svcaccts:t+users:t": {
       "else": {
         "else": {
           "else": {
             "else": {
-              "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+persistence+policies+postJob+securityContext+users:t~1else~1any"
+              "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+persistence+postJob+securityContext~1else~1users:t"
             },
             "if": {
               "$ref": "#/definitions/constrains~1policies:t"
             },
             "then": {
-              "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+postJob+securityContext~1else~1policies"
+              "$ref": "#/definitions/constrains~1mode=distributed+persistence+postJob+securityContext"
             }
           },
           "if": {
@@ -6653,35 +7177,35 @@
           "then": {
             "else": {
               "else": {
-                "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+policies+postJob+users:t~1else~1any"
+                "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+postJob~1else~1users:t"
               },
               "if": {
                 "$ref": "#/definitions/constrains~1policies:t"
               },
               "then": {
-                "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+postJob~1else~1policies"
+                "$ref": "#/definitions/constrains~1mode=distributed+postJob"
               }
             },
             "if": {
-              "$ref": "#/definitions/constrains~1persistence.enabled:t"
+              "$ref": "#/definitions/constrains~1persistence.enabled:t@2"
             },
             "then": {
               "else": {
                 "else": {
-                  "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+policies+postJob+users:t~1else~1any"
+                  "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+postJob~1else~1users:t"
                 },
                 "if": {
-                  "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+                  "$ref": "#/definitions/constrains~1securityContext.enabled:t@2"
                 },
                 "then": {
-                  "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+persistence+policies+postJob+securityContext+users:t~1else~1any"
+                  "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+persistence+postJob+securityContext~1else~1users:t"
                 }
               },
               "if": {
                 "$ref": "#/definitions/constrains~1policies:t"
               },
               "then": {
-                "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1mode=distributed+persistence+policies+postJob+securityContext+users:t~1else~1any"
+                "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1mode=distributed+persistence+postJob+securityContext~1else~1any"
               }
             }
           }
@@ -6690,54 +7214,14 @@
           "$ref": "#/definitions/constrains~1customCommands:t"
         },
         "then": {
-          "else": {
-            "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+postJob+securityContext~1else~1policies"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
-          },
-          "then": {
-            "else": {
-              "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+postJob~1else~1policies"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1persistence.enabled:t"
-            },
-            "then": {
-              "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1mode=distributed+persistence+policies+postJob+securityContext+users:t~1else~1any"
-            }
-          }
+          "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+postJob+securityContext~1else~1any"
         }
       },
       "if": {
         "$ref": "#/definitions/constrains~1buckets:t@2"
       },
       "then": {
-        "else": {
-          "$ref": "#/definitions/constrains~1mode=distributed+persistence+postJob+securityContext"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
-        },
-        "then": {
-          "else": {
-            "$ref": "#/definitions/constrains~1mode=distributed+postJob"
-          },
-          "if": {
-            "$ref": "#/definitions/constrains~1persistence.enabled:t"
-          },
-          "then": {
-            "else": {
-              "$ref": "#/definitions/constrains~1mode=distributed+postJob"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1securityContext.enabled:t"
-            },
-            "then": {
-              "$ref": "#/definitions/constrains~1mode=distributed+persistence+postJob+securityContext"
-            }
-          }
-        }
+        "$ref": "#/definitions/when~1ignoreChartChecksums:t~1then~1mode=distributed+persistence+persistence.enabled:t+postJob+securityContext~1else~1any"
       }
     },
     "when/buckets:t/then/mode=distributed/else/tls": {
@@ -6769,7 +7253,7 @@
           "$ref": "#/definitions/when~1mode=distributed~1then~1any~1else~1mode=standalone+persistence"
         },
         "if": {
-          "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+          "$ref": "#/definitions/constrains~1securityContext.enabled:t@2"
         },
         "then": {
           "else": {
@@ -6809,16 +7293,16 @@
         }
       }
     },
-    "when/ignoreChartChecksums:t/then/mode=distributed+persistence+persistence.enabled:t+policies+policies:t+3more/else/any": {
+    "when/ignoreChartChecksums:t/then/mode=distributed+persistence+persistence.enabled:t+policies:t+securityContext+2more/else/any": {
       "else": {
         "else": {
-          "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
+          "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+persistence+securityContext~1else~1users:t"
         },
         "if": {
           "$ref": "#/definitions/constrains~1policies:t"
         },
         "then": {
-          "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+securityContext~1else~1policies"
+          "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext"
         }
       },
       "if": {
@@ -6827,55 +7311,55 @@
       "then": {
         "else": {
           "else": {
-            "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+policies+users:t~1else~1any"
+            "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed~1else~1users:t"
           },
           "if": {
             "$ref": "#/definitions/constrains~1policies:t"
           },
           "then": {
-            "$ref": "#/definitions/when~1users:t~1then~1mode=distributed~1else~1policies"
+            "$ref": "#/definitions/constrains~1mode=distributed"
           }
         },
         "if": {
-          "$ref": "#/definitions/constrains~1persistence.enabled:t"
+          "$ref": "#/definitions/constrains~1persistence.enabled:t@2"
         },
         "then": {
           "else": {
             "else": {
-              "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+policies+users:t~1else~1any"
+              "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed~1else~1users:t"
             },
             "if": {
-              "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+              "$ref": "#/definitions/constrains~1securityContext.enabled:t@2"
             },
             "then": {
-              "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
+              "$ref": "#/definitions/when~1svcaccts:t~1then~1mode=distributed+persistence+securityContext~1else~1users:t"
             }
           },
           "if": {
             "$ref": "#/definitions/constrains~1policies:t"
           },
           "then": {
-            "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
+            "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1mode=distributed+persistence+securityContext~1else~1any"
           }
         }
       }
     },
-    "when/ignoreChartChecksums:t/then/mode=distributed+persistence+persistence.enabled:t+policies+securityContext+1more/else/any": {
+    "when/ignoreChartChecksums:t/then/mode=distributed+persistence+persistence.enabled:t+postJob+securityContext/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+securityContext~1else~1policies"
+        "$ref": "#/definitions/constrains~1mode=distributed+persistence+postJob+securityContext"
       },
       "if": {
         "$ref": "#/definitions/constrains~1ignoreChartChecksums:t@2"
       },
       "then": {
         "else": {
-          "$ref": "#/definitions/when~1users:t~1then~1mode=distributed~1else~1policies"
+          "$ref": "#/definitions/constrains~1mode=distributed+postJob"
         },
         "if": {
-          "$ref": "#/definitions/constrains~1persistence.enabled:t"
+          "$ref": "#/definitions/constrains~1persistence.enabled:t@2"
         },
         "then": {
-          "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1mode=distributed+persistence+policies+securityContext+users:t~1else~1any"
+          "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1mode=distributed+persistence+postJob+securityContext~1else~1any"
         }
       }
     },
@@ -7044,41 +7528,58 @@
         ]
       }
     },
+    "when/persistence.enabled:t/then/ingress+mode=distributed+persistence+podDisruptionBudget+policies:t+3more/else/any": {
+      "else": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1policies:t"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress+mode=distributed+svcaccts:t+users:t"
+          }
+        ]
+      },
+      "if": {
+        "$ref": "#/definitions/constrains~1persistence.enabled:t@2"
+      },
+      "then": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1podDisruptionBudget.enabled:t"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1policies:t"
+            }
+          },
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1ingress+mode=distributed+svcaccts:t+users:t"
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1securityContext.enabled:t@2"
+            },
+            "then": {
+              "$ref": "#/definitions/constrains~1ingress+mode=distributed+persistence+securityContext+svcaccts:t+users:t"
+            }
+          }
+        ]
+      }
+    },
     "when/persistence.enabled:t/then/mode=distributed+persistence+securityContext/else/any": {
       "else": {
         "$ref": "#/definitions/constrains~1mode=distributed"
       },
       "if": {
-        "$ref": "#/definitions/constrains~1persistence.enabled:t"
+        "$ref": "#/definitions/constrains~1persistence.enabled:t@2"
       },
       "then": {
-        "else": {
-          "$ref": "#/definitions/constrains~1mode=distributed"
-        },
-        "if": {
-          "$ref": "#/definitions/constrains~1securityContext.enabled:t"
-        },
-        "then": {
-          "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext"
-        }
-      }
-    },
-    "when/persistence/then/policies+securityContext/else/any": {
-      "else": {
-        "$ref": "#/definitions/constrains~1policies"
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1persistence@2"
-      },
-      "then": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1securityContext"
-          },
-          {
-            "$ref": "#/definitions/constrains~1policies@2"
-          }
-        ]
+        "$ref": "#/definitions/when~1securityContext.enabled:t~1then~1mode=distributed+persistence+securityContext~1else~1any"
       }
     },
     "when/persistence/then/securityContext/else/any": {
@@ -7090,40 +7591,40 @@
         "$ref": "#/definitions/constrains~1securityContext"
       }
     },
-    "when/securityContext.enabled:t/then/global+mode=distributed+persistence+policies+securityContext+users:t/else/any": {
+    "when/securityContext.enabled:t/then/global+mode=distributed+persistence+securityContext/else/global": {
       "else": {
-        "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed~1else~1policies"
+        "$ref": "#/definitions/constrains~1global+mode=distributed"
       },
       "if": {
-        "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+        "$ref": "#/definitions/constrains~1securityContext.enabled:t@2"
       },
       "then": {
-        "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed+persistence+securityContext~1else~1policies"
+        "$ref": "#/definitions/constrains~1global+mode=distributed+persistence+securityContext"
       }
     },
-    "when/securityContext.enabled:t/then/mode=distributed+persistence+policies+postJob+securityContext+users:t/else/any": {
+    "when/securityContext.enabled:t/then/mode=distributed+persistence+postJob+securityContext/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+postJob~1else~1policies"
+        "$ref": "#/definitions/constrains~1mode=distributed+postJob"
       },
       "if": {
-        "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+        "$ref": "#/definitions/constrains~1securityContext.enabled:t@2"
       },
       "then": {
-        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+postJob+securityContext~1else~1policies"
+        "$ref": "#/definitions/constrains~1mode=distributed+persistence+postJob+securityContext"
       }
     },
-    "when/securityContext.enabled:t/then/mode=distributed+persistence+policies+securityContext+users:t/else/any": {
+    "when/securityContext.enabled:t/then/mode=distributed+persistence+securityContext/else/any": {
       "else": {
-        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed~1else~1policies"
+        "$ref": "#/definitions/constrains~1mode=distributed"
       },
       "if": {
-        "$ref": "#/definitions/constrains~1securityContext.enabled:t"
+        "$ref": "#/definitions/constrains~1securityContext.enabled:t@2"
       },
       "then": {
-        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+securityContext~1else~1policies"
+        "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext"
       }
     },
-    "when/svcaccts:t/then/global+mode=distributed+persistence+policies+securityContext+users:t/else/any": {
+    "when/svcaccts:t/then/global+mode=distributed+persistence+securityContext/else/users:t": {
       "else": {
         "allOf": [
           {
@@ -7138,10 +7639,10 @@
         "$ref": "#/definitions/constrains~1svcaccts:t"
       },
       "then": {
-        "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed+persistence+securityContext~1else~1policies"
+        "$ref": "#/definitions/constrains~1global+mode=distributed+persistence+securityContext"
       }
     },
-    "when/svcaccts:t/then/global+mode=distributed+policies+users:t/else/any": {
+    "when/svcaccts:t/then/global+mode=distributed/else/users:t": {
       "else": {
         "allOf": [
           {
@@ -7156,10 +7657,10 @@
         "$ref": "#/definitions/constrains~1svcaccts:t"
       },
       "then": {
-        "$ref": "#/definitions/when~1users:t~1then~1global+mode=distributed~1else~1policies"
+        "$ref": "#/definitions/constrains~1global+mode=distributed"
       }
     },
-    "when/svcaccts:t/then/mode=distributed+persistence+policies+postJob+securityContext+users:t/else/any": {
+    "when/svcaccts:t/then/mode=distributed+persistence+postJob+securityContext/else/users:t": {
       "else": {
         "allOf": [
           {
@@ -7174,10 +7675,10 @@
         "$ref": "#/definitions/constrains~1svcaccts:t"
       },
       "then": {
-        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+postJob+securityContext~1else~1policies"
+        "$ref": "#/definitions/constrains~1mode=distributed+persistence+postJob+securityContext"
       }
     },
-    "when/svcaccts:t/then/mode=distributed+persistence+policies+securityContext+users:t/else/any": {
+    "when/svcaccts:t/then/mode=distributed+persistence+securityContext/else/users:t": {
       "else": {
         "allOf": [
           {
@@ -7192,10 +7693,10 @@
         "$ref": "#/definitions/constrains~1svcaccts:t"
       },
       "then": {
-        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+persistence+securityContext~1else~1policies"
+        "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext"
       }
     },
-    "when/svcaccts:t/then/mode=distributed+policies+postJob+users:t/else/any": {
+    "when/svcaccts:t/then/mode=distributed+postJob/else/users:t": {
       "else": {
         "allOf": [
           {
@@ -7210,10 +7711,10 @@
         "$ref": "#/definitions/constrains~1svcaccts:t"
       },
       "then": {
-        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed+postJob~1else~1policies"
+        "$ref": "#/definitions/constrains~1mode=distributed+postJob"
       }
     },
-    "when/svcaccts:t/then/mode=distributed+policies+users:t/else/any": {
+    "when/svcaccts:t/then/mode=distributed/else/users:t": {
       "else": {
         "allOf": [
           {
@@ -7226,121 +7727,6 @@
       },
       "if": {
         "$ref": "#/definitions/constrains~1svcaccts:t"
-      },
-      "then": {
-        "$ref": "#/definitions/when~1users:t~1then~1mode=distributed~1else~1policies"
-      }
-    },
-    "when/users:t/then/global+mode=distributed+persistence+securityContext/else/policies": {
-      "else": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1mode=distributed@3"
-          },
-          {
-            "$ref": "#/definitions/when~1persistence~1then~1policies+securityContext~1else~1any"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global"
-          }
-        ]
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1users:t"
-      },
-      "then": {
-        "$ref": "#/definitions/constrains~1global+mode=distributed+persistence+securityContext"
-      }
-    },
-    "when/users:t/then/global+mode=distributed/else/policies": {
-      "else": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1mode=distributed@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1policies"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global"
-          }
-        ]
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1users:t"
-      },
-      "then": {
-        "$ref": "#/definitions/constrains~1global+mode=distributed"
-      }
-    },
-    "when/users:t/then/mode=distributed+persistence+postJob+securityContext/else/policies": {
-      "else": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1mode=distributed@3"
-          },
-          {
-            "else": {
-              "$ref": "#/definitions/constrains~1policies+postJob"
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1persistence@2"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1policies@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1postJob+securityContext"
-                }
-              ]
-            }
-          }
-        ]
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1users:t"
-      },
-      "then": {
-        "$ref": "#/definitions/constrains~1mode=distributed+persistence+postJob+securityContext"
-      }
-    },
-    "when/users:t/then/mode=distributed+persistence+securityContext/else/policies": {
-      "else": {
-        "$ref": "#/definitions/constrains~1mode=distributed+persistence+policies+securityContext"
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1users:t"
-      },
-      "then": {
-        "$ref": "#/definitions/constrains~1mode=distributed+persistence+securityContext"
-      }
-    },
-    "when/users:t/then/mode=distributed+postJob/else/policies": {
-      "else": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1mode=distributed@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1policies+postJob"
-          }
-        ]
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1users:t"
-      },
-      "then": {
-        "$ref": "#/definitions/constrains~1mode=distributed+postJob"
-      }
-    },
-    "when/users:t/then/mode=distributed/else/policies": {
-      "else": {
-        "$ref": "#/definitions/constrains~1mode=distributed+policies"
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1users:t"
       },
       "then": {
         "$ref": "#/definitions/constrains~1mode=distributed"
@@ -7424,7 +7810,9 @@
     "imagePullSecrets": {
       "description": "- name: \"image-pull-secret\""
     },
-    "ingress": {},
+    "ingress": {
+      "additionalProperties": {}
+    },
     "makeBucketJob": {
       "description": "Additional Annotations for the Kubernetes Job makeBucketJob"
     },
@@ -7469,7 +7857,9 @@
     "nameOverride": {
       "description": "Provide a name in place of minio for `app:` labels"
     },
-    "networkPolicy": {},
+    "networkPolicy": {
+      "additionalProperties": {}
+    },
     "nodeSelector": {
       "description": "Node labels for pod assignment\nRef: https://kubernetes.io/docs/user-guide/node-selection/"
     },

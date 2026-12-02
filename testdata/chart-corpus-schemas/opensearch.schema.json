@@ -4,7 +4,7 @@
   "allOf": [
     {
       "if": {
-        "$ref": "#/definitions/constrains~1config:t@2"
+        "$ref": "#/definitions/constrains~1config:t"
       },
       "then": {
         "allOf": [
@@ -107,209 +107,11 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1securityConfig.config@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1securityConfig@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1config:t@3"
-            }
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "securityConfig": {
-            "additionalProperties": {},
-            "properties": {
-              "config": {
-                "additionalProperties": {},
-                "description": "The following option simplifies securityConfig by using a single secret and\nspecifying the config files as keys in the secret instead of creating\ndifferent secrets for for each config file.\nNote that this is an alternative to the individual secret configuration\nabove and shouldn't be used if the above secrets are used.",
-                "properties": {
-                  "data": {
-                    "description": "config.yml: |-\ninternal_users.yml: |-\nroles.yml: |-\nroles_mapping.yml: |-\naction_groups.yml: |-\ntenants.yml: |-",
-                    "type": [
-                      "array",
-                      "null",
-                      "object"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1persistence.enabled:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "persistence": {
-            "additionalProperties": {},
-            "properties": {
-              "labels": {
-                "description": "override image, which is busybox by default\nimage: busybox\noverride image tag, which is latest by default\nimageTag:",
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "keystore": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "keystore"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/when~1securityConfig.config.data:t~1then~1securityConfig+securityConfig.config~1else~1any"
-          },
-          {
-            "not": {
-              "$ref": "#/definitions/constrains~1config:t@3"
-            }
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "keystore": {
-            "description": "To add secrets to the keystore:\n- secretName: opensearch-encryption-key",
-            "type": [
-              "array",
-              "integer",
-              "null",
-              "object"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1persistence.enabled:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "persistence": {
-            "additionalProperties": {},
-            "properties": {
-              "accessModes": {
-                "description": "OpenSearch Persistent Volume Storage Class\nIf defined, storageClassName: <storageClass>\nIf set to \"-\", storageClassName: \"\", which disables dynamic provisioning\nIf undefined (the default) or set to null, no storageClassName spec is\nset, choosing the default provisioner.  (gp2 on AWS, standard on\nGKE, AWS & OpenStack)\nstorageClass: \"-\"",
-                "type": [
-                  "array",
-                  "integer",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1majorVersion:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1image.tag:t@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "image": {
-            "additionalProperties": {},
-            "properties": {
-              "tag": {
-                "description": "override image tag, which is .Chart.AppVersion by default",
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1securityConfig.config"
-              },
-              {
-                "$ref": "#/definitions/constrains~1securityConfig"
-              },
-              {
-                "$ref": "#/definitions/constrains~1securityConfig.config.data:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config:t@4"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1config:t@2"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "rbac": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "sysctl": {
-                "description": "Set optimal sysctl's through securityContext. This requires privilege. Can be disabled if\nthe system has already been preconfigured. (Ex: https://www.elastic.co/guide/en/elasticsearch/reference/current/vm-max-map-count.html)\nAlso see: https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/",
-                "type": "object"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
         "anyOf": [
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1config:t"
+                "$ref": "#/definitions/constrains~1config:t@2"
               },
               {
                 "anyOf": [
@@ -352,6 +154,318 @@
                       "securityConfig"
                     ],
                     "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "not": {
+                        "properties": {
+                          "rbac": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "rbac"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1securityConfig.config"
+                                },
+                                {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1securityConfig.config@2"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1securityConfig"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1securityConfig.config.data:t"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1config:t"
+                    }
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig.config.data:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nodeGroup+nodeGroup=null@3"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+securityConfig.config+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1image.tag+image.tag:t+majorVersion:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1persistence+persistence.enabled:t+persistence.storageClass+2more"
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1config:t@4"
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1securityConfig.config@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1config:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1securityConfig@2"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig.config.data:t"
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1securityConfig.config@2"
+                                  },
+                                  {
+                                    "not": {
+                                      "$ref": "#/definitions/constrains~1extraVolumes"
+                                    }
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1config:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1securityConfig@2"
+                                  }
+                                ]
+                              },
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1config:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1extraVolumes"
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1config:t@3"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nodeGroup+nodeGroup=null@3"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+securityConfig.config+1more"
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1config:t@4"
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1config:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1extraVolumes:t"
+                                }
+                              ]
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1securityConfig.config@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1config:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1securityConfig@2"
+                                },
+                                {
+                                  "not": {
+                                    "$ref": "#/definitions/constrains~1extraVolumes:t"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1image.tag+image.tag:t+majorVersion:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1persistence+persistence.enabled:t+persistence.storageClass+2more"
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig.config.data:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nodeGroup+nodeGroup=null@3"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+securityConfig.config+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1image.tag+image.tag:t+majorVersion:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1persistence+persistence.enabled:t+persistence.storageClass+2more"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1persistence.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1persistence.storageClass:t"
+                      },
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1persistence.storageClass=null"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1persistence.storageClass@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1persistence.storageClass@3"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                    }
+                  },
+                  {
+                    "not": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig.config.data:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+securityConfig.config+1more"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1nodeGroup+nodeGroup=null@3"
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1majorVersion:t"
+                      },
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1image.tag"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1image.tag:t"
+                            }
+                          ]
+                        }
+                      }
+                    ]
                   }
                 ]
               }
@@ -587,7 +701,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1config:t"
+                "$ref": "#/definitions/constrains~1config:t@2"
               }
             ]
           },
@@ -671,7 +785,7 @@
                 "$ref": "#/definitions/constrains~1config:t+securityConfig+securityConfig.config+securityConfig.config.data:t"
               },
               {
-                "$ref": "#/definitions/constrains~1config:t"
+                "$ref": "#/definitions/constrains~1config:t@2"
               }
             ]
           },
@@ -687,343 +801,6 @@
               "persistence"
             ],
             "type": "object"
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "not": {
-                        "properties": {
-                          "rbac": {
-                            "type": "object"
-                          }
-                        },
-                        "required": [
-                          "rbac"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    {
-                      "anyOf": [
-                        {
-                          "allOf": [
-                            {
-                              "anyOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1securityConfig.config"
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1securityConfig.config@2"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1securityConfig"
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
-                            }
-                          ]
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1securityConfig.config.data:t"
-                        }
-                      ]
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1config:t@2"
-                    }
-                  ]
-                }
-              },
-              {
-                "not": {
-                  "anyOf": [
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1image.tag+image.tag:t+majorVersion:t"
-                        },
-                        {
-                          "not": {
-                            "anyOf": [
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig.config@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1config:t"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1extraVolumes@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig@2"
-                                  }
-                                ]
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig.config@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1extraVolumes"
-                                  },
-                                  {
-                                    "not": {
-                                      "$ref": "#/definitions/constrains~1extraVolumes@3"
-                                    }
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1config:t"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig@2"
-                                  }
-                                ]
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1extraVolumes"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1config:t"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1extraVolumes@3"
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1config:t@3"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig.config.data:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+securityConfig.config+1more"
-                        },
-                        {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1config:t@4"
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1config:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1extraVolumes:t"
-                                }
-                              ]
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1securityConfig.config@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1config:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1securityConfig@2"
-                                },
-                                {
-                                  "not": {
-                                    "$ref": "#/definitions/constrains~1extraVolumes:t"
-                                  }
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1persistence+persistence.enabled:t+persistence.storageClass+2more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nodeGroup+nodeGroup=null@3"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1image.tag+image.tag:t+majorVersion:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig.config.data:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+securityConfig.config+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1persistence+persistence.enabled:t+persistence.storageClass+2more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nodeGroup+nodeGroup=null@3"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                        },
-                        {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1config:t@4"
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1securityConfig.config@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1config:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1securityConfig@2"
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1image.tag+image.tag:t+majorVersion:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig.config.data:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+securityConfig.config+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1persistence+persistence.enabled:t+persistence.storageClass+2more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nodeGroup+nodeGroup=null@3"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1persistence.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1persistence.storageClass:t"
-                      },
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1persistence.storageClass=null"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1persistence.storageClass@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1persistence.storageClass@3"
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                    }
-                  },
-                  {
-                    "not": {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig.config.data:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1antiAffinity+antiAffinity=null+config:t+securityConfig+securityConfig.config+1more"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1nodeGroup+nodeGroup=null@3"
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1majorVersion:t"
-                      },
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1image.tag"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1image.tag:t"
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
           },
           {
             "allOf": [
@@ -1059,13 +836,211 @@
                 "$ref": "#/definitions/constrains~1config:t+securityConfig+securityConfig.config+securityConfig.config.data:t"
               },
               {
-                "$ref": "#/definitions/constrains~1config:t"
+                "$ref": "#/definitions/constrains~1config:t@2"
               }
             ]
           }
         ]
       },
       "then": false
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1securityConfig.config@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1securityConfig@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1config:t@3"
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "securityConfig": {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "description": "The following option simplifies securityConfig by using a single secret and\nspecifying the config files as keys in the secret instead of creating\ndifferent secrets for for each config file.\nNote that this is an alternative to the individual secret configuration\nabove and shouldn't be used if the above secrets are used.",
+                "properties": {
+                  "data": {
+                    "description": "config.yml: |-\ninternal_users.yml: |-\nroles.yml: |-\nroles_mapping.yml: |-\naction_groups.yml: |-\ntenants.yml: |-",
+                    "type": [
+                      "array",
+                      "null",
+                      "object"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1persistence.enabled:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "persistence": {
+            "additionalProperties": {},
+            "properties": {
+              "labels": {
+                "description": "override image, which is busybox by default\nimage: busybox\noverride image tag, which is latest by default\nimageTag:",
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "keystore": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "keystore"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/when~1securityConfig.config.data:t~1then~1securityConfig+securityConfig.config~1else~1any"
+          },
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1config:t@3"
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "keystore": {
+            "description": "To add secrets to the keystore:\n- secretName: opensearch-encryption-key",
+            "type": [
+              "array",
+              "integer",
+              "null",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1persistence.enabled:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "persistence": {
+            "additionalProperties": {},
+            "properties": {
+              "accessModes": {
+                "description": "OpenSearch Persistent Volume Storage Class\nIf defined, storageClassName: <storageClass>\nIf set to \"-\", storageClassName: \"\", which disables dynamic provisioning\nIf undefined (the default) or set to null, no storageClassName spec is\nset, choosing the default provisioner.  (gp2 on AWS, standard on\nGKE, AWS & OpenStack)\nstorageClass: \"-\"",
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1majorVersion:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1image.tag:t@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "image": {
+            "additionalProperties": {},
+            "properties": {
+              "tag": {
+                "description": "override image tag, which is .Chart.AppVersion by default",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1securityConfig.config"
+              },
+              {
+                "$ref": "#/definitions/constrains~1securityConfig"
+              },
+              {
+                "$ref": "#/definitions/constrains~1securityConfig.config.data:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config:t@4"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1config:t"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "rbac": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "sysctl": {
+                "description": "Set optimal sysctl's through securityContext. This requires privilege. Can be disabled if\nthe system has already been preconfigured. (Ex: https://www.elastic.co/guide/en/elasticsearch/reference/current/vm-max-map-count.html)\nAlso see: https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/",
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
     },
     {
       "additionalProperties": {},
@@ -1236,7 +1211,7 @@
     },
     "constrains/config:t": {
       "not": {
-        "$ref": "#/definitions/constrains~1config:t@4"
+        "$ref": "#/definitions/constrains~1config:t@3"
       }
     },
     "constrains/config:t+securityConfig+securityConfig.config+securityConfig.config.data:t": {
@@ -1257,7 +1232,7 @@
     },
     "constrains/config:t@2": {
       "not": {
-        "$ref": "#/definitions/constrains~1config:t@3"
+        "$ref": "#/definitions/constrains~1config:t@4"
       }
     },
     "constrains/config:t@3": {
@@ -1301,36 +1276,20 @@
       "type": "object"
     },
     "constrains/extraVolumes": {
-      "not": {
-        "$ref": "#/definitions/constrains~1extraVolumes@2"
-      }
+      "properties": {
+        "extraVolumes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "extraVolumes"
+      ],
+      "type": "object"
     },
     "constrains/extraVolumes:t": {
       "properties": {
         "extraVolumes": {
           "$ref": "#/definitions/t"
-        }
-      },
-      "required": [
-        "extraVolumes"
-      ],
-      "type": "object"
-    },
-    "constrains/extraVolumes@2": {
-      "properties": {
-        "extraVolumes": {
-          "type": "object"
-        }
-      },
-      "required": [
-        "extraVolumes"
-      ],
-      "type": "object"
-    },
-    "constrains/extraVolumes@3": {
-      "properties": {
-        "extraVolumes": {
-          "type": "string"
         }
       },
       "required": [
@@ -1546,12 +1505,12 @@
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1persistence.storageClass:t"
+            "$ref": "#/definitions/constrains~1persistence.enabled:t"
           }
         },
         {
           "not": {
-            "$ref": "#/definitions/constrains~1persistence.enabled:t"
+            "$ref": "#/definitions/constrains~1persistence.storageClass:t"
           }
         }
       ]

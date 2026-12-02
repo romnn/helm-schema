@@ -575,18 +575,6 @@
           {
             "allOf": [
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1gateway.parentRefs:t"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1gateway.create:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1ingress.host:t@2"
               },
               {
@@ -627,6 +615,18 @@
               },
               {
                 "$ref": "#/definitions/constrains~1gateway.parentRefs:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1gateway.create:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1gateway.parentRefs:t"
+                }
               },
               {
                 "$ref": "#/definitions/constrains~1gateway.create:t"
@@ -2117,36 +2117,20 @@
       "type": "object"
     },
     "constrains/extraVolumes": {
-      "not": {
-        "$ref": "#/definitions/constrains~1extraVolumes@2"
-      }
+      "properties": {
+        "extraVolumes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "extraVolumes"
+      ],
+      "type": "object"
     },
     "constrains/extraVolumes:t": {
       "properties": {
         "extraVolumes": {
           "$ref": "#/definitions/t"
-        }
-      },
-      "required": [
-        "extraVolumes"
-      ],
-      "type": "object"
-    },
-    "constrains/extraVolumes@2": {
-      "properties": {
-        "extraVolumes": {
-          "type": "object"
-        }
-      },
-      "required": [
-        "extraVolumes"
-      ],
-      "type": "object"
-    },
-    "constrains/extraVolumes@3": {
-      "properties": {
-        "extraVolumes": {
-          "type": "string"
         }
       },
       "required": [
@@ -4808,84 +4792,9 @@
                     {
                       "allOf": [
                         {
-                          "not": {
-                            "anyOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1config:t@3"
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig.config@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1config:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig@2"
-                                  },
-                                  {
-                                    "not": {
-                                      "$ref": "#/definitions/constrains~1extraVolumes@3"
-                                    }
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1extraVolumes"
-                                  }
-                                ]
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1config:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1extraVolumes"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1extraVolumes@3"
-                                  }
-                                ]
-                              },
-                              {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig.config@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1config:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1extraVolumes@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1securityConfig@2"
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        },
-                        {
                           "anyOf": [
                             {
                               "$ref": "#/definitions/constrains~1config:t@4"
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1extraVolumes:t"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1config:t"
-                                }
-                              ]
                             },
                             {
                               "allOf": [
@@ -4907,8 +4816,58 @@
                                   }
                                 }
                               ]
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1extraVolumes:t"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1config:t"
+                                }
+                              ]
                             }
                           ]
+                        },
+                        {
+                          "not": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1config:t@3"
+                              },
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1config:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1extraVolumes"
+                                  }
+                                ]
+                              },
+                              {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1securityConfig.config@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1config:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1securityConfig.config.data:t@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1securityConfig@2"
+                                  },
+                                  {
+                                    "not": {
+                                      "$ref": "#/definitions/constrains~1extraVolumes"
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
                         },
                         {
                           "$ref": "#/definitions/constrains~1group-0"

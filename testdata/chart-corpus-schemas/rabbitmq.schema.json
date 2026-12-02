@@ -4,116 +4,6 @@
   "allOf": [
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "resources": {
-            "description": "Set container requests and limits for different resources like CPU or memory (essential for production workloads)\nExample:\nresources:\nrequests:\ncpu: 2\nmemory: 512Mi\nlimits:\ncpu: 3\nmemory: 1024Mi\nConfigure RabbitMQ containers' extra options for liveness probe\nref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-probes/#configure-probes",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1resources.limits?@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1resources@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "resources": {
-            "additionalProperties": {},
-            "description": "Set container requests and limits for different resources like CPU or memory (essential for production workloads)\nExample:\nresources:\nrequests:\ncpu: 2\nmemory: 512Mi\nlimits:\ncpu: 3\nmemory: 1024Mi\nConfigure RabbitMQ containers' extra options for liveness probe\nref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-probes/#configure-probes",
-            "properties": {
-              "limits": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
-          },
-          {
-            "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "description": "String to fully override rabbitmq.fullname template",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1ldap.enabled:t"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "ldap": {
-            "additionalProperties": {},
-            "description": "LDAP configuration",
-            "properties": {
-              "servers": {
-                "anyOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "array"
-                  }
-                ],
-                "description": "List of LDAP servers hostnames. This is valid only if ldap.uri is not set"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "anyOf": [
           {
             "not": {
@@ -193,7 +83,7 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
+                    "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
                   }
                 ]
               },
@@ -538,10 +428,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1resourcesPreset"
+                              "$ref": "#/definitions/constrains~1group-0"
                             },
                             {
                               "$ref": "#/definitions/constrains~1resources.limits.memory?"
@@ -554,7 +441,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-2"
+                              "$ref": "#/definitions/constrains~1group-1"
                             },
                             {
                               "$ref": "#/definitions/constrains~1resourcesPreset+resourcesPreset=null"
@@ -589,7 +476,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-2"
+                              "$ref": "#/definitions/constrains~1group-1"
                             },
                             {
                               "$ref": "#/definitions/constrains~1resourcesPreset@3"
@@ -628,10 +515,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1group-2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1resourcesPreset"
+                              "$ref": "#/definitions/constrains~1group-0"
                             },
                             {
                               "$ref": "#/definitions/constrains~1resources.limits?"
@@ -730,170 +614,116 @@
             "type": "object"
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1fullnameOverride"
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespaceOverride:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
-              }
-            ]
-          },
-          {
             "else": {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t+memoryHighWatermark.type=relative+resources+5more"
+                  "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+3more"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null"
+                  "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t+memoryHighWatermark.type=relative+resources+5more"
                 },
                 {
                   "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+1more"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+3more"
+                  "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null"
+                },
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
+                      }
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
+                      }
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1ingress+ingress.annotations+13more"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
+                      }
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1ingress+ingress.annotations+18more"
+                    }
+                  ]
                 },
                 {
                   "else": {
@@ -923,7 +753,7 @@
                         }
                       },
                       "if": {
-                        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
+                        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
                       },
                       "then": {
                         "$ref": "#/definitions/constrains~1ingress+ingress.annotations+18more"
@@ -936,6 +766,34 @@
                   "then": {
                     "$ref": "#/definitions/constrains~1ingress+ingress.annotations+18more"
                   }
+                },
+                {
+                  "allOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
+                      }
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
+                    }
+                  ]
                 },
                 {
                   "else": {
@@ -965,7 +823,7 @@
                         }
                       },
                       "if": {
-                        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
+                        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
                       },
                       "then": {
                         "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
@@ -977,173 +835,6 @@
                   },
                   "then": {
                     "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
-                  }
-                },
-                {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
-                      }
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1ingress+ingress.annotations+13more"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
-                      }
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
-                      }
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tags.bitnami-common=true"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
-                      }
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1ingress+ingress.annotations+18more"
-                    }
-                  ]
-                },
-                {
-                  "else": {
-                    "else": {
-                      "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
-                    },
-                    "if": {
-                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-                    },
-                    "then": {
-                      "else": {
-                        "else": {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
-                            },
-                            {
-                              "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
-                            }
-                          ]
-                        },
-                        "if": {
-                          "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
-                        },
-                        "then": {
-                          "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
-                        }
-                      },
-                      "if": {
-                        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
-                      },
-                      "then": {
-                        "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
-                      }
-                    }
-                  },
-                  "if": {
-                    "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
-                  },
-                  "then": {
-                    "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
                   }
                 },
                 {
@@ -1174,7 +865,7 @@
                         }
                       },
                       "if": {
-                        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
+                        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
                       },
                       "then": {
                         "$ref": "#/definitions/constrains~1ingress+ingress.annotations+13more"
@@ -1186,6 +877,48 @@
                   },
                   "then": {
                     "$ref": "#/definitions/constrains~1ingress+ingress.annotations+13more"
+                  }
+                },
+                {
+                  "else": {
+                    "else": {
+                      "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
+                    },
+                    "if": {
+                      "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+                    },
+                    "then": {
+                      "else": {
+                        "else": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1auth.tls.serverKey:t"
+                            },
+                            {
+                              "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
+                            }
+                          ]
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1auth.tls.serverCertificate:t"
+                        },
+                        "then": {
+                          "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
+                        }
+                      },
+                      "if": {
+                        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+                      },
+                      "then": {
+                        "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
+                      }
+                    }
+                  },
+                  "if": {
+                    "$ref": "#/definitions/constrains~1auth.tls.caCertificate:t"
+                  },
+                  "then": {
+                    "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
                   }
                 },
                 {
@@ -1235,31 +968,31 @@
                         "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t+memoryHighWatermark.type=relative+resources+5more"
+                        "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+3more"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null"
+                        "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t+memoryHighWatermark.type=relative+resources+5more"
                       },
                       {
                         "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+1more"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+3more"
+                        "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null"
                       },
                       {
                         "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+tags.bitnami-common=false+1more@2"
                       },
                       {
-                        "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1ingress+ingress.annotations+13more"
-                      },
-                      {
                         "$ref": "#/definitions/constrains~1ingress+ingress.annotations+18more"
                       },
                       {
+                        "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+17more~1else~1any"
+                      },
+                      {
                         "$ref": "#/definitions/when~1ingress.enabled:t~1then~1ingress+ingress.annotations+12more~1else~1any"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1ingress+ingress.annotations+13more"
                       }
                     ]
                   },
@@ -1289,6 +1022,9 @@
                               "$ref": "#/definitions/when~1ingress.selfSigned:t~1then~1ingress.annotations+ingress.tls:t+ldap.enabled:t+3more~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issuer'?+3more@2"
                             },
                             {
+                              "$ref": "#/definitions/when~1ingress.selfSigned:t~1then~1ingress.annotations+ingress.tls:t+ldap.enabled:t+3more~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issuer'?+3more"
+                            },
+                            {
                               "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more"
                             },
                             {
@@ -1306,9 +1042,6 @@
                             },
                             {
                               "$ref": "#/definitions/when~1ingress.selfSigned:t~1then~1ingress.annotations+ingress.tls:t+ldap.basedn:t+ldap.enabled:t+ldap.servers:t+6more~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issuer'?+3more@2"
-                            },
-                            {
-                              "$ref": "#/definitions/when~1ingress.selfSigned:t~1then~1ingress.annotations+ingress.tls:t+ldap.enabled:t+3more~1else~1ingress.annotations+ingress.annotations.'cert-manager.io~1cluster-issuer'?+3more"
                             }
                           ]
                         },
@@ -1423,13 +1156,13 @@
                                     }
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@2"
-                                  },
-                                  {
                                     "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more"
                                   },
                                   {
                                     "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@3"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1ingress.annotations+memoryHighWatermark.type=absolute+2more@2"
                                   }
                                 ]
                               },
@@ -1448,13 +1181,13 @@
                                     "else": {
                                       "anyOf": [
                                         {
-                                          "$ref": "#/definitions/constrains~1ingress.annotations+ldap.user_dn_pattern:t+memoryHighWatermark.type=absolute+2more@2"
-                                        },
-                                        {
                                           "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+10more"
                                         },
                                         {
                                           "$ref": "#/definitions/constrains~1ingress.annotations+ldap.user_dn_pattern:t+memoryHighWatermark.type=absolute+2more"
+                                        },
+                                        {
+                                          "$ref": "#/definitions/constrains~1ingress.annotations+ldap.user_dn_pattern:t+memoryHighWatermark.type=absolute+2more@2"
                                         }
                                       ]
                                     },
@@ -1589,7 +1322,7 @@
                   }
                 },
                 "if": {
-                  "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
+                  "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
                 },
                 "then": {
                   "else": {
@@ -1769,13 +1502,139 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
+            "description": "Set container requests and limits for different resources like CPU or memory (essential for production workloads)\nExample:\nresources:\nrequests:\ncpu: 2\nmemory: 512Mi\nlimits:\ncpu: 3\nmemory: 1024Mi\nConfigure RabbitMQ containers' extra options for liveness probe\nref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-probes/#configure-probes",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1resources.limits?@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1resources@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1memoryHighWatermark.type=relative@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
+            "additionalProperties": {},
+            "description": "Set container requests and limits for different resources like CPU or memory (essential for production workloads)\nExample:\nresources:\nrequests:\ncpu: 2\nmemory: 512Mi\nlimits:\ncpu: 3\nmemory: 1024Mi\nConfigure RabbitMQ containers' extra options for liveness probe\nref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-probes/#configure-probes",
+            "properties": {
+              "limits": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "fullnameOverride": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "fullnameOverride"
+            ],
+            "type": "object"
           },
           {
             "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
           },
           {
-            "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "description": "String to fully override rabbitmq.fullname template",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1ldap.enabled:t"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ldap": {
+            "additionalProperties": {},
+            "description": "LDAP configuration",
+            "properties": {
+              "servers": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "array"
+                  }
+                ],
+                "description": "List of LDAP servers hostnames. This is valid only if ldap.uri is not set"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
+          },
+          {
+            "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
+          },
+          {
+            "properties": {
+              "nameOverride": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "nameOverride"
+            ],
+            "type": "object"
           },
           {
             "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
@@ -1810,13 +1669,21 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+            "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
           },
           {
             "$ref": "#/definitions/when~1tags.bitnami-common=false~1then~1tags.bitnami-common=true~1else~1any"
           },
           {
-            "$ref": "#/definitions/constrains~1namespaceOverride:t"
+            "properties": {
+              "namespaceOverride": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "namespaceOverride"
+            ],
+            "type": "object"
           },
           {
             "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
@@ -1874,7 +1741,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
+            "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
           },
           {
             "else": {
@@ -1889,7 +1756,7 @@
                   "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+                  "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
                 }
               ]
             }
@@ -1958,14 +1825,11 @@
       "type": "object"
     },
     "constrains/auth.tls.existingSecret:t": {
-      "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
-    },
-    "constrains/auth.tls.existingSecret:t@2": {
       "not": {
-        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@3"
+        "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t@2"
       }
     },
-    "constrains/auth.tls.existingSecret:t@3": {
+    "constrains/auth.tls.existingSecret:t@2": {
       "properties": {
         "auth": {
           "properties": {
@@ -2118,66 +1982,17 @@
       ],
       "type": "object"
     },
-    "constrains/fullnameOverride": {
-      "properties": {
-        "fullnameOverride": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "fullnameOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/fullnameOverride:t": {
-      "not": {
-        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-      }
-    },
-    "constrains/fullnameOverride:t@2": {
-      "properties": {
-        "fullnameOverride": {
-          "$ref": "#/definitions/t"
-        }
-      },
-      "required": [
-        "fullnameOverride"
-      ],
-      "type": "object"
-    },
     "constrains/group-0": {
       "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1auth.tls.enabled:t"
-        },
         {
           "$ref": "#/definitions/constrains~1group-1"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          "$ref": "#/definitions/constrains~1resourcesPreset"
         }
       ]
     },
     "constrains/group-1": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1auth.tls.existingSecret:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1namespaceOverride:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false@2"
-        }
-      ]
-    },
-    "constrains/group-2": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t@2"
@@ -3000,16 +2815,16 @@
           "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
         },
         {
-          "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t+memoryHighWatermark.type=relative+resources+5more"
+          "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+3more"
         },
         {
-          "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null"
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.enabled:t+memoryHighWatermark.type=relative+resources+5more"
         },
         {
           "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=absolute+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.enabled:t+memoryHighWatermark.type+3more"
+          "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null"
         }
       ]
     },
@@ -3053,24 +2868,24 @@
     "constrains/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null@2"
+        },
+        {
           "not": {
             "$ref": "#/definitions/constrains~1memoryHighWatermark.type+memoryHighWatermark.type=null"
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null@2"
         }
       ]
     },
     "constrains/memoryHighWatermark+memoryHighWatermark.type+memoryHighWatermark.type=null@2": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1memoryHighWatermark.type"
+        },
+        {
           "not": {
             "$ref": "#/definitions/constrains~1memoryHighWatermark.type+memoryHighWatermark.type=null"
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1memoryHighWatermark.type"
         }
       ]
     },
@@ -3271,62 +3086,6 @@
       },
       "required": [
         "memoryHighWatermark"
-      ],
-      "type": "object"
-    },
-    "constrains/nameOverride": {
-      "not": {
-        "$ref": "#/definitions/constrains~1nameOverride@2"
-      }
-    },
-    "constrains/nameOverride:t": {
-      "not": {
-        "$ref": "#/definitions/constrains~1nameOverride:t@2"
-      }
-    },
-    "constrains/nameOverride:t@2": {
-      "properties": {
-        "nameOverride": {
-          "$ref": "#/definitions/t"
-        }
-      },
-      "required": [
-        "nameOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/nameOverride@2": {
-      "properties": {
-        "nameOverride": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "nameOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/namespaceOverride": {
-      "not": {
-        "properties": {
-          "namespaceOverride": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "namespaceOverride"
-        ],
-        "type": "object"
-      }
-    },
-    "constrains/namespaceOverride:t": {
-      "properties": {
-        "namespaceOverride": {
-          "$ref": "#/definitions/t"
-        }
-      },
-      "required": [
-        "namespaceOverride"
       ],
       "type": "object"
     },
@@ -3652,7 +3411,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
         }
       ]
     },
@@ -3670,7 +3429,9 @@
           "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
         },
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+          "not": {
+            "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
+          }
         }
       ]
     },
@@ -3701,11 +3462,6 @@
       "type": "object"
     },
     "constrains/tags.bitnami-common=true": {
-      "not": {
-        "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
-      }
-    },
-    "constrains/tags.bitnami-common=true@2": {
       "properties": {
         "tags": {
           "properties": {
@@ -5554,7 +5310,7 @@
         "$ref": "#/definitions/constrains~1tags.bitnami-common=false@3"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1tags.bitnami-common=true@2"
+        "$ref": "#/definitions/constrains~1tags.bitnami-common=true"
       }
     }
   },
