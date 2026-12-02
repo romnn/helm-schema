@@ -1,0 +1,23 @@
+{{- /* helm-schema's landing page: what it is and how to install it, then content/_index.md, which
+       opens with a template and the schema helm-schema writes for it, and says how it works. */ -}}
+{{- define "main" }}
+<div class="landing intro">
+  {{- partial "recto/page-tools.html" . }}
+  {{- with .Params.intro }}
+  <header class="intro__header">
+    <h1 class="intro__title">{{ $.Title }}</h1>
+    <p class="intro__lead">{{ $.RenderString .lead }}</p>
+    <div class="commands" role="list" aria-label="Install">
+      {{- range .install }}
+      <div class="command" role="listitem">
+        <span class="command__via">{{ .via }}</span>
+        <code class="command__line">{{ .command }}</code>
+        <button type="button" class="icon-button" data-copy="{{ .command }}" aria-label="Copy the {{ .via }} command">{{ partial "recto/icon.html" "copy" }}{{ partial "recto/icon.html" "check" }}</button>
+      </div>
+      {{- end }}
+    </div>
+  </header>
+  {{- end }}
+  <div class="prose">{{ partial "recto/content.html" . }}</div>
+</div>
+{{- end }}

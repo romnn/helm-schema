@@ -1,18 +1,20 @@
 ---
 title: Caching
+description: Where helm-schema keeps the Kubernetes and CRD schemas it downloads, how the cache is versioned, and how to fill it for offline runs.
 weight: 4
 ---
 
 # Caching
 
-`helm-schema` caches the Kubernetes and CRD schemas it fetches so repeat runs are fast and can run [offline]({{< relref "/docs/guide/kubernetes-schemas.md" >}}#working-offline). The cache is purely a speed optimization — **never** a source of truth.
+`helm-schema` caches the Kubernetes and CRD schemas it downloads, so later runs are fast and can
+run [offline]({{< ref "/docs/guide/kubernetes-schemas.md#working-offline" >}}).
 
-> [!NOTE]
-> The upstream schema source is always authoritative; the cache is fetch-on-miss. A run against a cold cache and a run against a warm cache produce the **same schema**. If a code path could answer differently depending on what happens to be cached, that is a bug — the tool is designed so it can't.
+The cache only saves downloads. A schema missing from it is fetched, and a run with a cold cache
+writes the same schema as one with a warm cache.
 
 ## Cache roots
 
-Two managed cache roots, set independently and versioned/invalidated independently:
+Two managed cache roots, each set, versioned and invalidated on its own:
 
 | Flag | Holds |
 |---|---|
@@ -23,24 +25,31 @@ A forward-incompatible Kubernetes cache does not block CRD resolution, and vice 
 
 ### Default location
 
-With no flag and no environment override, each root resolves to the per-user cache directory, then falls back to the system temp directory:
+Without a flag or an environment variable, each root is in the per-user cache directory, or else in
+the system's temporary directory:
 
 | Platform | Kubernetes schemas | CRD catalog |
 |---|---|---|
 | Linux, macOS | `$XDG_CACHE_HOME/helm-schema/kubernetes-json-schema`, else `$HOME/.cache/…` | `…/helm-schema/crds-catalog` |
 | Windows | `%LOCALAPPDATA%\helm-schema\kubernetes-json-schema`, else `%USERPROFILE%\AppData\Local\…` | `…\helm-schema\crds-catalog` |
 
-`HELM_SCHEMA_K8S_SCHEMA_CACHE` and `HELM_SCHEMA_CRD_SCHEMA_CACHE` override the respective root; the `--*-cache-dir` flags override both.
+To move a root, from highest to lowest precedence:
 
-The fallback chain only accepts absolute paths (relative values are ignored, per the XDG rule) and ends at the system temp directory — a working-directory-relative cache would make the location depend on where you launched the tool, so the same chart would consult different caches from different directories. The explicit overrides are taken verbatim, like their flags.
+1. **The flag:** `--k8s-schema-cache-dir` or `--crd-catalog-cache-dir`.
+2. **The environment variable:** `HELM_SCHEMA_K8S_SCHEMA_CACHE` or `HELM_SCHEMA_CRD_SCHEMA_CACHE`.
 
-`--crd-override-dir` is a **different concept** — hand-maintained content, never wiped, no marker, not subject to the policy below. Mixing the two roles in one directory is prevented at CLI parse time.
+Both take a relative path as given, relative to the current directory. The defaults never do: a
+relative `XDG_CACHE_HOME` or `HOME` is ignored, so the same chart always reads the same cache,
+wherever `helm-schema` starts.
+
+`--crd-override-dir` is not a cache. It holds schemas you keep yourself, is never cleared and has no
+layout marker, so it cannot share a directory with a cache root.
 
 ## Per-source layout
 
 Each managed root uses a per-source layout so a mirror URL never silently masks the default catalog:
 
-```
+```text
 <k8s-cache-root>/
 ├── CACHE_LAYOUT_VERSION
 ├── default/                    # built-in catalog
@@ -56,11 +65,13 @@ Each managed root uses a per-source layout so a mirror URL never silently masks 
     └── monitoring.coreos.com/servicemonitor_v1.json
 ```
 
-At lookup time the **default catalog wins** over mirrors. A mirror's entry stays in its own namespace for inspection, but is not returned in preference to the default.
+The default source wins over mirrors. A mirror's files stay in their own directory, where you can
+inspect them.
 
 ## Compatibility policy (alpha)
 
-The cache layout is **not a stable compatibility surface during alpha**. Each managed root carries a `CACHE_LAYOUT_VERSION` marker, checked at startup against the binary's compiled-in constant:
+While `helm-schema` is alpha, the cache layout may change between releases. Each root has a
+`CACHE_LAYOUT_VERSION` file, which `helm-schema` compares with its own layout when it starts:
 
 | Marker state | Behavior | Diagnostic |
 |---|---|---|
@@ -74,19 +85,21 @@ On a forward-incompatible marker, upgrade `helm-schema` or point the flag at a d
 
 ## Refreshing
 
-- `--no-cache` bypasses cache **reads** and re-checks upstream directly. Successful responses and authoritative 404s still refresh cache state, so this repairs stale or partial entries.
-- `--offline` (or `HELM_SCHEMA_ALLOW_NET=0`) uses only what is on disk. On a miss with no authoritative record, the tool returns an explicit unknown rather than inventing an answer — it never promotes "not in the cache" to "does not exist upstream".
+- **`--no-cache`:** skips reading the cache and asks the source again. Answers, a schema or a
+  definite "not found", still update the cache, which repairs a stale or partial entry.
+- **`--offline`:** reads only what is on disk. A schema the cache lacks is reported as unknown,
+  never as nonexistent.
 
 ## Warming a cache for offline CI
 
-```bash
-# Once, online: populate the cache for the versions/resources you need
+```sh
+# Once, online: fill the cache with what the chart needs
 helm-schema ./mychart \
   --k8s-schema-cache-dir ./cache/k8s \
   --crd-catalog-cache-dir ./cache/crd \
   --output /dev/null
 
-# Later, sealed environment: reuse it with no network
+# Later, without network: read it
 helm-schema ./mychart \
   --offline \
   --k8s-schema-cache-dir ./cache/k8s \
@@ -94,4 +107,4 @@ helm-schema ./mychart \
   --output values.schema.json
 ```
 
-Commit or archive the cache directories as a build artifact so the offline run is reproducible.
+Keep the cache directories, committed or as a build artifact, so the offline run can be repeated.

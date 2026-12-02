@@ -1,33 +1,46 @@
 ---
 title: Schema overrides
+description: Merge hand-written schemas over the generated one to fill what analysis cannot recover, and how the merge treats required and $ref.
 weight: 6
 ---
 
 # Schema overrides
 
-Static analysis can't recover everything — a value assembled through a dynamically-computed key, a field an outer pipeline injects at render time, or a type the templates simply never pin down. For those residual cases, post-process the generated schema with one or more **override schemas**.
+Analysis cannot recover everything: a value read through a key computed at render time, a key an
+outer pipeline injects, or a type the templates never pin down. For those, merge one or more
+override schemas over the generated one:
 
-```bash
+```sh
 helm-schema ./mychart \
   --override-schema ../schemas/injected-keys.override.json \
   --override-schema ./schema-override.json \
   --output values.schema.json
 ```
 
-`--override-schema` is **repeatable**. Files are applied in the order given, each merged on top of the previous result. A common split is a shared cross-chart override (for example, top-level keys an outer templating pipeline injects and `helm-schema` can't see in `values.yaml`) followed by a chart-specific override.
+`--override-schema` repeats. The files are applied in the order given, each over the result of the
+one before. A common split is a shared override for keys an outer pipeline injects into every chart,
+followed by one for the chart itself.
 
-## How merging works
+## How the merge works
 
-Overrides are applied as a **recursive merge**, which is what makes them good for tightening types and filling inference gaps rather than replacing the whole schema. Two behaviors are worth knowing:
+An override merges into the schema recursively, so it tightens types and fills gaps without
+replacing what was generated. Two rules differ:
 
-- **`required` lists are unioned**, not replaced, so an override can add required properties without dropping the ones inference already found.
-- **A subtree that contains `$ref` replaces** the corresponding base subtree entirely, rather than merging into it. JSON Schema draft-07 ignores siblings of `$ref`, so merging would otherwise leave inferred constraints stranded next to the ref'd schema and produce a shape no input can satisfy.
+- **`required` lists are joined.** An override adds required properties without dropping the ones
+  analysis found.
+- **A subtree with a `$ref` replaces the generated one.** JSON Schema Draft-07 ignores the siblings
+  of a `$ref`, so merging would leave generated constraints next to the referenced schema and could
+  describe a value nothing satisfies.
+
+An override carries its own definitions. It cannot refer to the names in the generated schema's
+`$defs`, which are private to `helm-schema`.
 
 ## Example
 
-Suppose an outer pipeline injects a `global.tenant` string that never appears in the chart's own `values.yaml`, and you want to require a `region`:
+An outer pipeline injects a `global.tenant` string that the chart's `values.yaml` never sets, and
+every install must name a `region`:
 
-```json
+```json {title="schema-override.json"}
 {
   "properties": {
     "global": {
@@ -42,7 +55,10 @@ Suppose an outer pipeline injects a `global.tenant` string that never appears in
 }
 ```
 
-Merged on top of the inferred schema, this adds `global.tenant`, constrains `region`, and unions `region` into the root `required` list — leaving everything the analyzer inferred intact.
+Merged over the generated schema, it adds `global.tenant`, constrains `region` and adds `region` to
+the root's `required`, and leaves everything else as generated.
 
 > [!NOTE]
-> An override schema is a **caller policy input** applied *after* inference — it is the one sanctioned way to inject external assertions. This is deliberately different from a chart's shipped `values.schema.json`, which `helm-schema` never reads as inference evidence: that file is another author's assertion and may be stale or written for a different purpose. Overrides are yours, and you apply them explicitly.
+> An override is your own input, applied after analysis on purpose. A chart's shipped
+> `values.schema.json` is different: `helm-schema` never reads it, since another author wrote it,
+> possibly for another purpose or an older version of the chart.

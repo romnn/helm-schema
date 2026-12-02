@@ -103,9 +103,10 @@ tasks:
       - cargo fc check --all-targets {{.CLI_ARGS}}
 
   clean:
-    desc: "clean cargo workspace"
+    desc: "remove all build output: the cargo workspace and the docs site"
     cmds:
       - cargo clean {{.CLI_ARGS}}
+      - rm -rf docs/public docs/resources docs/.hugo_build.lock
 
   clean:build:
     desc: "remove zigbuild/cc probe garbage object files"
@@ -135,21 +136,53 @@ tasks:
     cmds:
       - bash scripts/schemas.sh
 
+  # Hugo leaves code blocks plain; illumine highlights them in the built pages.
+  # Both steps work on the same directory, so the task takes no Hugo arguments that could move
+  # Hugo's output; a deployment sets the site's address with `task docs:build BASE_URL=…`.
   docs:build:
     desc: "regenerate schema snippets and build the static site into docs/public"
     deps: [docs:schemas]
     dir: docs
     cmds:
-      - hugo --minify --gc {{.CLI_ARGS}}
+      - hugo --minify --gc --destination public{{with .BASE_URL}} --baseURL {{shellQuote .}}{{end}}
+      - illumine build public
 
+  # Hugo serves on 1313 and illumine highlights its pages on the way through at 1314, so links
+  # point there. Preview at port 1314: Hugo's own port serves the pages without highlighting.
+  # The preview renders to memory, so a `docs:build` or `clean` of docs/public cannot pull its
+  # files out from under it. Both run side by side as dependencies, and Ctrl-C stops both.
   docs:serve:
-    desc: "serve the documentation website with hot reload (needs hugo extended + go)"
+    desc: "serve the documentation website with hot reload at http://localhost:1314/helm-schema/"
     aliases: [docs]
+    deps: [docs:serve:hugo, docs:serve:highlight]
+
+  docs:serve:hugo:
+    internal: true
     deps: [docs:schemas]
     dir: docs
-    interactive: true
     cmds:
-      - hugo server --disableFastRender {{.CLI_ARGS}}
+      - >-
+        hugo server --disableFastRender --renderToMemory --port 1313 --baseURL
+        http://localhost:1314/helm-schema/ --appendPort=false --liveReloadPort 1313
+
+  docs:serve:highlight:
+    internal: true
+    cmds:
+      - illumine serve --upstream http://127.0.0.1:1313 --listen 127.0.0.1:1314
+
+  mise:upgrade:
+    desc: "upgrade mise-managed tools and refresh the lockfile"
+    env:
+      # A fresh release is invisible for up to an hour behind mise's remote-versions cache
+      # (fetch_remote_versions_cache = "1h"); upgrading is exactly when the listing must be live.
+      MISE_FETCH_REMOTE_VERSIONS_CACHE: "0s"
+      # mise resolves `latest` for GitHub tools through its hosted version index, which trails a
+      # fresh release even with that cache off.
+      # Asking GitHub directly lets an upgrade adopt a release the moment it is published.
+      MISE_USE_VERSIONS_HOST: "0"
+    cmds:
+      - mise upgrade {{.CLI_ARGS}}
+      - mise lock
 
   outdated:
     desc: "list outdated deps (incl. new majors): adoptable now vs still in cooldown"

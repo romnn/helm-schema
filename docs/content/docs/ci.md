@@ -1,11 +1,17 @@
 ---
 title: Continuous integration
+description: Keep a committed values.schema.json in sync with the chart in CI, generate it when packaging, run offline, and fail on chosen diagnostics.
 weight: 7
 ---
 
 # Continuous integration
 
-There are two ways to use `helm-schema` in CI: **commit** the generated schema and verify it stays in sync, or **generate** it fresh as part of packaging. Both rely on the output being [deterministic]({{< relref "reference/output.md" >}}#determinism).
+There are two ways to use `helm-schema` in CI:
+
+- **Commit the schema** and check that it stays in sync with the chart.
+- **Generate it when packaging,** without committing it.
+
+Both rely on the output being [deterministic]({{< ref "reference/output.md#determinism" >}}).
 
 ## Verify a committed schema
 
@@ -19,7 +25,7 @@ jobs:
   schema:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install helm-schema
         run: cargo install --locked helm-schema-cli
@@ -35,7 +41,7 @@ If the schema is out of date, `git diff --exit-code` fails and prints the diff. 
 
 ## Generate at package time
 
-Alternatively, don't commit the schema — generate it just before `helm package`:
+Alternatively, generate the schema just before `helm package`, without committing it:
 
 ```yaml
       - name: Generate schema
@@ -47,16 +53,17 @@ Alternatively, don't commit the schema — generate it just before `helm package
 
 ## Running offline
 
-CI runners that block egress can't fetch upstream schemas on the fly. Warm a cache in a step that has network (or restore it from the workflow cache), then run with `--offline`:
+Keep the downloaded schemas in the workflow's cache, so a run only fetches what the cache lacks. On
+a runner without network, fill the cache in a job that has it, and add `--offline`:
 
 ```yaml
       - name: Restore schema cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .helm-schema-cache
           key: helm-schema-k8s-v1.35.0
 
-      - name: Generate (offline once warm)
+      - name: Generate, from the cache once it is warm
         run: |
           helm-schema ./charts/mychart \
             --k8s-schema-cache-dir .helm-schema-cache/k8s \
@@ -65,11 +72,11 @@ CI runners that block egress can't fetch upstream schemas on the fly. Warm a cac
             --output ./charts/mychart/values.schema.json
 ```
 
-Pin `--k8s-version` so the cache key and the generated types are stable. See [Caching]({{< relref "reference/caching.md" >}}).
+Pin `--k8s-version` so the cache key and the generated types are stable. See [Caching]({{< ref "reference/caching.md" >}}).
 
 ## Surfacing diagnostics
 
-To gate the build on resolution problems, emit [diagnostics]({{< relref "reference/diagnostics.md" >}}) as JSON and inspect them:
+To gate the build on resolution problems, emit [diagnostics]({{< ref "reference/diagnostics.md" >}}) as JSON and inspect them:
 
 ```bash
 helm-schema ./charts/mychart --diag-format json \
@@ -82,4 +89,4 @@ if grep -q '"type":"LocalOverrideUnreadable"' diagnostics.jsonl; then
 fi
 ```
 
-Most diagnostics are informational and shouldn't fail a build — pick the specific variants that matter for your charts.
+Most diagnostics are informational and should not fail a build, so pick the variants that matter for your charts.

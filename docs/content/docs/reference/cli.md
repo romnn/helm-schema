@@ -1,13 +1,19 @@
 ---
 title: CLI reference
+description: Every helm-schema command, argument, flag and environment variable, grouped by area.
 weight: 1
 ---
 
 # CLI reference
 
-`helm-schema` generates a schema from one positional argument (the chart) plus flags. The generated schema goes to standard output unless `--output` is given; diagnostics go to standard error. The subcommands hand an already generated schema to Helm: `shorten` writes a copy with short `$defs` keys, and `lint` and `template` run Helm on a shortened copy of the chart.
+`helm-schema` generates a schema from one argument, the chart, and its flags. The schema goes to
+standard output unless `--output` names a file; diagnostics go to standard error. The commands hand
+a generated schema to Helm:
 
-```
+- **`shorten`:** writes a copy of a schema with short `$defs` keys.
+- **`lint` and `template`:** run Helm on a copy of the chart with a shortened schema.
+
+```text
 helm-schema [OPTIONS] <CHART_DIR>
 helm-schema shorten [--map <PATH>] [--compact] <INPUT> <OUTPUT>
 helm-schema lint [--helm <PATH>] <CHART> [HELM_ARGS]...
@@ -44,13 +50,56 @@ Run `helm-schema --help` for the authoritative, version-specific summary.
 
 ## `shorten`
 
-`helm-schema shorten <INPUT> <OUTPUT>` renames the `$defs` entries of a generated schema to short keys, the form to hand Helm when the readable schema exceeds Helm's 5 MiB chart-file limit. `--map <PATH>` writes the map from each short key to its readable name; `--compact` writes compact JSON. This subcommand and all generation layouts warn when the written schema is over the limit and still exit successfully. Default generation automatically compacts and shortens oversized pretty output and reports the resulting size on stderr.
+`helm-schema shorten <INPUT> <OUTPUT>` renames the `$defs` entries of a generated schema to short
+keys, the form to hand Helm when the readable schema is over Helm's 5 MiB limit for a chart file.
+
+| Flag           | Description                                                  |
+| -------------- | ------------------------------------------------------------ |
+| `--map <PATH>` | Write the map from each short key to its readable name.      |
+| `--compact`    | Write compact JSON.                                          |
+
+It warns when the schema it writes is still over the limit, and exits successfully, as generation
+does. Generation itself already compacts and shortens a schema that would be over the limit, and
+reports the size on standard error.
 
 ## `lint` and `template`
 
-`helm-schema lint <CHART> [HELM_ARGS]...` and `helm-schema template <CHART> [HELM_ARGS]...` run `helm lint` or `helm template` on a copy of the chart directory whose root `values.schema.json` is shortened and compact, so a reviewed readable schema over Helm's limit still works. The copy lives in a fresh directory under `TMPDIR` (or the platform's temporary directory) and is removed when Helm ends, also when SIGINT, SIGTERM or SIGQUIT stops Helm on Unix, however slowly its output is read (on Windows only a console Ctrl-C is caught, and other console events such as closing the window may end helm-schema before the copy is removed; a failed removal is reported on standard error without changing the exit status); links in the chart are copied as the files and directories they point to, and a link to a directory that contains it is refused. Dependency schemas and archives are copied unchanged, and Helm still applies `.helmignore`. A chart without a root `values.schema.json` runs unchanged, without a copy.
+`helm-schema lint <CHART> [HELM_ARGS]...` and `helm-schema template <CHART> [HELM_ARGS]...` run
+`helm lint` or `helm template` on a copy of the chart directory whose root `values.schema.json` is
+shortened and compact. A readable schema you reviewed then works with Helm even when it is over
+Helm's limit:
 
-Everything after the chart is passed to Helm verbatim, including `--help`; one `--` right after the chart is dropped. Helm keeps the current directory, so relative `-f` and `--set-file` paths mean what they mean for Helm. Helm's standard output and error are relayed line by line; in diagnostics (both streams of `lint`, standard error of `template`) each complete `#/$defs/<short key>` reference token is replaced by the readable name, while the manifests `template` writes to standard output stay byte for byte; the command exits with Helm's status (on Unix, a signal that ended Helm ends helm-schema too). `template` puts the chart first, so name the release with `--name-template` rather than Helm's positional `NAME CHART` form.
+```sh
+helm-schema lint ./mychart -f my-values.yaml
+helm-schema template ./mychart --name-template my-release
+```
+
+What they pass to Helm:
+
+- **Arguments:** everything after the chart, as written, including `--help`. One `--` right after
+  the chart is dropped.
+- **The release name:** `template` takes the chart first, so name the release with
+  `--name-template` rather than Helm's `NAME CHART` form.
+- **Paths:** Helm runs in the current directory, so relative `-f` and `--set-file` paths mean what
+  they mean for Helm.
+
+What they give back:
+
+- **Output:** Helm's standard output and error, line by line. In Helm's messages, on both streams of
+  `lint` and on standard error of `template`, each `#/$defs/<short key>` is replaced by its readable
+  name; the manifests `template` prints stay byte for byte.
+- **Exit status:** Helm's. On Unix, a signal that ended Helm ends `helm-schema` too.
+
+The copy:
+
+- **Where:** a new directory under `TMPDIR`, or the platform's temporary directory. A chart without
+  a root `values.schema.json` runs as it is, without a copy.
+- **Removal:** when Helm ends, also when SIGINT, SIGTERM or SIGQUIT stops it on Unix. On Windows
+  only a console Ctrl-C is caught, so closing the window can leave the copy behind. A failed removal
+  is reported on standard error and does not change the exit status.
+- **Contents:** links are copied as the files and directories they point to, and a link to a
+  directory that contains it is refused. Dependency schemas and archives are copied unchanged, and
+  Helm still applies `.helmignore`.
 
 | Flag | Description |
 |---|---|
@@ -58,17 +107,17 @@ Everything after the chart is passed to Helm verbatim, including `--help`; one `
 
 Short keys are looked up in the root schema's map only; a dependency schema whose own `$defs` use the same short spelling is translated as if it were the root's.
 
-See [Output]({{< relref "output.md" >}}) for what these produce.
+See [Output]({{< ref "output.md" >}}) for what these produce.
 
 ## Configuration
 
 | Flag | Description |
 |---|---|
 | `--config <PATH>` | Read policy from this file instead of discovering the root chart's `helm-schema.yaml`. Relative paths use the invocation working directory. |
-| `--no-config` | Ignore discovered chart policy configuration. Conflicts with `--config`. |
+| `--no-config` | Ignore chart configuration, discovered or named. Conflicts with `--config`. |
 | `--print-effective-config` | Print resolved policy values and per-field sources without analyzing the chart. |
 
-See [Configuration]({{< relref "configuration.md" >}}) for the file format,
+See [Configuration]({{< ref "configuration.md" >}}) for the file format,
 retention contract, and precedence rules.
 
 ## Kubernetes schemas
@@ -81,10 +130,10 @@ retention contract, and precedence rules.
 | `--k8s-schema-mirror <URL>` | Additional upstream Kubernetes schema mirror. Repeatable. Available in strict and loose modes. |
 | `--k8s-schema-cache-dir <DIR>` | Managed cache root for Kubernetes schemas. Subject to the cache invalidation contract. |
 | `--no-cache` | Bypass cache **reads** and re-check upstream directly. Successful responses and authoritative 404s still refresh the cache. |
-| `--offline` | Force offline; use only local caches. Equivalent to `HELM_SCHEMA_ALLOW_NET=0`. |
+| `--offline` | Never fetch; read only the local caches. |
 | `--no-k8s-schemas` | Skip upstream Kubernetes schemas entirely (template analysis only). |
 
-See [Kubernetes schemas]({{< relref "/docs/guide/kubernetes-schemas.md" >}}).
+See [Kubernetes schemas]({{< ref "/docs/guide/kubernetes-schemas.md" >}}).
 
 ## CRD schemas
 
@@ -97,7 +146,7 @@ See [Kubernetes schemas]({{< relref "/docs/guide/kubernetes-schemas.md" >}}).
 | `--crd-override-dir <DIR>` | Hand-maintained schema overrides at the top of the lookup chain. Never wiped; not a managed cache. Keyed by `(group, version, kind)`. |
 | `--crd-cache-record-source` | Write a `<schema>.json.meta` sidecar next to each CRD cache entry recording the fetch URL and timestamp. |
 
-See [CRD schemas]({{< relref "/docs/guide/crd-schemas.md" >}}).
+See [CRD schemas]({{< ref "/docs/guide/crd-schemas.md" >}}).
 
 ## apiVersion inference
 
@@ -106,7 +155,7 @@ See [CRD schemas]({{< relref "/docs/guide/crd-schemas.md" >}}).
 | `--api-version-guess` | Enable bounded apiVersion inference for kinds whose `apiVersion` the analyzer couldn't pin. Conflicts with `--strict-api-versions`. |
 | `--strict-api-versions` | Disable apiVersion inference entirely. |
 
-See [apiVersion inference]({{< relref "/docs/guide/kubernetes-schemas.md" >}}#apiversion-inference).
+See [apiVersion inference]({{< ref "/docs/guide/kubernetes-schemas.md#apiversion-inference" >}}).
 
 ## Chart traversal
 
@@ -125,7 +174,7 @@ See [apiVersion inference]({{< relref "/docs/guide/kubernetes-schemas.md" >}}#ap
 |---|---|
 | `--override-schema <FILE>` | Schema files merged on top of the inferred output, in the order given. Repeatable. |
 
-See [Schema overrides]({{< relref "/docs/guide/overrides.md" >}}).
+See [Schema overrides]({{< ref "/docs/guide/overrides.md" >}}).
 
 ## Diagnostics
 
@@ -133,13 +182,12 @@ See [Schema overrides]({{< relref "/docs/guide/overrides.md" >}}).
 |---|---|
 | `--diag-format <text\|json>` | Format for diagnostics on stderr. Default `text`. `json` emits one structured object per line. |
 
-See [Diagnostics]({{< relref "diagnostics.md" >}}).
+See [Diagnostics]({{< ref "diagnostics.md" >}}).
 
 ## Environment variables
 
 | Variable | Effect |
 |---|---|
-| `HELM_SCHEMA_ALLOW_NET=0` | Disable all network access (same as `--offline`). |
 | `HELM_SCHEMA_K8S_SCHEMA_CACHE` | Kubernetes schema cache root (same as `--k8s-schema-cache-dir`). |
 | `HELM_SCHEMA_CRD_SCHEMA_CACHE` | CRD catalog cache root (same as `--crd-catalog-cache-dir`). |
 

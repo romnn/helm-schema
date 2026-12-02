@@ -1,5 +1,6 @@
 ---
 title: Output
+description: The shape of a generated schema, how its definitions are named, $ref handling, minimization, Helm's size limit and determinism.
 weight: 2
 ---
 
@@ -21,12 +22,14 @@ weight: 2
 }
 ```
 
-- **`$schema`** — always Draft-07. This is the dialect Helm validates against.
-- **`type: object`** and **`additionalProperties: false`** — the root is the values object, and only keys the chart actually consumes are allowed. Unrecognized keys are rejected, which is what catches typos.
-- **`properties`** — one entry per value path the chart reads, typed from template use and resolved resource fields.
-- **`allOf`** — conditional structure produced from template control flow (`if`/`then`, guard-scoped constraints). See [Template analysis]({{< relref "/docs/guide/template-analysis.md" >}}).
-- **`$defs`** — interned subtrees shared by `$ref` (see [Minimization](#minimization)), plus a few reusable building blocks such as `helm-truthy`.
-- **`x-helm-schema-generated: true`** — a marker identifying the file as machine-generated.
+- **`$schema`:** always Draft-07. This is the dialect Helm validates against.
+- **`type: object` and `additionalProperties: false`:** the root is the values object, and only keys the chart actually consumes are allowed. Unrecognized keys are rejected, which is what catches typos.
+- **`properties`:** one entry per value path the chart reads, typed from template use and resolved resource fields.
+- **`allOf`:** conditional structure produced from template control flow (`if`/`then`, guard-scoped constraints). See [Template analysis]({{< ref "/docs/guide/template-analysis.md" >}}).
+- **`$defs`:** interned subtrees shared by `$ref` (see [Minimization](#minimization)), plus a few reusable building blocks such as `t`, Helm truthiness.
+- **`x-helm-schema-generated: true`:** a marker identifying the file as machine-generated.
+- **`x-helm-schema-policy`:** the settings the schema was generated with; see
+  [Configuration]({{< ref "configuration.md#in-the-output" >}}).
 
 ## Recurring building blocks
 
@@ -34,8 +37,8 @@ Some `$defs` entries appear across many charts:
 
 | Definition | Meaning |
 |---|---|
-| `helm-truthy` | Helm's notion of "truthy" — anything other than `false`, `0`, `""`, an empty list, or an empty map. Used to model `if`/`with` guards precisely rather than assuming a boolean. |
-| An int-or-string pattern (e.g. `values/replicas@anyOf(1)`) | Accepts Helm's quoted-integer form (`"3"`) alongside a numeric field, because a quoted number renders and validates the same as the bare number. |
+| `t` | Helm's notion of "truthy": anything other than `false`, `0`, `""`, an empty list, or an empty map. Used to model `if`/`with` guards precisely rather than assuming a boolean. |
+| A quoted-number pattern, such as `values/replicaCount/string;pattern-0-1-9` | Accepts Helm's quoted-integer form (`"3"`) alongside a numeric field, because a quoted number renders and validates the same as the bare number. |
 
 Every `$defs` entry `helm-schema` creates is named by a schema path. By
 default (`--defs-names source`) the path says where the definition's content
@@ -79,7 +82,7 @@ that is already taken receives an `@2`, `@3`, … suffix.
 
 `--defs-names destination` names each definition after its first reference
 instead, visiting object keys in sorted order and the definitions in the
-order they are first reached. Named building blocks such as `helm-truthy`
+order they are first reached. Named building blocks such as `t`, Helm truthiness
 keep their names.
 
 `--defs-names destination` names are positions and do cross `allOf`/`anyOf`
@@ -100,7 +103,9 @@ By default the output is **self-contained**: external file/URL `$ref`s discovere
 
 ## Minimization
 
-Branch-scoped guard arms tend to repeat large fragments. By default, `helm-schema` interns repeated subtrees into root-level `$defs` and references them with `$ref`. This is an **output-only** transform — it never affects inference — and it matters in practice: it substantially reduces large schemas and speeds up downstream validators.
+Conditional branches tend to repeat large fragments. By default, `helm-schema` moves each repeated
+subtree into the root's `$defs` and refers to it with `$ref`. This only changes how the schema is
+written, never what it accepts, and it makes large schemas much smaller and faster to validate.
 
 ```bash
 # Keep everything inline (larger, but no $ref indirection)
@@ -145,7 +150,7 @@ readable name of every short key, so a Helm or validator error that mentions
 `helm-schema lint` and `helm-schema template` do all of this for one Helm run:
 they shorten the chart's root schema in a temporary copy, run Helm on it, and
 translate Helm's output back to readable names (see
-[CLI reference]({{< relref "cli.md" >}})).
+[CLI reference]({{< ref "cli.md" >}})).
 
 ## Emission profiles
 
@@ -155,7 +160,7 @@ validation while preserving base path, type, values-default, and provider
 constraints:
 
 ```bash
-helm-schema ./mychart --profile lean --compact
+helm-schema ./mychart --profile lean --output-layout compact
 ```
 
 Lean is an output policy over the same analysis result, not a separate
@@ -176,4 +181,4 @@ Helm validator compilation cost on arm-heavy charts.
 
 ## Determinism
 
-Given the same chart, options, and upstream schemas, repeated runs produce **byte-identical** output. Object keys are ordered and any iteration that could affect the emitted JSON is sorted, so the file is safe to commit and diff in CI. See [Continuous integration]({{< relref "ci.md" >}}).
+Given the same chart, options, and upstream schemas, repeated runs produce **byte-identical** output. Object keys are ordered and any iteration that could affect the emitted JSON is sorted, so the file is safe to commit and diff in CI. See [Continuous integration]({{< ref "/docs/ci.md" >}}).
