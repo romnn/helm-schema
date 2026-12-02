@@ -666,7 +666,7 @@ fn tuple_guard_lint_projection_uses_the_emitted_draft07_dialect() -> eyre::Resul
     };
     let guard = ConditionalGuard::Not(std::sync::Arc::new(ConditionalGuard::MatchesValue {
         path: ValuesPath::parse("subject"),
-        pattern,
+        pattern: pattern.into(),
     }));
     // The lint document lacks a collection that dependency defaults supply.
     // Only supplied collections should be checked by the terminating tuple condition.

@@ -15,17 +15,15 @@ pub(crate) fn derive_schema_signals_from_contract_parts(
 ) -> ContractSchemaSignals {
     let mut paths = BTreeMap::new();
     let mut terminal_clauses = Vec::new();
-    {
-        let mut row_guards = RowGuardQueries::default();
-        for contract_use in uses {
-            record_contract_use(
-                &mut paths,
-                contract_use,
-                &observed_facts.range_modes,
-                predicate_memo,
-                &mut row_guards,
-            );
-        }
+    let mut row_guards = RowGuardQueries::default();
+    for contract_use in uses {
+        record_contract_use(
+            &mut paths,
+            contract_use,
+            &observed_facts.range_modes,
+            predicate_memo,
+            &mut row_guards,
+        );
     }
     for capture in &observed_facts.captures {
         record_fail_conjunction(
@@ -33,6 +31,7 @@ pub(crate) fn derive_schema_signals_from_contract_parts(
             &mut terminal_clauses,
             capture,
             &observed_facts.range_modes,
+            &mut row_guards,
         );
     }
     for root in dependency_values_roots {
@@ -84,18 +83,23 @@ pub(crate) fn derive_schema_signals_from_contract_parts(
         &observed_facts.consumptions,
         predicate_memo,
     )
-    .with_resource_observations(resource_observations(observed_facts, predicate_memo))
+    .with_resource_observations(resource_observations(
+        observed_facts,
+        predicate_memo,
+        row_guards,
+    ))
 }
 
 fn resource_observations<'a>(
     observed_facts: &'a ObservedFacts,
     predicate_memo: &'a helm_schema_core::PredicateMemo,
+    mut row_guards: RowGuardQueries,
 ) -> impl Iterator<Item = helm_schema_core::ResourceObservation> + 'a {
     observed_facts.resources.iter().filter_map(
-        |crate::observed_facts::ObservedResource {
-             condition,
-             resource,
-         }| {
+        move |crate::observed_facts::ObservedResource {
+                  condition,
+                  resource,
+              }| {
             let condition = predicate_memo.normalize(condition.clone());
             if condition == helm_schema_core::Predicate::False {
                 return None;
@@ -110,7 +114,7 @@ fn resource_observations<'a>(
             {
                 None
             } else {
-                super::terminal_clause_guard(&condition).map(|guard| vec![guard])
+                row_guards.terminal(&condition).map(|guard| vec![guard])
             };
             Some(helm_schema_core::ResourceObservation {
                 resource: resource.clone(),

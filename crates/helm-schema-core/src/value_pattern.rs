@@ -90,9 +90,9 @@ impl ValuePattern {
                 Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => false,
             }),
             Self::String { pattern } => match value {
-                Value::String(value) => regex::Regex::new(pattern)
-                    .ok()
-                    .map(|pattern| pattern.is_match(value)),
+                Value::String(value) => {
+                    crate::compiled_regex(pattern).map(|pattern| pattern.is_match(value))
+                }
                 Value::Null
                 | Value::Bool(_)
                 | Value::Number(_)

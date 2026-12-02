@@ -132,7 +132,8 @@ fn availability_guards() -> eyre::Result<Vec<ConditionalGuard>> {
                 pattern: ValuePattern::Array {
                     prefix: vec![ValuePattern::Any],
                     items: Some(Box::new(ValuePattern::TemplateFree)),
-                },
+                }
+                .into(),
             },
         ]);
         for pattern in ["^a$", "["] {
@@ -503,7 +504,8 @@ fn collection_pattern_quantifiers_abstain_on_current_member_paths() {
             items: Some(Box::new(ValuePattern::String {
                 pattern: "^a$".to_owned(),
             })),
-        },
+        }
+        .into(),
     };
     let object_guard = ConditionalGuard::CollectionPattern {
         path: ValuesPath::parse("subject.*.member"),
@@ -713,7 +715,7 @@ fn check_value_pattern(
 ) -> eyre::Result<()> {
     let guard = ConditionalGuard::MatchesValue {
         path: ValuesPath::parse("subject"),
-        pattern: pattern.clone(),
+        pattern: pattern.clone().into(),
     };
     sim_assert_eq!(have: ConditionalGuard::try_from(&Guard::MatchesValue { path: ValuesPath::parse("subject"), pattern: pattern.clone() }), want: Ok(guard.clone()));
     let absent = serde_yaml::Value::Null;

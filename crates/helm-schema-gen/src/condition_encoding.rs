@@ -77,10 +77,23 @@ impl ConditionContextKey {
     }
 }
 
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
-struct ConditionFragmentKey {
+#[derive(PartialEq, Eq, Hash)]
+struct GuardAvailabilityKey {
     context: ConditionContextKey,
-    guard: ConditionalGuard,
+    branch: GuardBranch,
+    shared: bool,
+}
+
+#[derive(PartialEq, Eq, Hash)]
+enum GuardBranch {
+    Not(usize),
+    Junction(usize),
+}
+
+struct GuardAvailability {
+    // The branch storage remains alive until the cache is dropped.
+    _guard: ConditionalGuard,
+    available: bool,
 }
 
 #[derive(PartialEq, Eq, Hash)]
@@ -161,7 +174,9 @@ struct MaterializedPrefix {
 /// One projection's condition encodings and private Boolean definitions.
 #[derive(Default)]
 pub(crate) struct ConditionFragmentCache {
-    fragments: BTreeMap<ConditionFragmentKey, Option<Arc<EncodedFragment>>>,
+    fragments:
+        HashMap<ConditionContextKey, BTreeMap<ConditionalGuard, Option<Arc<EncodedFragment>>>>,
+    branch_availability: HashMap<GuardAvailabilityKey, GuardAvailability>,
     prefixes: HashMap<ConditionPrefixKey, Arc<EncodedPrefix>>,
     prefix_availability: HashMap<ConditionPrefixKey, bool>,
     requirements: HashMap<RequirementContextKey, RequirementNodes<Option<Arc<EncodedFragment>>>>,
@@ -176,14 +191,14 @@ pub(crate) struct ConditionFragmentCache {
     shared: bool,
     decision_nodes: Option<HashMap<u64, Vec<String>>>,
     /// The schema of each distinct value pattern, which depends on the pattern alone.
-    pattern_schemas: HashMap<ValuePattern, Option<Value>>,
+    pattern_schemas: HashMap<Arc<ValuePattern>, Option<Value>>,
 }
 
 impl ConditionFragmentCache {
     pub(crate) fn record_storage(&self) {
         tracing::info_span!(
             target: "helm_schema_gen::counters", "condition_encoding_storage",
-            fragments = self.fragments.len(), prefixes = self.prefixes.len(),
+            fragments = self.fragments.values().map(BTreeMap::len).sum::<usize>(), prefixes = self.prefixes.len(),
             definitions = self.definitions.len(), compact_prefixes = self.prefix_definitions.len(),
             requirement_encoding_visits = self.requirement_encoding_visits,
             requirement_availability_visits = self.requirement_availability_visits,
@@ -256,9 +271,9 @@ impl ConditionFragmentCache {
         );
     }
 
-    fn pattern_schema(&mut self, pattern: &ValuePattern) -> Option<Value> {
+    fn pattern_schema(&mut self, pattern: &Arc<ValuePattern>) -> Option<Value> {
         self.pattern_schemas
-            .entry(pattern.clone())
+            .entry(Arc::clone(pattern))
             .or_insert_with(|| value_pattern_schema(pattern))
             .clone()
     }
@@ -495,25 +510,50 @@ impl ConditionFragmentCache {
         values: &YamlValue,
         absence: AbsenceDefaults<'_>,
     ) -> bool {
-        match guard {
-            ConditionalGuard::Decision(graph) => graph.decisions().iter().all(|node| {
-                node.test.is_exact_requirement_atom()
-                    && self.encodes_fully(&node.test, ancestor, values, absence)
-            }),
+        let (branch, children) = match guard {
+            ConditionalGuard::Decision(graph) => {
+                return graph.decisions().iter().all(|node| {
+                    node.test.is_exact_requirement_atom()
+                        && self.encodes_fully(&node.test, ancestor, values, absence)
+                });
+            }
             ConditionalGuard::Requirement(graph) => {
-                self.requirement_encodes_fully(graph, ancestor, values, absence)
+                return self.requirement_encodes_fully(graph, ancestor, values, absence);
             }
-            ConditionalGuard::Not(inner) => self.encodes_fully(inner, ancestor, values, absence),
-            ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => {
-                !guards.is_empty()
-                    && guards
-                        .iter()
-                        .all(|guard| self.encodes_fully(guard, ancestor, values, absence))
+            ConditionalGuard::Not(inner) => (
+                GuardBranch::Not(Arc::as_ptr(inner).addr()),
+                std::slice::from_ref(inner.as_ref()),
+            ),
+            ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => (
+                GuardBranch::Junction(Arc::as_ptr(guards).addr()),
+                guards.as_slice(),
+            ),
+            other => {
+                return self
+                    .encoded_fragment(other, ancestor, values, absence, ConditionPolarity::Widen)
+                    .is_some();
             }
-            other => self
-                .fragment(other, ancestor, values, absence, ConditionPolarity::Widen)
-                .is_some(),
+        };
+        let key = GuardAvailabilityKey {
+            context: ConditionContextKey::new(ancestor, values, absence, ConditionPolarity::Widen),
+            branch,
+            shared: self.shared,
+        };
+        if let Some(cached) = self.branch_availability.get(&key) {
+            return cached.available;
         }
+        let available = !children.is_empty()
+            && children
+                .iter()
+                .all(|guard| self.encodes_fully(guard, ancestor, values, absence));
+        self.branch_availability.insert(
+            key,
+            GuardAvailability {
+                _guard: guard.clone(),
+                available,
+            },
+        );
+        available
     }
 
     fn requirement_encodes_fully(
@@ -632,11 +672,12 @@ impl ConditionFragmentCache {
                 },
             );
         }
-        let key = ConditionFragmentKey {
-            context: ConditionContextKey::new(ancestor, values, absence, polarity),
-            guard: guard.clone(),
-        };
-        if let Some(fragment) = self.fragments.get(&key) {
+        let context = ConditionContextKey::new(ancestor, values, absence, polarity);
+        if let Some(fragment) = self
+            .fragments
+            .get(&context)
+            .and_then(|guards| guards.get(guard))
+        {
             return fragment.clone();
         }
         let mut fragment =
@@ -651,7 +692,10 @@ impl ConditionFragmentCache {
             fragment = Some(self.define_leaf_condition(body.into_value()));
         }
         let fragment = fragment.map(|schema| Arc::new(EncodedFragment::new(schema)));
-        self.fragments.insert(key, fragment.clone());
+        self.fragments
+            .entry(context)
+            .or_default()
+            .insert(guard.clone(), fragment.clone());
         fragment
     }
 
@@ -1119,7 +1163,7 @@ fn build_single_condition_fragment(
         }
         ConditionalGuard::MatchesPattern { path, pattern } => {
             let ecma_pattern = helm_schema_core::re2_to_ecma_pattern(pattern)?;
-            let regex = regex::Regex::new(&ecma_pattern).ok()?;
+            let regex = helm_schema_core::compiled_regex(&ecma_pattern)?;
             let absent_matches = yaml_value_at_path(runtime_defaults_doc, path)
                 .and_then(YamlValue::as_str)
                 .is_some_and(|value| regex.is_match(value));
@@ -1160,7 +1204,7 @@ fn build_single_condition_fragment(
                 return None;
             }
             let pattern = helm_schema_core::re2_to_ecma_pattern(pattern)?;
-            let regular = regex::Regex::new(&pattern).ok()?;
+            let regular = helm_schema_core::compiled_regex(&pattern)?;
             let member = serde_json::json!({ "type": "string", "pattern": pattern });
             let leaf = match (domain, quantifier) {
                 (CollectionDomain::ObjectValues, CollectionQuantifier::All) => {
@@ -2236,8 +2280,7 @@ fn evaluate_known_guard_on_values(
         }
         ConditionalGuard::MatchesPattern { path, pattern } => {
             let value = yaml_value_at_path(values_yaml_doc, path)?.as_str()?;
-            regex::Regex::new(&helm_schema_core::re2_to_ecma_pattern(pattern)?)
-                .ok()
+            helm_schema_core::compiled_regex(&helm_schema_core::re2_to_ecma_pattern(pattern)?)
                 .map(|regex| regex.is_match(value))
         }
         ConditionalGuard::MatchesValue { path, pattern } => {
@@ -2252,7 +2295,8 @@ fn evaluate_known_guard_on_values(
             yaml_value_at_path(values_yaml_doc, path),
             *domain,
             *quantifier,
-            &regex::Regex::new(&helm_schema_core::re2_to_ecma_pattern(pattern)?).ok()?,
+            helm_schema_core::compiled_regex(&helm_schema_core::re2_to_ecma_pattern(pattern)?)?
+                .as_ref(),
         ),
         ConditionalGuard::ContainsMemberEquals {
             path,

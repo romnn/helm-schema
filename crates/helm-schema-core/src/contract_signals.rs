@@ -62,7 +62,7 @@ pub enum ConditionalGuard {
         /// Values path tested for membership.
         path: ValuesPath,
         /// Structural pattern required at the path.
-        pattern: ValuePattern,
+        pattern: Arc<ValuePattern>,
     },
     /// An exact string-pattern quantifier over a present collection of the selected kind.
     CollectionPattern {
@@ -198,12 +198,12 @@ impl ConditionalGuard {
         let (path, payload) = match self {
             // A statable `tpl` validity atom (ADR 0072 §2, §5) and a `regexMatch` test encode
             // exactly; projecting them away would drop every failure claimed under them.
-            Self::Truthy { path }
-            | Self::With { path }
-            | Self::MatchesValue {
-                path,
-                pattern: crate::ValuePattern::TemplateActionFree,
-            } => (path, 0),
+            Self::Truthy { path } | Self::With { path } => (path, 0),
+            Self::MatchesValue { path, pattern }
+                if matches!(pattern.as_ref(), ValuePattern::TemplateActionFree) =>
+            {
+                (path, 0)
+            }
             Self::AtMostOneMember { path }
                 if member.is_some_and(|member| member.item_parent().as_ref() == Some(path)) =>
             {
@@ -308,56 +308,19 @@ impl ConditionalGuard {
 
     /// Canonicalizes a guard conjunction and every nested Boolean guard set.
     pub fn canonicalize_conjunction(guards: &mut Vec<Self>) {
+        let mut canonical = GuardCanonicalization::default();
         for guard in guards.iter_mut() {
-            guard.canonicalize_nested();
+            if let Some(replacement) = canonical.replacement(guard) {
+                *guard = replacement;
+            }
         }
         guards.sort();
         guards.dedup();
     }
 
     pub(crate) fn canonicalize_nested(&mut self) {
-        match self {
-            Self::Not(inner) => {
-                let mut canonical = inner.as_ref().clone();
-                canonical.canonicalize_nested();
-                if canonical != **inner {
-                    *inner = Arc::new(canonical);
-                }
-            }
-            Self::AllOf(nested) | Self::AnyOf(nested) => {
-                let mut canonical = nested.as_ref().clone();
-                Self::canonicalize_conjunction(&mut canonical);
-                if canonical != **nested {
-                    *nested = Arc::new(canonical);
-                }
-            }
-            Self::Decision(_)
-            | Self::Requirement(_)
-            | Self::Truthy { .. }
-            | Self::With { .. }
-            | Self::Eq { .. }
-            | Self::NotEq { .. }
-            | Self::Absent { .. }
-            | Self::TypeIs { .. }
-            | Self::MatchesPattern { .. }
-            | Self::MatchesValue {
-                path: _,
-                pattern: _,
-            }
-            | Self::CollectionPattern {
-                path: _,
-                domain: _,
-                quantifier: _,
-                pattern: _,
-            }
-            | Self::IntGt { .. }
-            | Self::IntLt { .. }
-            | Self::HasKey { .. }
-            | Self::ContainsMemberEquals { .. }
-            | Self::ContainsTruthyMember { .. }
-            | Self::ContainsEquals { .. }
-            | Self::AtMostOneMember { .. }
-            | Self::MinMembers { .. } => {}
+        if let Some(replacement) = GuardCanonicalization::default().replacement(self) {
+            *self = replacement;
         }
     }
 
@@ -479,7 +442,7 @@ impl ConditionalGuard {
             }),
             Self::MatchesValue { path, pattern } => Predicate::from(Guard::MatchesValue {
                 path: path.clone(),
-                pattern: pattern.clone(),
+                pattern: pattern.as_ref().clone(),
             }),
             Self::CollectionPattern {
                 path,
@@ -551,6 +514,85 @@ impl ConditionalGuard {
     }
 }
 
+/// Remembers the canonical form of each immutable subtree visited in this pass.
+#[derive(Default)]
+struct GuardCanonicalization {
+    negations: ahash::AHashMap<usize, CanonicalGuardTree<ConditionalGuard>>,
+    junctions: ahash::AHashMap<usize, CanonicalGuardTree<Vec<ConditionalGuard>>>,
+}
+
+struct CanonicalGuardTree<T> {
+    // Keep the address alive even when its parent is replaced.
+    _source: Arc<T>,
+    replacement: Option<Arc<T>>,
+}
+
+impl GuardCanonicalization {
+    fn replacement(&mut self, guard: &ConditionalGuard) -> Option<ConditionalGuard> {
+        match guard {
+            ConditionalGuard::Not(inner) => {
+                let key = Arc::as_ptr(inner).addr();
+                if let Some(tree) = self.negations.get(&key) {
+                    return tree.replacement.clone().map(ConditionalGuard::Not);
+                }
+                let replacement = self.replacement(inner).map(Arc::new);
+                self.negations.insert(
+                    key,
+                    CanonicalGuardTree {
+                        _source: Arc::clone(inner),
+                        replacement: replacement.clone(),
+                    },
+                );
+                replacement.map(ConditionalGuard::Not)
+            }
+            ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => {
+                let key = Arc::as_ptr(guards).addr();
+                let replacement = if let Some(tree) = self.junctions.get(&key) {
+                    tree.replacement.clone()
+                } else {
+                    let replacement = self.junction_replacement(guards).map(Arc::new);
+                    self.junctions.insert(
+                        key,
+                        CanonicalGuardTree {
+                            _source: Arc::clone(guards),
+                            replacement: replacement.clone(),
+                        },
+                    );
+                    replacement
+                };
+                replacement.map(|guards| {
+                    if matches!(guard, ConditionalGuard::AllOf(_)) {
+                        ConditionalGuard::AllOf(guards)
+                    } else {
+                        ConditionalGuard::AnyOf(guards)
+                    }
+                })
+            }
+            _ => None,
+        }
+    }
+
+    fn junction_replacement(
+        &mut self,
+        guards: &[ConditionalGuard],
+    ) -> Option<Vec<ConditionalGuard>> {
+        let mut replacement: Option<Vec<_>> = None;
+        for (index, guard) in guards.iter().enumerate() {
+            if let Some(guard) = self.replacement(guard) {
+                let replacement = replacement.get_or_insert_with(|| guards.to_vec());
+                *replacement.get_mut(index)? = guard;
+            }
+        }
+        if replacement.is_none() && guards.is_sorted_by(|left, right| left < right) {
+            return None;
+        }
+        let mut replacement = replacement.unwrap_or_else(|| guards.to_vec());
+        replacement.sort();
+        replacement.dedup();
+        Some(replacement)
+    }
+}
+
 impl TryFrom<&Guard> for ConditionalGuard {
     type Error = ();
 
@@ -581,7 +623,7 @@ impl TryFrom<&Guard> for ConditionalGuard {
             },
             Guard::MatchesValue { path, pattern } => Self::MatchesValue {
                 path: path.clone(),
-                pattern: pattern.clone(),
+                pattern: Arc::new(pattern.clone()),
             },
             Guard::CollectionPattern {
                 path,

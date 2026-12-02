@@ -494,66 +494,6 @@ pub(super) fn extend_lowerable_predicate(
     Some(())
 }
 
-/// A terminal-clause conjunct may lower through an approximate predicate's
-/// recognized SOUND SUBSET: the clause then rejects a subset of the real
-/// failing states (firing less often is safe in this positive position).
-/// The subset must never lower through a negation — `predicate_to_guard`'s
-/// `Not` arm keeps returning `None` for approximate inners.
-pub(super) fn terminal_clause_guard(predicate: &Predicate) -> Option<ConditionalGuard> {
-    // A range body runs exactly for a non-empty collection, and truthiness
-    // is that test everywhere the distinction can matter to a TERMINATING
-    // clause: the remaining truthy values (a string, a number, a bool) are
-    // the ones `range` refuses to iterate, so the render terminates at the
-    // range itself. Both readings of a truthy subject therefore terminate,
-    // which is what this clause claims.
-    if let helm_schema_core::PredicateKind::Guard(Guard::Range { path }) = predicate.kind() {
-        return Some(ConditionalGuard::Truthy { path: path.clone() });
-    }
-    if let helm_schema_core::PredicateKind::Approximate {
-        sound_subset: Some(sound_subset),
-        ..
-    } = predicate.kind()
-    {
-        return predicate_to_guard(sound_subset, None);
-    }
-    // A disjunction of strengthened arms implies the real disjunction, so
-    // it stays inside the clause's positive position (jenkins' two-sided
-    // `$replicas` domain check).
-    if let helm_schema_core::PredicateKind::Or(items) = predicate.kind()
-        && predicate.contains_approximation()
-    {
-        let mut guards = items
-            .iter()
-            .map(terminal_clause_guard)
-            .collect::<Option<Vec<_>>>()?;
-        ConditionalGuard::canonicalize_conjunction(&mut guards);
-        return match guards.as_slice() {
-            [] => None,
-            [guard] => Some(guard.clone()),
-            _ => Some(ConditionalGuard::AnyOf(guards.into())),
-        };
-    }
-    // A conjunction strengthens all-or-nothing: each conjunct's sound
-    // strengthening strengthens the whole, while dropping one would widen
-    // it (cilium's `and (ge …) (le …)` cluster-id window arms inside the
-    // ENI check's disjunction).
-    if let helm_schema_core::PredicateKind::And(items) = predicate.kind()
-        && predicate.contains_approximation()
-    {
-        let mut guards = items
-            .iter()
-            .map(terminal_clause_guard)
-            .collect::<Option<Vec<_>>>()?;
-        ConditionalGuard::canonicalize_conjunction(&mut guards);
-        return match guards.as_slice() {
-            [] => None,
-            [guard] => Some(guard.clone()),
-            _ => Some(ConditionalGuard::AllOf(guards.into())),
-        };
-    }
-    predicate_to_guard(predicate, None)
-}
-
 pub(super) fn guard_to_conditional_guard(
     guard: &Guard,
     target: Option<&ValuesPath>,
@@ -653,6 +593,66 @@ impl RowGuardQueries {
         target: Option<&ValuesPath>,
     ) -> Option<ConditionalGuard> {
         project_predicate_guard(predicate, target, &mut self.projections)
+    }
+
+    /// A terminal-clause conjunct may lower through an approximate predicate's
+    /// recognized SOUND SUBSET: the clause then rejects a subset of the real
+    /// failing states (firing less often is safe in this positive position).
+    /// The subset must never lower through a negation — `predicate_to_guard`'s
+    /// `Not` arm keeps returning `None` for approximate inners.
+    pub(super) fn terminal(&mut self, predicate: &Predicate) -> Option<ConditionalGuard> {
+        // A range body runs exactly for a non-empty collection, and truthiness
+        // is that test everywhere the distinction can matter to a TERMINATING
+        // clause: the remaining truthy values (a string, a number, a bool) are
+        // the ones `range` refuses to iterate, so the render terminates at the
+        // range itself. Both readings of a truthy subject therefore terminate,
+        // which is what this clause claims.
+        if let helm_schema_core::PredicateKind::Guard(Guard::Range { path }) = predicate.kind() {
+            return Some(ConditionalGuard::Truthy { path: path.clone() });
+        }
+        if let helm_schema_core::PredicateKind::Approximate {
+            sound_subset: Some(sound_subset),
+            ..
+        } = predicate.kind()
+        {
+            return self.project(sound_subset, None);
+        }
+        // A disjunction of strengthened arms implies the real disjunction, so
+        // it stays inside the clause's positive position (jenkins' two-sided
+        // `$replicas` domain check).
+        if let helm_schema_core::PredicateKind::Or(items) = predicate.kind()
+            && predicate.contains_approximation()
+        {
+            let mut guards = items
+                .iter()
+                .map(|item| self.terminal(item))
+                .collect::<Option<Vec<_>>>()?;
+            ConditionalGuard::canonicalize_conjunction(&mut guards);
+            return match guards.as_slice() {
+                [] => None,
+                [guard] => Some(guard.clone()),
+                _ => Some(ConditionalGuard::AnyOf(guards.into())),
+            };
+        }
+        // A conjunction strengthens all-or-nothing: each conjunct's sound
+        // strengthening strengthens the whole, while dropping one would widen
+        // it (cilium's `and (ge …) (le …)` cluster-id window arms inside the
+        // ENI check's disjunction).
+        if let helm_schema_core::PredicateKind::And(items) = predicate.kind()
+            && predicate.contains_approximation()
+        {
+            let mut guards = items
+                .iter()
+                .map(|item| self.terminal(item))
+                .collect::<Option<Vec<_>>>()?;
+            ConditionalGuard::canonicalize_conjunction(&mut guards);
+            return match guards.as_slice() {
+                [] => None,
+                [guard] => Some(guard.clone()),
+                _ => Some(ConditionalGuard::AllOf(guards.into())),
+            };
+        }
+        self.project(predicate, None)
     }
 
     pub(super) fn evidence(&mut self, predicate: &Predicate) -> Option<Rc<RowGuardEvidence>> {

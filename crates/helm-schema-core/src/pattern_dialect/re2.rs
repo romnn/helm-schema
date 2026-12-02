@@ -1,3 +1,9 @@
+use super::{PatternCache, memoized_pattern};
+
+thread_local! {
+    static CONVERTED: PatternCache<String> = PatternCache::default();
+}
+
 const MAX_REPEAT: u32 = 1000;
 const MAX_GROUP_DEPTH: u8 = 64;
 const MAX_SOURCE_BYTES: usize = 4096;
@@ -13,6 +19,10 @@ pub fn re2_to_ecma_pattern(source: &str) -> Option<String> {
     if source.len() > MAX_SOURCE_BYTES {
         return None;
     }
+    CONVERTED.with(|cache| memoized_pattern(cache, source, convert))
+}
+
+fn convert(source: &str) -> Option<String> {
     let mut parser = Parser {
         source,
         output: String::with_capacity(source.len()),

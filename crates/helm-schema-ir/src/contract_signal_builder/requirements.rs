@@ -1,11 +1,12 @@
 use helm_schema_core::{PredicateKind, RequirementPattern};
 
+use super::conditional_overlays::RowGuardQueries;
 use super::{
     BTreeMap, BTreeSet, ConditionalGuard, ContractPathAccumulator, ContractRequirementImplication,
     ContractRequirementTarget, FailValueRequirement, Guard, GuardDnf, GuardValue,
     MemberAccessConditions, Predicate, TruthCondition, ValuesPath, member_local_truthy_selector,
     path_accumulator, path_contains_wildcard, predicate_to_guard,
-    remove_redundant_approximate_conditions, terminal_clause_guard,
+    remove_redundant_approximate_conditions,
 };
 
 /// Projects a failing execution condition without discarding any Boolean dimension.
@@ -22,6 +23,7 @@ pub(super) fn record_fail_conjunction(
     terminal_clauses: &mut Vec<Vec<ConditionalGuard>>,
     capture: &crate::observed_facts::FailCapture,
     range_modes: &crate::range_modes::RangeModes,
+    row_guards: &mut RowGuardQueries,
 ) {
     match &capture.kind {
         crate::observed_facts::CaptureKind::ValueType {
@@ -85,7 +87,7 @@ pub(super) fn record_fail_conjunction(
                 );
                 return;
             }
-            record_absence_abort_clause(terminal_clauses, capture, &path.encode());
+            record_absence_abort_clause(terminal_clauses, capture, &path.encode(), row_guards);
             return;
         }
         crate::observed_facts::CaptureKind::MemberAccess { handled_kinds } => {
@@ -161,7 +163,7 @@ pub(super) fn record_fail_conjunction(
         && conjunction.iter().all(is_document_terminal_predicate)
         && let Some(mut clause) = conjunction
             .iter()
-            .map(terminal_clause_guard)
+            .map(|predicate| row_guards.terminal(predicate))
             .collect::<Option<Vec<_>>>()
     {
         record_required_patterns(paths, &Predicate::all(conjunction.clone()));
@@ -364,7 +366,7 @@ pub(super) fn record_fail_conjunction(
         {
             let clause = conjunction
                 .iter()
-                .map(terminal_clause_guard)
+                .map(|predicate| row_guards.terminal(predicate))
                 .collect::<Option<Vec<_>>>();
             if let Some(mut clause) = clause {
                 ConditionalGuard::canonicalize_conjunction(&mut clause);
@@ -1202,6 +1204,7 @@ pub(super) fn record_absence_abort_clause(
     terminal_clauses: &mut Vec<Vec<ConditionalGuard>>,
     capture: &crate::observed_facts::FailCapture,
     path: &str,
+    row_guards: &mut RowGuardQueries,
 ) {
     let segments = helm_schema_core::split_value_path(path);
     // A wildcard member has no absence to claim: the range only visits
@@ -1224,7 +1227,7 @@ pub(super) fn record_absence_abort_clause(
     }
     let mut clause = Vec::new();
     for predicate in &capture.conjunction {
-        let Some(guard) = terminal_clause_guard(predicate) else {
+        let Some(guard) = row_guards.terminal(predicate) else {
             // An enclosing condition this encoding cannot spell would make
             // the clause fire outside the states the consumer runs in.
             return;

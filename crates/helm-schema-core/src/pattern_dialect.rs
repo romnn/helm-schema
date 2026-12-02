@@ -1,3 +1,7 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use ahash::AHashMap;
 use helm_schema_json_schema_walk::visit_subschemas_mut;
 use regex_syntax::ast::{self, Ast, ClassSetItem, LiteralKind};
 use serde_json::Value;
@@ -5,6 +9,43 @@ use serde_json::Value;
 mod re2;
 
 pub use re2::re2_to_ecma_pattern;
+
+type PatternCache<T> = RefCell<AHashMap<String, Option<T>>>;
+
+fn memoized_pattern<T: Clone>(
+    cache: &PatternCache<T>,
+    source: &str,
+    build: impl FnOnce(&str) -> Option<T>,
+) -> Option<T> {
+    if let Some(result) = cache.borrow().get(source) {
+        return result.clone();
+    }
+    let result = build(source);
+    if source.len() <= 16 * 1024 {
+        let mut entries = cache.borrow_mut();
+        if entries.len() >= 512 {
+            entries.clear();
+        }
+        entries.insert(source.to_owned(), result.clone());
+    }
+    result
+}
+
+thread_local! {
+    static COMPILED: PatternCache<Rc<regex::Regex>> = RefCell::default();
+}
+
+/// Compiles the exact spelling with the default Rust regex settings and reuses it on this thread.
+///
+/// Returns `None` if the Rust regex compiler rejects the pattern.
+#[must_use]
+pub fn compiled_regex(source: &str) -> Option<Rc<regex::Regex>> {
+    COMPILED.with(|cache| {
+        memoized_pattern(cache, source, |source| {
+            regex::Regex::new(source).ok().map(Rc::new)
+        })
+    })
+}
 
 /// Quotes literal text for every regular-expression dialect emitted by helm-schema.
 #[must_use]
