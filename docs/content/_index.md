@@ -21,6 +21,9 @@ From that template, `helm-schema` writes:
 
 {{% example path="schemas/hero.json" title="values.schema.json" options="collapse=19 hl_lines=[9,10,11]" %}}
 
+`replicaCount` reaches a Deployment's `spec.replicas`, so the schema gives it that field's `int32`
+type and Kubernetes' own description, though `values.yaml` only sets `replicaCount: 1`.
+
 With that schema, Helm rejects a misspelled key before it renders:
 
 ```console
@@ -29,9 +32,6 @@ Error: values don't meet the specifications of the schema(s) in the following ch
 web:
 - at '': additional properties 'replicaCont' not allowed
 ```
-
-`replicaCount` reaches a Deployment's `spec.replicas`, so the schema gives it that field's `int32`
-type and Kubernetes' own description, though `values.yaml` only sets `replicaCount: 1`.
 
 ## How it works
 
@@ -44,15 +44,18 @@ type and Kubernetes' own description, though `values.yaml` only sets `replicaCou
 
 ## Get started
 
-In a chart's parent directory:
+In the chart's parent directory:
 
 ```sh
-helm-schema ./mychart -o mychart/values.schema.json
+helm-schema ./web \
+  -o web/values.schema.json
 ```
 
-Continue with:
+Then:
 
 - **[Getting started]({{< ref "docs/getting-started.md" >}}):** a worked example, from installing
   to the error Helm prints.
-- **[The README's usage](https://github.com/romnn/helm-schema#usage):** the commands and flags used
-  most.
+- **[Continuous integration]({{< ref "docs/ci.md" >}}):** keep the committed schema in sync with
+  the chart.
+- **[Schema overrides]({{< ref "docs/guide/overrides.md" >}}):** fill in what the templates do not
+  say.

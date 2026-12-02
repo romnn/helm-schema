@@ -96,7 +96,7 @@ replicaCont: 3
 image: nginx:1.27
 ```
 
-Helm rejects it and names both mistakes:
+With the schema, Helm stops before rendering and names both mistakes:
 
 ```console
 $ helm template ./quickstart -f my-values.yaml
@@ -106,8 +106,8 @@ quickstart:
 - at '': additional properties 'replicaCont' not allowed
 ```
 
-Without the schema, Helm renders until the template fails, and the misspelled key is never
-reported:
+Before step 2, without the schema, the same command got further: Helm rendered until the template
+failed, and never reported the misspelled key:
 
 ```console
 $ helm template ./quickstart -f my-values.yaml
@@ -118,11 +118,14 @@ Error: quickstart/templates/deployment.yaml:11:27
 
 ## 4. Read the schema
 
-The schema's `properties` type each value, and its `allOf` holds the conditions. These are the
-`properties`, as `jq .properties quickstart/values.schema.json` prints them, with every shared
-definition written out in place (`--no-minimize`):
+Each value's type is in the schema's `properties`. This is that part, printed with
+`jq .properties quickstart/values.schema.json`:
 
-{{% example path="schemas/quickstart.json" key="properties" title="jq .properties" options="collapse=24" %}}
+{{% example path="schemas/quickstart.json" key="properties" options="collapse=24" %}}
+
+To keep it readable, this schema was generated with `--no-minimize`, which writes each shared
+definition out in place. The conditions between values are in the schema's `allOf`, beside
+`properties`.
 
 Nothing in the chart states a type, yet every value has one:
 
@@ -132,8 +135,6 @@ Nothing in the chart states a type, yet every value has one:
   `ResourceRequirements` shape, though `values.yaml` only sets two limits.
 - **The root** has `additionalProperties: false`, which reports a misspelled key, and `required`
   lists the values the templates always render.
-
-[How it works]({{< ref "how-it-works.md" >}}) explains where each part comes from.
 
 ## 5. Keep it current
 
