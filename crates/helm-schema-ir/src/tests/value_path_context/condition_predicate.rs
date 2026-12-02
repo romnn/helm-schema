@@ -1057,35 +1057,52 @@ fn with_predicates_preserve_header_projection_semantics() {
 /// to the FINITE disjunction over the chart's matching indexed files —
 /// never an opaque truthy fallback (istiod profile selection shape).
 #[test]
-fn files_get_printf_condition_decodes_to_finite_name_disjunction() {
+fn files_get_printf_condition_decodes_to_finite_name_disjunction() -> eyre::Result<()> {
     let mut defines = DefineIndex::new();
-    defines.add_file_source("files/profile-demo.yaml", "a: 1\n");
-    defines.add_file_source("files/profile-ambient.yaml", "b: 2\n");
-    defines.add_file_source("templates/other.yaml", "kind: ConfigMap\n");
+    defines.add_files_get_source("files/profile-demo.yaml", "a: 1");
+    defines.add_files_get_source("files/profile-ambient.yaml", "b: 2");
+    defines.add_files_get_source("files/profile-empty.yaml", "");
+    defines.add_file_source("templates/profile-template.yaml", "kind: ConfigMap");
     let context = condition_context_with_defines(HashMap::new(), defines);
 
-    let wrapped = r#"{{ .Files.Get (printf "files/profile-%s.yaml" .Values.profile) }}"#;
-    let top = parse_action_expressions(wrapped)
-        .into_iter()
-        .next()
-        .expect("parsed condition expression");
-    let guards = context.condition_predicate_expr(&top).contract_guards();
-
-    sim_assert_eq!(
-        have: guards,
-        want: Some(vec![Guard::AnyOf {
-            alternatives: vec![
-                vec![Guard::Eq {
-                    path: helm_schema_core::ValuesPath::parse("profile"),
-                    value: GuardValue::string("ambient"),
-                }],
-                vec![Guard::Eq {
-                    path: helm_schema_core::ValuesPath::parse("profile"),
-                    value: GuardValue::string("demo"),
-                }],
-            ],
-        }]),
-    );
+    let mut failures = Vec::new();
+    for (format, prefix) in [("files/profile-%s.yaml", ""), ("%s.yaml", "files/profile-")] {
+        let wrapped = format!(r#"{{{{ .Files.Get (printf "{format}" .Values.profile) }}}}"#);
+        let top = parse_action_expressions(&wrapped)
+            .into_iter()
+            .next()
+            .ok_or_eyre("parsed condition expression")?;
+        let mut probes = vec![
+            (
+                serde_json::json!({"profile": format!("{prefix}demo")}),
+                true,
+            ),
+            (
+                serde_json::json!({"profile": format!("{prefix}ambient")}),
+                true,
+            ),
+            (
+                serde_json::json!({"profile": format!("{prefix}empty")}),
+                false,
+            ),
+            (
+                serde_json::json!({"profile": format!("{prefix}missing")}),
+                false,
+            ),
+        ];
+        probes.push((
+            serde_json::json!({"profile": "templates/profile-template"}),
+            false,
+        ));
+        if let Err(error) = crate::tests::guard_oracle::assert_helm_verdicts(
+            &context.condition_predicate_expr(&top),
+            &probes,
+        ) {
+            failures.push(format!("{format}: {error}"));
+        }
+    }
+    eyre::ensure!(failures.is_empty(), "{}", failures.join(", "));
+    Ok(())
 }
 
 /// `kindOf (default TAIL .Values.tag)` describes `tag` only where `tag` is

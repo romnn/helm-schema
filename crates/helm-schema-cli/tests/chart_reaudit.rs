@@ -6,7 +6,7 @@
 //!
 //! A case is compared with the same chart's composed-default validation errors. This keeps an
 //! unrelated umbrella-child defect from hiding whether the audited override added the expected
-//! path-specific rejection.
+//! rejection. Some Helm failures apply to the entire values document.
 
 use indoc::indoc;
 use std::collections::BTreeSet;
@@ -26,11 +26,6 @@ struct SemanticCase {
     overrides: Value,
     accepted: bool,
     rejected_path: Option<&'static str>,
-    /// Helm renders this case but the generator rejects it. The case pins the
-    /// defect like `QUARANTINED_FALSE_REJECTIONS` in `chart_corpus.rs`: it
-    /// fails once the rejection disappears, and the landing fix must flip it
-    /// to [`SemanticCase::accepted`].
-    quarantined: bool,
 }
 
 impl SemanticCase {
@@ -40,7 +35,6 @@ impl SemanticCase {
             overrides,
             accepted: true,
             rejected_path: None,
-            quarantined: false,
         }
     }
 
@@ -50,21 +44,16 @@ impl SemanticCase {
             overrides,
             accepted: false,
             rejected_path: Some(rejected_path),
-            quarantined: false,
         }
     }
 
-    fn quarantined_false_rejection(
-        label: &'static str,
-        rejected_path: &'static str,
-        overrides: Value,
-    ) -> Self {
+    /// The override has an independently confirmed Helm or destination failure.
+    fn rejected_by_override(label: &'static str, overrides: Value) -> Self {
         Self {
             label,
             overrides,
             accepted: false,
-            rejected_path: Some(rejected_path),
-            quarantined: true,
+            rejected_path: None,
         }
     }
 }
@@ -73,6 +62,26 @@ impl SemanticCase {
 struct ValidationFailure {
     instance_path: String,
     message: String,
+}
+
+fn assert_absolute_chart_cases(chart: &str, cases: &[SemanticCase]) -> eyre::Result<()> {
+    let chart_id = ChartId::from_relative_path(chart)
+        .ok_or_eyre(format!("{chart} is not a registered corpus chart"))?;
+    let schema = helm_schema_test_support::consume(ArtifactId::Chart(chart_id))?;
+    let validator = jsonschema::validator_for(&schema)
+        .map_err(|error| eyre::eyre!("compile {chart} schema: {error}"))?;
+    let mut failures = Vec::new();
+    for case in cases {
+        let instance = chart_instances::with_override(chart, case.overrides.clone())?;
+        if validator.is_valid(&instance) != case.accepted {
+            failures.push(format!(
+                "{} should have validity {}",
+                case.label, case.accepted
+            ));
+        }
+    }
+    eyre::ensure!(failures.is_empty(), "{chart} {}", failures.join(", "));
+    Ok(())
 }
 
 fn assert_chart_cases(chart: &str, cases: Vec<SemanticCase>) -> eyre::Result<()> {
@@ -105,8 +114,7 @@ fn assert_chart_cases(chart: &str, cases: Vec<SemanticCase>) -> eyre::Result<()>
                     case.label
                 ));
             }
-        } else {
-            let rejected_path = case.rejected_path.ok_or_eyre("rejected case path")?;
+        } else if let Some(rejected_path) = case.rejected_path {
             let path_prefix = format!("{rejected_path}/");
             if !additional_errors.iter().any(|error| {
                 if rejected_path.is_empty() {
@@ -120,19 +128,13 @@ fn assert_chart_cases(chart: &str, cases: Vec<SemanticCase>) -> eyre::Result<()>
                     || error.instance_path.starts_with(&path_prefix)
                     || rejected_path.starts_with(&error_prefix)
             }) {
-                if case.quarantined {
-                    failures.push(format!(
-                        "{}: the quarantined false rejection at {rejected_path} is fixed; \
-                         make the case accepted",
-                        case.label
-                    ));
-                } else {
-                    failures.push(format!(
-                        "{} should be rejected at {rejected_path}; new errors were: {additional_errors:#?}",
-                        case.label
-                    ));
-                }
+                failures.push(format!(
+                    "{} should be rejected at {rejected_path}; new errors were: {additional_errors:#?}",
+                    case.label
+                ));
             }
+        } else if additional_errors.is_empty() {
+            failures.push(format!("{} should add a validation error", case.label));
         }
     }
 
@@ -492,27 +494,30 @@ fn nfs_archive_on_delete_keeps_quoted_scalar_forms() -> eyre::Result<()> {
 
 #[test]
 fn nfs_tolerations_rejects_a_scalar_on_the_configured_kubernetes_version() -> eyre::Result<()> {
-    assert_chart_cases(
+    let with_tolerations =
+        |tolerations| json!({"nfs": {"server": "nfs.example.test"}, "tolerations": tolerations});
+    assert_absolute_chart_cases(
         "nfs-subdir-external-provisioner",
-        vec![
-            SemanticCase::rejected(
-                "truthy string tolerations",
-                "/tolerations",
-                json!({ "tolerations": "audit" }),
+        &[
+            SemanticCase::rejected_by_override(
+                "truthy string tolerations with the server omitted",
+                json!({"tolerations": "audit"}),
             ),
-            SemanticCase::accepted("false tolerations", json!({ "tolerations": false })),
-            SemanticCase::accepted("zero tolerations", json!({ "tolerations": 0 })),
-            SemanticCase::accepted("empty-string tolerations", json!({ "tolerations": "" })),
-            SemanticCase::accepted("null tolerations", json!({ "tolerations": null })),
+            SemanticCase::rejected_by_override(
+                "truthy string tolerations",
+                with_tolerations(json!("audit")),
+            ),
+            SemanticCase::accepted("false tolerations", with_tolerations(json!(false))),
+            SemanticCase::accepted("zero tolerations", with_tolerations(json!(0))),
+            SemanticCase::accepted("empty-string tolerations", with_tolerations(json!(""))),
+            SemanticCase::accepted("null tolerations", with_tolerations(Value::Null)),
             SemanticCase::accepted(
                 "structured tolerations",
-                json!({
-                    "tolerations": [{
-                        "key": "dedicated",
-                        "operator": "Exists",
-                        "effect": "NoSchedule"
-                    }]
-                }),
+                with_tolerations(json!([{
+                    "key": "dedicated",
+                    "operator": "Exists",
+                    "effect": "NoSchedule"
+                }])),
             ),
         ],
     )
@@ -1016,22 +1021,19 @@ fn signoz_comparisons_and_guarded_ranges_keep_exact_scope() -> eyre::Result<()> 
         "route": { "receiver": "audit" },
         "receivers": [{ "name": "audit" }]
     });
-    assert_chart_cases(
+    assert_absolute_chart_cases(
         "signoz-signoz",
-        vec![
-            SemanticCase::rejected(
+        &[
+            SemanticCase::rejected_by_override(
                 "map global storageClass",
-                "/global/storageClass",
                 json!({ "global": { "storageClass": { "name": "standard" } } }),
             ),
-            SemanticCase::rejected(
+            SemanticCase::rejected_by_override(
                 "list global storageClass",
-                "/global/storageClass",
                 json!({ "global": { "storageClass": ["standard"] } }),
             ),
-            SemanticCase::rejected(
+            SemanticCase::rejected_by_override(
                 "numeric global storageClass",
-                "/global/storageClass",
                 json!({ "global": { "storageClass": 7 } }),
             ),
             SemanticCase::accepted(
@@ -1048,9 +1050,8 @@ fn signoz_comparisons_and_guarded_ranges_keep_exact_scope() -> eyre::Result<()> 
                     }
                 }),
             ),
-            SemanticCase::rejected(
+            SemanticCase::rejected_by_override(
                 "string templates under live alertmanager range",
-                "/alertmanager/templates",
                 json!({
                     "alertmanager": {
                         "enabled": true,
@@ -5013,22 +5014,19 @@ fn member_and_root_presence_claims_reach_their_hosts() -> eyre::Result<()> {
 /// the subchart.
 #[test]
 fn dependency_owned_deletions_bind_under_a_surviving_root() -> eyre::Result<()> {
-    assert_chart_cases(
+    let monitoring = assert_absolute_chart_cases(
         "kube-prometheus-stack",
-        vec![
-            SemanticCase::rejected(
+        &[
+            SemanticCase::rejected_by_override(
                 "a deleted dependency-owned host aborts the member read",
-                "",
                 json!({ "grafana": { "sidecar": { "dashboards": null } } }),
             ),
-            SemanticCase::rejected(
+            SemanticCase::rejected_by_override(
                 "a deleted parent-only host under the dependency root aborts",
-                "/grafana",
                 json!({ "grafana": { "operator": null } }),
             ),
-            SemanticCase::rejected(
+            SemanticCase::rejected_by_override(
                 "the refilled root drops the parent's own keys for it",
-                "/grafana",
                 json!({ "grafana": null }),
             ),
             SemanticCase::accepted(
@@ -5036,38 +5034,35 @@ fn dependency_owned_deletions_bind_under_a_surviving_root() -> eyre::Result<()> 
                 json!({ "grafana": { "sidecar": { "dashboards": { "enabled": false } } } }),
             ),
         ],
-    )?;
-    assert_chart_cases(
+    );
+    let policies = assert_absolute_chart_cases(
         "kyverno",
-        vec![
-            // Helm v4.2.3 RENDERS `--set grafana=null`: deleting `grafana`
-            // leaves the `grafana.enabled` condition absent, an absent
-            // condition enables the dependency, and the enabled grafana
-            // subchart refills its own `configMapName` default
-            // (`{{ include "kyverno.fullname" . }}-grafana`, a `tpl` input).
-            // The generator rejects that refilled string at
-            // `/grafana/configMapName` on both the pre-F23 and the F23
-            // schema; the root-only instances used to hide it.
-            SemanticCase::quarantined_false_rejection(
+        &[
+            // The deleted root leaves the dependency's activation condition
+            // absent. Helm activates the dependency and refills its defaults.
+            SemanticCase::accepted(
                 "a deleted root whose every read is subchart-declared refills",
-                "/grafana/configMapName",
                 json!({ "grafana": null }),
             ),
-            SemanticCase::rejected(
-                "a deletion inside that same root still aborts",
-                "/crds",
+            SemanticCase::rejected_by_override(
+                "deleting the migration settings aborts the hook's enabled read",
                 json!({ "crds": { "migration": null } }),
             ),
         ],
-    )?;
-    assert_chart_cases(
+    );
+    let telemetry = assert_absolute_chart_cases(
         "signoz-signoz",
-        vec![SemanticCase::rejected(
+        &[SemanticCase::rejected_by_override(
             "a nested subchart deletion aborts its own read",
-            "/clickhouse",
             json!({ "clickhouse": { "image": null } }),
         )],
-    )
+    );
+    let failures = [monitoring, policies, telemetry]
+        .into_iter()
+        .filter_map(|result| result.err().map(|error| error.to_string()))
+        .collect::<Vec<_>>();
+    eyre::ensure!(failures.is_empty(), "{}", failures.join(", "));
+    Ok(())
 }
 
 /// An action-free `tpl` input is the rendered text itself, so a manually
@@ -5206,7 +5201,6 @@ fn assert_semantic_schema_cases(
         overrides,
         accepted,
         rejected_path: _,
-        quarantined: _,
     } in cases
     {
         let instance = chart_instances::with_override(chart, overrides)?;

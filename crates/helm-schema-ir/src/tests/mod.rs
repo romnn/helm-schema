@@ -103,7 +103,7 @@ fn direct_tpl_files_get_executes_json_template_source() {
         {{- end }}
     "};
     let mut index = DefineIndex::new();
-    index.add_file_source("config/client-auth.json", file);
+    index.add_files_get_source("config/client-auth.json", file);
     let ir = SymbolicIrContext::new(&index)
         .generate_contract_ir(src)
         .finalize();

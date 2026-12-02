@@ -6,9 +6,12 @@
 use crate::SymbolicIrContext;
 use crate::analysis_db::IrAnalysisDb;
 use crate::fragment_eval::dump_document;
+use crate::tests::fragment_golden::{reads_path, render_bound_yaml, rendered_keys};
+use crate::tests::guard_oracle::predicate_holds;
 use color_eyre::eyre;
 use helm_schema_ast::DefineIndex;
 use indoc::indoc;
+use serde_json::json;
 use test_util::prelude::sim_assert_eq;
 
 fn assert_fragment_dump(source: &str, helpers: &str, expected: &str) {
@@ -24,7 +27,7 @@ fn assert_fragment_dump(source: &str, helpers: &str, expected: &str) {
 /// A helper spliced under `with` + `if` call-site guards keeps those guards
 /// on its rendered placements.
 #[test]
-fn call_site_guards_wrap_spliced_dict_config_helper() {
+fn call_site_guards_wrap_spliced_dict_config_helper() -> eyre::Result<()> {
     let helpers = indoc! {r#"
         {{- define "repro.ingress" -}}
         apiVersion: networking.k8s.io/v1
@@ -42,33 +45,54 @@ fn call_site_guards_wrap_spliced_dict_config_helper() {
         {{- end }}
         {{- end }}
     "#};
-    let expected = indoc! {r#"
-        when (truthy(ingress) && truthy(ingress.enabled)):
-          mapping:
-            key "apiVersion":
-              when always:
-                scalar [text{"networking.k8s.io/v1"}]
-            key "kind":
-              when always:
-                scalar [text{"Ingress"}]
-            key "spec":
-              when always:
-                mapping:
-                  key "ingressClassName":
-                    when truthy(ingress.className):
-                      scalar [splice ingress.className scalar]
-        reads:
-          ingress [truthy(ingress)]
-          ingress.enabled [truthy(ingress), truthy(ingress.enabled)]
-          ingress.className [truthy(ingress), truthy(ingress.className), truthy(ingress.enabled)]
-    "#};
-    assert_fragment_dump(source, helpers, expected);
+    let mut defines = DefineIndex::new();
+    defines.add_file_source("templates/_helpers.tpl", helpers);
+    let execution = crate::value::tests::execute_document(
+        source,
+        Some("templates/resource.yaml"),
+        &IrAnalysisDb::new(&defines),
+    );
+    for (values, enabled, expected) in [
+        (json!({}), false, serde_json::Value::Null),
+        (
+            json!({"ingress": {"enabled": false, "className": "nginx"}}),
+            false,
+            serde_json::Value::Null,
+        ),
+        (
+            json!({"ingress": {"enabled": true, "className": ""}}),
+            true,
+            json!({"apiVersion": "networking.k8s.io/v1", "kind": "Ingress", "spec": null}),
+        ),
+        (
+            json!({"ingress": {"enabled": true, "className": "nginx"}}),
+            true,
+            json!({"apiVersion": "networking.k8s.io/v1", "kind": "Ingress", "spec": {"ingressClassName": "nginx"}}),
+        ),
+        (
+            json!({"ingress": {"enabled": true, "className": "internal"}}),
+            true,
+            json!({"apiVersion": "networking.k8s.io/v1", "kind": "Ingress", "spec": {"ingressClassName": "internal"}}),
+        ),
+    ] {
+        sim_assert_eq!(have: render_bound_yaml(source, &defines, &format!("(mustFromJson `{values}`)"))?, want: expected, "values={values}");
+        sim_assert_eq!(have: reads_path(&execution, "ingress.className", &values)?, want: enabled, "values={values}");
+        let keys: &[&str] = if !enabled {
+            &[]
+        } else if expected.pointer("/spec/ingressClassName").is_some() {
+            &["apiVersion", "kind", "spec", "spec.ingressClassName"]
+        } else {
+            &["apiVersion", "kind", "spec"]
+        };
+        sim_assert_eq!(have: rendered_keys(&execution, &values)?, want: keys, "values={values}");
+    }
+    Ok(())
 }
 
 /// Inside a helper body, a read under `with .config.x` keeps the enclosing
 /// `if .config.enabled` condition (conditions compose across nested regions).
 #[test]
-fn helper_internal_nested_with_keeps_outer_if_condition() {
+fn helper_internal_nested_with_keeps_outer_if_condition() -> eyre::Result<()> {
     let helpers = indoc! {r#"
         {{- define "repro.pdb" -}}
         {{- if .config.enabled }}
@@ -85,29 +109,61 @@ fn helper_internal_nested_with_keeps_outer_if_condition() {
     let source = indoc! {r#"
         {{- include "repro.pdb" (dict "ctx" $ "config" .Values.podDisruptionBudget) }}
     "#};
-    let expected = indoc! {r#"
-        when always:
-          mapping:
-            key "apiVersion":
-              when truthy(podDisruptionBudget.enabled):
-                scalar [text{"policy/v1"}]
-            key "kind":
-              when truthy(podDisruptionBudget.enabled):
-                scalar [text{"PodDisruptionBudget"}]
-            key "spec":
-              when truthy(podDisruptionBudget.enabled):
-                mapping:
-                  key "minAvailable":
-                    when always:
-                      scalar [splice podDisruptionBudget.minAvailable scalar]
-                  key "maxUnavailable":
-                    when truthy(podDisruptionBudget.maxUnavailable):
-                      scalar [splice podDisruptionBudget.maxUnavailable scalar]
-        reads:
-          podDisruptionBudget.enabled [truthy(podDisruptionBudget.enabled)]
-          podDisruptionBudget.maxUnavailable [truthy(podDisruptionBudget.enabled), truthy(podDisruptionBudget.maxUnavailable)]
-    "#};
-    assert_fragment_dump(source, helpers, expected);
+    let mut defines = DefineIndex::new();
+    defines.add_file_source("templates/_helpers.tpl", helpers);
+    let execution = crate::value::tests::execute_document(
+        source,
+        Some("templates/resource.yaml"),
+        &IrAnalysisDb::new(&defines),
+    );
+    let marked = helpers.replace(
+        "{{- with .config.maxUnavailable }}",
+        r#"{{- $_ := fail "read reached" }}{{- with .config.maxUnavailable }}"#,
+    );
+    let mut read_defines = DefineIndex::new();
+    read_defines.add_file_source("templates/_helpers.tpl", &marked);
+    let read_probe = crate::value::tests::execute_document(
+        source,
+        Some("templates/resource.yaml"),
+        &IrAnalysisDb::new(&read_defines),
+    );
+    for (enabled, max_unavailable, expected) in [
+        (false, 1, serde_json::Value::Null),
+        (
+            true,
+            0,
+            json!({"apiVersion": "policy/v1", "kind": "PodDisruptionBudget", "spec": {"minAvailable": 2}}),
+        ),
+        (
+            true,
+            1,
+            json!({"apiVersion": "policy/v1", "kind": "PodDisruptionBudget", "spec": {"minAvailable": 2, "maxUnavailable": 1}}),
+        ),
+    ] {
+        let values = json!({"podDisruptionBudget": {
+            "enabled": enabled, "minAvailable": 2, "maxUnavailable": max_unavailable,
+        }});
+        let binding = format!(
+            r#"(dict "podDisruptionBudget" (dict "enabled" {enabled} "minAvailable" 2 "maxUnavailable" {max_unavailable}))"#
+        );
+        sim_assert_eq!(have: render_bound_yaml(source, &defines, &binding)?, want: expected, "values={values}");
+        sim_assert_eq!(have: predicate_holds(&read_probe.abort_predicate(), &values)?, want: enabled, "values={values}");
+        let keys: &[&str] = if !enabled {
+            &[]
+        } else if max_unavailable == 0 {
+            &["apiVersion", "kind", "spec", "spec.minAvailable"]
+        } else {
+            &[
+                "apiVersion",
+                "kind",
+                "spec",
+                "spec.minAvailable",
+                "spec.maxUnavailable",
+            ]
+        };
+        sim_assert_eq!(have: rendered_keys(&execution, &values)?, want: keys, "values={values}");
+    }
+    Ok(())
 }
 
 #[test]

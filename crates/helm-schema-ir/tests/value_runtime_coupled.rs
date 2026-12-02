@@ -1,5 +1,7 @@
 //! Public contract controls for the coupled value-runtime replacement.
 
+use color_eyre::eyre;
+
 use helm_schema_ast::DefineIndex;
 use helm_schema_core::{ContractSchemaSignals, Predicate};
 use helm_schema_ir::{ContractIr, SymbolicIrContext};
@@ -194,30 +196,66 @@ fn output_budget_neighbors_widen_the_whole_result() {
 }
 
 #[test]
-fn render_file_writes_reach_the_later_public_contract() {
+fn render_file_writes_reach_the_later_public_contract() -> eyre::Result<()> {
+    use helm_schema_core::{ProviderSchemaFragment, ProviderSchemaUse, ResourceSchemaOracle};
+    use helm_schema_gen::{AuthoringPolicy, RootPolicy, ValuesSchemaInput, generate_values_schema};
     use helm_schema_ir::SymbolicTemplate;
+    use serde_json::json;
+
+    #[derive(Debug)]
+    struct NoDestination;
+
+    impl ResourceSchemaOracle for NoDestination {
+        fn schema_fragment_for_use(&self, _: &ProviderSchemaUse) -> Option<ProviderSchemaFragment> {
+            None
+        }
+    }
 
     let context = SymbolicIrContext::new(&DefineIndex::new());
-    for (written, fails) in [("false", false), ("true", true)] {
-        let writer = format!("{{{{ $_ := set .Values \"enabled\" {written} }}}}");
-        let mut combined = ContractIr::default();
-        for contract in context.generate_contract_irs_for_sources(&[
-            SymbolicTemplate {
-                source: r#"{{ if .Values.enabled }}{{ $_ := required "bad" }}{{ end }}"#,
-                source_path: "chart/templates/a-check.yaml",
-            },
-            SymbolicTemplate {
-                source: &writer,
-                source_path: "chart/templates/z-write.yaml",
-            },
-        ]) {
-            combined.append(contract);
+    for statement in [r#"{{ fail "bad" }}"#, r#"{{ $_ := required "bad" }}"#] {
+        let reader = format!("{{{{ if .Values.enabled }}}}{statement}{{{{ end }}}}");
+        for written in [false, true] {
+            let writer = format!("{{{{ $_ := set .Values \"enabled\" {written} }}}}");
+            let mut combined = ContractIr::default();
+            for contract in context.generate_contract_irs_for_sources(&[
+                SymbolicTemplate {
+                    source: &reader,
+                    source_path: "chart/templates/a-check.yaml",
+                },
+                SymbolicTemplate {
+                    source: &writer,
+                    source_path: "chart/templates/z-write.yaml",
+                },
+            ]) {
+                combined.append(contract);
+            }
+            let contract = combined.finalize();
+            let signals = contract.schema_signals();
+            sim_assert_eq!(
+                have: signals.terminal_clauses(),
+                want: expected_failure(written).terminal_clauses(),
+                "reader={statement}; written={written}",
+            );
+            let schema = generate_values_schema(
+                ValuesSchemaInput::new(signals, &NoDestination).with_authoring_policy(
+                    AuthoringPolicy {
+                        root: RootPolicy::Open,
+                        ..Default::default()
+                    },
+                ),
+            );
+            let validator = jsonschema::validator_for(&schema)?;
+            for values in [
+                json!({}),
+                json!({"enabled": true}),
+                json!({"enabled": false}),
+            ] {
+                sim_assert_eq!(have: validator.is_valid(&values), want: !written,
+                    "reader={statement}; written={written}; values={values}");
+            }
         }
-        sim_assert_eq!(
-            have: combined.finalize().into_schema_signals(),
-            want: expected_failure(fails)
-        );
     }
+    Ok(())
 }
 
 #[test]

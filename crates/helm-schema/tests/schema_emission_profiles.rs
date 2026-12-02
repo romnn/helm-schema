@@ -3984,9 +3984,9 @@ struct NacosWitness {
 /// Helm discards. The copy deletes exactly that discarded define, which
 /// leaves every Helm render unchanged and lets this tree resolve the winning
 /// helper. With `isolate_ports`, the copy also declares `service.ports` as
-/// `{http: {port: 8080}}` instead of the two ports with `protocol: TCP`,
-/// which every schema here rejects (a defect unrelated to the policy); Helm
-/// renders every probe either way (rework7/helm-nacos.log).
+/// `{http: {port: 8080}}` instead of the two ports with `protocol: TCP`.
+/// This isolates the ingress policy probe from Service port inference.
+/// Helm renders the probes with either version of the defaults.
 fn nacos_witness(isolate_ports: bool) -> eyre::Result<NacosWitness> {
     let scratch = ScratchDir::new("schema_emission_profiles")?;
     let chart_dir = scratch.path().join("nacos");
@@ -4144,30 +4144,54 @@ fn nacos_ingress_api_version_is_ineligible_for_declared_type_attribution() -> ey
     Ok(())
 }
 
-/// The same cell on nacos as shipped: every schema, the annotate
-/// regeneration included, rejects the chart's own `service.ports` defaults,
-/// so the annotate regeneration never accepts a document and the cell stays
-/// a false rejection, whatever the baseline rejects.
+/// Attribution requires the entire Helm document to satisfy the independent
+/// policy as well as the annotate regeneration.
 #[test]
 fn nacos_ingress_api_version_rejection_is_declined_while_an_unrelated_rejection_remains()
 -> eyre::Result<()> {
     let witness = nacos_witness(false)?;
+    let overlay = json!({"ingress": {"apiVersion": 7}, "service": {"type": "NodePort"}});
+    let probe = witness.chart.adjudicate(&overlay)?;
+    eyre::ensure!(probe.rendered.success(), "Helm must render the control");
+    let values = probe
+        .values
+        .as_ref()
+        .ok_or_eyre("coalesced control values")?;
     let regenerated = witness
         .annotation
         .prepared()
         .map_err(|error| eyre::eyre!(error))?;
+    assert!(regenerated.annotated.is_valid(values.as_json()));
+
+    let cluster_ip_only = json!({"properties": {"service": {"properties": {
+        "type": {"const": "ClusterIP"}
+    }}}});
+    let constrained = ProfileSchemas::compile_with_candidate_constraint(
+        &read_chart_schema_fixture("nacos")?,
+        witness.profiles.candidate_schema(),
+        witness.defaults.clone(),
+        Some(&cluster_ip_only),
+    )?;
     sim_assert_eq!(
-        have: (
-            witness.profiles.document_verdicts(&witness.defaults),
-            regenerated.asserted.validator.is_valid(&witness.defaults),
-            regenerated.annotated.is_valid(&witness.defaults),
-        ),
-        want: ((false, false), false, false)
+        have: constrained.document_verdicts(&witness.defaults),
+        want: (true, true)
     );
+    assert!(!constrained.document_verdicts(values.as_json()).1);
     sim_assert_eq!(
-        have: nacos_cell(&witness, &json!(7))?,
-        want: (Err(true), Err("the annotate regeneration rejects it".to_string()))
+        have: attribute_to_declared_types(Some(&witness.annotation), Some(values), &constrained),
+        want: Err("the annotate regeneration rejects it".to_string())
     );
+    let outcome = adjudicate_flip(
+        &witness.chart,
+        &overlay,
+        &constrained,
+        &witness.kubernetes,
+        Some(&witness.annotation),
+    );
+    let error = outcome
+        .err()
+        .ok_or_eyre("expected an unattributed rejection")?;
+    sim_assert_eq!(have: FailureKind::of(&error), want: FailureKind::UnattributedRejection);
     Ok(())
 }
 

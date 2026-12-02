@@ -333,6 +333,10 @@ fn observe(prefix: &str, expression: &str) -> Observation {
     observe_with_db(prefix, expression, &db)
 }
 
+pub(super) fn observe_literals(prefix: &str, expression: &str) -> BTreeSet<GuardValue> {
+    observe(prefix, expression).literals()
+}
+
 fn observe_with_db(prefix: &str, expression: &str, db: &IrAnalysisDb) -> Observation {
     let mut source = format!("{prefix}{{{{ $__observed := {expression} }}}}value: ");
     let start = source.len();

@@ -1,10 +1,7 @@
-//! Wrapper alternatives for chart-authored values-program conventions
-//! (nats' `$tplYaml`): when a chart routes its values tree through an
-//! engine that replaces singleton `{KEY: PROGRAM}` maps with rendered
-//! program results, every value-position node accepts the wrapper beside
-//! its ordinary domain.
+//! Values programs routed through both single-node and recursive helpers.
 
 use indoc::indoc;
+use test_util::prelude::sim_assert_eq;
 
 use super::{
     parse_ir, parse_ir_with_files, parse_ir_with_helpers, schema_accepts_instance,
@@ -15,17 +12,14 @@ const ENGINE_HELPERS: &str = indoc! {r#"
     {{- define "test.tplValues" -}}
     {{- $doc := .doc -}}
     {{- if and (eq (kindOf $doc) "map") (eq (len $doc) 1) (hasKey $doc "$tplYaml") -}}
-    {{- $tpl := get $doc "$tplYaml" -}}
-    {{- toJson (dict "doc" (fromYaml (tpl $tpl .ctx))) -}}
+    {{- tpl (get $doc "$tplYaml") .ctx -}}
     {{- else -}}
-    {{- toJson (dict "doc" $doc) -}}
+    {{- toJson $doc -}}
     {{- end -}}
     {{- end -}}
 "#};
 
 const ENGINE_SRC: &str = indoc! {r#"
-    {{- $values := get (include "test.tplValues" (dict "doc" .Values "ctx" $) | fromJson) "doc" }}
-    {{- $_ := set . "Values" $values }}
     apiVersion: v1
     kind: Service
     metadata:
@@ -34,13 +28,10 @@ const ENGINE_SRC: &str = indoc! {r#"
       selector:
         app: test
       ports:
-        - port: {{ .Values.port }}
+        - port: {{ include "test.tplValues" (dict "doc" .Values.port "ctx" $) }}
 "#};
 
-/// A detected engine adds the singleton-wrapper alternative at value
-/// nodes: the wrapper's program must be a string, exactly one sentinel key
-/// forms a wrapper, and non-wrapper maps keep failing the integer provider
-/// slot.
+/// The helper expands a singleton wrapper at the node explicitly passed to it.
 #[test]
 fn detected_engine_accepts_program_wrappers_at_value_nodes() {
     let schema = schema_for_values_yaml(
@@ -66,10 +57,10 @@ fn detected_engine_accepts_program_wrappers_at_value_nodes() {
         ),
         (serde_json::json!({ "port": 4222 }), true),
     ] {
-        assert!(
-            schema_accepts_instance(&schema, &instance) == want,
-            "wrapper alternatives ride detected engine conventions: \
-             instance={instance}; want={want}; schema={schema}"
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: want,
+            "the single-node helper controls the rendered Service port: values={instance}",
         );
     }
 }
@@ -77,8 +68,6 @@ fn detected_engine_accepts_program_wrappers_at_value_nodes() {
 #[test]
 fn program_wrappers_do_not_rewrite_truthiness_definitions() {
     let source = indoc! {r#"
-        {{- $values := get (include "test.tplValues" (dict "doc" .Values "ctx" $) | fromJson) "doc" }}
-        {{- $_ := set . "Values" $values }}
         {{- if .Values.port }}
         apiVersion: v1
         kind: Service
@@ -88,7 +77,7 @@ fn program_wrappers_do_not_rewrite_truthiness_definitions() {
           selector:
             app: test
           ports:
-            - port: {{ .Values.port }}
+            - port: {{ include "test.tplValues" (dict "doc" .Values.port "ctx" $) }}
         {{- end }}
     "#};
     let schema = schema_for_values_yaml(
@@ -99,11 +88,17 @@ fn program_wrappers_do_not_rewrite_truthiness_definitions() {
     for (instance, want) in [
         (serde_json::json!({ "port": { "$tplYaml": "4333" } }), true),
         (serde_json::json!({ "port": { "$tplYaml": true } }), false),
+        (
+            serde_json::json!({ "port": { "$tplYaml": "", "other": 1 } }),
+            false,
+        ),
+        (serde_json::json!({ "port": 0 }), true),
+        (serde_json::json!({ "port": {} }), true),
     ] {
-        assert!(
-            schema_accepts_instance(&schema, &instance) == want,
-            "truthiness tests must see the raw wrapper map while the value schema validates its program: \
-             instance={instance}; want={want}; schema={schema}"
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: want,
+            "the guard uses the raw port before the helper runs: values={instance}",
         );
     }
 }

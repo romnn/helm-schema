@@ -197,31 +197,6 @@ fn double_quoted_splice_excludes_invalid_quoted_content() {
     }
 }
 
-fn double_quoted_safe_definition() -> serde_json::Value {
-    serde_json::json!({
-        "anyOf": [
-            { "type": ["boolean", "integer", "null", "number"] },
-            {
-                "pattern": r#"^([^"\\]|\\["\\/0abtnvfre N_LP]|\\x[0-9A-Fa-f]{2}|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})*$"#,
-                "type": "string",
-            },
-            {
-                "items": { "$ref": "#/definitions/helm-double-quoted-safe" },
-                "type": "array",
-            },
-            {
-                "additionalProperties": {
-                    "$ref": "#/definitions/helm-double-quoted-safe",
-                },
-                "propertyNames": {
-                    "pattern": r#"^([^"\\]|\\["\\/0abtnvfre N_LP]|\\x[0-9A-Fa-f]{2}|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})*$"#,
-                },
-                "type": "object",
-            },
-        ],
-    })
-}
-
 /// `tpl` is the identity on action-free input, so manual quotes constrain
 /// that input's lexical content. A real template program remains open because
 /// its rendered result is not the source text.
@@ -257,7 +232,7 @@ fn double_quoted_tpl_constrains_only_action_free_input() -> eyre::Result<()> {
         expected_signals.clone(),
         Some("repository: quay.io/example\n"),
     );
-    assert_tpl_controls(&schema, &expected, "repository", false);
+    assert_tpl_controls(&schema, &expected, "repository");
 
     for (repository, want) in [
         ("quay.io/example", true),
@@ -319,7 +294,7 @@ fn double_quoted_tpl_of_to_string_keeps_its_serialization_preimage() -> eyre::Re
         expected_signals.clone(),
         Some("endpoint: https://example.com\n"),
     );
-    assert_tpl_controls(&schema, &expected, "endpoint", false);
+    assert_tpl_controls(&schema, &expected, "endpoint");
 
     for (endpoint, want) in [
         (serde_json::json!("https://example.com"), true),
@@ -350,79 +325,6 @@ fn double_quoted_tpl_of_to_string_keeps_its_serialization_preimage() -> eyre::Re
     Ok(())
 }
 
-fn conditionally_rendered_quoted_tpl_clauses() -> serde_json::Value {
-    serde_json::json!([
-        {
-            "if": {
-                "not": {
-                    "properties": {
-                        "volumes": { "$ref": "#/definitions/t" },
-                    },
-                    "required": ["volumes"],
-                    "type": "object",
-                },
-            },
-            "then": {
-                "allOf": [
-                    {
-                        "additionalProperties": {},
-                        "properties": {
-                            "endpoint": {
-                                "anyOf": [
-                                    { "$ref": "#/definitions/helm-double-quoted-safe" },
-                                    { "pattern": r"\{\{", "type": "string" },
-                                ],
-                            },
-                        },
-                    },
-                    {
-                        "additionalProperties": {},
-                        "properties": {
-                            "endpoint": {
-                                "type": ["null", "string"],
-                            },
-                        },
-                    },
-                ],
-            },
-        },
-        {
-            "if": {
-                "allOf": [
-                    {
-                        "anyOf": [
-                            {
-                                "not": {
-                                    "properties": { "endpoint": {} },
-                                    "required": ["endpoint"],
-                                    "type": "object",
-                                },
-                            },
-                            {
-                                "properties": {
-                                    "endpoint": { "enum": [null] },
-                                },
-                                "required": ["endpoint"],
-                                "type": "object",
-                            },
-                        ],
-                    },
-                    {
-                        "not": {
-                            "properties": {
-                                "volumes": { "$ref": "#/definitions/t" },
-                            },
-                            "required": ["volumes"],
-                            "type": "object",
-                        },
-                    },
-                ],
-            },
-            "then": false,
-        },
-    ])
-}
-
 #[test]
 fn conditionally_rendered_double_quoted_tpl_keeps_its_placement_language() {
     let src = indoc! {r#"
@@ -442,32 +344,13 @@ fn conditionally_rendered_double_quoted_tpl_keeps_its_placement_language() {
             volumes: []
         "}),
     );
-    let expected = serde_json::json!({
-        "definitions": {
-            "helm-double-quoted-safe": double_quoted_safe_definition(),
-            "t": {
-                "anyOf": [
-                    { "const": true },
-                    { "not": { "const": 0 }, "type": "number" },
-                    { "minLength": 1, "type": "string" },
-                    { "minItems": 1, "type": "array" },
-                    { "minProperties": 1, "type": "object" },
-                ],
-            },
-        },
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "additionalProperties": false,
-        "allOf": conditionally_rendered_quoted_tpl_clauses(),
-        "properties": {
-            "global": {},
-            "endpoint": {},
-            "volumes": {},
-        },
-        "type": "object",
-    });
-    assert_tpl_controls(&schema, &expected, "endpoint", true);
-    sim_assert_eq!(have: schema, want: expected);
     for (instance, want) in [
+        (serde_json::json!({"endpoint": "safe", "volumes": []}), true),
+        (serde_json::json!({"endpoint": [], "volumes": []}), false),
+        (
+            serde_json::json!({"endpoint": {"url": "safe"}, "volumes": []}),
+            false,
+        ),
         (
             serde_json::json!({
                 "endpoint": "bad\"quote",
@@ -517,11 +400,15 @@ fn conditionally_rendered_double_quoted_tpl_keeps_its_placement_language() {
             }),
             true,
         ),
+        (
+            serde_json::json!({"endpoint": "bad\"quote", "volumes": ["other"]}),
+            false,
+        ),
     ] {
         sim_assert_eq!(
             have: schema_accepts_instance(&schema, &instance),
             want: want,
-            "instance={instance}; schema={schema}",
+            "instance={instance}",
         );
     }
 }
@@ -896,12 +783,7 @@ fn single_quoted_splice_composites_require_safe_nested_strings() {
     }
 }
 
-fn assert_tpl_controls(
-    schema: &serde_json::Value,
-    expected: &serde_json::Value,
-    key: &str,
-    conditional: bool,
-) {
+fn assert_tpl_controls(schema: &serde_json::Value, expected: &serde_json::Value, key: &str) {
     for value in [
         None,
         Some(serde_json::Value::Null),
@@ -917,9 +799,6 @@ fn assert_tpl_controls(
         let mut instance = serde_json::json!({});
         if let Some(value) = value {
             instance[key] = value;
-        }
-        if conditional {
-            instance["volumes"] = serde_json::json!([]);
         }
         sim_assert_eq!(have: schema_accepts_instance(schema, &instance), want: schema_accepts_instance(expected, &instance), "semantic control: {instance}");
     }

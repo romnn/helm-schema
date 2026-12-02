@@ -11,12 +11,13 @@
 
 use crate::analysis_db::IrAnalysisDb;
 use crate::fragment_eval::dump_document;
+use crate::tests::expr_eval::observe_literals;
 use crate::tests::guard_oracle::{assert_helm_verdicts, dnf_predicate, predicate_holds, value_at};
 use crate::value::DocumentExecution;
 use crate::value::yaml::Piece;
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_ast::DefineIndex;
-use helm_schema_core::Predicate;
+use helm_schema_core::{GuardValue, Predicate};
 use helm_schema_syntax::YamlNodeKind;
 use indoc::indoc;
 use serde_json::{Value, json};
@@ -39,7 +40,47 @@ fn execute_fragment(source: &str) -> DocumentExecution {
     crate::value::tests::execute_document(source, Some("templates/fragment.yaml"), &db)
 }
 
-fn rendered_keys(execution: &DocumentExecution, values: &Value) -> eyre::Result<Vec<String>> {
+pub(super) fn render_bound_yaml(
+    source: &str,
+    defines: &DefineIndex,
+    values: &str,
+) -> eyre::Result<Value> {
+    let source = format!(
+        r#"{{{{- $_ := set . "Values" {values} -}}}}{{{{- $_ := set . "Release" (dict "Name" "gap-k") -}}}}{source}"#
+    );
+    let execution = crate::value::tests::execute_document(
+        &source,
+        Some("templates/fragment.yaml"),
+        &IrAnalysisDb::new(defines),
+    );
+    let mut rendered = execution.text();
+    let (_, text) = rendered.next().ok_or_eyre("expected a successful render")?;
+    eyre::ensure!(rendered.next().is_none(), "multiple renders for {values}");
+    let yaml = text
+        .exact_text()
+        .ok_or_else(|| eyre::eyre!("unresolved render for {source}"))?;
+    Ok(serde_yaml::from_str(&yaml)?)
+}
+
+pub(super) fn reads_path(
+    execution: &DocumentExecution,
+    path: &str,
+    values: &Value,
+) -> eyre::Result<bool> {
+    for read in execution.reads() {
+        if read.values_path.encode() == path
+            && predicate_holds(&dnf_predicate(&read.condition), values)?
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+pub(super) fn rendered_keys(
+    execution: &DocumentExecution,
+    values: &Value,
+) -> eyre::Result<Vec<String>> {
     let mut keys = Vec::new();
     for document in execution.inspection_documents() {
         if !predicate_holds(&document.condition, values)? {
@@ -1001,9 +1042,9 @@ fn deeper_empty_control_keeps_escaped_arm_nodes_in_parent() {
     assert_fragment_dump(source, "", expected);
 }
 
-/// An action-line key is a typed open mapping parent for deeper descendants.
+/// An action in a mapping header sets the parent of both indented children.
 #[test]
-fn dynamic_action_line_key_opens_a_mapping_parent() {
+fn dynamic_action_line_key_opens_a_mapping_parent() -> eyre::Result<()> {
     let source = indoc! {r#"
         data:
         {{ if .Values.enabled }}
@@ -1013,36 +1054,39 @@ fn dynamic_action_line_key_opens_a_mapping_parent() {
         {{ end }}
             after: fixed
     "#};
-    let expected = indoc! {r#"
-        when always:
-          mapping:
-            key "data":
-              when always:
-                mapping:
-                  key dynamic [text{"chosen"}]:
-                    when truthy(enabled):
-                      mapping:
-                        key "inside":
-                          when always:
-                            scalar [text{"fixed"}]
-                  key dynamic [text{"chosen"}]:
-                    when truthy(enabled):
-                      mapping:
-                        key "after":
-                          when always:
-                            scalar [text{"fixed"}]
-                  key "after":
-                    when !(truthy(enabled)):
-                      scalar [text{"fixed"}]
-        reads:
-          enabled [truthy(enabled)]
-    "#};
-    assert_fragment_dump(source, "", expected);
+    let execution = execute_fragment(source);
+    for (enabled, keys) in [
+        (
+            true,
+            &[
+                "data",
+                "data.chosen",
+                "data.chosen.inside",
+                "data.chosen.after",
+            ][..],
+        ),
+        (false, &["data", "data.after"][..]),
+    ] {
+        let values = json!({"enabled": enabled});
+        sim_assert_eq!(
+            have: rendered_keys(&execution, &values)?,
+            want: keys,
+            "enabled={enabled}",
+        );
+        let mapped = if enabled {
+            json!({"data": {"chosen": {"inside": "fixed", "after": "fixed"}}})
+        } else {
+            json!({"data": {"after": "fixed"}})
+        };
+        sim_assert_eq!(have: render_bound_yaml(source, &DefineIndex::new(), &format!(r#"(dict "enabled" {enabled})"#))?, want: mapped);
+        assert!(reads_path(&execution, "enabled", &values)?);
+    }
+    Ok(())
 }
 
-/// Every output token before the structural colon contributes to one open dynamic key.
+/// Every output token before the colon contributes to one mapping key.
 #[test]
-fn multi_output_action_line_key_opens_one_mapping_parent() {
+fn multi_output_action_line_key_opens_one_mapping_parent() -> eyre::Result<()> {
     let source = indoc! {r#"
         data:
         {{ if .Values.enabled }}
@@ -1052,31 +1096,34 @@ fn multi_output_action_line_key_opens_one_mapping_parent() {
         {{ end }}
             after: fixed
     "#};
-    let expected = indoc! {r#"
-        when always:
-          mapping:
-            key "data":
-              when always:
-                mapping:
-                  key dynamic [text{"pre"} text{"-"} text{"fix"}]:
-                    when truthy(enabled):
-                      mapping:
-                        key "inside":
-                          when always:
-                            scalar [text{"fixed"}]
-                  key dynamic [text{"pre"} text{"-"} text{"fix"}]:
-                    when truthy(enabled):
-                      mapping:
-                        key "after":
-                          when always:
-                            scalar [text{"fixed"}]
-                  key "after":
-                    when !(truthy(enabled)):
-                      scalar [text{"fixed"}]
-        reads:
-          enabled [truthy(enabled)]
-    "#};
-    assert_fragment_dump(source, "", expected);
+    let execution = execute_fragment(source);
+    for (enabled, keys) in [
+        (
+            true,
+            &[
+                "data",
+                "data.pre-fix",
+                "data.pre-fix.inside",
+                "data.pre-fix.after",
+            ][..],
+        ),
+        (false, &["data", "data.after"][..]),
+    ] {
+        let values = json!({"enabled": enabled});
+        sim_assert_eq!(
+            have: rendered_keys(&execution, &values)?,
+            want: keys,
+            "enabled={enabled}",
+        );
+        let mapped = if enabled {
+            json!({"data": {"pre-fix": {"inside": "fixed", "after": "fixed"}}})
+        } else {
+            json!({"data": {"after": "fixed"}})
+        };
+        sim_assert_eq!(have: render_bound_yaml(source, &DefineIndex::new(), &format!(r#"(dict "enabled" {enabled})"#))?, want: mapped);
+        assert!(reads_path(&execution, "enabled", &values)?);
+    }
+    Ok(())
 }
 
 /// A dynamic header's terminal indent width determines its structural parent.
@@ -1268,27 +1315,49 @@ fn helper_splice_lowers_summary_branches_into_arms() {
     assert_fragment_dump(source, helpers, expected);
 }
 
-/// Block-scalar bodies are render-suppressed blobs: contained splices keep
-/// influencing the text without sink-typing the entry's document position.
+/// A block-scalar body reads its inputs without turning them into YAML child fields.
 #[test]
-fn block_scalar_body_is_render_suppressed() {
+fn block_scalar_body_is_render_suppressed() -> eyre::Result<()> {
     let source = indoc! {r"
         data:
           config.yaml: |
             port={{ .Values.port }}
             host=localhost
     "};
-    let expected = indoc! {r#"
-        when always:
-          mapping:
-            key "data":
-              when always:
-                mapping:
-                  key "config.yaml":
-                    when always:
-                      scalar suppressed [text{"    port="} splice port partial text{"\n    host=localhost"}]
-    "#};
-    assert_fragment_dump(source, "", expected);
+    let execution = execute_fragment(source);
+    for (port, expected) in [
+        (
+            json!(4222),
+            indoc! {"
+            port=4222
+            host=localhost
+        "},
+        ),
+        (
+            json!("host: local"),
+            indoc! {"
+            port=host: local
+            host=localhost
+        "},
+        ),
+    ] {
+        let values = json!({"port": &port});
+        sim_assert_eq!(
+            have: rendered_keys(&execution, &values)?,
+            want: vec!["data", "data.config.yaml"],
+            "values={values}",
+        );
+        sim_assert_eq!(
+            have: render_bound_yaml(source, &DefineIndex::new(), &format!(r#"(dict "port" {port})"#))?,
+            want: json!({"data": {"config.yaml": expected}}),
+            "values={values}",
+        );
+        assert!(!predicate_holds(&execution.abort_predicate(), &values)?);
+        assert!(execution.reads().iter().any(|read| {
+            read.values_path.encode() == "port" && read.condition.is_unconditional()
+        }));
+    }
+    Ok(())
 }
 
 /// The inline conditional selects text in the sibling slot after `required` succeeds.
@@ -1367,121 +1436,125 @@ fn unresolved_default_tail_lowers_under_the_prior_falsiness() -> eyre::Result<()
     )
 }
 
-/// The agreement matrix for `default` chains: every arm condition below is
-/// what the two carriers together say — a raw-path candidate's own
-/// selection rides its per-path metadata (written by the `default`
-/// evaluation's reachability lane: `truthy` for the primary, the prior
-/// paths' falsiness for a fallback, a disjunction of branches for a path
-/// that occurs twice), and a candidate with no path takes the prior paths'
-/// falsiness from the chain's order. Helm rows for the repeated and nested
-/// shapes: `round8-f69x-evidence/probe/helm-aba-nested-v4.2.3.log`.
-///
-/// A transformed head (`toString`, `printf`, a lexical transform) is not
-/// selected by its raw truthiness, so it ends the exact ordering and the
-/// tail stays an unconditional opaque arm — sound, and the dispatch then
-/// abstains instead of claiming the head. A transformed MIDDLE candidate
-/// (`printf "%.0s"`, no formatter dispatch, the raw path kept with the
-/// transform in effects) leaves the final fallback under an approximate
-/// marker rather than the raw paths' falsiness (`printfMiddle`; Helm
-/// reaches `c` for `a: "", b: "x"`). Literal candidates keep their
-/// unconditional text arm. The repeated chain lowers `a`'s branches once
-/// per occurrence (pre-existing; the dispatch abstains on the overlap).
+/// Helm picks the first nonempty value, including in repeated or nested chains.
 #[test]
-fn default_chain_arms_follow_the_selection_order() {
-    let source = indoc! {r#"
-        two: {{ default .Values.b .Values.a }}
-        unknownTail: {{ default .Release.Name .Values.a }}
-        literalTail: {{ default "lit" .Values.a }}
-        unknownHead: {{ default .Values.a .Release.Name }}
-        repeated: {{ .Values.a | default .Values.b | default .Values.a }}
-        nested: {{ default .Values.c (default .Values.b .Values.a) }}
-        stringifiedHead: {{ .Values.a | toString | default .Values.b }}
-        printfHead: {{ printf "%s" .Values.a | default .Release.Name }}
-        lowerHead: {{ .Values.a | lower | default .Release.Name }}
-        dictTail: {{ default (dict "k" "v") .Values.a }}
-        unknownMiddle: {{ .Values.a | default .Release.Name | default .Values.b }}
-        printfMiddle: {{ .Values.a | default (printf "%.0s" .Values.b) | default .Values.c }}
-    "#};
-    let expected = indoc! {r#"
-        when always:
-          mapping:
-            key "two":
-              when truthy(a):
-                splice a scalar defaulted
-              when !(truthy(a)):
-                splice b scalar
-            key "unknownTail":
-              when truthy(a):
-                splice a scalar defaulted
-              when !(truthy(a)):
-                opaque
-            key "literalTail":
-              when truthy(a):
-                splice a scalar defaulted
-              when always:
-                scalar [text{"lit"}]
-            key "unknownHead":
-              when always:
-                opaque
-              when approximate():
-                splice a scalar
-            key "repeated":
-              when truthy(a):
-                splice a scalar defaulted
-              when (!(truthy(a)) && !(truthy(b))):
-                splice a scalar defaulted
-              when !(truthy(a)):
-                splice b scalar defaulted
-              when truthy(a):
-                splice a scalar defaulted
-              when (!(truthy(a)) && !(truthy(b))):
-                splice a scalar defaulted
-            key "nested":
-              when truthy(a):
-                splice a scalar defaulted
-              when !(truthy(a)):
-                splice b scalar defaulted
-              when (!(truthy(a)) && !(truthy(b))):
-                splice c scalar
-            key "stringifiedHead":
-              when always:
-                splice a scalar defaulted
-              when approximate(a):
-                splice b scalar
-            key "printfHead":
-              when !(matches(a ~ ^$)):
-                splice a scalar defaulted
-              when always:
-                opaque
-            key "lowerHead":
-              when always:
-                splice a scalar defaulted
-              when always:
-                opaque
-            key "dictTail":
-              when truthy(a):
-                splice a scalar defaulted
-              when !(truthy(a)):
-                mapping:
-                  key "k":
-                    when always:
-                      scalar [text{"v"}]
-            key "unknownMiddle":
-              when truthy(a):
-                splice a scalar defaulted
-              when !(truthy(a)):
-                opaque
-              when approximate(a):
-                splice b scalar
-            key "printfMiddle":
-              when truthy(a):
-                splice a scalar defaulted
-              when !(truthy(a)):
-                splice b scalar defaulted
-              when approximate(a, b):
-                splice c scalar
-    "#};
-    assert_fragment_dump(source, "", expected);
+fn default_chain_arms_follow_the_selection_order() -> eyre::Result<()> {
+    for (source, when_empty, when_b) in [
+        ("result: {{ default .Values.b .Values.a }}", "", "B"),
+        (r#"result: {{ default "lit" .Values.a }}"#, "lit", "lit"),
+        (
+            "result: {{ .Values.a | default .Values.b | default .Values.a }}",
+            "",
+            "B",
+        ),
+        (
+            "result: {{ default .Values.c (default .Values.b .Values.a) }}",
+            "C",
+            "B",
+        ),
+    ] {
+        let execution = execute_fragment(source);
+        for (a, b, expected) in [("A", "B", "A"), ("", "B", when_b), ("", "", when_empty)] {
+            let values = json!({"a": a, "b": b, "c": "C"});
+            sim_assert_eq!(
+                have: rendered_scalars(&execution, &values, &["result"])?,
+                want: vec![expected],
+                "source={source}; values={values}",
+            );
+        }
+    }
+    assert_bound_default_selections()
+}
+
+fn assert_bound_default_selections() -> eyre::Result<()> {
+    let mut have = Vec::new();
+    let mut want = Vec::new();
+    for (expression, expected) in [
+        (
+            "default .Values.b .Values.a",
+            [json!("A"), json!("B"), Value::Null],
+        ),
+        (
+            "default .Release.Name .Values.a",
+            [json!("A"), json!("gap-k"), json!("gap-k")],
+        ),
+        (
+            r#"default "lit" .Values.a"#,
+            [json!("A"), json!("lit"), json!("lit")],
+        ),
+        (
+            "default .Values.a .Release.Name",
+            [json!("gap-k"), json!("gap-k"), json!("gap-k")],
+        ),
+        (
+            ".Values.a | default .Values.b | default .Values.a",
+            [json!("A"), json!("B"), Value::Null],
+        ),
+        (
+            "default .Values.c (default .Values.b .Values.a)",
+            [json!("A"), json!("B"), json!("C")],
+        ),
+        (
+            ".Values.a | toString | default .Values.b",
+            [json!("A"), json!("B"), Value::Null],
+        ),
+        (
+            r#"printf "%s" .Values.a | default .Release.Name"#,
+            [json!("A"), json!("gap-k"), json!("gap-k")],
+        ),
+        (
+            ".Values.a | lower | default .Release.Name",
+            [json!("a"), json!("gap-k"), json!("gap-k")],
+        ),
+        (
+            r#"default (dict "k" "v") .Values.a | toJson"#,
+            [json!("A"), json!({"k": "v"}), json!({"k": "v"})],
+        ),
+        (
+            ".Values.a | default .Release.Name | default .Values.b",
+            [json!("A"), json!("gap-k"), json!("gap-k")],
+        ),
+    ] {
+        let source = format!("result: {{{{ {expression} }}}}");
+        for ((a, b), expected) in [("A", "B"), ("", "B"), ("", "")].into_iter().zip(expected) {
+            let values = format!(r#"(dict "a" {a:?} "b" {b:?} "c" "C")"#);
+            let case = format!("{expression} with a={a:?}, b={b:?}");
+            let actual = render_bound_yaml(&source, &DefineIndex::new(), &values)
+                .map_err(|error| error.to_string());
+            have.push((case.clone(), actual));
+            want.push((case, Ok(json!({"result": expected}))));
+        }
+    }
+    sim_assert_eq!(have: have, want: want);
+    let precision_middle = r#".Values.a | default (printf "%.0s" .Values.b) | default .Values.c"#;
+    let source = format!("result: {{{{ {precision_middle} }}}}");
+    sim_assert_eq!(
+        have: render_bound_yaml(&source, &DefineIndex::new(), r#"(dict "a" "A" "b" "B" "c" "C")"#)?,
+        want: json!({"result": "A"}),
+    );
+
+    // The formatter's precision syntax leaves an opaque spelling.
+    // The known selection must still reach C for either spelling of b's input.
+    for b in ["B", ""] {
+        let prefix = format!(
+            r#"{{{{ $_ := set .Values "a" "" }}}}{{{{ $_ := set .Values "b" {b:?} }}}}{{{{ $_ := set .Values "c" "C" }}}}"#
+        );
+        sim_assert_eq!(
+            have: observe_literals(&prefix, precision_middle),
+            want: BTreeSet::from([GuardValue::string("C")]),
+            "b={b:?}",
+        );
+    }
+
+    sim_assert_eq!(
+        have: render_bound_yaml(
+            "result: {{ .Values.a | toString | default .Values.b | toJson }}",
+            &DefineIndex::new(),
+            r#"(dict "a" false "b" "B")"#,
+        )?,
+        want: json!({"result": "false"}),
+    );
+    Ok(())
 }
 
 /// A control bracket inside a block scalar renders nothing of its own,
@@ -1490,7 +1563,7 @@ fn default_chain_arms_follow_the_selection_order() {
 /// `flag=false` renders `other` exactly when `toYaml .Values.y` is `a`), so
 /// `y` is read under `not(flag)` alone and never as block content.
 #[test]
-fn compact_else_if_bracket_in_a_block_scalar_reads_only_its_condition() {
+fn compact_else_if_bracket_in_a_block_scalar_reads_only_its_condition() -> eyre::Result<()> {
     let source = indoc! {r#"
         data:
         {{- if .Values.flag }}
@@ -1498,20 +1571,32 @@ fn compact_else_if_bracket_in_a_block_scalar_reads_only_its_condition() {
             a{{else if eq (toYaml .Values.y) "a"}}
           key: other{{end}}
     "#};
-    let expected = indoc! {r#"
-        when always:
-          mapping:
-            key "data":
-              when always:
-                mapping:
-                  key "key":
-                    when truthy(flag):
-                      scalar suppressed [text{"    a"}]
-                    when (approximate(y) && !(truthy(flag))):
-                      scalar [text{"other"}]
-        reads:
-          flag [truthy(flag)]
-          y [not(flag)]
-    "#};
-    assert_fragment_dump(source, "", expected);
+    let execution = execute_fragment(source);
+    let reads = execution.reads();
+    for (flag, y, expected) in [
+        (true, "a", json!({"data": {"key": "a"}})),
+        (true, "b", json!({"data": {"key": "a"}})),
+        (false, "a", json!({"data": {"key": "other"}})),
+        (false, "b", json!({"data": null})),
+    ] {
+        let values = json!({"flag": flag, "y": y});
+        sim_assert_eq!(
+            have: render_bound_yaml(source, &DefineIndex::new(), &format!(r#"(dict "flag" {flag} "y" {y:?})"#))?,
+            want: expected,
+            "values={values}",
+        );
+        let mut paths = BTreeSet::new();
+        for read in &reads {
+            if predicate_holds(&dnf_predicate(&read.condition), &values)? {
+                paths.insert(read.values_path.encode());
+            }
+        }
+        let expected = if flag {
+            &["flag"][..]
+        } else {
+            &["flag", "y"][..]
+        };
+        sim_assert_eq!(have: paths.into_iter().collect::<Vec<_>>(), want: expected, "flag={flag}");
+    }
+    Ok(())
 }
