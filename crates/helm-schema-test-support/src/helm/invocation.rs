@@ -30,7 +30,7 @@ use std::time::{Duration, Instant};
 use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
-use test_util::scratch::ScratchDir;
+use test_util::scratch::{ScratchDir, target_dir};
 use wait4::Wait4 as _;
 
 /// Names a persistent Helm invocation store.
@@ -1323,8 +1323,8 @@ fn publish_entry(
     Ok(())
 }
 
-/// `HELM_SCHEMA_HELMSWEEP`, else `helmsweep` in the target directory this
-/// test binary was built into (`task build:helmsweep` puts it there).
+/// `HELM_SCHEMA_HELMSWEEP`, else `helmsweep` in the cargo target directory
+/// ([`target_dir`]), where `task build:helmsweep` puts it.
 ///
 /// # Errors
 ///
@@ -1333,13 +1333,9 @@ pub fn find_helmsweep() -> eyre::Result<PathBuf> {
     if let Some(path) = std::env::var_os(HELMSWEEP_VAR) {
         return Ok(PathBuf::from(path).canonicalize()?);
     }
-    let executable = std::env::current_exe()?;
-    // <target>/<profile>/deps/<test binary>
-    let target = executable
-        .ancestors()
-        .nth(3)
-        .ok_or_eyre("test binary is not inside a target directory")?;
-    let program = target.join(format!("helmsweep{}", std::env::consts::EXE_SUFFIX));
+    // The task resolves the directory the same way, from `CARGO_TARGET_DIR`. The test binary's
+    // own path says nothing about it: Cargo may place build output in a separate build directory.
+    let program = target_dir().join(format!("helmsweep{}", std::env::consts::EXE_SUFFIX));
     eyre::ensure!(
         program.is_file(),
         "no helmsweep at {}: run `task build:helmsweep`, set {HELMSWEEP_VAR}, \
