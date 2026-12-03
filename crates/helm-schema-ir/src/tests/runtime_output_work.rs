@@ -14,6 +14,7 @@ fn shared_member_host_reads_keep_the_first_capture_and_all_read_rows() {
     for allows_nil in [false, true] {
         for condition in [Predicate::True, Predicate::truthy_path("enabled")] {
             state.reads.insert(RuntimeRead {
+                validity: None,
                 coverage: ReadCoverage::MemberHost { allows_nil },
                 path: ValuesPath::parse("object"),
                 condition,

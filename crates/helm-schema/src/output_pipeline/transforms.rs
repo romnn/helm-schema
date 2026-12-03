@@ -37,12 +37,16 @@ pub(crate) fn apply_schema_output_pipeline(
 ) -> EngineResult<Value> {
     let options = prepared.request.output;
     let reference_policy = prepared.request.reference_policy;
-    let generated_definitions = OwnedDefinitions::capture(&schema);
+    let before_overrides =
+        (prepared.override_count() != 0).then(|| OwnedDefinitions::capture(&schema));
     let override_identity = prepared.identity();
     for override_schema in prepared.into_prepared_override_schemas() {
         schema = schema_override::apply_prepared_schema_override(schema, override_schema);
     }
-    let generated_definitions = generated_definitions.retain_unchanged(&schema);
+    let generated_definitions = before_overrides.map_or_else(
+        || OwnedDefinitions::generated(&schema),
+        |before| before.retain_unchanged(&schema),
+    );
     // An override that replaced a handle's body owns that definition now.
     let mut anonymous = BTreeMap::new();
     for (handle, origins) in definition_origins {

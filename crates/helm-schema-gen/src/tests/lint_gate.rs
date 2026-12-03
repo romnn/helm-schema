@@ -787,12 +787,13 @@ fn dependency_default_preserves_the_rest_of_a_terminal_decision() -> eyre::Resul
         serde_yaml::to_value(json!({"kid": {"probe": true, "architecture": "standalone"}}))?;
     let different_default =
         serde_yaml::to_value(json!({"kid": {"probe": true, "architecture": "replication"}}))?;
+    let mut presence = crate::condition_encoding::DependencyPresence::new(&decision);
     sim_assert_eq!(
-        have: crate::condition_encoding::guard_ignores_default_presence(&decision, &architecture, &defaults, &defaults),
+        have: presence.ignores(&architecture, &defaults, &defaults),
         want: true
     );
     sim_assert_eq!(
-        have: crate::condition_encoding::guard_ignores_default_presence(&decision, &architecture, &defaults, &different_default),
+        have: presence.ignores(&architecture, &defaults, &different_default),
         want: false
     );
     Ok(())

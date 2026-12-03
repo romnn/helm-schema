@@ -69,8 +69,18 @@ pub struct ValuePathExplanation {
     pub generation: Option<PathGenerationDecision>,
 }
 
+#[derive(Clone)]
 struct PreparedSession {
     analysis: Analysis,
+    values_documents: PreparedValuesDocuments,
+    shadowed_input_paths: BTreeSet<String>,
+    explicit_value_paths: BTreeSet<String>,
+    values_descriptions: BTreeMap<String, String>,
+}
+
+struct TakenGenerationInputs {
+    schema_signals: ContractSchemaSignals,
+    local_schemas: LocalSchemaUniverse,
     values_documents: PreparedValuesDocuments,
     shadowed_input_paths: BTreeSet<String>,
     explicit_value_paths: BTreeSet<String>,
@@ -372,21 +382,84 @@ impl AnalysisSession {
 
     fn take_generated_schema(&mut self) -> EngineResult<GeneratedSchema> {
         if let Some(generated) = self.generated_schema.take() {
+            drop(self.resolved_contract.take());
+            drop(self.finalized_contract.take());
+            drop(self.prepared.take());
             return Ok(Arc::unwrap_or_clone(generated));
         }
-        let resolved = self.resolved()?;
-        drop(self.resolved_contract.take());
-        let ResolvedContract {
-            mut schema,
-            emission_report,
-            definition_origins,
-            generation_decisions: _,
-        } = Arc::unwrap_or_clone(resolved);
-        self.infer_required(&mut schema)?;
+        if let Some(resolved) = self.resolved_contract.take() {
+            let ResolvedContract {
+                mut schema,
+                emission_report,
+                definition_origins,
+                generation_decisions: _,
+            } = Arc::unwrap_or_clone(resolved);
+            self.infer_required(&mut schema)?;
+            drop(self.finalized_contract.take());
+            drop(self.prepared.take());
+            return Ok(GeneratedSchema {
+                schema,
+                emission_report,
+                definition_origins,
+            });
+        }
+        let inputs = self.take_generation_inputs()?;
+        let mut provider_options = self.opts.provider.clone();
+        provider_options.local_schema_universe = inputs.local_schemas;
+        let provider = provider_builder::build_provider(&provider_options, Some(&self.diagnostics));
+        let mut generated = generate_values_schema_with_report(
+            ValuesSchemaInput::new(&inputs.schema_signals, &provider)
+                .with_values_documents(&inputs.values_documents)
+                .with_shadowed_input_paths(&inputs.shadowed_input_paths)
+                .with_values_descriptions(&inputs.values_descriptions)
+                .with_emission_policy(self.resolved_emission_policy()?.policy())
+                .with_authoring_policy(self.opts.authoring),
+        );
+        if self.opts.infer_required {
+            helm_schema_gen::required_inference::apply_required_inference(
+                &mut generated.schema,
+                inputs.schema_signals.schema_evidence_by_value_path(),
+                &inputs.explicit_value_paths,
+            );
+        }
         Ok(GeneratedSchema {
-            schema,
-            emission_report,
-            definition_origins,
+            schema: generated.schema,
+            emission_report: generated.emission_report,
+            definition_origins: generated.definition_origins,
+        })
+    }
+
+    fn take_generation_inputs(&mut self) -> EngineResult<TakenGenerationInputs> {
+        let cached_finalized = self.finalized_contract.take();
+        let owned_prepared = match self.prepared.take() {
+            Some(prepared) => Arc::unwrap_or_clone(prepared),
+            None => PreparedSession::from_generate_options(&self.opts)?,
+        };
+        let PreparedSession {
+            analysis:
+                Analysis {
+                    contract,
+                    local_schemas,
+                },
+            values_documents,
+            shadowed_input_paths,
+            explicit_value_paths,
+            values_descriptions,
+        } = owned_prepared;
+        let schema_signals = if let Some(finalized) = cached_finalized {
+            Arc::unwrap_or_clone(finalized).into_schema_signals()
+        } else {
+            let finalized = contract.finalize();
+            emit_input_channel_diagnostics(finalized.schema_signals(), &self.diagnostics);
+            finalized.into_schema_signals()
+        };
+        Ok(TakenGenerationInputs {
+            schema_signals,
+            local_schemas,
+            values_documents,
+            shadowed_input_paths,
+            explicit_value_paths,
+            values_descriptions,
         })
     }
 

@@ -12,16 +12,17 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use ahash::AHashMap;
+use ahash::{AHashMap, AHashSet};
 use helm_schema_core::{
     CollectionDomain, CollectionQuantifier, Guard, PlainScalarPlacement, Predicate, PredicateMemo,
-    ValuesPath,
+    Validity, ValuesPath,
 };
 use helm_schema_syntax::{
     ScalarStyle, Skeleton, SkeletonSegment, Span, YamlNodeKind, YamlOwnership,
 };
 
 use super::guard::RuntimeGuard;
+use super::output::FailureProof;
 use super::quoted::{self, LexicalState, States};
 use super::relationship::TextFormat;
 use super::{
@@ -189,7 +190,7 @@ pub(super) struct Layout {
 #[derive(Clone, Debug)]
 struct DocumentLayout {
     ownership: Rc<YamlOwnership>,
-    node_index: Rc<std::cell::OnceCell<Vec<IndexedNode>>>,
+    node_index: Rc<std::cell::OnceCell<DocumentNodeIndex>>,
     offset: usize,
     scope: Span,
     condition: Predicate,
@@ -200,13 +201,64 @@ struct DocumentLayout {
 }
 
 #[derive(Debug, Default)]
+struct DocumentNodeIndex {
+    nodes: Vec<IndexedNode>,
+    flow_spans: AHashSet<Span>,
+    block_values: AHashMap<Span, bool>,
+}
+
+impl DocumentLayout {
+    fn block_value(&self, span: Span) -> bool {
+        self.node_index().block_values.get(&span) == Some(&true)
+    }
+
+    fn node_index(&self) -> &DocumentNodeIndex {
+        self.node_index.get_or_init(|| {
+            let mut index = DocumentNodeIndex {
+                nodes: std::iter::repeat_with(IndexedNode::default)
+                    .take(self.ownership.nodes.len())
+                    .collect(),
+                ..DocumentNodeIndex::default()
+            };
+            for (position, node) in self.ownership.nodes.iter().enumerate() {
+                if let Some(parent) = node.parent.and_then(|parent| index.nodes.get_mut(parent)) {
+                    parent.children.push(NodeIx(position));
+                }
+                let mut parent = node.parent;
+                while let Some(ancestor) =
+                    parent.and_then(|parent| self.ownership.nodes.get(parent))
+                {
+                    if matches!(
+                        ancestor.kind,
+                        YamlNodeKind::FlowMapping | YamlNodeKind::FlowSequence
+                    ) {
+                        index.flow_spans.insert(node.span);
+                        break;
+                    }
+                    parent = ancestor.parent;
+                }
+                if !node.key && node.kind == YamlNodeKind::Scalar(ScalarStyle::Plain) {
+                    index.block_values.entry(node.span).or_insert_with(|| {
+                        matches!(
+                            block_parent(&self.ownership, node),
+                            Some(YamlNodeKind::Pair | YamlNodeKind::Item)
+                        )
+                    });
+                }
+            }
+            index
+        })
+    }
+}
+
+#[derive(Debug, Default)]
 struct IndexedNode {
     children: Vec<NodeIx>,
     literal_key: std::cell::OnceCell<Option<String>>,
 }
 
 /// A node of a placed YAML document.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct NodeIx(usize);
 
 /// A literal run or a hole of a placed scalar, in output order.
@@ -223,6 +275,7 @@ struct PrefixBoundary {
 
 pub(crate) struct PlacedDocument<'a> {
     pub(crate) condition: Predicate,
+    pub(crate) validity: Option<&'a Validity>,
     ownership: &'a YamlOwnership,
     layout: &'a Layout,
     document: &'a DocumentLayout,
@@ -382,26 +435,14 @@ impl<'a> PlacedTerm<'a> {
 }
 
 impl<'a> PlacedDocument<'a> {
-    fn indexed_nodes(&self) -> &[IndexedNode] {
-        self.document.node_index.get_or_init(|| {
-            let mut nodes = std::iter::repeat_with(IndexedNode::default)
-                .take(self.ownership.nodes.len())
-                .collect::<Vec<_>>();
-            for (index, node) in self.ownership.nodes.iter().enumerate() {
-                if let Some(parent) = node.parent.and_then(|parent| nodes.get_mut(parent)) {
-                    parent.children.push(NodeIx(index));
-                }
-            }
-            nodes
-        })
-    }
-
     fn span(&self, node: NodeIx) -> Option<Span> {
         self.ownership.nodes.get(node.0).map(|node| node.span)
     }
 
     pub(crate) fn children(&self, node: NodeIx) -> &[NodeIx] {
-        self.indexed_nodes()
+        self.document
+            .node_index()
+            .nodes
             .get(node.0)
             .map_or(&[], |node| node.children.as_slice())
     }
@@ -543,7 +584,9 @@ impl<'a> PlacedDocument<'a> {
     pub(crate) fn literal_key(&self, node: NodeIx) -> Option<&str> {
         let index = node.0;
         let node = self.ownership.nodes.get(index)?;
-        self.indexed_nodes()
+        self.document
+            .node_index()
+            .nodes
             .get(index)?
             .literal_key
             .get_or_init(|| {
@@ -570,30 +613,12 @@ impl<'a> PlacedDocument<'a> {
     }
     pub(crate) fn block_value(&self, node: NodeIx) -> bool {
         self.span(node)
-            .is_some_and(|span| block_value(self.ownership, span))
+            .is_some_and(|span| self.document.block_value(span))
     }
+
     pub(crate) fn flow_context(&self, node: NodeIx) -> bool {
         self.span(node)
-            .is_some_and(|span| self.span_flow_context(span))
-    }
-    fn span_flow_context(&self, span: Span) -> bool {
-        self.ownership
-            .nodes
-            .iter()
-            .filter(|node| node.span == span)
-            .any(|node| {
-                let mut parent = node.parent;
-                while let Some(node) = parent.and_then(|parent| self.ownership.nodes.get(parent)) {
-                    if matches!(
-                        node.kind,
-                        YamlNodeKind::FlowMapping | YamlNodeKind::FlowSequence
-                    ) {
-                        return true;
-                    }
-                    parent = node.parent;
-                }
-                false
-            })
+            .is_some_and(|span| self.document.node_index().flow_spans.contains(&span))
     }
 
     fn terms(&self, span: Span) -> impl Iterator<Item = PlacedTerm<'a>> {
@@ -809,6 +834,7 @@ pub(crate) struct OutputPlacement {
     layouts: Vec<Layout>,
     unknown: Predicate,
     markers: MarkerProvenance,
+    validity: Option<Validity>,
 }
 
 #[derive(Debug, Default)]
@@ -846,9 +872,10 @@ impl OutputPlacement {
     }
 
     pub(crate) fn placed_documents(&self) -> impl Iterator<Item = PlacedDocument<'_>> {
-        self.layouts.iter().flat_map(|layout| {
+        self.layouts.iter().flat_map(move |layout| {
             layout.documents.iter().map(move |document| PlacedDocument {
                 condition: document.condition.clone(),
+                validity: self.validity.as_ref(),
                 ownership: &document.ownership,
                 layout,
                 document,
@@ -937,6 +964,7 @@ impl OutputPlacement {
             layouts: build.layouts,
             unknown,
             markers: build.markers,
+            validity: None,
         }
     }
 
@@ -1051,8 +1079,7 @@ impl OutputPlacement {
 impl Layout {
     fn block_value(&self, id: ObservationId) -> bool {
         for document in &self.documents {
-            let document = &document.ownership;
-            for segment in &document.skeleton.segments {
+            for segment in &document.ownership.skeleton.segments {
                 if !segment.placeholder
                     || !self
                         .terms
@@ -1062,25 +1089,13 @@ impl Layout {
                 {
                     continue;
                 }
-                if block_value(document, segment.range) {
+                if document.block_value(segment.range) {
                     return true;
                 }
             }
         }
         false
     }
-}
-
-fn block_value(document: &YamlOwnership, span: Span) -> bool {
-    let Some(node) = document.nodes.iter().find(|node| {
-        node.span == span && !node.key && node.kind == YamlNodeKind::Scalar(ScalarStyle::Plain)
-    }) else {
-        return false;
-    };
-    matches!(
-        block_parent(document, node),
-        Some(YamlNodeKind::Pair | YamlNodeKind::Item)
-    )
 }
 
 fn block_parent(
@@ -1104,34 +1119,42 @@ fn block_parent(
 #[derive(Debug)]
 pub(super) struct FilePlacement {
     outputs: Vec<OutputPlacement>,
-    pub(super) abort: Predicate,
+    pub(super) failures: Vec<FailureProof>,
 }
 
 impl FilePlacement {
+    #[cfg(test)]
+    pub(super) fn abort_predicate(&self) -> Predicate {
+        Predicate::Or(
+            self.failures
+                .iter()
+                .map(
+                    |FailureProof {
+                         condition,
+                         validity,
+                     }| {
+                        super::validity::conjoin(condition.clone(), validity.as_ref())
+                    },
+                )
+                .collect(),
+        )
+        .normalize_boolean()
+    }
+
     pub(super) fn documents<'a>(
         &'a self,
         roots: &'a BTreeSet<u64>,
     ) -> impl Iterator<Item = PlacedDocument<'a>> {
-        self.outputs
-            .iter()
-            .flat_map(move |output| {
-                output.layouts.iter().filter(move |layout| {
-                    layout.terms.iter().any(|term| {
-                        term.context
-                            .iter()
-                            .chain(term.node().into_iter().flat_map(|node| &node.occurrences))
-                            .any(|id| roots.contains(&id.program))
-                    })
+        self.outputs.iter().flat_map(move |output| {
+            output.placed_documents().filter(move |placed| {
+                placed.layout.terms.iter().any(|term| {
+                    term.context
+                        .iter()
+                        .chain(term.node().into_iter().flat_map(|node| &node.occurrences))
+                        .any(|id| roots.contains(&id.program))
                 })
             })
-            .flat_map(|layout| {
-                layout.documents.iter().map(move |document| PlacedDocument {
-                    condition: document.condition.clone(),
-                    ownership: &document.ownership,
-                    layout,
-                    document,
-                })
-            })
+        })
     }
 
     #[tracing::instrument(skip_all)]
@@ -1140,23 +1163,27 @@ impl FilePlacement {
         let mut outputs = Vec::new();
         let mut failures = Vec::new();
         let mut survivors = Vec::new();
+        let mut failures_by_validity = BTreeMap::<_, Vec<Predicate>>::new();
         for exit in exits {
-            // Placements are claimed under the exported path. A failure needs no earlier
-            // survival either: a document that failed an earlier check fails anyway, at that
-            // check's own exit.
-            let claim = exit.state.path_predicate();
-            let condition = exit.state.whole_path_predicate();
+            // A document that failed an earlier check already aborts at that check's own exit.
+            let reached = exit.state.path_predicate();
+            // Only effects in the instances the document reads can change its placements.
+            let validity = exit
+                .state
+                .validity_reading(&reached, || exit.state.output.inputs());
+            let condition = exit.state.feasible_path_predicate();
             let memo = &exit.state.heap.arena.predicate_memo;
             let placement = if matches!(exit.flow, Flow::Normal(_)) {
                 let mut placement = OutputPlacement::new(
                     &Rc::new(exit.state.output.clone()),
-                    &claim,
+                    &reached,
                     memo,
                     output,
                     &mut syntax,
                     &exit.state.heap.arena.input_paths.borrow(),
                     &exit.state.heap.arena.input_objects.borrow(),
                 );
+                placement.validity = validity;
                 // A surviving exit can own a header even when the opposite branch aborted.
                 if !exit.state.active.coverage_exact() {
                     let capabilities = exit
@@ -1193,31 +1220,37 @@ impl FilePlacement {
                     layouts: Vec::new(),
                     unknown: Predicate::True,
                     markers: MarkerProvenance::default(),
+                    validity: None,
                 }
             };
             if super::output::exit_may_continue(exit) {
                 let invalid = placement.invalid(memo);
-                failures.push(Predicate::all(vec![claim, invalid.clone()]));
+                failures.push(Predicate::all(vec![reached, invalid.clone()]));
                 survivors.push(Predicate::all(vec![condition, invalid.negated()]));
+                // A partially covered abort still proves failure on any input subset certified
+                // sufficient to take every exported branch link on its path.
+                if matches!(exit.flow, Flow::Abort(_))
+                    && let Some(sufficient) = exit.state.active.sufficient_exported_predicate()
+                {
+                    let validity = exit.state.validity_reading(&sufficient, BTreeSet::new);
+                    failures_by_validity
+                        .entry(validity)
+                        .or_default()
+                        .push(sufficient);
+                }
             } else {
-                failures.push(claim);
+                // An exact terminal path proves an abort on its own. The validity of sibling
+                // exits cannot affect that proof.
+                let validity = exit.state.validity_reading(&reached, BTreeSet::new);
+                failures_by_validity
+                    .entry(validity)
+                    .or_default()
+                    .push(reached);
             }
             outputs.push(placement);
         }
-        let abort = Predicate::all(vec![
-            Predicate::Or(failures),
-            Predicate::Or(survivors).negated(),
-        ]);
-        let abort = match exits.first() {
-            Some(exit) => {
-                let arena = &exit.state.heap.arena;
-                arena
-                    .predicate_memo
-                    .normalize(Predicate::Or(vec![abort, certain_flow_abort(arena, exits)]))
-            }
-            None => abort.normalize_boolean(),
-        };
-        Self { outputs, abort }
+        let failures = seal_failure_proofs(exits, failures, survivors, failures_by_validity);
+        Self { outputs, failures }
     }
 
     pub(super) fn certify_sites(&self, exits: &mut [Exit]) {
@@ -1284,29 +1317,132 @@ impl FilePlacement {
     }
 }
 
+fn seal_failure_proofs(
+    exits: &[Exit],
+    failures: Vec<Predicate>,
+    survivors: Vec<Predicate>,
+    mut failures_by_validity: BTreeMap<Option<Validity>, Vec<Predicate>>,
+) -> Vec<FailureProof> {
+    let abort = Predicate::all(vec![
+        Predicate::Or(failures),
+        Predicate::Or(survivors).negated(),
+    ]);
+    let Some(exit) = exits.first() else {
+        return failures_by_validity
+            .into_iter()
+            .filter_map(|(validity, failures)| {
+                let condition = Predicate::Or(failures).normalize_boolean();
+                (condition != Predicate::False).then_some(FailureProof {
+                    condition,
+                    validity,
+                })
+            })
+            .collect();
+    };
+    let arena = &exit.state.heap.arena;
+    let partial = arena.predicate_memo.normalize(Predicate::Or(vec![
+        abort,
+        certain_flow_abort(arena, exits, &mut failures_by_validity),
+    ]));
+    if partial != Predicate::False {
+        let validity = arena.conjoined_validity(
+            exits
+                .iter()
+                .map(|exit| exit.state.validity_reading(&partial, BTreeSet::new)),
+        );
+        failures_by_validity
+            .entry(validity)
+            .or_default()
+            .push(partial);
+    }
+    // Order proofs from fewest validity atoms (`None` first) to most so any condition already
+    // proved under a weaker (implied) validity is subtracted before emitting stronger proofs.
+    let mut entries: Vec<_> = failures_by_validity
+        .into_iter()
+        .map(|(validity, failures)| {
+            let count = arena.validity_atom_count(validity.as_ref());
+            (count, validity, failures)
+        })
+        .collect();
+    entries.sort_by(|(left_count, left_val, _), (right_count, right_val, _)| {
+        left_count
+            .cmp(right_count)
+            .then_with(|| left_val.cmp(right_val))
+    });
+    let mut proofs: Vec<FailureProof> = Vec::with_capacity(entries.len());
+    for (_, validity, failures) in entries {
+        let condition = arena.predicate_memo.normalize(Predicate::Or(failures));
+        if condition == Predicate::False {
+            continue;
+        }
+        let covered: Vec<Predicate> = proofs
+            .iter()
+            .filter(|existing| {
+                arena.validity_implies(validity.as_ref(), existing.validity.as_ref())
+            })
+            .map(|existing| existing.condition.clone())
+            .collect();
+        if !covered.is_empty()
+            && arena
+                .predicate_memo
+                .exactly_implies(&condition, &Predicate::Or(covered))
+        {
+            continue;
+        }
+        proofs.push(FailureProof {
+            condition,
+            validity,
+        });
+    }
+    proofs
+}
+
 /// Aborts can cover both arms of a decision that has no input predicate. Join
 /// the runtime regions before projecting a sufficient predicate over input.
-fn certain_flow_abort(arena: &super::Arena, exits: &[Exit]) -> Predicate {
-    if !exits
-        .iter()
-        .any(|exit| matches!(exit.flow, Flow::Abort(_)) && !exit.state.active.coverage_exact())
-    {
+fn certain_flow_abort(
+    arena: &super::Arena,
+    exits: &[Exit],
+    proofs: &mut BTreeMap<Option<Validity>, Vec<Predicate>>,
+) -> Predicate {
+    if !exits.iter().any(|exit| {
+        matches!(exit.flow, Flow::Abort(_)) && !exit.state.active.exported_coverage_exact()
+    }) {
         return Predicate::False;
     }
     let mut aborted = RuntimeGuard::False;
     let mut continued = RuntimeGuard::False;
+    let mut by_validity = BTreeMap::new();
     for exit in exits {
         let active = &exit.state.active;
         if matches!(exit.flow, Flow::Abort(_)) {
-            aborted = arena.union_runtime_guards(&aborted, &arena.exported_path_guard(active));
+            let guard = arena.exported_path_guard(active);
+            aborted = arena.union_runtime_guards(&aborted, &guard);
+            let validity = exit
+                .state
+                .validity_reading(&active.exported_predicate(), BTreeSet::new);
+            let group = by_validity.entry(validity).or_insert(RuntimeGuard::False);
+            *group = arena.union_runtime_guards(group, &guard);
         } else {
             continued =
                 arena.union_runtime_guards(&continued, &arena.runtime_path(&active.edges()));
         }
     }
-    let ended =
-        arena.intersect_runtime_guards(&aborted, &arena.complement_runtime_guard(&continued));
-    arena.budget_test(ended).when_true.clone()
+    let stopped = arena.complement_runtime_guard(&continued);
+    let proof = |aborted: &RuntimeGuard| {
+        let ended = arena.intersect_runtime_guards(aborted, &stopped);
+        arena.budget_test(ended).when_true.clone()
+    };
+    // Every group excludes the same survivors. Independent proofs retain their own support,
+    // while the joint proof can also discharge complementary unknown choices.
+    if by_validity.len() > 1 {
+        for (validity, guard) in by_validity {
+            let condition = proof(&guard);
+            if condition != Predicate::False {
+                proofs.entry(validity).or_default().push(condition);
+            }
+        }
+    }
+    proof(&aborted)
 }
 
 struct LayoutBuilder<'a> {
@@ -4159,7 +4295,8 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::Member(_)
             | super::relationship::ValueOperation::Copy
             | super::relationship::ValueOperation::Pick(_)
-            | super::relationship::ValueOperation::Merge { overwrite: _ } => States::new(),
+            | super::relationship::ValueOperation::Merge { overwrite: _ }
+            | super::relationship::ValueOperation::SequenceParts => States::new(),
         }
     }
 
@@ -4184,6 +4321,7 @@ impl<'a> LexicalTransfers<'a> {
             return Self::choice(decision, branches, memo);
         }
         let path = source.identity();
+        let mut unchanged_guard = Predicate::True;
         if let Some(path) = path
             && matches!(
                 source.go_type(),
@@ -4196,20 +4334,29 @@ impl<'a> LexicalTransfers<'a> {
                 self.input_objects,
                 self.remaining.min(1024),
             );
-            let unchanged = query.original_unchanged(path, &source.heap);
+            let guard = query.original_unchanged_guard(path, &source.heap);
             self.remaining = self.remaining.saturating_sub(query.work());
-            if !unchanged {
+            let Some(guard) = guard else {
                 return States::new();
-            }
+            };
+            unchanged_guard = guard;
         }
         let mut states = self.value(source, state, memo);
         // Sprig prints nil as <nil>, outside the raw-emission alphabet.
         if let Some(path) = path {
             let nil = super::kinds::input_nil_predicate(path);
             for condition in states.values_mut() {
+                let mut parts = vec![condition.clone(), nil.clone().negated()];
+                if unchanged_guard != Predicate::True {
+                    parts.push(unchanged_guard.clone());
+                }
+                *condition = memo.normalize(Predicate::all(parts));
+            }
+        } else if unchanged_guard != Predicate::True {
+            for condition in states.values_mut() {
                 *condition = memo.normalize(Predicate::all(vec![
                     condition.clone(),
-                    nil.clone().negated(),
+                    unchanged_guard.clone(),
                 ]));
             }
         }

@@ -613,6 +613,44 @@ fn a_sibling_writer_may_rewrite_what_the_shared_release_exports() -> eyre::Resul
     ])
 }
 
+#[test]
+fn a_child_export_into_release_preserves_the_parents_values_demands() -> eyre::Result<()> {
+    let schema = graph_schema(
+        "v: ok\n",
+        indoc! {"
+            x: {}
+            program: text
+        "},
+        &[
+            (
+                "charts/child/templates/child.yaml",
+                indoc! {r#"
+                    {{ $_ := set .Release "private" (dict "v" .Values.x) }}
+                    {{ $_ := tpl .Values.program $ }}
+                "#},
+            ),
+            ("templates/root.yaml", "{{ $_ := upper .Values.v }}"),
+        ],
+        false,
+    )?;
+    let program = r#"{{ $_ := set .Values "foo" "bar" }}"#;
+    assert_verdicts(
+        &schema,
+        &[
+            (
+                "parent number",
+                json!({"v": 7, "child": {"x": {}, "program": program, "global": {}}}),
+                false,
+            ),
+            (
+                "parent string",
+                json!({"v": "ok", "child": {"x": {}, "program": program, "global": {}}}),
+                true,
+            ),
+        ],
+    )
+}
+
 /// A sibling's unknown program reaches another sibling's private object only through a stored
 /// alias, so Helm 4.2.3 fails the private integer whatever the program does. Holding that needs
 /// the writer's effect guarded by the export condition when the object is read (ADR 0072 §5).
@@ -836,9 +874,8 @@ fn a_skipped_opaque_writer_leaves_a_later_check_intact() -> eyre::Result<()> {
     )
 }
 
-#[test]
-fn all_release_name_branches_abort_when_the_library_is_disabled() -> eyre::Result<()> {
-    let schema = law_schema(&[
+fn tagged_library_schema(values: &str, templates: &[(&str, &str)]) -> eyre::Result<Value> {
+    let mut chart = vec![
         (
             "Chart.yaml",
             indoc! {"
@@ -852,7 +889,7 @@ fn all_release_name_branches_abort_when_the_library_is_disabled() -> eyre::Resul
                       - library
             "},
         ),
-        ("values.yaml", "{}\n"),
+        ("values.yaml", values),
         (
             "charts/library/Chart.yaml",
             indoc! {"
@@ -866,7 +903,16 @@ fn all_release_name_branches_abort_when_the_library_is_disabled() -> eyre::Resul
             "charts/library/templates/_value.tpl",
             r#"{{ define "library.value" }}text{{ end }}"#,
         ),
-        (
+    ];
+    chart.extend_from_slice(templates);
+    law_schema(&chart)
+}
+
+#[test]
+fn all_release_name_branches_abort_when_the_library_is_disabled() -> eyre::Result<()> {
+    let schema = tagged_library_schema(
+        "{}\n",
+        &[(
             "templates/cm.yaml",
             indoc! {r#"
                 apiVersion: v1
@@ -876,8 +922,8 @@ fn all_release_name_branches_abort_when_the_library_is_disabled() -> eyre::Resul
                 data:
                   value: {{ if eq .Release.Name "one" }}{{ include "library.value" . | quote }}{{ else }}{{ include "library.value" (dict) | quote }}{{ end }}
             "#},
-        ),
-    ])?;
+        )],
+    )?;
     assert_verdicts(
         &schema,
         &[
@@ -886,6 +932,55 @@ fn all_release_name_branches_abort_when_the_library_is_disabled() -> eyre::Resul
             ("absent", json!({"tags": {}}), true),
         ],
     )
+}
+
+#[test]
+fn missing_helper_depends_on_when_helm_selects_the_call() -> eyre::Result<()> {
+    let values = indoc! {r#"
+        program: ""
+        name: outer
+        use: true
+        tags: {}
+    "#};
+    let helpers = indoc! {r#"
+        {{ define "outer" }}{{ include "inner" . }}{{ end }}
+        {{ define "inner" }}{{ include "library.value" . }}{{ end }}
+        {{ define "safe" }}ready{{ end }}
+    "#};
+    let repair = r#"{{ $_ := set .Values "use" false }}{{ $_ := set .Values "name" "safe" }}"#;
+    for (call, renders_without_library) in [
+        (r#"{{ include "outer" . | quote }}"#, false),
+        ("{{ include .Values.name . | quote }}", true),
+        (
+            r#"{{ if .Values.use }}{{ include "outer" . | quote }}{{ else }}"skip"{{ end }}"#,
+            true,
+        ),
+    ] {
+        let manifest = formatdoc! {"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {{name: test}}
+            data:
+              value: {call}
+        "};
+        let schema = tagged_library_schema(
+            values,
+            &[
+                ("templates/_helpers.tpl", helpers),
+                ("templates/z.yaml", "{{ $_ := tpl .Values.program . }}"),
+                ("templates/a.yaml", &manifest),
+            ],
+        )?;
+        let document = |enabled| json!({"program": repair, "name": "outer", "use": true, "tags": {"library": enabled}});
+        assert_verdicts(
+            &schema,
+            &[
+                ("enabled", document(true), true),
+                (call, document(false), renders_without_library),
+            ],
+        )?;
+    }
+    Ok(())
 }
 
 fn missing_library_schema(architecture: &str) -> eyre::Result<Value> {

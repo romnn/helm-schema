@@ -32,6 +32,7 @@ pub(super) struct DecisionNode {
     alias_free: bool,
     queries: Rc<GuardQueries>,
     retained_work: OnceCell<Box<RetainedGuardNodes>>,
+    impossible: OnceCell<bool>,
 }
 
 impl Drop for DecisionNode {
@@ -474,7 +475,13 @@ impl RuntimeGuard {
             Self::False => true,
             Self::True => false,
             Self::Branch(node) if node.alias_free => false,
-            Self::Branch(_) => self.compatible(true, &Self::True, true) == Some(false),
+            Self::Branch(node) => {
+                if let Some(&impossible) = node.impossible.get() {
+                    return impossible;
+                }
+                self.compatible(true, &Self::True, true)
+                    .is_some_and(|possible| *node.impossible.get_or_init(|| !possible))
+            }
         }
     }
 
@@ -586,6 +593,11 @@ impl RuntimeGuard {
     }
 
     fn compatible(&self, outcome: bool, other: &Self, other_outcome: bool) -> Option<bool> {
+        let _query = tracing::debug_span!(
+            target: "helm_schema_ir::counters",
+            "runtime_guard_compatibility"
+        )
+        .entered();
         let queries = match (self, other) {
             (Self::Branch(left), Self::Branch(right)) => {
                 if !Rc::ptr_eq(&left.queries, &right.queries) {
@@ -632,22 +644,35 @@ impl RuntimeGuard {
             }
             (Self::False | Self::True, Self::False | Self::True) => None,
         };
-        if let Some(queries) = queries
-            && let Some(result) = queries.canonical.borrow_mut().compatible(
-                [(self, outcome), (other, other_outcome)],
-                Rc::as_ptr(queries),
+        let search = || {
+            self.satisfiable(
+                other,
+                outcome,
+                other_outcome,
+                None,
+                &mut GuardWorkBudget::new(MAX_PROJECTION_WORK),
             )
+        };
+        let Some(queries) = queries else {
+            return search();
+        };
+        if let (Self::Branch(left), Self::Branch(right)) = (self, other)
+            && !Rc::ptr_eq(&left.queries, &right.queries)
         {
-            return Some(result);
+            return search();
         }
-        self.satisfiable(
-            other,
-            outcome,
-            other_outcome,
-            None,
-            &mut GuardWorkBudget::new(MAX_PROJECTION_WORK),
-        )
+        let mut canonical = queries.canonical.borrow_mut();
+        let operands = [(self, outcome), (other, other_outcome)];
+        let context = Rc::as_ptr(queries);
+        if canonical.has_forms([self, other], context) {
+            canonical.compatible(operands, context).or_else(search)
+        } else {
+            // A cold diagram can build both sides of a large runtime choice.
+            // A short proof can settle the same query before either side is built.
+            search().or_else(|| canonical.compatible(operands, context))
+        }
     }
+
     #[tracing::instrument(skip_all, target = "helm_schema_ir::value::guard_proofs")]
     fn satisfiable<'a>(
         &'a self,
@@ -914,6 +939,8 @@ impl DecisionStore {
             return Ok(RuntimeGuard::Branch(node));
         }
         work.charge()?;
+        let _node = tracing::debug_span!(target: "helm_schema_ir::counters", "runtime_guard_node")
+            .entered();
         let id = self.next_node + 2;
         self.next_node += 1;
         let input_exact = test.runtime.as_ref().map_or(
@@ -931,6 +958,7 @@ impl DecisionStore {
             alias_free,
             queries: Rc::clone(&self.queries),
             retained_work: OnceCell::new(),
+            impossible: OnceCell::new(),
         });
         // Keep intermediate results reusable until collection, including throughout recursive apply.
         self.working.push(Rc::clone(&node));
@@ -1610,9 +1638,9 @@ impl Arena {
     /// Joins two continuations' paths at their fork point (ADR 0072 §2).
     ///
     /// Reachability returns to the fork point when the two tails cover it; otherwise the
-    /// disjunction of their branches is the joined branch. Validity joins as
-    /// `(reach_left ∧ valid_left) ∨ (reach_right ∧ valid_right)` and is never dropped. The
-    /// disjunction of the whole tails is the joined survival, which refines feasibility only.
+    /// disjunction of their branches is the joined branch. The disjunction of the whole tails is
+    /// the joined survival, which refines feasibility only. Analysis validity is not on the path
+    /// ([`super::validity`]).
     /// Each view joins as `ITE(decision, left, right)`: the union of the tails when they are
     /// disjoint, and each source path gated by an independent choice when they overlap.
     #[tracing::instrument(skip_all)]
@@ -1645,51 +1673,26 @@ impl Arena {
             &self.next_decision,
             &mut work,
         );
-        let mut join = |kept: fn(LinkKind) -> bool, with_reach: bool| {
-            let [left, right] = [&left_tail, &right_tail].map(|tail| {
-                let condition = store.conjunction(&tail_edges(tail, kept), &self.next_decision);
-                if with_reach {
-                    let reach = store.conjunction(
-                        &tail_edges(tail, |kind| kind == LinkKind::Branch),
-                        &self.next_decision,
-                    );
-                    store.apply(
-                        Operation::And,
-                        &reach,
-                        &condition,
-                        &self.next_decision,
-                        &mut work,
-                    )
-                } else {
-                    condition
-                }
-            });
+        let mut join = |kept: fn(LinkKind) -> bool| {
+            let [left, right] = [&left_tail, &right_tail]
+                .map(|tail| store.conjunction(&tail_edges(tail, kept), &self.next_decision));
             store.choice(&selector, &left, &right, &self.next_decision, &mut work)
         };
-        let reach = join(|kind| kind == LinkKind::Branch, false);
-        let has = |kind: LinkKind| {
-            left_tail
-                .iter()
-                .chain(&right_tail)
-                .any(|link| link.kind() == kind)
-        };
-        let valid = has(LinkKind::Assume).then(|| join(|kind| kind == LinkKind::Assume, true));
-        let survival = has(LinkKind::Survival).then(|| join(LinkKind::is_feasibility, false));
+        let reach = join(|kind| kind == LinkKind::Branch);
+        let survival = left_tail
+            .iter()
+            .chain(&right_tail)
+            .any(|link| link.kind() == LinkKind::Survival)
+            .then(|| join(|_| true));
         let mut active = common;
         for (guard, kind) in [
             (Some(reach), LinkKind::Branch),
-            (valid, LinkKind::Assume),
             (survival, LinkKind::Survival),
         ] {
             let Some(guard) = guard else {
                 continue;
             };
-            // An assumption is dropped only when the exported prefix implies it.
-            let known = if kind == LinkKind::Assume {
-                self.exported_path_guard_in(&mut store, &active)
-            } else {
-                self.path_guard_in(&mut store, &active)
-            };
+            let known = self.path_guard_in(&mut store, &active);
             let test = self.guard_test(&mut store, guard);
             if test.constant_outcome() != Some(true) && known.implies_test(&test) != Some(true) {
                 active.push(DecisionEdge { test, taken: true }, kind);
@@ -1711,8 +1714,8 @@ impl Arena {
         left_tail: &[&PathLink],
         right_tail: &[&PathLink],
     ) -> (Rc<FrozenTest>, bool) {
-        let left_edges = tail_edges(left_tail, LinkKind::is_feasibility);
-        let right_edges = tail_edges(right_tail, LinkKind::is_feasibility);
+        let left_edges = tail_edges(left_tail, |_| true);
+        let right_edges = tail_edges(right_tail, |_| true);
         if let Some((left, _)) = left_edges
             .first()
             .zip(right_edges.first())
@@ -1849,18 +1852,6 @@ fn tail_edges(tail: &[&PathLink], kept: impl Fn(LinkKind) -> bool) -> Vec<Decisi
 }
 
 impl Arena {
-    /// The test that every assumption link of `path` holds, or `None` when it has none.
-    pub(super) fn assumption_test(&self, path: &Path) -> Option<Rc<FrozenTest>> {
-        let links = path.links();
-        let edges = tail_edges(&links, |kind| kind == LinkKind::Assume);
-        if edges.is_empty() {
-            return None;
-        }
-        let mut store = self.guards.borrow_mut();
-        let guard = store.conjunction(&edges, &self.next_decision);
-        Some(self.guard_test(&mut store, guard))
-    }
-
     /// Conjoins one edge to a guard, under its own allowance (ADR 0072 §10).
     pub(super) fn conjoin_edge(&self, guard: &RuntimeGuard, edge: &DecisionEdge) -> RuntimeGuard {
         let mut store = self.guards.borrow_mut();

@@ -1802,3 +1802,57 @@ fn truncating_a_composed_word_keeps_the_following_plain_document_slot() -> eyre:
     );
     Ok(())
 }
+
+/// Passing `deepCopy $ | mustMerge $args` into a helper preserves YAML placements for inputs
+/// read through the deep-copied `.Values` map.
+#[test]
+fn deep_copy_root_merged_into_helper_context_preserves_yaml_placement() -> eyre::Result<()> {
+    let helpers = indoc::indoc! {r#"
+        {{- define "work" -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: {{ .Values.name }}
+          annotations:
+            {{- toYaml .Values.ann | nindent 4 }}
+        {{- end -}}
+    "#};
+    let source = indoc::indoc! {r#"
+        {{- $args := dict "Extra" "x" -}}
+        {{- include "work" (deepCopy $ | mustMerge $args) -}}
+    "#};
+    let mut defines = DefineIndex::new();
+    defines.add_file_source("templates/_helpers.tpl", helpers);
+    let ir = crate::SymbolicIrContext::new(&defines)
+        .generate_contract_ir(source)
+        .finalize();
+    let values = json!({"name": "demo", "ann": {"k": "v"}});
+    let has_placement =
+        |path: &[&str], kind: crate::ValueKind, source_path: &str| -> eyre::Result<bool> {
+            let yaml_path = crate::YamlPath(path.iter().map(|s| (*s).to_owned()).collect());
+            let expected_source = helm_schema_core::ValuesPath::parse(source_path);
+            for use_ in ir.uses().iter().filter(|u| {
+                u.path == yaml_path && u.kind == kind && u.source_expr == expected_source
+            }) {
+                for disjunct in use_.condition.disjuncts() {
+                    let mut holds = true;
+                    for predicate in disjunct {
+                        holds &= matches(predicate, &values)?;
+                    }
+                    if holds {
+                        return Ok(true);
+                    }
+                }
+            }
+            Ok(false)
+        };
+    sim_assert_eq!(
+        have: has_placement(&["metadata", "name"], crate::ValueKind::Scalar, "name")?,
+        want: true
+    );
+    sim_assert_eq!(
+        have: has_placement(&["metadata", "annotations"], crate::ValueKind::YamlSerialized, "ann")?,
+        want: true
+    );
+    Ok(())
+}

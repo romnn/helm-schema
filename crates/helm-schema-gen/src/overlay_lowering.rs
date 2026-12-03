@@ -811,7 +811,8 @@ fn positive_self_type(guard: &ConditionalGuard, target: &ValuesPath) -> bool {
         ConditionalGuard::AllOf(guards) => {
             guards.iter().any(|guard| positive_self_type(guard, target))
         }
-        ConditionalGuard::Decision(_)
+        ConditionalGuard::Validity(_)
+        | ConditionalGuard::Decision(_)
         | ConditionalGuard::Requirement(_)
         | ConditionalGuard::Truthy { path: _ }
         | ConditionalGuard::With { path: _ }
@@ -864,7 +865,8 @@ fn type_guard_implies_schema(
         ConditionalGuard::AnyOf(guards) => guards
             .iter()
             .all(|guard| type_guard_implies_schema(guard, target, schema)),
-        ConditionalGuard::Decision(_)
+        ConditionalGuard::Validity(_)
+        | ConditionalGuard::Decision(_)
         | ConditionalGuard::Requirement(_)
         | ConditionalGuard::Truthy { path: _ }
         | ConditionalGuard::With { path: _ }

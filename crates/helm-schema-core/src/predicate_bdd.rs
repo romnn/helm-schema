@@ -141,7 +141,7 @@ impl PredicateMemo {
             .fallback_feasibility
             .borrow()
             .get_key_value(&simplified)
-            && same_build_sharing(previous, &simplified)
+            && same_build_sharing([(previous, &simplified)])
         {
             return cached;
         }
@@ -167,15 +167,21 @@ impl PredicateMemo {
 }
 
 // A cold build charges nodes by identity, so equal roots must share in the same places.
-fn same_build_sharing(left: &Predicate, right: &Predicate) -> bool {
-    if left.node_id() == right.node_id()
-        || left.syntax_size() <= crate::predicate::DIRECT_WALK_NODES
+fn same_build_sharing<const N: usize>(roots: [(&Predicate, &Predicate); N]) -> bool {
+    if roots
+        .iter()
+        .all(|(left, right)| left.node_id() == right.node_id())
+        || roots
+            .iter()
+            .map(|(left, _)| left.syntax_size())
+            .sum::<usize>()
+            <= crate::predicate::DIRECT_WALK_NODES.saturating_sub(if N == 1 { 0 } else { 2 })
     {
         return true;
     }
     let mut left_ids = AHashMap::new();
     let mut right_ids = AHashSet::new();
-    let mut pending = vec![(left, right)];
+    let mut pending = roots.to_vec();
     while let Some((left, right)) = pending.pop() {
         let right_id = right.node_id();
         if let Some(previous) = left_ids.insert(left.node_id(), right_id) {
@@ -302,7 +308,8 @@ fn is_atomic_guard(guard: &Guard) -> bool {
             member: _,
             value: _,
         }
-        | Guard::ContainsTruthyMember { path: _, member: _ } => true,
+        | Guard::ContainsTruthyMember { path: _, member: _ }
+        | Guard::Validity(_) => true,
     }
 }
 
@@ -389,13 +396,78 @@ struct PredicateBdd<'a> {
     atoms: Vec<GuardAtom<'a>>,
     atom_indices: AHashMap<AtomIndexKey<'a>, usize>,
     literal_prototypes: RefCell<AHashMap<usize, Predicate>>,
+    tables: BddTables,
+    built: PredicateBuilds<'a>,
+    remaining_work: usize,
+    node_budget: NodeBudget,
+}
+
+#[derive(Default)]
+struct BddScratch {
     nodes: Vec<BddNode>,
     unique_nodes: AHashMap<BddNode, usize>,
     apply_cache: AHashMap<(BooleanOp, usize, usize), usize>,
     negation_cache: AHashMap<usize, usize>,
-    built: PredicateBuilds<'a>,
-    remaining_work: usize,
-    node_budget: NodeBudget,
+}
+
+/// Owned scratch tables returned to the thread-local pool on drop without
+/// tying `PredicateBdd<'a>`'s drop-check to `'a`.
+struct BddTables(BddScratch);
+
+impl BddTables {
+    fn take() -> Self {
+        let scratch = BDD_SCRATCH
+            .try_with(|cell| {
+                cell.try_borrow_mut()
+                    .map(|mut scratch| std::mem::take(&mut *scratch))
+                    .unwrap_or_default()
+            })
+            .unwrap_or_default();
+        Self(scratch)
+    }
+}
+
+thread_local! {
+    static BDD_SCRATCH: RefCell<BddScratch> = RefCell::default();
+}
+
+const MAX_RETAINED_BDD_CAPACITY: usize = 65_536;
+
+impl Drop for BddTables {
+    fn drop(&mut self) {
+        let BddScratch {
+            mut nodes,
+            mut unique_nodes,
+            mut apply_cache,
+            mut negation_cache,
+        } = std::mem::take(&mut self.0);
+        nodes.clear();
+        unique_nodes.clear();
+        apply_cache.clear();
+        negation_cache.clear();
+        if nodes.capacity() > MAX_RETAINED_BDD_CAPACITY {
+            nodes = Vec::new();
+        }
+        if unique_nodes.capacity() > MAX_RETAINED_BDD_CAPACITY {
+            unique_nodes = AHashMap::new();
+        }
+        if apply_cache.capacity() > MAX_RETAINED_BDD_CAPACITY {
+            apply_cache = AHashMap::new();
+        }
+        if negation_cache.capacity() > MAX_RETAINED_BDD_CAPACITY {
+            negation_cache = AHashMap::new();
+        }
+        let _ = BDD_SCRATCH.try_with(|cell| {
+            if let Ok(mut scratch) = cell.try_borrow_mut() {
+                *scratch = BddScratch {
+                    nodes,
+                    unique_nodes,
+                    apply_cache,
+                    negation_cache,
+                };
+            }
+        });
+    }
 }
 
 pub(crate) fn normalize(predicate: Predicate) -> Predicate {
@@ -518,26 +590,36 @@ fn simplify_structure_uncached(predicate: Predicate, memo: &PredicateMemo) -> Pr
                     }
                 }
             }
-            let exact = Predicate::all(
-                factors
-                    .iter()
-                    .filter(|factor| !factor.contains_approximation())
-                    .cloned()
-                    .collect(),
-            );
-            factors.retain(|factor| {
-                let PredicateKind::Approximate {
-                    sound_subset: Some(sound_subset),
-                    ..
-                } = factor.kind()
-                else {
-                    return true;
-                };
-                // The subset implies the opaque runtime condition. When the
-                // other exact conjuncts already imply that subset, the
-                // runtime condition is known true and contributes nothing.
-                !memo.exactly_implies(&exact, sound_subset)
-            });
+            if factors.iter().any(|factor| {
+                matches!(
+                    factor.kind(),
+                    PredicateKind::Approximate {
+                        sound_subset: Some(_),
+                        ..
+                    }
+                )
+            }) {
+                let exact = Predicate::all(
+                    factors
+                        .iter()
+                        .filter(|factor| !factor.contains_approximation())
+                        .cloned()
+                        .collect(),
+                );
+                factors.retain(|factor| {
+                    let PredicateKind::Approximate {
+                        sound_subset: Some(sound_subset),
+                        ..
+                    } = factor.kind()
+                    else {
+                        return true;
+                    };
+                    // The subset implies the opaque runtime condition. When the
+                    // other exact conjuncts already imply that subset, the
+                    // runtime condition is known true and contributes nothing.
+                    !memo.exactly_implies(&exact, sound_subset)
+                });
+            }
             match factors.len() {
                 0 => Predicate::True,
                 1 => factors.pop_first().unwrap_or(Predicate::True),
@@ -576,7 +658,30 @@ fn simplify_structure_uncached(predicate: Predicate, memo: &PredicateMemo) -> Pr
 }
 
 pub(crate) fn exact_implies(antecedent: &Predicate, consequent: &Predicate) -> bool {
-    exact_implies_uncached(antecedent, consequent)
+    thread_local! {
+        static IMPLICATIONS: RefCell<AHashMap<(Predicate, Predicate), bool>> =
+            RefCell::default();
+    }
+    let key = (antecedent.clone(), consequent.clone());
+    if let Some(implies) = IMPLICATIONS.with_borrow(|implications| {
+        let ((previous_antecedent, previous_consequent), &implies) =
+            implications.get_key_value(&key)?;
+        same_build_sharing([
+            (previous_antecedent, antecedent),
+            (previous_consequent, consequent),
+        ])
+        .then_some(implies)
+    }) {
+        return implies;
+    }
+    let implies = exact_implies_uncached(antecedent, consequent);
+    IMPLICATIONS.with_borrow_mut(|implications| {
+        if implications.len() >= 1 << 14 {
+            implications.clear();
+        }
+        implications.entry(key).or_insert(implies);
+    });
+    implies
 }
 
 fn exact_implies_uncached(antecedent: &Predicate, consequent: &Predicate) -> bool {
@@ -639,10 +744,7 @@ impl<'a> PredicateBdd<'a> {
             atoms,
             atom_indices,
             literal_prototypes: RefCell::default(),
-            nodes: Vec::new(),
-            unique_nodes: AHashMap::new(),
-            apply_cache: AHashMap::new(),
-            negation_cache: AHashMap::new(),
+            tables: BddTables::take(),
             built,
             remaining_work,
             node_budget,
@@ -727,7 +829,7 @@ impl<'a> PredicateBdd<'a> {
             return Some(terminal);
         }
         let key = (op, left, right);
-        if let Some(result) = self.apply_cache.get(&key) {
+        if let Some(result) = self.tables.0.apply_cache.get(&key) {
             return Some(*result);
         }
         let left_variable = self.variable(left);
@@ -738,7 +840,7 @@ impl<'a> PredicateBdd<'a> {
         let when_false = self.apply(op, left_false, right_false)?;
         let when_true = self.apply(op, left_true, right_true)?;
         let result = self.make_node(variable, when_false, when_true)?;
-        self.apply_cache.insert(key, result);
+        self.tables.0.apply_cache.insert(key, result);
         Some(result)
     }
 
@@ -749,15 +851,15 @@ impl<'a> PredicateBdd<'a> {
             TRUE => return Some(FALSE),
             _ => {}
         }
-        if let Some(negated) = self.negation_cache.get(&node) {
+        if let Some(negated) = self.tables.0.negation_cache.get(&node) {
             return Some(*negated);
         }
         let current = self.node(node)?;
         let when_false = self.negated(current.when_false)?;
         let when_true = self.negated(current.when_true)?;
         let negated = self.make_node(current.variable, when_false, when_true)?;
-        self.negation_cache.insert(node, negated);
-        self.negation_cache.insert(negated, node);
+        self.tables.0.negation_cache.insert(node, negated);
+        self.tables.0.negation_cache.insert(negated, node);
         Some(negated)
     }
 
@@ -785,25 +887,25 @@ impl<'a> PredicateBdd<'a> {
             when_true,
             depth,
         };
-        if let Some(existing) = self.unique_nodes.get(&node) {
+        if let Some(existing) = self.tables.0.unique_nodes.get(&node) {
             return Some(*existing);
         }
         if let NodeBudget::Arena { charge_allocations } = self.node_budget {
-            if self.nodes.len() >= MAX_BDD_NODES {
+            if self.tables.0.nodes.len() >= MAX_BDD_NODES {
                 return None;
             }
             if charge_allocations {
                 self.remaining_work = self.remaining_work.checked_sub(1)?;
             }
         }
-        let id = self.nodes.len() + 2;
-        self.nodes.push(node);
-        self.unique_nodes.insert(node, id);
+        let id = self.tables.0.nodes.len() + 2;
+        self.tables.0.nodes.push(node);
+        self.tables.0.unique_nodes.insert(node, id);
         Some(id)
     }
 
     fn node(&self, id: usize) -> Option<BddNode> {
-        self.nodes.get(id.checked_sub(2)?).copied()
+        self.tables.0.nodes.get(id.checked_sub(2)?).copied()
     }
 
     fn variable(&self, id: usize) -> usize {
@@ -824,7 +926,7 @@ impl<'a> PredicateBdd<'a> {
         self.paths_to_with_work(root, target, &mut { MAX_BDD_WORK })
     }
 
-    #[tracing::instrument(skip_all, level = "debug", fields(root, target, nodes = self.nodes.len(), complete = tracing::field::Empty, paths = tracing::field::Empty, literals = tracing::field::Empty))]
+    #[tracing::instrument(skip_all, level = "debug", fields(root, target, nodes = self.tables.0.nodes.len(), complete = tracing::field::Empty, paths = tracing::field::Empty, literals = tracing::field::Empty))]
     fn paths_to_with_work(
         &self,
         root: usize,
@@ -1143,6 +1245,7 @@ fn guard_rank(guard: &Guard) -> u8 {
             quantifier: _,
             pattern: _,
         } => 26,
+        Guard::Validity(_) => 28,
     }
 }
 
@@ -1354,7 +1457,7 @@ impl<'input> PredicateResiduals<'input> {
         self.bdd.node_budget = NodeBudget::Operation {
             remaining_nodes: MAX_BDD_NODES,
         };
-        self.bdd.nodes.len()
+        self.bdd.tables.0.nodes.len()
     }
 
     fn finish_operation(
@@ -1371,8 +1474,8 @@ impl<'input> PredicateResiduals<'input> {
         }
         // Operation caches may refer to IDs that compaction will remove or renumber.
         // Resetting them also makes the next operation pay its full proof cost.
-        self.bdd.apply_cache.clear();
-        self.bdd.negation_cache.clear();
+        self.bdd.tables.0.apply_cache.clear();
+        self.bdd.tables.0.negation_cache.clear();
         match &mut self.bdd.built {
             PredicateBuilds::Uncached => {}
             PredicateBuilds::Identity(built) => built.clear(),
@@ -1437,12 +1540,12 @@ impl PredicateBdd<'_> {
             };
             pending.extend([node.when_false, node.when_true]);
         }
-        if reachable.len() == self.nodes.len() - committed {
+        if reachable.len() == self.tables.0.nodes.len() - committed {
             return Some(root);
         }
-        let new_nodes = self.nodes.split_off(committed);
+        let new_nodes = self.tables.0.nodes.split_off(committed);
         for node in &new_nodes {
-            self.unique_nodes.remove(node);
+            self.tables.0.unique_nodes.remove(node);
         }
         // Allocation order places every new child before its parent.
         let mut remapped = AHashMap::new();
@@ -1463,17 +1566,17 @@ impl PredicateBdd<'_> {
                 when_true: remapped.get(&when_true).copied().unwrap_or(when_true),
                 depth,
             };
-            let compacted = self.nodes.len() + 2;
-            self.nodes.push(node);
-            self.unique_nodes.insert(node, compacted);
+            let compacted = self.tables.0.nodes.len() + 2;
+            self.tables.0.nodes.push(node);
+            self.tables.0.unique_nodes.insert(node, compacted);
             remapped.insert(id, compacted);
         }
         remapped.get(&root).copied()
     }
 
     fn discard_operation_nodes(&mut self, committed: usize) {
-        for node in self.nodes.drain(committed..) {
-            self.unique_nodes.remove(&node);
+        for node in self.tables.0.nodes.drain(committed..) {
+            self.tables.0.unique_nodes.remove(&node);
         }
     }
 

@@ -30,6 +30,20 @@ use contract_rows::{
 };
 use final_signals::{SourceUseFactSplit, finish_schema_signals, path_accumulator};
 pub(crate) use input_channels::derive_schema_signals_from_contract_parts;
+
+/// The document-level encoding of one condition of an analysis-validity atom, or `None` when the
+/// seam cannot encode it exactly (ADR 0072 §2). A dependency's `global` map is projected through
+/// Helm's coalesce after analysis, so a condition reading below one has no exact encoding here.
+pub(crate) fn validity_condition(predicate: &Predicate) -> Option<ConditionalGuard> {
+    if predicate.value_paths().iter().any(|path| {
+        path.segments()
+            .skip(1)
+            .any(|segment| segment.literal() == Some("global"))
+    }) {
+        return None;
+    }
+    predicate_to_guard(predicate, None)
+}
 use requirements::{record_fail_conjunction, record_member_access_implications};
 
 #[cfg(test)]

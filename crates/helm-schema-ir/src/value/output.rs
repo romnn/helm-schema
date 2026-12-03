@@ -6,7 +6,7 @@ use super::{
 };
 use crate::losses::lost;
 use ahash::{AHashMap, AHashSet};
-use helm_schema_core::{GuardValue, Predicate, PredicateMemo};
+use helm_schema_core::{Guard, GuardValue, Predicate, PredicateMemo, Validity};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) const OUTPUT_EVENT_LIMIT: usize = 128;
@@ -275,6 +275,56 @@ impl TextBuffer {
 
     pub(super) fn stripped_value(&self) -> Value {
         super::text::capture(self, true)
+    }
+
+    /// Rewrites observation program identifiers according to `programs` so repeated replays inside
+    /// one file keep distinct site identities.
+    pub(super) fn remap_programs(&self, programs: &AHashMap<u64, u64>) -> Self {
+        if programs.is_empty() {
+            return self.clone();
+        }
+        let parts = self
+            .parts
+            .iter()
+            .map(|node| {
+                let occurrences = node
+                    .occurrences
+                    .iter()
+                    .map(|id| ObservationId {
+                        program: programs.get(&id.program).copied().unwrap_or(id.program),
+                        ordinal: id.ordinal,
+                        span: id.span,
+                    })
+                    .collect();
+                let part = match &node.part {
+                    TextPart::Bytes(bytes) => TextPart::Bytes(bytes.clone()),
+                    TextPart::Frozen(value) => TextPart::Frozen(value.clone()),
+                    TextPart::Unknown(inputs) => TextPart::Unknown(inputs.clone()),
+                    TextPart::Repeat(repeated) => {
+                        TextPart::Repeat(std::rc::Rc::new(super::RepeatedOutput {
+                            bodies: repeated
+                                .bodies
+                                .iter()
+                                .map(|body| body.remap_programs(programs))
+                                .collect(),
+                            breaks: repeated
+                                .breaks
+                                .iter()
+                                .map(|body| body.remap_programs(programs))
+                                .collect(),
+                            inputs: repeated.inputs.clone(),
+                        }))
+                    }
+                    TextPart::Select { decision, yes, no } => TextPart::Select {
+                        decision: std::rc::Rc::clone(decision),
+                        yes: std::rc::Rc::new(yes.remap_programs(programs)),
+                        no: std::rc::Rc::new(no.remap_programs(programs)),
+                    },
+                };
+                OutputNode { occurrences, part }
+            })
+            .collect::<Vec<_>>();
+        Self::immutable_text(parts)
     }
 }
 
@@ -638,6 +688,9 @@ impl ExecutedSite {
     }
     pub(crate) fn condition(&self) -> Predicate {
         self.condition.predicate()
+    }
+    pub(crate) fn validity(&self) -> Option<&helm_schema_core::Validity> {
+        self.condition.validity.as_ref()
     }
     pub(crate) fn rendered(&self) -> bool {
         self.rendered
@@ -1290,7 +1343,13 @@ impl BranchCounts {
         active: &super::guard::RuntimeGuard,
         arena: &super::Arena,
     ) -> bool {
+        if active.is_impossible() {
+            return false;
+        }
         let result = self.overflow(arena).and_then(|overflow| {
+            if overflow.is_impossible() {
+                return Ok(super::guard::RuntimeGuard::False);
+            }
             CountThreshold::default().select(
                 active,
                 &overflow,
@@ -1310,6 +1369,9 @@ impl BranchCounts {
         if self.is_exhausted() {
             return self.clone();
         }
+        if active.is_impossible() {
+            return Self::empty();
+        }
         let mut query = CountThreshold::default();
         let domain = query.select(
             active,
@@ -1320,8 +1382,17 @@ impl BranchCounts {
         match domain {
             Ok(domain) if domain.is_impossible() => Self::empty(),
             Ok(domain) if domain == self.domain => self.clone(),
-            Ok(domain) => query.finish(self.state.borrow().clone(), domain),
-            Err(_) => query.finish(CountState::Exhausted, super::guard::RuntimeGuard::True),
+            Ok(domain) => {
+                let restricted = query.finish(self.state.borrow().clone(), domain);
+                if restricted.is_exhausted() {
+                    // Tightening a live count's domain must not widen the file when an inherited
+                    // ambient guard exceeds the budget-node limit; keep the sound superset domain.
+                    self.clone()
+                } else {
+                    restricted
+                }
+            }
+            Err(_) => self.clone(),
         }
     }
 }
@@ -1338,6 +1409,8 @@ pub(super) struct RuntimeCondition {
     // Retain the admitted joint so its existing projection entries remain reachable.
     admitted: super::guard::RuntimeGuard,
     ambient: super::path::Path,
+    /// The analysis validity of the facts recorded under the condition (ADR 0072 §2).
+    validity: Option<helm_schema_core::Validity>,
     admission: Admission,
 }
 
@@ -1347,29 +1420,38 @@ impl PartialEq for RuntimeCondition {
             arena,
             admitted,
             ambient,
+            validity,
             admission,
         } = self;
         let Self {
             arena: other_arena,
             admitted: other_admitted,
             ambient: other_ambient,
+            validity: other_validity,
             admission: other_admission,
         } = other;
-        (std::rc::Rc::ptr_eq(arena, other_arena)
-            && admitted == other_admitted
-            && ambient == other_ambient
-            && admission == other_admission)
-            || self.predicate() == other.predicate()
+        validity == other_validity
+            && ((std::rc::Rc::ptr_eq(arena, other_arena)
+                && admitted == other_admitted
+                && ambient == other_ambient
+                && admission == other_admission)
+                || self.predicate() == other.predicate())
     }
 }
 impl Eq for RuntimeCondition {}
 
 impl RuntimeCondition {
     pub(super) fn at_requirement(state: &super::State) -> Self {
+        let validity = if state.validity.has_instance_scopes() {
+            state.validity_reading(&state.path_predicate(), BTreeSet::new)
+        } else {
+            state.fact_validity()
+        };
         Self {
             arena: std::rc::Rc::clone(&state.heap.arena),
             admitted: super::guard::RuntimeGuard::True,
             ambient: state.active.clone(),
+            validity,
             admission: Admission::All,
         }
     }
@@ -1413,6 +1495,35 @@ impl RuntimeCondition {
 
     pub(super) fn shares_ambient(&self, active: &super::path::Path) -> bool {
         self.ambient.ptr_eq(active)
+    }
+
+    /// Re-guards a summary condition recorded from an empty root path under a caller's path and
+    /// analysis validity.
+    pub(super) fn reguard(
+        &self,
+        caller_active: &super::path::Path,
+        caller_validity: Option<helm_schema_core::Validity>,
+        caller_reach: &Predicate,
+        caller_exact: bool,
+    ) -> Self {
+        let mut ambient = caller_active.clone();
+        for link in self.ambient.links() {
+            ambient.push(link.edge().clone(), link.kind());
+        }
+        let summary_validity = self.validity.as_ref().and_then(|validity| {
+            self.arena
+                .reguard_validity(validity, caller_reach, caller_exact)
+        });
+        let validity = self
+            .arena
+            .conjoined_validity([caller_validity, summary_validity]);
+        Self {
+            arena: std::rc::Rc::clone(&self.arena),
+            admitted: self.admitted.clone(),
+            ambient,
+            validity,
+            admission: self.admission.clone(),
+        }
     }
 
     fn restricted_test(&self) -> Option<std::rc::Rc<super::FrozenTest>> {
@@ -1470,6 +1581,7 @@ impl super::State {
                     // Unrestricted records need the frozen ambient path, not a counter snapshot.
                     admitted: super::guard::RuntimeGuard::True,
                     ambient: self.active.clone(),
+                    validity: self.instance_validity(),
                     admission: Admission::All,
                 },
                 ordinal,
@@ -1510,6 +1622,7 @@ impl super::State {
                     arena: std::rc::Rc::clone(&self.heap.arena),
                     admitted,
                     ambient: self.active.clone(),
+                    validity: self.instance_validity(),
                     admission: Admission::Restricted(admission),
                 },
                 ordinal,
@@ -1577,6 +1690,7 @@ impl super::State {
                         coverage: super::ReadCoverage::SerializedInfluence,
                         path,
                         condition: condition.clone(),
+                        validity: site.validity().cloned(),
                     });
                 }
             }
@@ -1662,7 +1776,17 @@ impl super::State {
         if bytes.is_empty() {
             return;
         }
-        let slots = self.reserve_observation();
+        let mut slots = self.reserve_observation();
+        if self.validity.has_instance_scopes() {
+            let validity = if self.active.is_empty() {
+                self.instance_validity()
+            } else {
+                self.validity_reading(&self.path_predicate(), BTreeSet::new)
+            };
+            for slot in &mut slots {
+                slot.condition.validity.clone_from(&validity);
+            }
+        }
         self.output.push(OutputNode {
             occurrences: slots
                 .iter()
@@ -1710,7 +1834,14 @@ impl super::State {
             self.record_container_read(value);
         }
         let value = self.heap.freeze(&self.consumed_contents(value));
-        let slots = self.reserve_observation();
+        let mut slots = self.reserve_observation();
+        if self.validity.has_instance_scopes() {
+            // Only effects in the instances the site reads can change what it renders.
+            let validity = self.validity_reading(&self.path_predicate(), || value.inputs());
+            for slot in &mut slots {
+                slot.condition.validity.clone_from(&validity);
+            }
+        }
         if rendered {
             self.output.push(OutputNode {
                 occurrences: slots
@@ -1757,14 +1888,13 @@ fn capture_map_argument(
     read: &super::RuntimeRead,
     allows_nil: bool,
     facts: &mut crate::observed_facts::ObservedFacts,
-    failures: &mut Vec<Predicate>,
+    failures: &mut Vec<FailureProof>,
 ) -> bool {
-    let condition = read.condition.clone();
-    failures.push(map_argument_failure(
-        &read.path,
-        allows_nil,
-        condition.clone(),
-    ));
+    failures.push(FailureProof {
+        condition: map_argument_failure(&read.path, allows_nil, read.condition.clone()),
+        validity: read.validity.clone(),
+    });
+    let condition = super::validity::conjoin(read.condition.clone(), read.validity.as_ref());
     let mut ranged = crate::range_modes::RangeModes::default();
     if read
         .path
@@ -1851,35 +1981,40 @@ fn map_argument_failure(
     ])
 }
 
+#[derive(Debug)]
+pub(super) struct FailureProof {
+    pub(super) condition: Predicate,
+    pub(super) validity: Option<Validity>,
+}
+
 /// A raw host demand can already own the failure even when its individual occurrences reach
 /// through opaque choices. Join those occurrences before projecting their input condition.
-fn covered_opaque_host_failures(arena: &super::Arena, exits: &[Exit]) -> Vec<Predicate> {
+fn covered_opaque_host_failures(arena: &super::Arena, exits: &[Exit]) -> Vec<FailureProof> {
     use super::guard::RuntimeGuard;
 
     let mut grouped = BTreeMap::new();
-    for (path, allows_nil, guard) in exits
+    for (path, allows_nil, guard, validity) in exits
         .iter()
         .flat_map(|exit| exit.state.consumptions.iter())
         .filter_map(Consumption::opaque_document_member_host)
     {
         let joined = grouped
-            .entry((path, allows_nil))
+            .entry((path, allows_nil, validity))
             .or_insert(RuntimeGuard::False);
         *joined = arena.union_runtime_guards(joined, guard);
     }
     grouped
         .into_iter()
         .filter(|(_, guard)| guard.is_input_exact() && !guard.is_impossible())
-        .filter_map(|((path, allows_nil), guard)| {
+        .filter_map(|((path, allows_nil, validity), guard)| {
             let test = arena.budget_test(guard);
             if test.coverage != super::Coverage::Exact || test.when_true.contains_approximation() {
                 return None;
             }
-            Some(map_argument_failure(
-                path,
-                allows_nil,
-                test.when_true.clone(),
-            ))
+            Some(FailureProof {
+                condition: map_argument_failure(path, allows_nil, test.when_true.clone()),
+                validity: validity.cloned(),
+            })
         })
         .collect()
 }
@@ -1905,7 +2040,10 @@ fn capture_member_host(
     })
     .negated();
     facts.captures.insert(crate::observed_facts::FailCapture {
-        conjunction: helm_schema_core::Conjunction::new([read.condition.clone(), invalid_host]),
+        conjunction: helm_schema_core::Conjunction::new([
+            super::validity::conjoin(read.condition.clone(), read.validity.as_ref()),
+            invalid_host,
+        ]),
         ranged,
         kind: crate::observed_facts::CaptureKind::MemberAccess {
             handled_kinds: if allows_nil {
@@ -1935,7 +2073,10 @@ fn installed_root_fallbacks(
         conditions
             .entry(&read.path)
             .or_default()
-            .push(read.condition.clone());
+            .push(super::validity::conjoin(
+                read.condition.clone(),
+                read.validity.as_ref(),
+            ));
     }
     conditions
 }
@@ -1945,16 +2086,13 @@ fn always_installed_root_fallbacks(exits: &[Exit]) -> BTreeSet<helm_schema_core:
         .iter()
         .flat_map(|exit| installed_root_fallbacks(exit).into_keys().cloned())
         .collect::<BTreeSet<_>>();
+    if sources.is_empty() {
+        return BTreeSet::new();
+    }
     let normal = exits
         .iter()
         .filter(|exit| matches!(exit.flow, Flow::Normal(_)))
-        .map(|exit| {
-            (
-                exit,
-                installed_root_fallbacks(exit),
-                exit.state.path_predicate(),
-            )
-        })
+        .map(|exit| (exit, installed_root_fallbacks(exit)))
         .collect::<Vec<_>>();
     if normal.is_empty() {
         return BTreeSet::new();
@@ -1962,13 +2100,14 @@ fn always_installed_root_fallbacks(exits: &[Exit]) -> BTreeSet<helm_schema_core:
     sources
         .into_iter()
         .filter(|path| {
-            normal.iter().all(|(exit, installed, reached)| {
+            normal.iter().all(|(exit, installed)| {
+                let reached = exit.state.fact_predicate_for(path);
                 let installed = Predicate::Or(installed.get(path).cloned().unwrap_or_default());
                 exit.state
                     .heap
                     .arena
                     .predicate_memo
-                    .exactly_implies(reached, &installed)
+                    .exactly_implies(&reached, &installed)
             })
         })
         .collect()
@@ -2004,22 +2143,41 @@ impl DocumentExecution {
             })
             .collect();
         let mut observed_type_failures = execution.capture_read_facts();
-        let aborted = execution.abort_predicate();
-        if aborted != Predicate::False
+        if !execution.placement.failures.is_empty()
             && let Some(exit) = execution.exits.first()
         {
             let arena = &exit.state.heap.arena;
             observed_type_failures.extend(covered_opaque_host_failures(arena, &execution.exits));
-            let residual = arena.predicate_memo.normalize(Predicate::all(vec![
-                aborted,
-                Predicate::Or(observed_type_failures).negated(),
-            ]));
-            if residual != Predicate::False {
+            for FailureProof {
+                condition,
+                validity,
+            } in &execution.placement.failures
+            {
+                let covered = observed_type_failures
+                    .iter()
+                    .filter(|failure| {
+                        arena.validity_implies(validity.as_ref(), failure.validity.as_ref())
+                    })
+                    .map(|failure| failure.condition.clone())
+                    .collect();
+                let residual = arena.predicate_memo.normalize(Predicate::all(vec![
+                    condition.clone(),
+                    Predicate::Or(covered).negated(),
+                ]));
+                if residual == Predicate::False {
+                    continue;
+                }
+                let validity = validity
+                    .iter()
+                    .cloned()
+                    .map(|head| Predicate::from(Guard::Validity(head)));
                 execution
                     .observed_facts
                     .captures
                     .insert(crate::observed_facts::FailCapture {
-                        conjunction: helm_schema_core::Conjunction::new([residual]),
+                        conjunction: helm_schema_core::Conjunction::new(
+                            std::iter::once(residual).chain(validity),
+                        ),
                         ranged: crate::range_modes::RangeModes::default(),
                         kind: crate::observed_facts::CaptureKind::Fail,
                     });
@@ -2032,12 +2190,24 @@ impl DocumentExecution {
         level = "debug",
         target = "helm_schema_ir::value::document_sealing"
     )]
-    fn capture_read_facts(&mut self) -> Vec<Predicate> {
+    fn capture_read_facts(&mut self) -> Vec<FailureProof> {
         let mut observed_type_failures = Vec::new();
         let mut map_arguments: BTreeMap<_, Vec<_>> = BTreeMap::new();
         let mut captured_member_hosts = AHashSet::new();
         let always_installed_sources = always_installed_root_fallbacks(&self.exits);
-        for read in self.exits.iter().flat_map(|exit| exit.state.reads.iter()) {
+        let captures = [
+            super::ReadCoverage::RootMergeFallback,
+            super::ReadCoverage::OpaqueValuesRoot,
+            super::ReadCoverage::MemberHost { allows_nil: false },
+            super::ReadCoverage::MemberHost { allows_nil: true },
+            super::ReadCoverage::MapArgument { allows_nil: false },
+            super::ReadCoverage::MapArgument { allows_nil: true },
+        ];
+        let reads = super::read_set::ReadSet::collect_recorded_coverages(
+            self.exits.iter().map(|exit| &exit.state.reads),
+            &captures,
+        );
+        for read in reads.iter().map(std::rc::Rc::as_ref) {
             if read.coverage == super::ReadCoverage::OpaqueValuesRoot {
                 self.observed_facts
                     .opaque_values_root_paths
@@ -2050,17 +2220,17 @@ impl DocumentExecution {
                     source_path: read.path.clone(),
                 };
                 if always_installed_sources.contains(&read.path)
-                    || read.condition == Predicate::True
+                    || (read.condition == Predicate::True && read.validity.is_none())
                 {
                     self.observed_facts.values_default_sources.insert(source);
                 } else if !read.condition.contains_approximation() {
-                    for guards in
-                        helm_schema_core::GuardDnf::from_conjunction([read.condition.clone()])
-                            .guard_conjunctions()
-                    {
+                    let condition =
+                        helm_schema_core::GuardDnf::from_conjunction([read.condition.clone()]);
+                    for guards in condition.guard_conjunctions() {
                         self.observed_facts.activated_values_default_sources.insert(
                             crate::observed_facts::ActivatedValuesDefaultSource {
                                 guards,
+                                validity: read.validity.clone(),
                                 source: source.clone(),
                             },
                         );
@@ -2072,7 +2242,7 @@ impl DocumentExecution {
                 super::ReadCoverage::MemberHost { allows_nil } => allows_nil,
                 super::ReadCoverage::MapArgument { allows_nil } => {
                     map_arguments
-                        .entry((read.path.clone(), allows_nil))
+                        .entry((read.path.clone(), allows_nil, read.validity.clone()))
                         .or_default()
                         .push(read.condition.clone());
                     continue;
@@ -2089,10 +2259,19 @@ impl DocumentExecution {
                 capture_member_host(read, allows_nil, &mut self.observed_facts);
             }
         }
-        for ((path, allows_nil), conditions) in map_arguments {
+        let memo = self
+            .exits
+            .first()
+            .map(|exit| &exit.state.heap.arena.predicate_memo);
+        for ((path, allows_nil, validity), conditions) in map_arguments {
+            let condition = match memo {
+                Some(memo) => memo.normalize(Predicate::Or(conditions)),
+                None => Predicate::Or(conditions).normalize_boolean(),
+            };
             let read = super::RuntimeRead {
                 path,
-                condition: Predicate::Or(conditions).normalize_boolean(),
+                condition,
+                validity,
                 coverage: super::ReadCoverage::MapArgument { allows_nil },
             };
             if !capture_map_argument(
@@ -2116,55 +2295,130 @@ impl DocumentExecution {
             .filter(|read| read.coverage == super::ReadCoverage::UnknownRegion)
             .map(|read| &read.path)
     }
-    #[tracing::instrument(
-        skip_all,
-        level = "debug",
-        target = "helm_schema_ir::value::projection_reads"
-    )]
+    #[cfg(test)]
     pub(crate) fn reads(&self) -> Vec<crate::fragment_eval::ValueRead> {
+        Self::lower_reads(self.exits.iter().flat_map(|exit| exit.state.reads.iter())).collect()
+    }
+
+    fn lower_reads<'a>(
+        reads: impl Iterator<Item = &'a super::RuntimeRead>,
+    ) -> impl Iterator<Item = crate::fragment_eval::ValueRead> {
         // Persistent sets keep each immutable read and its predicate DAG alive for this call.
         // Identity preserves the sharing that participates in bounded normalization.
         let mut seen = AHashSet::new();
-        self.exits
-            .iter()
-            .flat_map(|exit| exit.state.reads.iter())
-            .filter_map(|read| {
-                let kind = match read.coverage {
-                    super::ReadCoverage::ExactPath => crate::ValueKind::WidenedDependency,
-                    super::ReadCoverage::UnknownRegion => crate::ValueKind::WidenedRegion,
-                    super::ReadCoverage::DefaultFallback => crate::ValueKind::Scalar,
-                    super::ReadCoverage::SerializedInfluence => crate::ValueKind::Serialized,
-                    super::ReadCoverage::MemberHost { .. }
-                    | super::ReadCoverage::MapArgument { .. }
-                    | super::ReadCoverage::RootMergeFallback
-                    | super::ReadCoverage::OpaqueValuesRoot => {
-                        return None;
+        let mut conditions = AHashMap::new();
+        reads.filter_map(move |read| {
+            let kind = match read.coverage {
+                super::ReadCoverage::ExactPath => crate::ValueKind::WidenedDependency,
+                super::ReadCoverage::UnknownRegion => crate::ValueKind::WidenedRegion,
+                super::ReadCoverage::DefaultFallback => crate::ValueKind::Scalar,
+                super::ReadCoverage::SerializedInfluence => crate::ValueKind::Serialized,
+                super::ReadCoverage::MemberHost { .. }
+                | super::ReadCoverage::MapArgument { .. }
+                | super::ReadCoverage::RootMergeFallback
+                | super::ReadCoverage::OpaqueValuesRoot => {
+                    return None;
+                }
+            };
+            let condition = if read.coverage == super::ReadCoverage::DefaultFallback {
+                // Each fallback conversion retains its freshly allocated Default atom.
+                helm_schema_core::GuardDnf::from_conjunction([
+                    read.condition.clone(),
+                    Predicate::from(helm_schema_core::Guard::Default {
+                        path: read.path.clone(),
+                    }),
+                ])
+            } else {
+                if !seen.insert(std::ptr::from_ref(read)) {
+                    return None;
+                }
+                conditions
+                    .entry(read.condition.node_id())
+                    .or_insert_with(|| {
+                        helm_schema_core::GuardDnf::from_conjunction([read.condition.clone()])
+                    })
+                    .clone()
+            };
+            Some(crate::fragment_eval::ValueRead {
+                values_path: read.path.clone(),
+                kind,
+                condition,
+                validity: read.validity.clone(),
+                resource: None,
+                provenance: Vec::new(),
+                dependency: true,
+            })
+        })
+    }
+
+    fn projected_dependencies(&self) -> BTreeSet<crate::fragment_eval::ValueRead> {
+        use super::{ReadCoverage, read_set::ReadSet};
+
+        let sets = || self.exits.iter().map(|exit| &exit.state.reads);
+        let mut regions = ReadSet::regions(sets());
+        let mut distinct = std::mem::take(&mut regions.distinct_guard_nodes);
+        let mut guard_nodes = AHashMap::new();
+        // Equal predicates can carry different DAGs and charge different proof work.
+        // Keep the per-exit representative wherever their sharing differs.
+        for guard in regions.conditions() {
+            if *guard_nodes.entry(guard).or_insert_with(|| guard.node_id()) != guard.node_id() {
+                distinct.insert(guard);
+            }
+        }
+        let unknown_regions =
+            ReadSet::collect_recorded_coverages(sets(), &[ReadCoverage::UnknownRegion]);
+        for read in unknown_regions.iter().map(std::rc::Rc::as_ref) {
+            if read.validity.is_none()
+                && guard_nodes
+                    .get(&read.condition)
+                    .is_some_and(|node| *node != read.condition.node_id())
+            {
+                distinct.insert(&read.condition);
+            }
+        }
+        let mut reads = BTreeSet::new();
+        if distinct.is_empty() {
+            let recorded = ReadSet::collect_recorded_all(sets());
+            reads.extend(Self::lower_reads(recorded.iter().map(std::rc::Rc::as_ref)));
+        } else {
+            // Normalize each predicate DAG separately because its sharing determines proof work.
+            // Keep the first witness for each DAG and release the rest of each exit's projection.
+            let mut seen = AHashSet::new();
+            let mut witnesses = Vec::new();
+            for set in sets() {
+                let projected = set.project_regions(|condition| distinct.contains(condition));
+                for read in ReadSet::collect_recorded_all([&projected]) {
+                    if seen.insert((
+                        read.coverage,
+                        read.path.clone(),
+                        read.condition.node_id(),
+                        read.validity.as_ref().map(Validity::key),
+                    )) {
+                        witnesses.push(read);
                     }
-                };
-                let condition = if read.coverage == super::ReadCoverage::DefaultFallback {
-                    // Each fallback conversion retains its freshly allocated Default atom.
-                    helm_schema_core::GuardDnf::from_conjunction([
-                        read.condition.clone(),
-                        Predicate::from(helm_schema_core::Guard::Default {
-                            path: read.path.clone(),
-                        }),
-                    ])
-                } else {
-                    if !seen.insert(std::ptr::from_ref(read)) {
-                        return None;
-                    }
-                    helm_schema_core::GuardDnf::from_conjunction([read.condition.clone()])
-                };
-                Some(crate::fragment_eval::ValueRead {
-                    values_path: read.path.clone(),
-                    kind,
-                    condition,
+                }
+            }
+            reads.extend(Self::lower_reads(witnesses.iter().map(std::rc::Rc::as_ref)));
+        }
+        regions.retain(|condition| !distinct.contains(condition));
+        let mut conditions = AHashMap::new();
+        regions.visit(|guard, paths| {
+            let condition = conditions
+                .entry(guard.node_id())
+                .or_insert_with(|| helm_schema_core::GuardDnf::from_conjunction([guard.clone()]));
+            reads.extend(paths.iter().cloned().map(|values_path| {
+                crate::fragment_eval::ValueRead {
+                    values_path,
+                    kind: crate::ValueKind::WidenedRegion,
+                    condition: condition.clone(),
+                    validity: None,
                     resource: None,
                     provenance: Vec::new(),
                     dependency: true,
-                })
-            })
-            .collect()
+                }
+            }));
+        });
+        reads
     }
 
     #[tracing::instrument(
@@ -2173,25 +2427,27 @@ impl DocumentExecution {
         target = "helm_schema_ir::value::projection_reads"
     )]
     pub(crate) fn projection_reads(&self) -> Vec<crate::fragment_eval::ValueRead> {
-        let mut reads = self.reads();
+        let mut reads = self.projected_dependencies();
         for site in self.sites().filter(|site| site.rendered) {
+            let condition = std::cell::LazyCell::new(|| {
+                helm_schema_core::GuardDnf::from_conjunction([site.condition()])
+            });
             for values_path in site.value.inputs() {
                 if values_path.segments().next().is_none() {
                     continue;
                 }
-                reads.push(crate::fragment_eval::ValueRead {
+                reads.insert(crate::fragment_eval::ValueRead {
                     values_path,
                     kind: crate::ValueKind::Serialized,
-                    condition: helm_schema_core::GuardDnf::from_conjunction([site.condition()]),
+                    condition: (*condition).clone(),
+                    validity: site.validity().cloned(),
                     resource: None,
                     provenance: Vec::new(),
                     dependency: true,
                 });
             }
         }
-        reads.sort();
-        reads.dedup();
-        reads
+        reads.into_iter().collect()
     }
     pub(crate) fn observed_facts(&self) -> &crate::observed_facts::ObservedFacts {
         &self.observed_facts
@@ -2227,16 +2483,21 @@ impl DocumentExecution {
             .flat_map(|exit| exit.state.sites.iter())
             .filter(|site| self.root_programs.contains(&site.program))
     }
+    #[cfg(test)]
     pub(crate) fn abort_predicate(&self) -> Predicate {
-        self.placement.abort.clone()
+        self.placement.abort_predicate()
     }
 }
 pub(super) fn exit_may_continue(exit: &Exit) -> bool {
     flow_may_continue(&exit.flow, &exit.state.active)
 }
 
+/// Whether an exit's exported branch guard fails to prove that every matching document aborts.
+///
+/// Survival links only record earlier checks whose failing arm already aborted, so partial
+/// coverage on a survival link does not let a matching document continue past an abort.
 pub(super) fn flow_may_continue(flow: &Flow, active: &super::path::Path) -> bool {
-    !matches!(flow, Flow::Abort(_)) || !active.coverage_exact()
+    !matches!(flow, Flow::Abort(_)) || !active.exported_coverage_exact()
 }
 
 impl FrozenValue {

@@ -147,7 +147,11 @@ fn chart_law_schema(
 
 /// A single-template chart: its defaults, the template's parts in order, and
 /// an optional helper file.
-fn template_law_schema(values: &str, template: &[&str], helpers: &str) -> eyre::Result<Value> {
+pub(super) fn template_law_schema(
+    values: &str,
+    template: &[&str],
+    helpers: &str,
+) -> eyre::Result<Value> {
     let template = template.concat();
     let mut files = vec![
         ("Chart.yaml", CHART),
@@ -3496,7 +3500,9 @@ fn image_document(registry: Value, extra: &Value) -> eyre::Result<Value> {
     Ok(document)
 }
 
-/// Fresh nondeterministic branch choices around unknown programs reach a finite validity Top.
+/// Fresh nondeterministic branch choices around unknown programs reach a fixpoint: every pass
+/// states the same atom, which the validity chain holds once, so the loop needs no validity Top
+/// (ADR 0072 §2, §10).
 #[test]
 fn fresh_loop_validity_assumptions_terminate_with_a_counter() -> eyre::Result<()> {
     let (schema, bounds) = counted("loop_assumption_top", || {
@@ -3518,7 +3524,7 @@ fn fresh_loop_validity_assumptions_terminate_with_a_counter() -> eyre::Result<()
         )
     });
     let schema = schema?;
-    sim_assert_eq!(have: bounds, want: 1);
+    sim_assert_eq!(have: bounds, want: 0);
     assert_helm_verdicts(
         &schema,
         &[("plain program", json!({"program": "plain", "name": "ok"}))],
@@ -3534,11 +3540,10 @@ fn fresh_loop_validity_assumptions_terminate_with_a_counter() -> eyre::Result<()
     )
 }
 
-/// (6a1 rework item 1, ADR 0072 §10) The assumption Top widens only the loop: facts after the
-/// loop, in the template and in a helper's caller, keep the validity assumption each pass states.
-/// Helm aborts at `upper` on `after: 7` for every choice `randAlpha` makes.
+/// (6a1 rework item 1, ADR 0072 §2, §10) Facts after the loop, in the template and in a helper's
+/// caller, keep the one validity atom every pass states, beside their guard. Helm aborts at
+/// `upper` on `after: 7` for every choice `randAlpha` makes.
 #[test]
-#[ignore = "target: ADR 0073 step 2 effects (ADR 0072 §5: a demand after a randAlpha-guarded tpl survives its partial assumption; the loss reproduces without any loop)"]
 fn a_loop_assumption_top_keeps_the_facts_after_the_loop() -> eyre::Result<()> {
     const LOOP: &str = indoc! {r#"
         {{- range 64 }}
@@ -3565,7 +3570,7 @@ fn a_loop_assumption_top_keeps_the_facts_after_the_loop() -> eyre::Result<()> {
             )
         });
         let schema = schema?;
-        sim_assert_eq!(have: bounds, want: 1, "{template}");
+        sim_assert_eq!(have: bounds, want: 0, "{template}");
         assert_helm_verdicts(
             &schema,
             &[("plain program", json!({"program": "plain", "after": "ok"}))],
@@ -4769,4 +4774,274 @@ fn a_certificate_built_twice_writes_nothing() -> eyre::Result<()> {
         ],
         false,
     )
+}
+
+/// A program that repairs `replicas` before the later use reads it.
+const REPAIRING_PROGRAM: &str = r#"{{ $_ := set .Values "replicas" (dict "count" 3) }}"#;
+
+fn yaml_program_schema() -> eyre::Result<Value> {
+    template_law_schema(
+        "labels: {}\nreplicas:\n  count: 1\n",
+        &[
+            "{{- $_ := tpl (toYaml .Values.labels) $ }}\n",
+            CONFIG_MAP,
+            REPLICAS_USE,
+        ],
+        "",
+    )
+}
+
+/// `toYaml` re-encodes the JSON of its operand (`sigs.k8s.io/yaml`), so the serialized program
+/// holds an action exactly where a key or string of the operand holds `{{`; the analysis assumes
+/// such a program writes nothing instead of erasing every later fact (ADR 0072 §5; receipts
+/// `transfer/receipts/yaml-program/`).
+#[test]
+fn a_serialized_yaml_program_keeps_later_demands_under_its_assumption() -> eyre::Result<()> {
+    let schema = yaml_program_schema()?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("defaults", json!({"labels": {}, "replicas": {"count": 1}})),
+            (
+                "labels",
+                json!({"labels": {"a": "b"}, "replicas": {"count": 2}}),
+            ),
+            (
+                "the program repairs replicas",
+                json!({"labels": {"a": REPAIRING_PROGRAM}, "replicas": "x"}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("empty labels", json!({"labels": {}, "replicas": "x"})),
+            (
+                "plain labels",
+                json!({"labels": {"a": "b"}, "replicas": "x"}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// Two guarded serialized programs in sequence, as Bitnami's `common.tplvalues.render` runs them:
+/// each is assumed to write nothing where its operand holds no `{{`, so the second guard stays
+/// decidable and the later use keeps its demand (receipts `transfer/receipts/guarded-programs/`).
+#[test]
+fn sequential_guarded_yaml_programs_keep_later_demands() -> eyre::Result<()> {
+    let schema = template_law_schema(
+        "common: {}\npod: {}\nreplicas:\n  count: 1\n",
+        &[
+            indoc! {r#"
+                {{- if contains "{{" (toJson .Values.common) }}{{ $_ := tpl (toYaml .Values.common) $ }}{{ end }}
+                {{- if contains "{{" (toJson .Values.pod) }}{{ $_ := tpl (toYaml .Values.pod) $ }}{{ end }}
+            "#},
+            CONFIG_MAP,
+            REPLICAS_USE,
+        ],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "defaults",
+                json!({"common": {}, "pod": {}, "replicas": {"count": 1}}),
+            ),
+            (
+                "the second program repairs replicas",
+                json!({"common": {}, "pod": {"a": REPAIRING_PROGRAM}, "replicas": "x"}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "empty maps",
+                json!({"common": {}, "pod": {}, "replicas": "x"}),
+            ),
+            (
+                "plain maps",
+                json!({"common": {"a": "b"}, "pod": {"c": "d"}, "replicas": "x"}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// Bitnami's `common.tplvalues.merge`: a range over two members renders each through the guarded
+/// program and merges the decoded maps into labels (receipts `transfer/receipts/merged-members/`).
+#[test]
+fn merged_rendered_range_members_keep_later_demands() -> eyre::Result<()> {
+    let schema = law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            "common: {}\npod: {}\nreplicas:\n  count: 1\n",
+        ),
+        (
+            "templates/_helpers.tpl",
+            indoc! {r#"
+                {{- define "render" -}}
+                {{- $value := typeIs "string" .value | ternary .value (.value | toYaml) }}
+                {{- if contains "{{" (toJson .value) }}
+                {{- tpl $value .context }}
+                {{- else }}
+                {{- $value }}
+                {{- end }}
+                {{- end -}}
+                {{- define "mergeall" -}}
+                {{- $dst := dict -}}
+                {{- range .values -}}
+                {{- $dst = include "render" (dict "value" . "context" $.context) | fromYaml | merge $dst -}}
+                {{- end -}}
+                {{ $dst | toYaml }}
+                {{- end -}}
+            "#},
+        ),
+        (
+            "templates/cm.yaml",
+            indoc! {r#"
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: law
+                  labels: {{- include "mergeall" (dict "values" (list .Values.common .Values.pod) "context" $) | nindent 4 }}
+                data:
+                  replicas: {{ .Values.replicas.count | quote }}
+            "#},
+        ),
+    ])?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "defaults",
+                json!({"common": {}, "pod": {}, "replicas": {"count": 1}}),
+            ),
+            (
+                "labels",
+                json!({"common": {"a": "b"}, "pod": {"c": "d"}, "replicas": {"count": 2}}),
+            ),
+            (
+                "the pod program repairs replicas",
+                json!({"common": {}, "pod": {"a": REPAIRING_PROGRAM}, "replicas": "x"}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "empty maps",
+                json!({"common": {}, "pod": {}, "replicas": "x"}),
+            ),
+            (
+                "plain maps",
+                json!({"common": {"a": "b"}, "pod": {"c": "d"}, "replicas": "x"}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// Bitnami's `common.tplvalues.render` and `common.tplvalues.merge`, as the laws below call them.
+const RENDER_HELPERS: &str = indoc! {r#"
+                {{- define "render" -}}
+                {{- $value := typeIs "string" .value | ternary .value (.value | toYaml) }}
+                {{- if contains "{{" (toJson .value) }}
+                {{- tpl $value .context }}
+                {{- else }}
+                {{- $value }}
+                {{- end }}
+                {{- end -}}
+                {{- define "mergeall" -}}
+                {{- $dst := dict -}}
+                {{- range .values -}}
+                {{- $dst = include "render" (dict "value" . "context" $.context) | fromYaml | merge $dst -}}
+                {{- end -}}
+                {{ $dst | toYaml }}
+                {{- end -}}
+            "#};
+
+fn merge_law_verdicts(template: &str) -> eyre::Result<()> {
+    let schema = law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            "common: {}\npod: {}\nreplicas:\n  count: 1\n",
+        ),
+        ("templates/_helpers.tpl", RENDER_HELPERS),
+        ("templates/cm.yaml", template),
+    ])?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "defaults",
+                json!({"common": {}, "pod": {}, "replicas": {"count": 1}}),
+            ),
+            (
+                "maps",
+                json!({"common": {"a": "b"}, "pod": {"c": "d"}, "replicas": {"count": 2}}),
+            ),
+            (
+                "the pod program repairs replicas",
+                json!({"common": {}, "pod": {"a": REPAIRING_PROGRAM}, "replicas": "x"}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "empty maps",
+                json!({"common": {}, "pod": {}, "replicas": "x"}),
+            ),
+            (
+                "plain maps",
+                json!({"common": {"a": "b"}, "pod": {"c": "d"}, "replicas": "x"}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// A merged map's serialization holds an opener only where a merged layer's contents do; its
+/// layers keep their sources, so the program over it is assumed to write nothing where none of
+/// them holds `{{` (receipts `transfer/receipts/merged-program/`).
+#[test]
+fn a_program_over_merged_inputs_keeps_later_demands() -> eyre::Result<()> {
+    merge_law_verdicts(indoc! {r"
+        {{- $_ := tpl (toYaml (merge (dict) .Values.common .Values.pod)) $ }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: law
+        data:
+          replicas: {{ .Values.replicas.count | quote }}
+    "})
+}
+
+/// Bitnami renders the captured output of `common.tplvalues.merge` again: `fromYaml` decodes each
+/// rendered member through the capture and choice that produced it, so the merged annotations
+/// stay statable (receipts `transfer/receipts/rendered-merge/`).
+#[test]
+fn rendered_merged_annotations_keep_later_demands() -> eyre::Result<()> {
+    merge_law_verdicts(indoc! {r#"
+        {{- $annotations := include "mergeall" (dict "values" (list .Values.common .Values.pod) "context" .) }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: law
+          annotations: {{- include "render" (dict "value" $annotations "context" $) | nindent 4 }}
+        data:
+          replicas: {{ .Values.replicas.count | quote }}
+    "#})
 }

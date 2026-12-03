@@ -8,7 +8,7 @@ use crate::analysis_db::{
 
 use super::{AbortReason, Arena, Exit, Flow, Normal, State, Value};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(super) struct NamespaceId {
     ordinal: u64,
 }
@@ -163,6 +163,10 @@ impl Namespace {
     }
 
     pub(super) fn overlay(&self, source: &ParsedTemplateSource, arena: &Arena) -> NamespaceBuild {
+        let key = (self.id, source.root.id());
+        if let Some(cached) = arena.namespace_overlays.borrow().get(&key) {
+            return cached.clone();
+        }
         let mut namespace = Self {
             id: arena.namespace_id(),
             definitions: self.definitions.clone(),
@@ -171,10 +175,15 @@ impl Namespace {
         };
         let mut failures = Vec::new();
         namespace.add_source(source, &helm_schema_core::Predicate::True, &mut failures);
-        NamespaceBuild {
+        let build = NamespaceBuild {
             namespace: Rc::new(namespace),
             failures,
-        }
+        };
+        arena
+            .namespace_overlays
+            .borrow_mut()
+            .insert(key, build.clone());
+        build
     }
 
     fn add_source(
@@ -225,7 +234,64 @@ impl Namespace {
         }
     }
 
-    pub(super) fn resolve(&self, name: &str, state: State) -> Vec<TemplateLookup> {
+    fn require_active_definition(
+        &self,
+        definitions: &[Definition],
+        state: &mut State,
+        target_validity: Option<&super::validity::Heads>,
+    ) {
+        use helm_schema_core::Predicate;
+
+        if self.inventory != DefinitionInventory::Complete
+            || definitions
+                .iter()
+                .any(|definition| definition.enabled == Predicate::True)
+        {
+            return;
+        }
+
+        // An earlier survival may prune the missing branch, but this lookup still demands
+        // an active definition wherever the call is reached.
+        let available = Predicate::Or(
+            std::iter::once(self.unknown_sources.clone())
+                .chain(
+                    definitions
+                        .iter()
+                        .map(|definition| definition.enabled.clone()),
+                )
+                .collect(),
+        );
+        let missing = state
+            .heap
+            .arena
+            .predicate_memo
+            .normalize(available.negated());
+        // Dependency activation is fixed before rendering. Mutable values can still
+        // determine which name was called or whether a branch reaches this lookup.
+        let branched = state
+            .active
+            .links()
+            .iter()
+            .any(|link| link.kind().is_exported());
+        let reach = if branched {
+            state.fact_validity()
+        } else {
+            None
+        };
+        let target =
+            target_validity.and_then(|heads| state.heap.arena.validity_of(heads, |_| true));
+        let validity = state.heap.arena.conjoined_validity([reach, target]);
+        state.record_failure_with_validity(&missing, validity);
+    }
+
+    pub(super) fn resolve(
+        &self,
+        name: &str,
+        mut state: State,
+        target_validity: Option<&super::validity::Heads>,
+    ) -> Vec<TemplateLookup> {
+        let definitions = self.definitions.get(name).map_or(&[][..], Vec::as_slice);
+        self.require_active_definition(definitions, &mut state, target_validity);
         let mut lookups = Vec::new();
         let mut pending = vec![state];
         if self.unknown_sources != helm_schema_core::Predicate::False {
@@ -250,67 +316,63 @@ impl Namespace {
             }
             pending = known;
         }
-        if let Some(definitions) = self.definitions.get(name) {
-            for definition in definitions
-                .iter()
-                .rev()
-                .filter(|definition| !definition.empty)
-                .chain(definitions.iter().filter(|definition| definition.empty))
-            {
-                if definition.enabled == helm_schema_core::Predicate::False {
+        for definition in definitions
+            .iter()
+            .rev()
+            .filter(|definition| !definition.empty)
+            .chain(definitions.iter().filter(|definition| definition.empty))
+        {
+            if definition.enabled == helm_schema_core::Predicate::False {
+                continue;
+            }
+            let mut absent = Vec::new();
+            for state in pending {
+                if definition.enabled == helm_schema_core::Predicate::True {
+                    lookups.push(TemplateLookup {
+                        state,
+                        resolution: TemplateResolution::Found(Rc::clone(&definition.program)),
+                    });
                     continue;
                 }
-                let mut absent = Vec::new();
-                for state in pending {
-                    if definition.enabled == helm_schema_core::Predicate::True {
+                let test = state.heap.arena.decision(
+                    definition.enabled.clone(),
+                    definition.enabled.negated(),
+                    super::Coverage::Exact,
+                );
+                match state
+                    .heap
+                    .arena
+                    .path_guard(&state.active)
+                    .implies_test(&test)
+                {
+                    Some(true) => {
                         lookups.push(TemplateLookup {
                             state,
                             resolution: TemplateResolution::Found(Rc::clone(&definition.program)),
                         });
                         continue;
                     }
-                    let test = state.heap.arena.decision(
-                        definition.enabled.clone(),
-                        definition.enabled.negated(),
-                        super::Coverage::Exact,
-                    );
-                    match state
-                        .heap
-                        .arena
-                        .path_guard(&state.active)
-                        .implies_test(&test)
-                    {
-                        Some(true) => {
-                            lookups.push(TemplateLookup {
-                                state,
-                                resolution: TemplateResolution::Found(Rc::clone(
-                                    &definition.program,
-                                )),
-                            });
-                            continue;
-                        }
-                        Some(false) => {
-                            absent.push(state);
-                            continue;
-                        }
-                        None => {}
-                    }
-                    let present = state.fork(Rc::clone(&test), true);
-                    if !present.path_is_infeasible() {
-                        lookups.push(TemplateLookup {
-                            state: present,
-                            resolution: TemplateResolution::Found(Rc::clone(&definition.program)),
-                        });
-                    }
-                    let state = state.fork(test, false);
-                    if !state.path_is_infeasible() {
+                    Some(false) => {
                         absent.push(state);
+                        continue;
                     }
+                    None => {}
                 }
-                pending = absent;
-                if pending.is_empty() {
-                    break;
+                let present = state.fork(Rc::clone(&test), true);
+                if !present.path_is_infeasible() {
+                    lookups.push(TemplateLookup {
+                        state: present,
+                        resolution: TemplateResolution::Found(Rc::clone(&definition.program)),
+                    });
                 }
+                let state = state.fork(test, false);
+                if !state.path_is_infeasible() {
+                    absent.push(state);
+                }
+            }
+            pending = absent;
+            if pending.is_empty() {
+                break;
             }
         }
         lookups.extend(pending.into_iter().map(|state| TemplateLookup {

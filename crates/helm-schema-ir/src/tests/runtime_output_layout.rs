@@ -297,7 +297,7 @@ fn partial_control_does_not_hide_output_failure_or_a_possible_survivor() {
         }),
     };
     let alone = super::FilePlacement::seal(std::slice::from_ref(&normal), FileOutput::Manifest);
-    sim_assert_eq!(have: alone.abort, want: expected);
+    sim_assert_eq!(have: alone.abort_predicate(), want: expected);
 
     // A partial abort may represent continuing execution and must remain a survivor.
     let uncertain = Exit {
@@ -305,7 +305,7 @@ fn partial_control_does_not_hide_output_failure_or_a_possible_survivor() {
         flow: Flow::Abort(AbortReason::Fail),
     };
     let joined = super::FilePlacement::seal(&[normal, uncertain], FileOutput::Manifest);
-    sim_assert_eq!(have: joined.abort, want: Predicate::False);
+    sim_assert_eq!(have: joined.abort_predicate(), want: Predicate::False);
 }
 
 #[test]
@@ -483,6 +483,7 @@ fn independent_scalar_choices_share_one_ownership_context() {
             layout.documents.iter().flat_map(move |document| {
                 let placed = super::PlacedDocument {
                     condition: document.condition.clone(),
+                    validity: None,
                     ownership: &document.ownership,
                     layout,
                     document,

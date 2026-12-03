@@ -183,9 +183,8 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         "first" | "last" => transfer_sequence_edge(input, state),
         "without" | "mustWithout" => return transfer_without(input, state),
         "append" | "mustAppend" | "push" | "prepend" | "mustPrepend" | "reverse"
-        | "mustReverse" | "rest" | "mustRest" | "initial" | "mustInitial" => {
-            transfer_sequence_edit(input, state)
-        }
+        | "mustReverse" | "rest" | "mustRest" => transfer_sequence_edit(input, state),
+        "initial" | "mustInitial" => return transfer_initial(input, state),
         "concat" => transfer_concat(input, state),
         "split" | "splitn" => Ok(split_map(input.function, input.arguments, state)),
         "splitList" => Ok(transfer_split_list(input, state)),
@@ -354,6 +353,16 @@ fn transfer_dig(input: TransferInput<'_>, state: &mut State) -> Result<Value, Tr
             return Ok(Value::influenced(input.influences, lost!(flat Dig)));
         };
         let present = state.field_presence(&value, key);
+        // Testing an unknown leaf would create a fresh decision on every retry.
+        if matches!(
+            present.node.as_ref(),
+            ValueNode::Leaf(Leaf {
+                datum: Datum::Unknown(_),
+                origin: _,
+            })
+        ) {
+            return Ok(Value::influenced(input.influences, lost!(flat Dig)));
+        }
         let decision = state.test(&present);
         match decision.constant_outcome().or_else(|| {
             state
@@ -811,8 +820,99 @@ fn transfer_concat(input: TransferInput<'_>, state: &mut State) -> Result<Value,
     Ok(match result {
         Some(items) if items.is_empty() => Value::nil_sequence(),
         Some(items) => sequence_with_unknown_capacity(items),
-        None => Value::influenced(influences, lost!(flat Concat)),
+        None => attach_sequence_parts(
+            Value::influenced(influences, lost!(flat Concat)),
+            arguments,
+            state,
+        ),
     })
+}
+
+fn transfer_initial(input: TransferInput<'_>, state: &mut State) -> Result<Value, TransferDemand> {
+    use super::kinds::GoType;
+
+    let subject = &input.first;
+    state.record_requirement(
+        subject,
+        &Predicate::True,
+        super::query::RequirementKind::StrictArgument {
+            kind: GoType::Slice,
+            allows_nil: false,
+        },
+    );
+    if let Some(path) = subject.identity()
+        && state.heap.freeze(subject).go_type() == GoType::Unknown
+    {
+        let array = Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: "array".to_owned(),
+        });
+        let test =
+            state
+                .heap
+                .arena
+                .decision(array.clone(), array.negated(), super::Coverage::Exact);
+        match state
+            .heap
+            .arena
+            .path_guard(&state.active)
+            .implies_test(&test)
+        {
+            Some(true) => {}
+            Some(false) => return Err(TransferDemand::Abort(AbortReason::Type)),
+            None => return Err(TransferDemand::Choice(test)),
+        }
+    }
+    transfer_sequence_edit(input, state).map_err(TransferDemand::Abort)
+}
+
+fn attach_sequence_parts(value: Value, parts: &[Value], state: &State) -> Value {
+    let mut budget = 32_usize;
+    if parts.is_empty()
+        || !parts
+            .iter()
+            .all(|part| can_track_sequence_parts(part, &mut budget))
+    {
+        return value;
+    }
+    value.derived(
+        state.heap.freeze(&Value::sequence(parts.to_vec())),
+        super::relationship::ValueOperation::SequenceParts,
+    )
+}
+
+/// Whether `value` carries concrete or traceable operands worth retaining on a `SequenceParts`
+/// derivation without pinning loop-widened summaries across heap versions.
+fn can_track_sequence_parts(value: &Value, budget: &mut usize) -> bool {
+    let Some(next) = budget.checked_sub(1) else {
+        return false;
+    };
+    *budget = next;
+    match value.node.as_ref() {
+        ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } => can_track_sequence_parts(yes, budget) && can_track_sequence_parts(no, budget),
+        ValueNode::Leaf(Leaf { datum, origin }) => {
+            if let Some(derivation) = &origin.derivation
+                && derivation.operation == super::relationship::ValueOperation::SequenceParts
+            {
+                return false;
+            }
+            if origin.identity.is_some() {
+                return true;
+            }
+            !matches!(
+                datum,
+                Datum::Unknown(_)
+                    | Datum::Slot {
+                        backing: _,
+                        index: _,
+                    }
+            ) || origin.derivation.is_some()
+        }
+    }
 }
 
 fn transfer_sequence_edit(
@@ -841,18 +941,28 @@ fn transfer_sequence_edit(
         );
     }
 
+    let fallback = |state: &State| {
+        let value = Value::influenced(influences.clone(), lost!(flat SequenceEdit));
+        let parts = match function {
+            "append" | "mustAppend" | "push" | "prepend" | "mustPrepend" => {
+                vec![first.clone(), last.clone()]
+            }
+            "reverse" | "mustReverse" | "rest" | "mustRest" | "initial" | "mustInitial" => {
+                vec![first.clone()]
+            }
+            _ => return value,
+        };
+        attach_sequence_parts(value, &parts, state)
+    };
     let Some(mut items) = sequence_items(&first, state) else {
         if known_non_sequence(&first, state) {
             return Err(AbortReason::Type);
         }
-        return Ok(Value::influenced(
-            influences.clone(),
-            lost!(flat SequenceEdit),
-        ));
+        return Ok(fallback(state));
     };
     match function {
-        "append" | "mustAppend" | "push" => items.push(last),
-        "prepend" | "mustPrepend" => items.insert(0, last),
+        "append" | "mustAppend" | "push" => items.push(last.clone()),
+        "prepend" | "mustPrepend" => items.insert(0, last.clone()),
         "reverse" | "mustReverse" => items.reverse(),
         "rest" | "mustRest" => {
             if items.is_empty() {
@@ -876,10 +986,7 @@ fn transfer_sequence_edit(
         }
     }
     if items.len() > 128 {
-        return Ok(Value::influenced(
-            influences.clone(),
-            lost!(flat SequenceEdit),
-        ));
+        return Ok(fallback(state));
     }
     Ok(
         if matches!(
@@ -914,10 +1021,14 @@ fn transfer_without(input: TransferInput<'_>, state: &State) -> Result<Value, Tr
         last: _,
     } = input;
     let unknown = || {
-        super::heap::unknown_member(
+        attach_sequence_parts(
+            super::heap::unknown_member(
+                std::slice::from_ref(&first),
+                influences.clone(),
+                lost!(flat Without),
+            ),
             std::slice::from_ref(&first),
-            influences.clone(),
-            lost!(flat Without),
+            state,
         )
     };
     let Some(items) = sequence_items(&first, state) else {
@@ -1321,63 +1432,205 @@ fn transfer_deserialize(input: TransferInput<'_>, state: &mut State) -> Value {
         "fromJsonArray" => Decoder::JsonSequence,
         _ => Decoder::JsonValue,
     };
-    if first.constant().is_none() {
-        let frozen = state.heap.freeze(&first);
-        if let ValueNode::Leaf(Leaf {
+    let frozen = state.heap.freeze(&first);
+    deserialize_value(decoder, function, &frozen, &influences, state, 0)
+}
+
+/// Decodes a frozen text arm against the heap it captured.
+fn deserialize_value(
+    decoder: Decoder,
+    function: &str,
+    frozen: &super::FrozenValue,
+    influences: &BTreeSet<ValuesPath>,
+    state: &mut State,
+    depth: usize,
+) -> Value {
+    let fallback = |state: &mut State| {
+        unknown_decoded(function, influences.clone(), state)
+            .derived(frozen.clone(), ValueOperation::Decode(decoder))
+    };
+    if depth > 16 {
+        return fallback(state);
+    }
+    if let Some(constant) = frozen.value.constant() {
+        let GuardValue::String(text) = constant else {
+            return unknown_decoded(function, influences.clone(), state);
+        };
+        return decode_literal(decoder, text, state)
+            .unwrap_or_else(|| unknown_decoded(function, influences.clone(), state));
+    }
+    let term = match frozen.value.node.as_ref() {
+        ValueNode::Select { decision, yes, no } => {
+            let decode = |value: &Value, state: &mut State| {
+                let arm = super::FrozenValue::at(Rc::clone(&frozen.heap), value.clone());
+                deserialize_value(decoder, function, &arm, influences, state, depth + 1)
+            };
+            return match state
+                .heap
+                .arena
+                .path_guard(&state.active)
+                .implies_test(decision)
+            {
+                Some(true) => decode(yes, state),
+                Some(false) => decode(no, state),
+                None => Value::select(Rc::clone(decision), decode(yes, state), decode(no, state)),
+            };
+        }
+        ValueNode::Leaf(Leaf {
             datum: Datum::Text(text),
             origin: _,
-        }) = first.node.as_ref()
-        {
-            let operand = match (decoder, text.term()) {
-                (
-                    Decoder::YamlMap,
-                    TextTerm::Yaml {
-                        value,
-                        pretty: false,
-                    },
-                )
-                | (
-                    Decoder::JsonMap,
-                    TextTerm::Json {
-                        value,
-                        pretty: _,
-                        escape_html: _,
-                        literal: None,
-                    },
-                ) => Some(value),
-                _ => None,
-            };
-            if let Some(operand) = operand {
-                let mut projection = DecodeSnapshot {
-                    heap: &operand.heap,
-                    decoder,
-                    yaml_inputs: BTreeSet::new(),
-                    budget: super::work::WorkBudget::new(4096),
-                };
-                if let Some(decoded) = projection.result(&operand.value, &frozen, state) {
-                    let stable = projection.yaml_stability();
-                    if stable == Predicate::True {
-                        return decoded;
-                    }
-                    let decision = state.heap.arena.decision(
-                        stable.clone(),
-                        stable.negated(),
-                        super::Coverage::Exact,
-                    );
-                    let unknown = unknown_decoded(function, influences, state)
-                        .derived(frozen, ValueOperation::Decode(decoder));
-                    return Value::select(decision, decoded, unknown);
+        }) => text.term(),
+        ValueNode::Leaf(_) => return fallback(state),
+    };
+    let operand = match (decoder, term) {
+        (
+            Decoder::YamlMap,
+            TextTerm::Yaml {
+                value,
+                pretty: false,
+            },
+        )
+        | (
+            Decoder::JsonMap,
+            TextTerm::Json {
+                value,
+                pretty: _,
+                escape_html: _,
+                literal: None,
+            },
+        ) => value,
+        (
+            _,
+            TextTerm::Capture {
+                graph,
+                strip_marker: false,
+            },
+        ) => {
+            return deserialize_buffer(decoder, function, graph, frozen, influences, state, depth);
+        }
+        (_, TextTerm::Tpl { source: _, result }) => {
+            return deserialize_value(decoder, function, result, influences, state, depth + 1);
+        }
+        (
+            _,
+            TextTerm::Resolved {
+                term: _,
+                literal: _,
+            }
+            | TextTerm::Encoded {
+                value: _,
+                alphabet: _,
+            }
+            | TextTerm::Capture {
+                graph: _,
+                strip_marker: true,
+            }
+            | TextTerm::Quote { value: _ }
+            | TextTerm::Yaml {
+                value: _,
+                pretty: _,
+            }
+            | TextTerm::Json {
+                value: _,
+                pretty: _,
+                escape_html: _,
+                literal: _,
+            }
+            | TextTerm::Indent {
+                value: _,
+                width: _,
+                newline: _,
+            },
+        ) => return fallback(state),
+    };
+    deserialize_encoded_snapshot(decoder, function, operand, frozen, influences, state)
+        .unwrap_or_else(|| fallback(state))
+}
+
+fn deserialize_buffer(
+    decoder: Decoder,
+    function: &str,
+    graph: &super::TextBuffer,
+    frozen: &super::FrozenValue,
+    influences: &BTreeSet<ValuesPath>,
+    state: &mut State,
+    depth: usize,
+) -> Value {
+    let fallback = |state: &mut State| {
+        unknown_decoded(function, influences.clone(), state)
+            .derived(frozen.clone(), ValueOperation::Decode(decoder))
+    };
+    let mut significant = None;
+    for part in &graph.parts {
+        match part.content() {
+            TextPart::Bytes(bytes) if bytes.bytes().all(|byte| matches!(byte, b'\n' | b'\r')) => {}
+            other => {
+                if significant.is_some() {
+                    return fallback(state);
                 }
+                significant = Some(other);
             }
         }
-        return unknown_decoded(function, influences, state)
-            .derived(frozen, ValueOperation::Decode(decoder));
     }
-    let Some(GuardValue::String(text)) = first.constant() else {
-        return unknown_decoded(function, influences, state);
+    match significant {
+        None => decode_literal(decoder, "", state).unwrap_or_else(|| fallback(state)),
+        Some(TextPart::Bytes(bytes)) => {
+            decode_literal(decoder, bytes, state).unwrap_or_else(|| fallback(state))
+        }
+        Some(TextPart::Frozen(inner)) => {
+            deserialize_value(decoder, function, inner, influences, state, depth + 1)
+        }
+        Some(TextPart::Select { decision, yes, no }) => {
+            let decode = |graph: &super::TextBuffer, state: &mut State| {
+                let arm = super::FrozenValue::at(
+                    Rc::clone(&frozen.heap),
+                    super::text::capture(graph, false),
+                );
+                deserialize_value(decoder, function, &arm, influences, state, depth + 1)
+            };
+            match state
+                .heap
+                .arena
+                .path_guard(&state.active)
+                .implies_test(decision)
+            {
+                Some(true) => decode(yes, state),
+                Some(false) => decode(no, state),
+                None => Value::select(Rc::clone(decision), decode(yes, state), decode(no, state)),
+            }
+        }
+        Some(TextPart::Unknown(_) | TextPart::Repeat(_)) => fallback(state),
+    }
+}
+
+fn deserialize_encoded_snapshot(
+    decoder: Decoder,
+    function: &str,
+    operand: &super::FrozenValue,
+    frozen_outer: &super::FrozenValue,
+    influences: &BTreeSet<ValuesPath>,
+    state: &mut State,
+) -> Option<Value> {
+    let mut projection = DecodeSnapshot {
+        heap: &operand.heap,
+        decoder,
+        yaml_inputs: BTreeSet::new(),
+        unchanged_guards: Vec::new(),
+        budget: super::work::WorkBudget::new(4096),
     };
-    decode_literal(decoder, text, state)
-        .unwrap_or_else(|| unknown_decoded(function, influences, state))
+    let projected = projection.result(&operand.value, frozen_outer, state)?;
+    let stable = projection.yaml_stability();
+    if stable == Predicate::True {
+        return Some(projected);
+    }
+    let decision =
+        state
+            .heap
+            .arena
+            .decision(stable.clone(), stable.negated(), super::Coverage::Exact);
+    let unknown = unknown_decoded(function, influences.clone(), state)
+        .derived(frozen_outer.clone(), ValueOperation::Decode(decoder));
+    Some(Value::select(decision, projected, unknown))
 }
 
 fn decode_literal(decoder: Decoder, text: &str, state: &mut State) -> Option<Value> {
@@ -1447,6 +1700,7 @@ struct DecodeSnapshot<'a> {
     heap: &'a super::HeapVersion,
     decoder: Decoder,
     yaml_inputs: BTreeSet<ValuesPath>,
+    unchanged_guards: Vec<Predicate>,
     budget: super::work::WorkBudget,
 }
 
@@ -1518,26 +1772,26 @@ impl DecodeSnapshot<'_> {
     fn yaml_stability(&self) -> Predicate {
         // YAML can interpret an input key as a merge. The existing flow-stability proof excludes
         // merge keys at every depth. Outside its domain the result stays unknown.
-        Predicate::all(
-            self.yaml_inputs
-                .iter()
-                .map(|path| {
-                    let stable = Predicate::from(Guard::MatchesValue {
-                        path: path.clone(),
-                        pattern: ValuePattern::YamlFlowStable,
-                    });
-                    if path.segments().next().is_none() {
-                        stable
-                    } else {
-                        Predicate::Or(vec![
-                            Predicate::from(Guard::Absent { path: path.clone() }),
-                            stable,
-                        ])
-                    }
-                })
-                .collect(),
-        )
-        .normalize_boolean()
+        let mut parts: Vec<Predicate> = self
+            .yaml_inputs
+            .iter()
+            .map(|path| {
+                let stable = Predicate::from(Guard::MatchesValue {
+                    path: path.clone(),
+                    pattern: ValuePattern::YamlFlowStable,
+                });
+                if path.segments().next().is_none() {
+                    stable
+                } else {
+                    Predicate::Or(vec![
+                        Predicate::from(Guard::Absent { path: path.clone() }),
+                        stable,
+                    ])
+                }
+            })
+            .collect();
+        parts.extend(self.unchanged_guards.iter().cloned());
+        Predicate::all(parts).normalize_boolean()
     }
 
     fn pristine_input(&mut self, value: &Value, state: &State) -> Option<ValuesPath> {
@@ -1563,10 +1817,13 @@ impl DecodeSnapshot<'_> {
             _ => None,
         }?;
         let inputs = state.heap.arena.input_objects.borrow();
-        if !super::relationship::RelationshipQuery::new(&inputs, 1024)
-            .original_unchanged(&path, self.heap)
-        {
-            return None;
+        let guard = super::relationship::RelationshipQuery::new(&inputs, 1024)
+            .original_unchanged_guard(&path, self.heap)?;
+        if guard != Predicate::True {
+            guard.node_work(1024)?;
+            if !self.unchanged_guards.contains(&guard) {
+                self.unchanged_guards.push(guard);
+            }
         }
         if self.decoder == Decoder::YamlMap {
             self.yaml_inputs.insert(path.clone());
@@ -1957,6 +2214,18 @@ fn transfer_string_transform(input: TransferInput<'_>, state: &State) -> Value {
         );
     }
     if function == "trim" {
+        if matches!(
+            last.node.as_ref(),
+            ValueNode::Select {
+                decision: _,
+                yes: _,
+                no: _,
+            }
+        ) && let Some(folded) =
+            apply_string_edit_to_constants(&last, &|text| Some(text.trim().to_owned()), &mut 64)
+        {
+            return folded.with_influences(influences, lost!(flat TextEdit));
+        }
         let value = scalar_text(&last).map_or_else(
             || {
                 Value::scalar(super::ScalarType::String, None)
@@ -1974,6 +2243,17 @@ fn transfer_string_transform(input: TransferInput<'_>, state: &State) -> Value {
     } else {
         super::relationship::TextTransform::Lower
     };
+    if matches!(
+        last.node.as_ref(),
+        ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        }
+    ) && let Some(folded) = apply_case_transform_to_select(&last, &transform, state)
+    {
+        return folded.with_influences(influences, lost!(flat TextEdit));
+    }
     scalar_text(&last)
         .and_then(|text| transform.apply(&text, 64 * 1024))
         .map_or_else(
@@ -2030,10 +2310,178 @@ fn transfer_print(input: TransferInput<'_>, state: &State) -> Value {
     super::text::capture(&graph, false).with_influences(influences, lost!(flat Printf))
 }
 
-fn transfer_printf(input: TransferInput<'_>, state: &State) -> Value {
-    use super::kinds::GoType;
-    use super::relationship::{TextFormat, ValueOperation};
+/// Pure text operations that keep a selector unsplit instead of lifting every arm.
+///
+/// Parameter types have already been validated before `transfer_values` runs, so none of these
+/// calls can abort on an arm, and their downstream text/lexical/YAML consumers traverse
+/// [`ValueNode::Select`] directly.
+pub(super) fn preserves_selected_text(invocation: &super::Invocation, state: &State) -> bool {
     use helm_schema_ast::{PrintfPart, PrintfVerb, parse_supported_printf_format};
+
+    let Some(function) = invocation.callee.function_name() else {
+        return false;
+    };
+    let operands = invocation.operands.as_slice();
+    match (function, operands) {
+        ("printf", [format, arguments @ ..]) => {
+            let Some(GuardValue::String(format)) = format.value.constant() else {
+                return false;
+            };
+            let Some(parts) = parse_supported_printf_format(format) else {
+                return false;
+            };
+            let mut arguments = arguments.iter();
+            for part in parts {
+                match part {
+                    PrintfPart::Literal(_) => {}
+                    PrintfPart::Substitution(PrintfVerb::String | PrintfVerb::Value) => {
+                        if arguments.next().is_none() {
+                            return false;
+                        }
+                    }
+                    PrintfPart::Substitution(PrintfVerb::Decimal) => {
+                        let Some(operand) = arguments.next() else {
+                            return false;
+                        };
+                        if matches!(
+                            operand.value.node.as_ref(),
+                            ValueNode::Select {
+                                decision: _,
+                                yes: _,
+                                no: _,
+                            }
+                        ) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            arguments.next().is_none()
+        }
+        ("indent" | "nindent", [width, _]) => {
+            matches!(width.value.constant(), Some(GuardValue::Int(w)) if (0..=4096).contains(w))
+        }
+        ("trunc", [width, _]) => matches!(width.value.constant(), Some(GuardValue::Int(_))),
+        ("trimSuffix" | "trimPrefix", [arg, _]) => {
+            matches!(arg.value.constant(), Some(GuardValue::String(_)))
+        }
+        ("replace", [from, to, _]) => {
+            matches!(from.value.constant(), Some(GuardValue::String(_)))
+                && matches!(to.value.constant(), Some(GuardValue::String(_)))
+        }
+        ("upper" | "lower" | "trim" | "toString", [_]) => {
+            let _ = state;
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Maps a leaf transform over a `Select` tree without forking paths or duplicating reads.
+fn map_selected_leaves(
+    value: &Value,
+    map: &impl Fn(&Value, &Datum, &super::Origin) -> Option<Value>,
+    budget: &mut usize,
+) -> Option<Value> {
+    *budget = budget.checked_sub(1)?;
+    match value.node.as_ref() {
+        ValueNode::Select { decision, yes, no } => {
+            let yes = map_selected_leaves(yes, map, budget)?;
+            let no = map_selected_leaves(no, map, budget)?;
+            Some(Value::select(Rc::clone(decision), yes, no))
+        }
+        ValueNode::Leaf(Leaf { datum, origin }) => map(value, datum, origin),
+    }
+}
+
+/// Applies `upper`/`lower` to a `Select` tree whose leaves are constants or `StringDomain`s.
+fn apply_case_transform_to_select(
+    value: &Value,
+    transform: &super::relationship::TextTransform,
+    state: &State,
+) -> Option<Value> {
+    map_selected_leaves(
+        value,
+        &|leaf, datum, origin| {
+            if origin.identity.is_some() {
+                return None;
+            }
+            if let Some(text) = scalar_text(leaf) {
+                let edited = transform.apply(&text, 64 * 1024)?;
+                return Some(
+                    Value::string(&edited)
+                        .with_influences(origin.influences.clone(), lost!(flat TextEdit)),
+                );
+            }
+            if matches!(
+                datum,
+                Datum::Scalar {
+                    go_type: _,
+                    content: Some(super::scalar_value::ScalarContent::StringDomain {
+                        pattern: _,
+                        min_bytes: _,
+                        max_bytes: _,
+                    }),
+                }
+            ) {
+                return Some(
+                    Value::scalar(super::ScalarType::String, None)
+                        .with_influences(origin.influences.clone(), lost!(flat TextEdit))
+                        .derived(
+                            state.heap.freeze(leaf),
+                            super::relationship::ValueOperation::Text(transform.clone()),
+                        ),
+                );
+            }
+            None
+        },
+        &mut 64,
+    )
+}
+
+/// Applies a pure string transform directly to a constant-only `Select` tree without forking paths.
+fn apply_string_edit_to_constants(
+    value: &Value,
+    edit: &impl Fn(&str) -> Option<String>,
+    budget: &mut usize,
+) -> Option<Value> {
+    map_selected_leaves(
+        value,
+        &|leaf, _, origin| {
+            if origin.identity.is_some() {
+                return None;
+            }
+            let text = scalar_text(leaf)?;
+            let edited = edit(&text)?;
+            Some(
+                Value::string(&edited)
+                    .with_influences(origin.influences.clone(), lost!(flat TextEdit)),
+            )
+        },
+        budget,
+    )
+}
+
+/// Maps a pure leaf transfer structurally over a small `ValueNode::Select` tree without forking
+/// paths, returning `None` if the tree exceeds `budget` nodes.
+fn map_select_value(
+    value: &Value,
+    budget: &mut usize,
+    map: &mut impl FnMut(&Value) -> Value,
+) -> Option<Value> {
+    *budget = budget.checked_sub(1)?;
+    match value.node.as_ref() {
+        ValueNode::Select { decision, yes, no } => {
+            let yes = map_select_value(yes, budget, map)?;
+            let no = map_select_value(no, budget, map)?;
+            Some(Value::select(Rc::clone(decision), yes, no))
+        }
+        ValueNode::Leaf(_) => Some(map(value)),
+    }
+}
+
+fn transfer_printf(input: TransferInput<'_>, state: &State) -> Value {
+    use helm_schema_ast::parse_supported_printf_format;
 
     let TransferInput {
         function: _,
@@ -2049,14 +2497,58 @@ fn transfer_printf(input: TransferInput<'_>, state: &State) -> Value {
     let Some(parts) = parse_supported_printf_format(format) else {
         return Value::influenced(influences, lost!(flat Printf));
     };
+    let values = arguments.get(1..).unwrap_or(&[]);
+    // Distribute only a single flat 2-arm selector where at least one arm is a constant string
+    // (such as `default .Chart.Name .Values.nameOverride`): downstream `trunc`/`trimSuffix` can
+    // then keep the bounded default arm single-line without expanding nested selectors.
+    let mut single_select = None;
+    let mut flat_single = true;
+    for (index, value) in values.iter().enumerate() {
+        if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+            let both_leaves = matches!(yes.node.as_ref(), ValueNode::Leaf(_))
+                && matches!(no.node.as_ref(), ValueNode::Leaf(_));
+            let has_constant = scalar_text(yes).is_some() || scalar_text(no).is_some();
+            if single_select.is_some() || !both_leaves || !has_constant {
+                flat_single = false;
+                break;
+            }
+            single_select = Some((index, decision, yes, no));
+        }
+    }
+    if flat_single && let Some((index, decision, yes, no)) = single_select {
+        let mut yes_values = values.to_vec();
+        if let Some(slot) = yes_values.get_mut(index) {
+            *slot = yes.clone();
+        }
+        let mut no_values = values.to_vec();
+        if let Some(slot) = no_values.get_mut(index) {
+            *slot = no.clone();
+        }
+        let yes_out = format_printf_values(&parts, &yes_values, state, &influences);
+        let no_out = format_printf_values(&parts, &no_values, state, &influences);
+        return Value::select(Rc::clone(decision), yes_out, no_out);
+    }
+    format_printf_values(&parts, values, state, &influences)
+}
+
+fn format_printf_values(
+    parts: &[helm_schema_ast::PrintfPart<'_>],
+    values: &[Value],
+    state: &State,
+    fallback_influences: &BTreeSet<helm_schema_core::ValuesPath>,
+) -> Value {
+    use super::kinds::GoType;
+    use super::relationship::{TextFormat, ValueOperation};
+    use helm_schema_ast::{PrintfPart, PrintfVerb};
+
     let mut graph = super::TextBuffer::default();
-    let mut arguments = arguments.iter().skip(1);
+    let mut arguments = values.iter();
     for part in parts {
         match part {
             PrintfPart::Literal(text) => graph.bytes(text),
             PrintfPart::Substitution(verb) => {
                 let Some(value) = arguments.next() else {
-                    return Value::influenced(influences, lost!(flat Printf));
+                    return Value::influenced(fallback_influences.clone(), lost!(flat Printf));
                 };
                 let frozen = state.heap.freeze(value);
                 match (verb, frozen.go_type()) {
@@ -2081,14 +2573,14 @@ fn transfer_printf(input: TransferInput<'_>, state: &State) -> Value {
                         graph.emit(state.heap.freeze(&formatted));
                     }
                     (PrintfVerb::Decimal, _) => {
-                        return Value::influenced(influences, lost!(flat Printf));
+                        return Value::influenced(fallback_influences.clone(), lost!(flat Printf));
                     }
                 }
             }
         }
     }
     if arguments.next().is_some() {
-        return Value::influenced(influences, lost!(flat Printf));
+        return Value::influenced(fallback_influences.clone(), lost!(flat Printf));
     }
     super::text::capture(&graph, false)
 }
@@ -2213,22 +2705,71 @@ fn transfer_text_edit(input: TransferInput<'_>, state: &State) -> Value {
         }
         _ => return Value::influenced(input.influences, lost!(flat TextEdit)),
     };
-    let frozen = state.heap.freeze(&input.last);
-    let text = scalar_text(&input.last).and_then(|text| transform.apply(&text, 64 * 1024));
-    if text.is_none() && edit_keeps_every_spelling(&transform, &frozen.value) {
-        // The whole operand is the result: its own choices, parts and provenance stay intact.
-        return input
-            .last
-            .with_influences(input.influences, lost!(flat TextEdit));
+    let apply_leaf = |leaf: &Value| {
+        let frozen = state.heap.freeze(leaf);
+        let text = scalar_text(leaf).and_then(|text| transform.apply(&text, 64 * 1024));
+        if text.is_none() && edit_keeps_every_spelling(&transform, &frozen.value) {
+            // The whole operand is the result: its own choices, parts and provenance stay intact.
+            return (leaf.clone(), true);
+        }
+        let simplified = text.is_some();
+        let value = text.map_or_else(
+            || {
+                Value::scalar(super::ScalarType::String, None)
+                    .with_influences(leaf.inputs(), lost!(flat TextEdit))
+            },
+            |text| Value::string(&text),
+        );
+        (
+            value.derived(frozen, ValueOperation::Text(transform.clone())),
+            simplified,
+        )
+    };
+    if matches!(
+        input.last.node.as_ref(),
+        ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        }
+    ) {
+        if let Some(folded) = map_selected_leaves(
+            &input.last,
+            &|leaf, _, origin| {
+                if origin.identity.is_some() {
+                    return None;
+                }
+                if let Some(text) = scalar_text(leaf) {
+                    let edited = transform.apply(&text, 64 * 1024)?;
+                    return Some(
+                        Value::string(&edited)
+                            .with_influences(origin.influences.clone(), lost!(flat TextEdit)),
+                    );
+                }
+                if edit_keeps_every_spelling(&transform, leaf) {
+                    return Some(leaf.clone());
+                }
+                None
+            },
+            &mut 64,
+        ) {
+            return folded.with_influences(input.influences, lost!(flat TextEdit));
+        }
+        let mut simplified = false;
+        let mapped = map_select_value(&input.last, &mut 7, &mut |leaf| {
+            let (value, hit) = apply_leaf(leaf);
+            simplified |= hit;
+            value
+        });
+        if let Some(mapped) = mapped
+            && simplified
+        {
+            return mapped;
+        }
     }
-    let value = text.map_or_else(
-        || {
-            Value::scalar(super::ScalarType::String, None)
-                .with_influences(input.influences, lost!(flat TextEdit))
-        },
-        |text| Value::string(&text),
-    );
-    value.derived(frozen, ValueOperation::Text(transform))
+    apply_leaf(&input.last)
+        .0
+        .with_influences(input.influences, lost!(flat TextEdit))
 }
 
 /// Whether a whole-text edit returns every possible spelling of `value` unchanged: Sprig's
@@ -2266,14 +2807,19 @@ fn max_bytes(value: &Value, budget: &mut usize) -> Option<usize> {
     if let Some(GuardValue::String(text)) = value.constant() {
         return Some(text.len());
     }
-    let datum = match value.node.as_ref() {
+    let (datum, origin) = match value.node.as_ref() {
         ValueNode::Select {
             decision: _,
             yes,
             no,
         } => return Some(max_bytes(yes, budget)?.max(max_bytes(no, budget)?)),
-        ValueNode::Leaf(Leaf { datum, origin: _ }) => datum,
+        ValueNode::Leaf(Leaf { datum, origin }) => (datum, origin),
     };
+    if let Some(derivation) = origin.derivation.as_deref()
+        && let Some(bound) = derivation_max_bytes(derivation, budget)
+    {
+        return Some(bound);
+    }
     match datum {
         Datum::Scalar {
             go_type: _,
@@ -2333,6 +2879,52 @@ fn max_bytes(value: &Value, budget: &mut usize) -> Option<usize> {
             index: _,
         }
         | Datum::Unknown(_) => None,
+    }
+}
+
+/// Byte-length upper bound recovered directly from a string derivation.
+fn derivation_max_bytes(
+    derivation: &super::relationship::Derivation,
+    budget: &mut usize,
+) -> Option<usize> {
+    match &derivation.operation {
+        super::relationship::ValueOperation::Text(
+            super::relationship::TextTransform::Truncate(width),
+        ) => {
+            let bound = usize::try_from(width.unsigned_abs()).ok()?;
+            Some(
+                max_bytes(&derivation.source.value, budget)
+                    .map_or(bound, |source| source.min(bound)),
+            )
+        }
+        super::relationship::ValueOperation::Text(
+            super::relationship::TextTransform::TrimPrefix(_)
+            | super::relationship::TextTransform::TrimSuffix(_),
+        )
+        | super::relationship::ValueOperation::Trim => max_bytes(&derivation.source.value, budget),
+        super::relationship::ValueOperation::Text(
+            super::relationship::TextTransform::Upper
+            | super::relationship::TextTransform::Lower
+            | super::relationship::TextTransform::Replace { from: _, to: _ }
+            | super::relationship::TextTransform::Cut(_)
+            | super::relationship::TextTransform::RegexReplace {
+                pattern: _,
+                replacement: _,
+            },
+        )
+        | super::relationship::ValueOperation::Format(_)
+        | super::relationship::ValueOperation::Capability { decision: _ }
+        | super::relationship::ValueOperation::Length { nonempty: _ }
+        | super::relationship::ValueOperation::Decode(_)
+        | super::relationship::ValueOperation::SplitLiteral { separator: _ }
+        | super::relationship::ValueOperation::SplitSegment(_)
+        | super::relationship::ValueOperation::Numeric(_)
+        | super::relationship::ValueOperation::Descriptor { kind_only: _ }
+        | super::relationship::ValueOperation::Member(_)
+        | super::relationship::ValueOperation::Copy
+        | super::relationship::ValueOperation::Pick(_)
+        | super::relationship::ValueOperation::Merge { overwrite: _ }
+        | super::relationship::ValueOperation::SequenceParts => None,
     }
 }
 
@@ -2620,7 +3212,7 @@ fn transfer_indent(input: TransferInput<'_>, state: &State) -> Value {
     let TransferInput {
         function,
         arguments: _,
-        influences: _,
+        influences,
         first,
         last,
     } = input;
@@ -2631,19 +3223,41 @@ fn transfer_indent(input: TransferInput<'_>, state: &State) -> Value {
     let Some(width) = usize::try_from(*width).ok().filter(|width| *width <= 4096) else {
         return Value::unknown();
     };
-    if let Some(GuardValue::String(text)) = last.constant() {
-        return Value::string(&super::text::indent(text, width, function == "nindent"));
+    let newline = function == "nindent";
+    let apply_leaf = |leaf: &Value| {
+        if let Some(GuardValue::String(text)) = leaf.constant() {
+            return Value::string(&super::text::indent(text, width, newline));
+        }
+        let value = state.heap.freeze(leaf);
+        let inputs = value.inputs();
+        Value::frozen_text(
+            super::text::TextTerm::Indent {
+                value,
+                width,
+                newline,
+            },
+            inputs,
+        )
+    };
+    if let ValueNode::Select { decision, yes, no } = last.node.as_ref() {
+        if let Some(folded) = apply_string_edit_to_constants(
+            &last,
+            &|text| Some(super::text::indent(text, width, newline)),
+            &mut 64,
+        ) {
+            return folded.with_influences(influences, lost!(flat Indent));
+        }
+        // Only distribute a flat 2-arm selector when at least one arm is a constant string (such
+        // as `with $labels { toYaml $labels }` yielding `toYaml` vs `""`), so YAML placement sees
+        // the constant arm directly without splitting nested capture selectors.
+        if matches!(yes.node.as_ref(), ValueNode::Leaf(_))
+            && matches!(no.node.as_ref(), ValueNode::Leaf(_))
+            && (yes.constant().is_some() || no.constant().is_some())
+        {
+            return Value::select(Rc::clone(decision), apply_leaf(yes), apply_leaf(no));
+        }
     }
-    let value = state.heap.freeze(&last);
-    let inputs = value.inputs();
-    Value::frozen_text(
-        super::text::TextTerm::Indent {
-            value,
-            width,
-            newline: function == "nindent",
-        },
-        inputs,
-    )
+    apply_leaf(&last).with_influences(influences, lost!(flat Indent))
 }
 
 #[tracing::instrument(skip_all, level = "debug", fields(arguments = arguments.len()))]
@@ -2662,9 +3276,12 @@ fn widen_map(
 ) {
     let input_path = state.heap.arena.input_paths.borrow().get(target).cloned();
     if let Some(path) = input_path {
+        let condition = state.path_predicate();
+        let validity = state.validity_reading_path(&condition, &path);
         state.reads.insert(super::RuntimeRead {
             path,
-            condition: state.path_predicate(),
+            condition,
+            validity,
             coverage: super::ReadCoverage::UnknownRegion,
         });
     }
@@ -2728,58 +3345,6 @@ fn unknown_write(
     let reached = reached_objects(targets, state, ReachMode::ForWrite);
     let owners = Vec::from_iter(executing_values_path(state));
     write_reached(reached, sources, &owners, state, lost)
-}
-
-/// Ends the analysis assumptions of the chart instances whose roots are `contexts`, which made
-/// every assumption the path holds. Each unknown program they assumed action-free runs against its
-/// data argument alone (`engine.go` `tpl`), which reaches only what its instance's root reaches.
-/// The documents on which the assumptions hold continue as they are; on the others those roots'
-/// reach takes an unknown write. The two continuations join, so later instances claim their facts
-/// on every document.
-pub(super) fn discharge_assumptions(contexts: &[Value], state: State) -> Vec<State> {
-    let Some(test) = state.heap.arena.assumption_test(&state.active) else {
-        return vec![state];
-    };
-    let base = state
-        .active
-        .without(super::path::LinkKind::Assume)
-        .unwrap_or_else(|| state.active.clone());
-    let mut held = state.clone();
-    held.active = base.pushed(
-        super::DecisionEdge {
-            test: Rc::clone(&test),
-            taken: true,
-        },
-        super::path::LinkKind::Branch,
-    );
-    let mut broken = state;
-    broken.active = base.pushed(
-        super::DecisionEdge { test, taken: false },
-        super::path::LinkKind::Branch,
-    );
-    let reached = reached_objects(contexts, &mut broken, ReachMode::ForWrite);
-    let owners = contexts
-        .iter()
-        .map(|context| instance_values_path(context, &broken))
-        .collect::<Option<Vec<_>>>()
-        .unwrap_or_default();
-    write_reached(
-        reached,
-        contexts,
-        &owners,
-        &mut broken,
-        lost!(OpaqueTpl, Opaque),
-    );
-    let normal = |state| super::Exit {
-        state,
-        flow: super::Flow::Normal(super::Normal {
-            value: Value::nil(),
-        }),
-    };
-    super::control::reconverge(vec![normal(held), normal(broken)])
-        .into_iter()
-        .map(|exit| exit.state)
-        .collect()
 }
 
 /// [`unknown_write`] over what its targets were already found to reach.
@@ -2910,12 +3475,60 @@ pub(super) fn opaque_call(
 }
 
 /// The values path of the chart instance whose file is executing.
-fn executing_values_path(state: &State) -> Option<helm_schema_core::ValuesPath> {
+pub(super) fn executing_values_path(state: &State) -> Option<helm_schema_core::ValuesPath> {
     instance_values_path(state.frames.first()?.bindings.get("$")?, state)
 }
 
+/// The chart-instance validity scopes an assumed action-free `tpl` call against `argument` may
+/// write if the assumption fails.
+///
+/// Normally a subchart's root `$` reaches only its own instance objects, its own values subtree
+/// and the shared `Release` map. References stored in any of those objects can bring another
+/// instance into scope.
+pub(super) fn validity_scopes(
+    argument: &Value,
+    state: &mut State,
+) -> Vec<helm_schema_core::ValuesPath> {
+    let primary = instance_values_path(argument, state)
+        .or_else(|| executing_values_path(state))
+        .unwrap_or_default();
+    if primary.segments().next().is_none() {
+        return vec![primary];
+    }
+    let reached = reached_objects(std::slice::from_ref(argument), state, ReachMode::ReadScopes);
+    let mut scopes = BTreeSet::from([primary.clone()]);
+    let read_only = state.heap.arena.read_only_objects.borrow();
+    let input_paths = state.heap.arena.input_paths.borrow();
+    let instance_objects = state.heap.arena.instance_objects.borrow();
+    let owned =
+        |path: &helm_schema_core::ValuesPath| path == &primary || path.is_descendant_of(&primary);
+    scopes.extend(reached.inputs.into_iter().filter(|path| !owned(path)));
+    for id in &reached.objects {
+        if read_only.contains(id) {
+            continue;
+        }
+        if let Some(path) = input_paths.get(id)
+            && !owned(path)
+        {
+            scopes.insert(path.clone());
+        }
+        if let Some(path) = instance_objects.get(id)
+            && !owned(path)
+        {
+            scopes.insert(path.clone());
+        }
+    }
+    if scopes.iter().any(|scope| scope.segments().next().is_none()) {
+        return vec![helm_schema_core::ValuesPath::default()];
+    }
+    scopes.into_iter().collect()
+}
+
 /// The values path of the chart instance whose root map is `root`.
-fn instance_values_path(root: &Value, state: &State) -> Option<helm_schema_core::ValuesPath> {
+pub(super) fn instance_values_path(
+    root: &Value,
+    state: &State,
+) -> Option<helm_schema_core::ValuesPath> {
     let ValueNode::Leaf(Leaf {
         datum: Datum::Map {
             view: _,
@@ -2965,10 +3578,13 @@ pub(super) fn invalidate_all(
 ) -> Rc<BTreeSet<helm_schema_core::ValuesPath>> {
     let input_regions = Rc::new(state.heap.freeze(&Value::unknown()).reachable_inputs());
     crate::losses::record_region(&input_regions, lost);
+    let condition = state.path_predicate();
     for path in input_regions.iter() {
+        let validity = state.validity_reading_path(&condition, path);
         state.reads.insert(super::RuntimeRead {
             path: path.clone(),
-            condition: state.path_predicate(),
+            condition: condition.clone(),
+            validity,
             coverage: super::ReadCoverage::UnknownRegion,
         });
     }
@@ -3779,13 +4395,71 @@ fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
     })
 }
 
+struct MergeCall<'a> {
+    sources: &'a [Value],
+    all_arguments: &'a [Value],
+    influences: &'a BTreeSet<ValuesPath>,
+    overwrite: bool,
+}
+
 fn merge(arguments: &[Value], state: &mut State, overwrite: bool) -> Value {
     let influences = inputs(arguments, state);
-    let Some(first) = arguments.first() else {
+    let Some((first, sources)) = arguments.split_first() else {
         return Value::influenced(influences, lost!(flat Merge));
     };
-    if arguments.len() == 1 {
+    if sources.is_empty() {
         return interface_map_view(first, state);
+    }
+    let destination = state.consumed(first);
+    let call = MergeCall {
+        sources,
+        all_arguments: arguments,
+        influences: &influences,
+        overwrite,
+    };
+    let result = merge_destination(&destination, &call, state, &Rc::default(), 0);
+    // The merged map is influenced by every operand, not only by its destination.
+    result.with_influences(influences, lost!(flat Merge))
+}
+
+fn merge_destination(
+    destination: &Value,
+    call: &MergeCall<'_>,
+    state: &mut State,
+    guard: &super::layers::Outcomes,
+    depth: usize,
+) -> Value {
+    if let ValueNode::Select { decision, yes, no } = destination.node.as_ref() {
+        match state
+            .heap
+            .arena
+            .path_guard(&state.active)
+            .implies_test(decision)
+        {
+            Some(true) => {
+                return merge_destination(yes, call, state, guard, depth);
+            }
+            Some(false) => {
+                return merge_destination(no, call, state, guard, depth);
+            }
+            None => {
+                let yes_nonmap = super::layers::is_known_nonmap(yes);
+                let no_nonmap = super::layers::is_known_nonmap(no);
+                if yes_nonmap && !no_nonmap {
+                    return merge_destination(no, call, state, guard, depth);
+                }
+                if no_nonmap && !yes_nonmap {
+                    return merge_destination(yes, call, state, guard, depth);
+                }
+                if depth < 4 {
+                    let yes_guard = super::layers::extended(guard, decision, true);
+                    let no_guard = super::layers::extended(guard, decision, false);
+                    let merged_yes = merge_destination(yes, call, state, &yes_guard, depth + 1);
+                    let merged_no = merge_destination(no, call, state, &no_guard, depth + 1);
+                    return Value::select(Rc::clone(decision), merged_yes, merged_no);
+                }
+            }
+        }
     }
     let nil_map = |value: &Value| {
         matches!(
@@ -3799,48 +4473,76 @@ fn merge(arguments: &[Value], state: &mut State, overwrite: bool) -> Value {
             })
         )
     };
-    let nil_destination = nil_map(first);
-    if nil_destination && arguments.iter().skip(1).all(nil_map) {
-        return Value::with_influences(
-            Value::leaf(Datum::Map {
-                view: MapType::Interface,
-                target: None,
-            }),
-            influences,
-            lost!(flat Merge),
-        );
+    let nil_destination = nil_map(destination);
+    if nil_destination && call.sources.iter().all(nil_map) {
+        return Value::leaf(Datum::Map {
+            view: MapType::Interface,
+            target: None,
+        });
     }
     let destination = if nil_destination {
         state.heap.map(Remainder::Closed)
     } else {
-        first.clone()
+        destination.clone()
     };
     let Some(target) = state.map_target(&destination) else {
         // Mergo writes only the destination; an unresolved one widens what it reaches.
         let lost = lost!(flat Merge);
-        widen_targets(std::slice::from_ref(&destination), arguments, state, lost);
-        return Value::influenced(influences, lost);
+        widen_targets(
+            std::slice::from_ref(&destination),
+            call.all_arguments,
+            state,
+            lost,
+        );
+        return super::heap::unknown_member([&destination], call.influences.clone(), lost);
     };
-    for source in arguments.iter().skip(1) {
+    for source in call.sources {
         // A source sharing the destination's object would be walked while it changes.
-        let shared = state
-            .map_target(source)
-            .is_some_and(|object| object == target);
-        if shared || !state.merge_into(&target, source, overwrite, 0, &Rc::default()) {
+        let shared = value_mentions_target(source, &target, state);
+        if shared || !state.merge_into(&target, source, call.overwrite, 0, guard) {
             // Mergo writes only the destination; the sources stay as they are.
-            let mut sources = arguments.to_vec();
-            sources.push(destination.clone());
+            let mut combined = call.all_arguments.to_vec();
+            combined.push(destination.clone());
             widen_targets(
                 std::slice::from_ref(&destination),
-                &sources,
+                &combined,
                 state,
                 lost!(flat Merge),
             );
             break;
         }
     }
-    // The merged map is influenced by every operand, not only by its destination.
-    interface_map_view(&destination, state).with_influences(influences, lost!(flat Merge))
+    interface_map_view(&destination, state)
+}
+
+fn value_mentions_target(value: &Value, target: &super::ObjectId, state: &mut State) -> bool {
+    let mut pending = vec![state.consumed(value)];
+    let mut steps = 0usize;
+    while let Some(current) = pending.pop() {
+        if steps >= 64 {
+            return true;
+        }
+        steps += 1;
+        match current.node.as_ref() {
+            ValueNode::Select {
+                decision: _,
+                yes,
+                no,
+            } => {
+                pending.push(yes.clone());
+                pending.push(no.clone());
+            }
+            ValueNode::Leaf(_) => {
+                if state
+                    .map_target(&current)
+                    .is_some_and(|object| object == *target)
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 pub(super) fn widen_operands(
@@ -3880,9 +4582,11 @@ fn widen_objects(
     }
     let condition = state.path_predicate();
     for path in influences.iter() {
+        let validity = state.validity_reading_path(&condition, path);
         state.reads.insert(super::RuntimeRead {
             path: path.clone(),
             condition: condition.clone(),
+            validity,
             coverage: super::ReadCoverage::UnknownRegion,
         });
     }
@@ -3903,11 +4607,13 @@ pub(super) fn member_aliases(collection: &Value, state: &mut State) -> super::Re
     }
 }
 
-/// Whether reachability traversal may allocate input objects for unallocated input prefixes.
+/// What a reachability query needs from the heap.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ReachMode {
-    /// Collects existing objects and input prefixes without mutating heap state.
+    /// Collects a bounded set without mutating heap state.
     ReadOnly,
+    /// Collects all named regions for validity, even when some references are unknown.
+    ReadScopes,
     /// Allocates each reached input prefix's object so a writer widens the subtree.
     ForWrite,
 }
@@ -3944,13 +4650,20 @@ fn reached_objects(targets: &[Value], state: &mut State, mode: ReachMode) -> Rea
     let mut pending: Vec<Value> = targets.to_vec();
     let mut pending_inputs: Vec<helm_schema_core::ValuesPath> = Vec::new();
     let mut expanded_inputs: BTreeSet<helm_schema_core::ValuesPath> = BTreeSet::new();
+    let mut expanded_choices = ahash::AHashMap::new();
     while !pending.is_empty() || !pending_inputs.is_empty() {
         let context = ReachContext {
             state,
             guard: &guard,
             mode,
         };
-        if !drain_pending_values(&context, &mut reach, &mut pending, &mut pending_inputs) {
+        if !drain_pending_values(
+            &context,
+            &mut reach,
+            &mut pending,
+            &mut pending_inputs,
+            &mut expanded_choices,
+        ) {
             return reach;
         }
         while let Some(prefix) = pending_inputs.pop() {
@@ -3986,16 +4699,26 @@ fn drain_pending_values(
     reach: &mut Reached,
     pending: &mut Vec<Value>,
     pending_inputs: &mut Vec<helm_schema_core::ValuesPath>,
+    expanded_choices: &mut ahash::AHashMap<*const ValueNode, Rc<ValueNode>>,
 ) -> bool {
     while let Some(value) = pending.pop() {
         // A choice the path decides holds only its own arm; a choice between different
         // references leaves what is reached open.
         if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+            // A shared choice has the same reachable arms under this traversal's guard.
+            if expanded_choices
+                .insert(Rc::as_ptr(&value.node), Rc::clone(&value.node))
+                .is_some()
+            {
+                continue;
+            }
             match context.guard.implies_test(decision) {
                 Some(true) => pending.push(yes.clone()),
                 Some(false) => pending.push(no.clone()),
                 None => {
-                    if super::heap::values_reach([yes]) != super::heap::values_reach([no]) {
+                    if context.mode == ReachMode::ReadOnly
+                        && super::heap::values_reach([yes]) != super::heap::values_reach([no])
+                    {
                         reach.undecide(decision);
                     }
                     pending.extend([yes.clone(), no.clone()]);
@@ -4036,7 +4759,7 @@ fn collect_input_prefix_objects(
         if !state.heap.version.has_allocated_object(object_id) {
             return;
         }
-        if mode == ReachMode::ReadOnly
+        if mode != ReachMode::ForWrite
             && state
                 .heap
                 .version
@@ -4128,10 +4851,14 @@ fn expand_reached_object(
 }
 
 /// The objects a field's values may reference.
-fn field_reach(field: &Field) -> super::Reach {
+pub(super) fn field_reach(field: &Field) -> super::Reach {
     let mut values = Vec::new();
     let mut pending = vec![field];
+    let mut seen = ahash::AHashSet::new();
     while let Some(field) = pending.pop() {
+        if !seen.insert(std::ptr::from_ref(field)) {
+            continue;
+        }
         match field {
             Field::Absent | Field::Unknown => {}
             Field::Present(value) => values.push(value),
@@ -4181,7 +4908,7 @@ fn reach_object(
             match remainder {
                 // The input maps already allocated beneath an input map are its members.
                 Remainder::Input => {
-                    if mode == ReachMode::ReadOnly
+                    if mode != ReachMode::ForWrite
                         && let Some(path) = state.heap.version.input_paths.get(target)
                         && path.segments().next().is_some()
                     {
@@ -4207,7 +4934,11 @@ fn reach_object(
                 Remainder::Closed | Remainder::Open => {}
             }
             let mut fields: Vec<_> = fields.values().collect();
+            let mut seen = ahash::AHashSet::new();
             while let Some(field) = fields.pop() {
+                if !seen.insert(std::ptr::from_ref(field)) {
+                    continue;
+                }
                 match field {
                     Field::Absent | Field::Unknown => {}
                     Field::Present(value) => pending.push(value.clone()),
@@ -4216,7 +4947,7 @@ fn reach_object(
                         Some(true) => fields.push(yes.as_ref()),
                         Some(false) => fields.push(no.as_ref()),
                         None => {
-                            if field_reach(yes) != field_reach(no) {
+                            if mode == ReachMode::ReadOnly && field_reach(yes) != field_reach(no) {
                                 reach.undecide(decision);
                             }
                             fields.extend([yes.as_ref(), no.as_ref()]);

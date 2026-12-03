@@ -528,7 +528,7 @@ fn joining_widened_objects_shares_the_union_of_branch_inputs() -> eyre::Result<(
                 multiplicity: Multiplicity::Singleton,
                 data: ObjectData::Widened {
                     inputs: Rc::clone(&yes_inputs),
-                    reachable: crate::value::Reach::Bounded(std::rc::Rc::default()),
+                    reachable: crate::value::Reach::empty(),
                 },
             },
         );
@@ -539,7 +539,7 @@ fn joining_widened_objects_shares_the_union_of_branch_inputs() -> eyre::Result<(
                 multiplicity: Multiplicity::Singleton,
                 data: ObjectData::Widened {
                     inputs: Rc::clone(&no_inputs),
-                    reachable: crate::value::Reach::Bounded(std::rc::Rc::default()),
+                    reachable: crate::value::Reach::empty(),
                 },
             },
         );
@@ -688,6 +688,7 @@ fn overflow_buffer_summarizes_the_entire_tail_without_losing_flow_classes() -> e
         Value::input(helm_schema_core::ValuesPath::parse("late")),
     );
     late.reads.insert(RuntimeRead {
+        validity: None,
         coverage: ReadCoverage::ExactPath,
         path: helm_schema_core::ValuesPath::parse("tail_read"),
         condition: Predicate::True,
@@ -1244,7 +1245,7 @@ fn widened_heap_join_keeps_both_sides_transitive_input_dependencies() -> eyre::R
                 inputs: Rc::new(BTreeSet::from([helm_schema_core::ValuesPath::parse(
                     "lost",
                 )])),
-                reachable: crate::value::Reach::Bounded(std::rc::Rc::default()),
+                reachable: crate::value::Reach::empty(),
             },
         },
     );
@@ -2145,7 +2146,7 @@ mod scheduled_file_occurrence_laws {
             let mut branch = state.fork(Rc::clone(&decision), taken);
             branch.frames.clear();
             branch.enter_file_call(&root, &occurrence);
-            exits.extend(crate::value::eval::Executor { db: &db }.parsed_file_body(
+            exits.extend(crate::value::eval::Executor::new(&db).parsed_file_body(
                 "# done",
                 Some("chart/templates/a.yaml"),
                 parsed.root.syntax(),
@@ -2496,7 +2497,7 @@ mod partial_survivor_review_laws {
         );
         let db = IrAnalysisDb::new(&DefineIndex::new());
         let exits =
-            Executor { db: &db }.body(r#"{{ $_ := set $selected "v" "changed" }}"#, None, joined);
+            Executor::new(&db).body(r#"{{ $_ := set $selected "v" "changed" }}"#, None, joined);
         sim_assert_eq!(have: exits.iter().filter(|exit| matches!(exit.flow, Flow::Normal(_))).count(), want: 1);
         let normal = exits
             .iter()
@@ -2668,7 +2669,7 @@ mod conditional_input_backing_laws {
                 multiplicity: crate::value::Multiplicity::Singleton,
                 data: ObjectData::Widened {
                     inputs: Rc::new(input.inputs()),
-                    reachable: crate::value::Reach::Bounded(std::rc::Rc::default()),
+                    reachable: crate::value::Reach::empty(),
                 },
             },
         );
@@ -3321,7 +3322,7 @@ mod value_transfer_laws {
             Value::select(Rc::clone(&decision), Value::string("B"), Value::string("b")),
         ];
         let db = IrAnalysisDb::new(&DefineIndex::new());
-        let exits = Executor { db: &db }
+        let exits = Executor::new(&db)
             .complete(
                 Invocation {
                     callee: Callee::Function("print".to_owned()),
@@ -3331,6 +3332,7 @@ mod value_transfer_laws {
                             value,
                             site: 7,
                             form: ArgumentForm::Evaluated,
+                            local_validity: None,
                         })
                         .collect(),
                     site: 7,
@@ -3424,7 +3426,7 @@ mod value_transfer_laws {
         }
         let value = values.pop().ok_or_eyre("missing dispatch alternatives")?;
         let db = IrAnalysisDb::new(&DefineIndex::new());
-        let exits = Executor { db: &db }
+        let exits = Executor::new(&db)
             .complete(
                 Invocation {
                     callee: Callee::Function("toYaml".to_owned()),
@@ -3432,6 +3434,7 @@ mod value_transfer_laws {
                         value,
                         site: 9,
                         form: ArgumentForm::Evaluated,
+                        local_validity: None,
                     }],
                     site: 9,
                 },

@@ -10,6 +10,42 @@ use super::StoredObject;
 use crate::value::{Multiplicity, ObjectData, ObjectId, ObjectVersion, Remainder, State, Value};
 
 #[test]
+fn shared_field_choices_keep_both_reachable_objects() -> eyre::Result<()> {
+    use crate::value::{Coverage, Field, Reach, operations};
+    use helm_schema_core::Predicate;
+
+    let mut state = State::new(Value::nil());
+    let first = state.heap.map(Remainder::Closed);
+    let second = state.heap.map(Remainder::Closed);
+    let targets = BTreeSet::from([
+        state.map_target(&first).ok_or_eyre("first map missing")?,
+        state.map_target(&second).ok_or_eyre("second map missing")?,
+    ]);
+    let mut left = Rc::new(Field::Present(first));
+    let mut right = Rc::new(Field::Present(second));
+    for _ in 0..32 {
+        let decision =
+            state
+                .heap
+                .arena
+                .decision(Predicate::False, Predicate::False, Coverage::Partial);
+        let next_left = Rc::new(Field::Select {
+            decision: Rc::clone(&decision),
+            yes: Rc::clone(&left),
+            no: Rc::clone(&right),
+        });
+        right = Rc::new(Field::Select {
+            decision,
+            yes: right,
+            no: left,
+        });
+        left = next_left;
+    }
+    sim_assert_eq!(have: operations::field_reach(&left), want: Reach::objects(targets));
+    Ok(())
+}
+
+#[test]
 fn persistent_store_keeps_a_map_after_the_write_replay_budget() -> eyre::Result<()> {
     let mut state = State::new(Value::nil());
     let map = state.heap.map(Remainder::Closed);

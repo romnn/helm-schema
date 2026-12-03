@@ -129,7 +129,8 @@ fn kind_selector_path(
             | ConditionalGuard::ContainsTruthyMember { .. }
             | ConditionalGuard::ContainsEquals { .. }
             | ConditionalGuard::AtMostOneMember { .. }
-            | ConditionalGuard::MinMembers { .. } => {}
+            | ConditionalGuard::MinMembers { .. }
+            | ConditionalGuard::Validity(_) => {}
         }
     }
 

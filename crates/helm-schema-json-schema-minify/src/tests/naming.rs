@@ -489,6 +489,79 @@ fn readable_document() -> Value {
 }
 
 #[test]
+fn the_short_pointer_round_trips_before_helm_runs_out_of_space() -> eyre::Result<()> {
+    let schema = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "description": "x".repeat(crate::HELM_MAX_CHART_FILE_BYTES * 19 / 20),
+        "definitions": {"answer": {"const": 42}},
+        "properties": {"answer": {"$ref": "#/definitions/answer"}}
+    });
+    let shortened = shorten_definition_names(&schema);
+    assert!(serde_json::to_vec(&schema)?.len() + 1 < crate::HELM_MAX_CHART_FILE_BYTES);
+    sim_assert_eq!(have: &shortened.schema["properties"]["answer"]["$ref"], want: "#/d/1");
+    let validator = jsonschema::validator_for(&shortened.schema)?;
+    assert!(validator.is_valid(&json!({"answer": 42})));
+    assert!(!validator.is_valid(&json!({"answer": 41})));
+    let mut expanded = shortened.schema;
+    rename_definitions(&mut expanded, &shortened.readable_names);
+    sim_assert_eq!(have: expanded, want: schema);
+    Ok(())
+}
+
+#[test]
+fn oversized_draft_seven_uses_short_definitions_container_and_inverts() -> eyre::Result<()> {
+    let description = "x".repeat(crate::HELM_MAX_CHART_FILE_BYTES);
+    let readable = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "description": description,
+        "definitions": {
+            "pair": { "properties": { "enabled": { "const": true } }, "required": ["enabled"] },
+            "other": { "properties": { "tag": { "type": "string" } } }
+        },
+        "properties": {
+            "left": { "$ref": "#/definitions/pair" },
+            "right": { "$ref": "#/definitions/pair" },
+            "meta": { "$ref": "#/definitions/other" },
+            "leaf": { "$ref": "#/definitions/pair/properties/enabled" },
+            "data": { "const": { "$ref": "#/definitions/pair" } }
+        }
+    });
+    let shortened = shorten_definition_names(&readable);
+    sim_assert_eq!(have: &shortened.schema, want: &json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "description": description,
+        "d": {
+            "1": { "properties": { "enabled": { "const": true } }, "required": ["enabled"] },
+            "2": { "properties": { "tag": { "type": "string" } } }
+        },
+        "properties": {
+            "left": { "$ref": "#/d/1" },
+            "right": { "$ref": "#/d/1" },
+            "meta": { "$ref": "#/d/2" },
+            "leaf": { "$ref": "#/d/1/properties/enabled" },
+            "data": { "const": { "$ref": "#/definitions/pair" } }
+        }
+    }));
+    // Multiple definitions must remain distinct under jsonschema::validator_for
+    // (plain-name `$id: "#..."` fragments collide in jsonschema 0.56's location cache).
+    let validator = jsonschema::validator_for(&shortened.schema)?;
+    assert!(validator.is_valid(&json!({
+        "left": {"enabled": true},
+        "right": {"enabled": true},
+        "meta": {"tag": "v1"},
+        "leaf": true
+    })));
+    assert!(!validator.is_valid(&json!({"left": {"enabled": false}, "meta": {"tag": "v1"}})));
+    assert!(!validator.is_valid(&json!({"left": {"enabled": true}, "meta": {"tag": 42}})));
+    assert!(!validator.is_valid(&json!({"leaf": false})));
+
+    let mut restored = shortened.schema;
+    rename_definitions(&mut restored, &shortened.readable_names);
+    sim_assert_eq!(have: restored, want: readable);
+    Ok(())
+}
+
+#[test]
 fn shortening_is_a_bijection_that_inverts_to_the_readable_document() -> eyre::Result<()> {
     let readable = readable_document();
     let shortened = shorten_definition_names(&readable);

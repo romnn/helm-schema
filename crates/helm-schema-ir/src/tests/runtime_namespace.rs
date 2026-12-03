@@ -23,7 +23,7 @@ fn execute(defines: &DefineIndex, source: &str) -> eyre::Result<DocumentExecutio
         Field::Present(Value::input(ValuesPath::default())),
     );
     state.frames.clear();
-    state.enter_call(&root);
+    state.enter_call(&root, None);
     let main = db.parsed_source(
         source,
         Some("chart/templates/main.yaml"),
@@ -42,14 +42,14 @@ fn execute(defines: &DefineIndex, source: &str) -> eyre::Result<DocumentExecutio
         match exit.flow {
             Flow::Normal(_) => {
                 let namespace = Rc::clone(&exit.state.namespace);
-                for lookup in namespace.resolve(&main.name, exit.state) {
+                for lookup in namespace.resolve(&main.name, exit.state, None) {
                     let super::TemplateLookup {
                         mut state,
                         resolution,
                     } = lookup;
                     match resolution {
                         super::TemplateResolution::Found(program) => {
-                            exits.extend(Executor { db: &db }.parsed_body(&program, state));
+                            exits.extend(Executor::new(&db).parsed_body(&program, state));
                         }
                         super::TemplateResolution::Missing => exits.push(crate::value::Exit {
                             state,
@@ -343,7 +343,7 @@ fn missing_name_requires_an_explicitly_complete_source_roster() {
         let mut state = State::new(Value::nil());
         let build = Namespace::from_sources(Vec::new(), inventory, &state.heap.arena);
         state.namespace = Rc::clone(&build.namespace);
-        let resolved = build.namespace.resolve("missing", state);
+        let resolved = build.namespace.resolve("missing", state, None);
         sim_assert_eq!(have: resolved.len(), want: 1);
         sim_assert_eq!(
             have: resolved.iter().all(|lookup| matches!(lookup.resolution, super::TemplateResolution::Missing)),
@@ -433,7 +433,7 @@ fn incomplete_roster_retains_known_bindings_and_abstains_on_missing_names() -> e
         &state.heap.arena,
     );
     state.namespace = Rc::clone(&build.namespace);
-    let mut found = build.namespace.resolve("h", state);
+    let mut found = build.namespace.resolve("h", state, None);
     sim_assert_eq!(have: found.len(), want: 1);
     let known = found.pop().ok_or_eyre("missing supplied binding")?;
     match known.resolution {
@@ -444,7 +444,7 @@ fn incomplete_roster_retains_known_bindings_and_abstains_on_missing_names() -> e
             eyre::bail!("incomplete roster hid its supplied binding")
         }
     }
-    let mut absent = build.namespace.resolve("absent", known.state);
+    let mut absent = build.namespace.resolve("absent", known.state, None);
     sim_assert_eq!(have: absent.len(), want: 1);
     match absent
         .pop()
@@ -479,7 +479,7 @@ fn incomplete_parsed_source_prevents_known_and_missing_resolution() {
         &state.heap.arena,
     );
     for name in ["h", "absent"] {
-        let lookups = build.namespace.resolve(name, state.clone());
+        let lookups = build.namespace.resolve(name, state.clone(), None);
         sim_assert_eq!(have: lookups.len(), want: 1);
         assert!(matches!(
             lookups[0].resolution,

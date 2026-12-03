@@ -5,15 +5,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use color_eyre::eyre::{self, OptionExt as _};
 use serde_json::{Map, Value};
 
-const MAX_DOCUMENTS: usize = 50_000;
+const MAX_DOCUMENTS: usize = 150_000;
 const MAX_SCHEMA_VISITS: usize = 100_000;
 const MAX_SCHEMA_DEPTH: usize = 64;
-const MAX_TOTAL_REPRESENTATIVES: usize = 250_000;
+const MAX_TOTAL_REPRESENTATIVES: usize = 500_000;
 
 #[derive(Default)]
 struct Features {
     keys: BTreeSet<String>,
     constrained: bool,
+    action_open: bool,
 }
 
 struct Quotient {
@@ -229,6 +230,13 @@ impl Quotient {
                 }
                 self.constrain(path);
             }
+            "pattern" if value.as_str() == Some(r"\{\{") => {
+                if let Some(path) = path {
+                    let features = self.nodes.entry(path.to_vec()).or_default();
+                    features.constrained = true;
+                    features.action_open = true;
+                }
+            }
             _ => eyre::bail!("unsupported schema proof keyword: {keyword}"),
         }
         Ok(())
@@ -250,7 +258,11 @@ impl Quotient {
             charge_representatives(remaining, values.len())?;
             return Ok(values.clone());
         }
-        let Features { keys, constrained } = self
+        let Features {
+            keys,
+            constrained,
+            action_open,
+        } = self
             .nodes
             .get(path)
             .ok_or_eyre("missing schema proof position")?;
@@ -273,6 +285,10 @@ impl Quotient {
             serde_json::json!([]),
             serde_json::json!([null]),
         ];
+        if *action_open {
+            charge_representatives(remaining, 1)?;
+            values.push(serde_json::json!("{{"));
+        }
         let mut objects = vec![Map::new()];
         for key in keys {
             let mut child_path = path.to_vec();

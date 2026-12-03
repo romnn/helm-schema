@@ -456,6 +456,10 @@ fn statable_validity_atoms_stay_in_folded_failures() -> eyre::Result<()> {
             (json!({"name": ""}), true),
             (json!({"a": "1s", "name": "x"}), false),
             (json!({"a": "1s"}), false),
+            (
+                json!({"a": r#"{{ $_ := set .Values "name" "x" }}"#, "name": ""}),
+                false,
+            ),
         ],
     )
 }

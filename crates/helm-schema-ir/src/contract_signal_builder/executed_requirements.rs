@@ -141,17 +141,28 @@ pub(super) fn fold_clauses(
 ) -> Vec<FoldedClause> {
     // Choice sets from different interpreters are disjoint, so universal projection
     // distributes over their union. Scope addresses only partition; output order uses content.
-    let mut scopes = BTreeMap::<usize, Vec<&FrozenConsumption>>::new();
+    let mut scopes = BTreeMap::<_, Vec<&FrozenConsumption>>::new();
     for occurrence in occurrences {
         scopes
-            .entry(occurrence.requirement_scope_key())
+            .entry((occurrence.requirement_scope_key(), occurrence.validity()))
             .or_default()
             .push(occurrence);
     }
-    let mut clauses = scopes
-        .into_values()
-        .flat_map(|scope| fold_scope_clauses(&scope, covers, presence, work))
-        .collect::<Vec<_>>();
+    let mut clauses = Vec::new();
+    for ((_, validity), scope) in scopes {
+        let mut folded = condition_fold::fold_scope(&scope, covers, presence, work);
+        // An earlier read can prove the demand even when a later read's validity fails.
+        if let Some(validity) = validity {
+            for clause in &mut folded {
+                clause.prefix = GuardPrefix::new(
+                    std::iter::once(ConditionalGuard::Validity(validity.clone()))
+                        .chain(clause.prefix.as_slice().iter().cloned())
+                        .collect(),
+                );
+            }
+        }
+        clauses.extend(folded);
+    }
     // Base ownership belongs to the original union, not an exact-looking projected part.
     let complete = clauses
         .iter()
@@ -166,15 +177,6 @@ pub(super) fn fold_clauses(
 }
 
 mod condition_fold;
-
-fn fold_scope_clauses(
-    occurrences: &[&FrozenConsumption],
-    covers: &ExistingCoverage,
-    presence: Option<&ValuesPath>,
-    work: usize,
-) -> Vec<FoldedClause> {
-    condition_fold::fold_scope(occurrences, covers, presence, work)
-}
 
 fn canonical_occurrences(
     occurrences: &[&FrozenConsumption],

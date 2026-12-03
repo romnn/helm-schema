@@ -195,8 +195,8 @@ fn failed_residual_operations_discard_all_new_nodes() -> eyre::Result<()> {
     assert!(session.atoms(&too_large).is_some());
     for _ in 0..6 {
         assert!(session.import(&too_large).is_none());
-        sim_assert_eq!(have: session.bdd.nodes.len(), want: 1);
-        sim_assert_eq!(have: session.bdd.unique_nodes.len(), want: 1);
+        sim_assert_eq!(have: session.bdd.tables.0.nodes.len(), want: 1);
+        sim_assert_eq!(have: session.bdd.tables.0.unique_nodes.len(), want: 1);
     }
     sim_assert_eq!(have: session.import(&outside), want: Some(precedent));
     Ok(())
@@ -217,11 +217,11 @@ fn successful_residual_operations_commit_only_reachable_new_nodes() -> eyre::Res
     let first = session
         .import(&conjunction)
         .ok_or_eyre("missing reduced conjunction")?;
-    sim_assert_eq!(have: session.bdd.nodes.len(), want: 41);
-    sim_assert_eq!(have: session.bdd.unique_nodes.len(), want: 41);
+    sim_assert_eq!(have: session.bdd.tables.0.nodes.len(), want: 41);
+    sim_assert_eq!(have: session.bdd.tables.0.unique_nodes.len(), want: 41);
     sim_assert_eq!(have: session.import(&outside), want: Some(precedent));
     sim_assert_eq!(have: session.import(&conjunction), want: Some(first));
-    sim_assert_eq!(have: session.bdd.nodes.len(), want: 41);
+    sim_assert_eq!(have: session.bdd.tables.0.nodes.len(), want: 41);
     Ok(())
 }
 

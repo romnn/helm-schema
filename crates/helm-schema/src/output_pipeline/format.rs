@@ -6,12 +6,7 @@ use serde_json::Value;
 use crate::error::EngineResult;
 use crate::output_pipeline::JsonOutputFormat;
 
-/// Helm refuses to load any chart file larger than 5 MiB, and a chart's
-/// `values.schema.json` counts against that limit.
-///
-/// Explicit-format writers preserve the requested format.
-/// [`serialize_default_schema_json`] tries compaction for oversized default output.
-pub const HELM_MAX_CHART_FILE_BYTES: usize = 5 * 1024 * 1024;
+pub use helm_schema_json_schema_minify::HELM_MAX_CHART_FILE_BYTES;
 
 /// A complete default CLI document, choosing its layout by Helm's chart-file limit.
 #[derive(Debug)]

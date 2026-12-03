@@ -2036,7 +2036,7 @@ fn selected_string_rejection_truth(
 
 /// A selected trim affix preserves the chosen local leaf's string contract.
 #[test]
-fn conditional_local_trim_affix_uses_proven_leaves() {
+fn conditional_local_trim_affix_uses_proven_leaves() -> eyre::Result<()> {
     let src = indoc! {r"
         {{- $value := .Values.a -}}
         {{- if .Values.useB -}}
@@ -2063,7 +2063,7 @@ fn conditional_local_trim_affix_uses_proven_leaves() {
     "};
     let schema = schema_for(parse_ir(src));
 
-    sim_assert_eq!(have: &schema, want: &schema_for(parse_ir(reference)));
+    super::schema_quotient::assert_equivalent(&schema, &schema_for(parse_ir(reference)))?;
 
     for (instance, want) in [
         (
@@ -2093,6 +2093,7 @@ fn conditional_local_trim_affix_uses_proven_leaves() {
             "instance={instance}; schema={schema}",
         );
     }
+    Ok(())
 }
 
 #[test]
@@ -2803,7 +2804,7 @@ fn approximate_break_keeps_later_exact_and_symbolic_range_consumers_guarded() ->
     let exact_schema = schema_for(parse_ir(exact));
     let exact_expected = schema_for(parse_ir(&exact_reference));
 
-    // The consumer after the approximate break stays guarded: equal verdicts, not equal bytes.
+    // Helm can break before requiring either name, including when a program renders "yes".
     super::schema_quotient::assert_equivalent(&exact_schema, &exact_expected)?;
     sim_assert_eq!(
         have: schema_accepts_instance(

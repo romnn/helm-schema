@@ -7,6 +7,7 @@ use super::*;
 fn exclusive_boolean_guarded_path_lowers_to_if_then_overlay() {
     let contract = with_type_hints(
         ContractIr::from_contract_uses(vec![ContractUse {
+            validity: None,
             strip_marker: false,
             source_expr: helm_schema_core::ValuesPath::parse("feature.host"),
             path: YamlPath(vec!["data".to_string(), "host".to_string()]),
@@ -164,6 +165,7 @@ fn guarded_declared_ancestor_keeps_referenced_siblings_beside_child_overlay() {
 fn default_true_boolean_guard_lowers_absence_as_active_branch() {
     let contract = with_type_hints(
         ContractIr::from_contract_uses(vec![ContractUse {
+            validity: None,
             strip_marker: false,
             source_expr: helm_schema_core::ValuesPath::parse("feature.host"),
             path: YamlPath(vec!["data".to_string(), "host".to_string()]),
@@ -242,6 +244,7 @@ fn default_true_boolean_guard_lowers_absence_as_active_branch() {
 fn negated_boolean_guard_lowers_to_not_condition() {
     let contract = with_type_hints(
         ContractIr::from_contract_uses(vec![ContractUse {
+            validity: None,
             strip_marker: false,
             source_expr: helm_schema_core::ValuesPath::parse("feature.host"),
             path: YamlPath(vec!["data".to_string(), "host".to_string()]),
@@ -310,6 +313,7 @@ fn negated_boolean_guard_lowers_to_not_condition() {
 fn not_equal_guard_lowers_to_value_decidable_condition() {
     let contract = with_type_hints(
         ContractIr::from_contract_uses(vec![ContractUse {
+            validity: None,
             strip_marker: false,
             source_expr: helm_schema_core::ValuesPath::parse("feature.host"),
             path: YamlPath(vec!["data".to_string(), "host".to_string()]),
@@ -400,6 +404,7 @@ fn not_equal_guard_lowers_to_value_decidable_condition() {
 fn equal_false_guard_lowers_to_exact_default_aware_condition() {
     let contract = with_type_hints(
         ContractIr::from_contract_uses(vec![ContractUse {
+            validity: None,
             strip_marker: false,
             source_expr: helm_schema_core::ValuesPath::parse("feature.host"),
             path: YamlPath(vec!["data".to_string(), "host".to_string()]),
@@ -483,6 +488,7 @@ fn equal_false_guard_lowers_to_exact_default_aware_condition() {
 fn equal_nil_guard_treats_absent_path_as_matching_nil() {
     let contract = with_type_hints(
         ContractIr::from_contract_uses(vec![ContractUse {
+            validity: None,
             strip_marker: false,
             source_expr: helm_schema_core::ValuesPath::parse("feature.host"),
             path: YamlPath(vec!["data".to_string(), "host".to_string()]),
@@ -539,6 +545,7 @@ fn equal_nil_guard_treats_absent_path_as_matching_nil() {
 fn or_boolean_guards_lower_to_any_of_condition() {
     let contract = with_type_hints(
         ContractIr::from_contract_uses(vec![ContractUse {
+            validity: None,
             strip_marker: false,
             source_expr: helm_schema_core::ValuesPath::parse("feature.host"),
             path: YamlPath(vec!["data".to_string(), "host".to_string()]),
@@ -617,6 +624,7 @@ fn or_boolean_guards_lower_to_any_of_condition() {
 fn structural_any_of_guards_preserve_conjunctive_branches() {
     let contract = with_type_hints(
         ContractIr::from_contract_uses(vec![ContractUse {
+            validity: None,
             strip_marker: false,
             source_expr: helm_schema_core::ValuesPath::parse("feature.host"),
             path: YamlPath(vec!["data".to_string(), "host".to_string()]),
@@ -703,6 +711,7 @@ fn structural_any_of_guards_preserve_conjunctive_branches() {
 fn multiple_guarded_variants_lower_branch_specific_target_schemas() {
     let schema_signals = schema_signals_for(vec![
         ContractUse {
+            validity: None,
             strip_marker: false,
             source_expr: helm_schema_core::ValuesPath::parse("feature.value"),
             path: YamlPath(vec!["metadata".to_string(), "name".to_string()]),
@@ -726,6 +735,7 @@ fn multiple_guarded_variants_lower_branch_specific_target_schemas() {
             merge_operand: false,
         },
         ContractUse {
+            validity: None,
             strip_marker: false,
             source_expr: helm_schema_core::ValuesPath::parse("feature.value"),
             path: YamlPath(vec!["metadata".to_string(), "labels".to_string()]),
@@ -804,6 +814,7 @@ fn multiple_guarded_variants_lower_branch_specific_target_schemas() {
 #[test]
 fn inactive_scalar_branch_preserves_scalar_values_default_domain() {
     let schema_signals = schema_signals_for(vec![ContractUse {
+        validity: None,
         strip_marker: false,
         source_expr: helm_schema_core::ValuesPath::parse("feature.value"),
         path: YamlPath(vec!["metadata".to_string(), "name".to_string()]),
@@ -879,50 +890,25 @@ fn branch_has_mode_enum(branch: &Value, mode: &str) -> bool {
 
 #[test]
 fn guarded_branch_keeps_unconditional_base_schema_when_both_exist() {
+    let source = helm_schema_core::ValuesPath::parse("feature.value");
     let schema_signals = schema_signals_for(vec![
-        ContractUse {
-            strip_marker: false,
-            source_expr: helm_schema_core::ValuesPath::parse("feature.value"),
-            path: YamlPath(vec!["metadata".to_string(), "name".to_string()]),
-            kind: ValueKind::Scalar,
-            condition: helm_schema_core::GuardDnf::from_guards(Vec::new()),
-            resource: None,
-            provenance: Vec::new(),
-            stringified: false,
-            plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
-            text_preimage: None,
-            template_supplied_member_keys: std::collections::BTreeSet::default(),
-            split_segment: None,
-            merge_layers: None,
-            range_key: false,
-            nil_omitting: false,
-            omitted_members: std::collections::BTreeMap::default(),
-            digest: false,
-            merge_operand: false,
-        },
-        ContractUse {
-            strip_marker: false,
-            source_expr: helm_schema_core::ValuesPath::parse("feature.value"),
-            path: YamlPath(vec!["metadata".to_string(), "labels".to_string()]),
-            kind: ValueKind::Fragment,
-            condition: helm_schema_core::GuardDnf::from_guards(vec![Guard::Eq {
+        ContractUse::new(
+            source.clone(),
+            YamlPath(vec!["metadata".to_string(), "name".to_string()]),
+            ValueKind::Scalar,
+            Vec::new(),
+            None,
+        ),
+        ContractUse::new(
+            source,
+            YamlPath(vec!["metadata".to_string(), "labels".to_string()]),
+            ValueKind::Fragment,
+            vec![Guard::Eq {
                 path: helm_schema_core::ValuesPath::parse("mode"),
                 value: GuardValue::string("labels"),
-            }]),
-            resource: None,
-            provenance: Vec::new(),
-            stringified: false,
-            plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
-            text_preimage: None,
-            template_supplied_member_keys: std::collections::BTreeSet::default(),
-            split_segment: None,
-            merge_layers: None,
-            range_key: false,
-            nil_omitting: false,
-            omitted_members: std::collections::BTreeMap::default(),
-            digest: false,
-            merge_operand: false,
-        },
+            }],
+            None,
+        ),
     ]);
 
     let schema = generate_values_schema(
@@ -985,6 +971,7 @@ fn guarded_branch_keeps_unconditional_base_schema_when_both_exist() {
 #[test]
 fn non_boolean_truthy_guard_lowers_to_typed_condition_overlay() {
     let schema_signals = schema_signals_for(vec![ContractUse {
+        validity: None,
         strip_marker: false,
         source_expr: helm_schema_core::ValuesPath::parse("feature.host"),
         path: YamlPath(vec!["data".to_string(), "host".to_string()]),

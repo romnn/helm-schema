@@ -28,26 +28,29 @@ pub(super) struct ContractPathAccumulator {
     pub(super) member_access_conditions: MemberAccessConditions,
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct MemberAccessKey {
+    pub(super) kinds: Vec<String>,
+    pub(super) validity: Option<helm_schema_core::Validity>,
+}
+
+pub(super) type ScopedMemberAccess = BTreeMap<MemberAccessKey, GuardDnf>;
+
+#[derive(Default)]
 pub(super) struct MemberAccessConditions {
     /// Exact execution conditions, grouped by raw kinds that an earlier
     /// proven mutation converted to an object.
-    pub(super) exact_by_handled_kinds: BTreeMap<Vec<String>, GuardDnf>,
+    pub(super) exact_by_handled_kinds: BTreeMap<MemberAccessKey, Vec<GuardDnf>>,
     /// Sound subsets of executions whose full condition remains unknown.
     /// These may emit rejection arms but never own the host's base.
-    pub(super) partial_by_handled_kinds: BTreeMap<Vec<String>, GuardDnf>,
+    pub(super) partial_by_handled_kinds: BTreeMap<MemberAccessKey, Vec<GuardDnf>>,
     /// At least one access site could not be represented as an exact
     /// execution condition, so the exact arms do not own the whole domain.
     pub(super) saw_incomplete_access: bool,
 }
 
 impl MemberAccessConditions {
-    pub(super) fn record(
-        &mut self,
-        handled_kinds: Vec<String>,
-        condition: GuardDnf,
-        complete: bool,
-    ) {
+    pub(super) fn record(&mut self, key: MemberAccessKey, condition: GuardDnf, complete: bool) {
         self.saw_incomplete_access |= !complete;
         if condition.is_never() {
             return;
@@ -57,10 +60,7 @@ impl MemberAccessConditions {
         } else {
             &mut self.partial_by_handled_kinds
         };
-        conditions
-            .entry(handled_kinds)
-            .and_modify(|known| known.union_absorbing(condition.clone()))
-            .or_insert(condition);
+        conditions.entry(key).or_default().push(condition);
     }
 
     pub(super) fn mark_incomplete(&mut self) {
@@ -390,6 +390,13 @@ pub(super) fn record_range_key_slot_use(
         else {
             continue;
         };
+        guards.extend(
+            contract_use
+                .validity
+                .iter()
+                .cloned()
+                .map(ConditionalGuard::Validity),
+        );
         ConditionalGuard::canonicalize_conjunction(&mut guards);
         let acc = path_accumulator(paths, &contract_use.source_expr);
         acc.referenced = true;
@@ -577,6 +584,7 @@ pub(super) fn record_contract_use_conjunction(
             .mode(&helm_schema_core::ValuesPath::parse(parent))
             .member_identity
             && !predicates.is_empty()
+            && contract_use.validity.is_none()
             && predicates.iter().all(|predicate| {
                 matches!(
                     predicate.kind(),
@@ -595,6 +603,17 @@ pub(super) fn record_contract_use_conjunction(
             (contract_use.path.0.is_empty() && range_modes.mode(&source_path).member_identity)
                 .then(|| lowerable_range_outer_guards(&source_expr, predicates))
                 .flatten()
+                .map(|mut guards| {
+                    guards.extend(
+                        contract_use
+                            .validity
+                            .iter()
+                            .cloned()
+                            .map(ConditionalGuard::Validity),
+                    );
+                    ConditionalGuard::canonicalize_conjunction(&mut guards);
+                    guards
+                })
         });
     // A merge layer's sink typing rides its OWN truthiness: whichever layer
     // made the `with` gate truthy, this layer's keys render exactly when
@@ -678,12 +697,13 @@ pub(super) fn record_contract_use_conjunction(
         Some(vec![guard])
     });
     if ranged_member_parent(&source_expr).is_some()
-        && predicates.iter().any(|predicate| {
-            !matches!(
-                predicate.kind(),
-                helm_schema_core::PredicateKind::Guard(Guard::Range { .. })
-            )
-        })
+        && (contract_use.validity.is_some()
+            || predicates.iter().any(|predicate| {
+                !matches!(
+                    predicate.kind(),
+                    helm_schema_core::PredicateKind::Guard(Guard::Range { .. })
+                )
+            }))
         && lowerable_guards.is_none()
     {
         // A member-local wildcard guard cannot be encoded at the document
@@ -832,11 +852,13 @@ pub(super) fn record_contract_use_conjunction(
                 Some(has_matching_self_guard),
                 Some(has_matching_self_guard || falsy_tolerant_use),
             );
-            facts.has_unconditional_render_use = predicates.is_empty();
+            facts.has_unconditional_render_use =
+                predicates.is_empty() && contract_use.validity.is_none();
         }
 
         let positive_header = contract_use.kind == ValueKind::Scalar
             && path_is_empty
+            && contract_use.validity.is_none()
             && !predicates.is_empty()
             && predicates.iter().all(|predicate| {
                 matches!(

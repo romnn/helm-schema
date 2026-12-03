@@ -176,6 +176,7 @@ impl<'a> Transfer<'a> {
                 return Err(lost!(pullback Split));
             }
             ValueOperation::Merge { overwrite: _ } => return Err(lost!(pullback Merge)),
+            ValueOperation::SequenceParts => return Err(lost!(pullback Concat)),
         }
         Ok(())
     }

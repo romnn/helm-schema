@@ -49,6 +49,7 @@ pub(crate) fn canonicalize_contract_uses(uses: &mut Vec<ContractUse>) {
     compact_contract_uses(uses);
 }
 
+#[tracing::instrument(skip_all)]
 fn canonicalize_expanded_contract_uses(uses: &mut Vec<ContractUse>) {
     canonicalize_contract_use_inputs(uses);
     // Deep `GuardDnf` comparisons dominate this sort, and conditions
@@ -56,16 +57,18 @@ fn canonicalize_expanded_contract_uses(uses: &mut Vec<ContractUse>) {
     // comparing ranks yields the identical order (rank order is condition
     // order) at integer-comparison cost.
     let condition_ranks: Vec<u32> = {
-        let distinct: std::collections::BTreeSet<&helm_schema_core::GuardDnf> = uses
+        let mut distinct: Vec<&helm_schema_core::GuardDnf> = uses
             .iter()
             .map(|contract_use| &contract_use.condition)
+            .collect::<ahash::AHashSet<_>>()
+            .into_iter()
             .collect();
-        let rank_by_condition: std::collections::HashMap<&helm_schema_core::GuardDnf, u32> =
-            distinct
-                .into_iter()
-                .enumerate()
-                .map(|(rank, condition)| (condition, u32::try_from(rank).unwrap_or(u32::MAX)))
-                .collect();
+        distinct.sort();
+        let rank_by_condition: ahash::AHashMap<&helm_schema_core::GuardDnf, u32> = distinct
+            .into_iter()
+            .enumerate()
+            .map(|(rank, condition)| (condition, u32::try_from(rank).unwrap_or(u32::MAX)))
+            .collect();
         uses.iter()
             .map(|contract_use| {
                 rank_by_condition
@@ -80,18 +83,25 @@ fn canonicalize_expanded_contract_uses(uses: &mut Vec<ContractUse>) {
         .zip(std::mem::take(uses))
         .collect();
     rows.sort_by(|(left_rank, left), (right_rank, right)| {
-        contract_use_base_cmp(left, right)
+        contract_use_base_cmp_ranked(left, *left_rank, right, *right_rank)
             .then_with(|| left_rank.cmp(right_rank))
             // Equal semantic rows can carry different row-scoped flags.
-            // Preserve the legacy full-row winner without a preliminary sort.
-            .then_with(|| left.cmp(right))
+            // Preserve the legacy full-row winner without re-comparing deep condition/validity.
+            .then_with(|| left.provenance.cmp(&right.provenance))
+            .then_with(|| left.stringified.cmp(&right.stringified))
+            .then_with(|| {
+                left.template_supplied_member_keys
+                    .cmp(&right.template_supplied_member_keys)
+            })
+            .then_with(|| left.nil_omitting.cmp(&right.nil_omitting))
+            .then_with(|| left.omitted_members.cmp(&right.omitted_members))
     });
 
     let mut semantic_rows: Vec<(u32, ContractUse)> = Vec::with_capacity(rows.len());
     for (rank, contract_use) in rows {
         if let Some((existing_rank, existing)) = semantic_rows.last_mut()
             && *existing_rank == rank
-            && contract_use_base_cmp(existing, &contract_use).is_eq()
+            && contract_use_base_cmp_ranked(existing, *existing_rank, &contract_use, rank).is_eq()
         {
             merge_contract_use_provenance(existing, contract_use.provenance);
             continue;
@@ -105,6 +115,7 @@ fn canonicalize_expanded_contract_uses(uses: &mut Vec<ContractUse>) {
         .collect();
 }
 
+#[tracing::instrument(skip_all)]
 fn compact_contract_uses(uses: &mut Vec<ContractUse>) {
     let mut merged_sites: Vec<ContractUse> = Vec::with_capacity(uses.len());
     let mut conditions = Vec::new();
@@ -118,10 +129,7 @@ fn compact_contract_uses(uses: &mut Vec<ContractUse>) {
             conditions.clear();
             return;
         }
-        let mut condition = row.condition.clone();
-        for incoming in conditions.iter().skip(1) {
-            condition.union_absorbing(incoming.clone());
-        }
+        let condition = GuardDnf::union_all(conditions.iter());
         row.condition = condition.clone();
         if folded.len() < 4096 {
             folded.insert(std::mem::take(conditions), condition);
@@ -164,6 +172,7 @@ fn merge_pathless_resource_variants(uses: &mut Vec<ContractUse>) {
         source_expr: helm_schema_core::ValuesPath,
         kind: ValueKind,
         predicates: BTreeSet<Predicate>,
+        validity: Option<helm_schema_core::Validity>,
         placement: helm_schema_core::PlainScalarPlacement,
         text_preimage: Option<helm_schema_core::TextPreimage>,
     }
@@ -177,6 +186,7 @@ fn merge_pathless_resource_variants(uses: &mut Vec<ContractUse>) {
                 predicates: contract_predicates(&contract_use)
                     .cloned()
                     .unwrap_or_default(),
+                validity: contract_use.validity.clone(),
                 placement: contract_use.plain_scalar_placement,
                 text_preimage: contract_use.text_preimage.clone(),
             };
@@ -409,6 +419,7 @@ struct RenderSite<'a> {
     text_preimage: Option<&'a helm_schema_core::TextPreimage>,
     split_segment: Option<&'a helm_schema_core::SplitSegmentUse>,
     read_condition: Option<&'a helm_schema_core::GuardDnf>,
+    validity: Option<&'a helm_schema_core::Validity>,
 }
 
 fn render_site(contract_use: &ContractUse) -> RenderSite<'_> {
@@ -422,6 +433,7 @@ fn render_site(contract_use: &ContractUse) -> RenderSite<'_> {
         split_segment: contract_use.split_segment.as_ref(),
         read_condition: (contract_use.kind == ValueKind::WidenedDependency)
             .then_some(&contract_use.condition),
+        validity: contract_use.validity.as_ref(),
     }
 }
 
@@ -435,6 +447,7 @@ fn contract_predicates(contract_use: &ContractUse) -> Option<&BTreeSet<Predicate
     contract_use.condition.disjuncts().iter().next()
 }
 
+#[tracing::instrument(skip_all)]
 fn expand_condition_disjuncts(uses: &mut Vec<ContractUse>) {
     let mut expanded = Vec::new();
     for contract_use in std::mem::take(uses) {
@@ -455,11 +468,29 @@ fn expand_condition_disjuncts(uses: &mut Vec<ContractUse>) {
 }
 
 fn contract_use_base_cmp(left: &ContractUse, right: &ContractUse) -> std::cmp::Ordering {
+    contract_use_base_cmp_with(left, right, || left.condition.cmp(&right.condition))
+}
+
+fn contract_use_base_cmp_ranked(
+    left: &ContractUse,
+    left_rank: u32,
+    right: &ContractUse,
+    right_rank: u32,
+) -> std::cmp::Ordering {
+    contract_use_base_cmp_with(left, right, || left_rank.cmp(&right_rank))
+}
+
+fn contract_use_base_cmp_with(
+    left: &ContractUse,
+    right: &ContractUse,
+    compare_condition: impl FnOnce() -> std::cmp::Ordering,
+) -> std::cmp::Ordering {
     left.source_expr
         .cmp(&right.source_expr)
         .then_with(|| left.path.0.cmp(&right.path.0))
         .then_with(|| (left.kind as u8).cmp(&(right.kind as u8)))
         .then_with(|| left.resource.cmp(&right.resource))
+        .then_with(|| left.validity.cmp(&right.validity))
         .then_with(|| left.text_preimage.cmp(&right.text_preimage))
         .then_with(|| left.split_segment.cmp(&right.split_segment))
         .then_with(|| {
@@ -468,7 +499,7 @@ fn contract_use_base_cmp(left: &ContractUse, right: &ContractUse) -> std::cmp::O
         })
         .then_with(|| {
             if left.kind == crate::ValueKind::WidenedDependency {
-                left.condition.cmp(&right.condition)
+                compare_condition()
             } else {
                 std::cmp::Ordering::Equal
             }

@@ -4,11 +4,12 @@ use std::rc::Rc;
 use helm_schema_core::{Predicate, ValuesPath};
 use test_util::prelude::sim_assert_eq;
 
-use super::{Link, ReadSet};
+use super::ReadSet;
 use crate::value::{ReadCoverage, RuntimeRead};
 
 fn read(index: usize) -> RuntimeRead {
     RuntimeRead {
+        validity: None,
         coverage: if index.is_multiple_of(2) {
             ReadCoverage::ExactPath
         } else {
@@ -19,18 +20,6 @@ fn read(index: usize) -> RuntimeRead {
     }
 }
 
-fn invariant(root: &Link) -> (usize, usize) {
-    let Some(node) = root else {
-        return (0, 0);
-    };
-    let (left_height, left_length) = invariant(&node.left);
-    let (right_height, right_length) = invariant(&node.right);
-    assert!(left_height.abs_diff(right_height) <= 1);
-    sim_assert_eq!(have: node.height, want: 1 + left_height.max(right_height));
-    sim_assert_eq!(have: node.length, want: 1 + left_length + right_length);
-    (node.height, node.length)
-}
-
 fn addresses(set: &ReadSet) -> BTreeMap<RuntimeRead, *const RuntimeRead> {
     set.iter()
         .map(|entry| (entry.clone(), std::ptr::from_ref(entry)))
@@ -38,7 +27,7 @@ fn addresses(set: &ReadSet) -> BTreeMap<RuntimeRead, *const RuntimeRead> {
 }
 
 #[test]
-fn insertion_and_union_match_complete_sorted_read_sets_and_avl_invariants() {
+fn insertion_and_union_match_complete_sorted_read_sets() {
     let mut left = ReadSet::default();
     let mut right = ReadSet::default();
     let mut expected = BTreeSet::new();
@@ -50,11 +39,8 @@ fn insertion_and_union_match_complete_sorted_read_sets_and_avl_invariants() {
         } else {
             right.insert(entry);
         }
-        invariant(&left.root);
-        invariant(&right.root);
     }
     let union = left.union(&right);
-    invariant(&union.root);
     sim_assert_eq!(have: union.iter().cloned().collect::<Vec<_>>(), want: expected.into_iter().collect::<Vec<_>>());
     let reverse = right.union(&left);
     sim_assert_eq!(have: union, want: reverse);
@@ -81,7 +67,6 @@ fn insertion_and_union_match_complete_sorted_read_sets_and_avl_invariants() {
     let original_addresses = addresses(&mixed);
     for coverage in coverages {
         let filtered = mixed.without_coverage(coverage);
-        invariant(&filtered.root);
         let expected = mixed
             .iter()
             .filter(|read| read.coverage != coverage)
@@ -92,38 +77,38 @@ fn insertion_and_union_match_complete_sorted_read_sets_and_avl_invariants() {
             sim_assert_eq!(have: original_addresses.get(&entry), want: Some(&address));
         }
         let unchanged = filtered.without_coverage(coverage);
-        assert!(super::same_link(&filtered.root, &unchanged.root));
+        assert!(
+            filtered
+                .log
+                .as_ref()
+                .zip(unchanged.log.as_ref())
+                .is_some_and(|(left, right)| Rc::ptr_eq(left, right))
+        );
     }
 }
 
 #[test]
-fn forks_duplicates_and_identical_unions_keep_the_same_root_and_entries() {
+fn forks_duplicates_and_identical_unions_keep_the_same_log_and_entries() {
     let mut original: ReadSet = (0..128).map(read).collect();
     let frozen = original.clone();
     let old_addresses = addresses(&frozen);
     assert!(
         original
-            .root
+            .log
             .as_ref()
-            .zip(frozen.root.as_ref())
-            .is_some_and(|(left, right)| Rc::ptr_eq(left, right))
-    );
-    assert!(!original.insert(read(17)));
-    assert!(
-        original
-            .root
-            .as_ref()
-            .zip(frozen.root.as_ref())
+            .zip(frozen.log.as_ref())
             .is_some_and(|(left, right)| Rc::ptr_eq(left, right))
     );
     let identical = original.union(&frozen);
     assert!(
         original
-            .root
+            .log
             .as_ref()
-            .zip(identical.root.as_ref())
+            .zip(identical.log.as_ref())
             .is_some_and(|(left, right)| Rc::ptr_eq(left, right))
     );
+    original.insert(read(17));
+    sim_assert_eq!(have: original.len(), want: 128);
     original.insert(read(1000));
     let merged = original.union(&frozen);
     let merged_addresses = addresses(&merged);
@@ -145,10 +130,40 @@ fn divergent_forks_union_without_cloning_any_shared_read_entry() {
     left.insert(read(1000));
     right.insert(read(2000));
     let union = left.union(&right);
-    invariant(&union.root);
     let actual = addresses(&union);
     for (entry, address) in addresses(&base) {
         sim_assert_eq!(have: actual.get(&entry), want: Some(&address));
     }
     sim_assert_eq!(have: union.len(), want: 130);
+}
+
+#[test]
+fn one_read_key_keeps_each_recording_time_validity_witness() {
+    fn witness(flag: &str) -> RuntimeRead {
+        let mut read = read(0);
+        let atom = helm_schema_core::ValidityAtom::new(
+            Predicate::True,
+            true,
+            Some(Predicate::truthy_path(flag)),
+            &mut |_| None,
+        );
+        read.validity = Some(helm_schema_core::Validity::new(None, vec![atom]));
+        read
+    }
+
+    let first = witness("first");
+    let second = witness("second");
+    let left: ReadSet = [read(0), first.clone()].into_iter().collect();
+    let right: ReadSet = [first.clone(), second.clone()].into_iter().collect();
+    let mut joined = left.union(&right);
+    sim_assert_eq!(have: joined.len(), want: 1);
+    sim_assert_eq!(have: joined.iter().len(), want: 3);
+    joined.insert(first.clone());
+    sim_assert_eq!(have: joined.iter().len(), want: 3);
+    let mut expected = vec![read(0), first, second];
+    expected.sort();
+    sim_assert_eq!(
+        have: joined.recorded(ReadCoverage::ExactPath).into_iter().cloned().collect::<Vec<_>>(),
+        want: expected
+    );
 }

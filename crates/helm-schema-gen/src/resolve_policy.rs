@@ -406,7 +406,8 @@ impl ResolvePolicy {
                     _ => None,
                 }
             }
-            ConditionalGuard::Decision(_)
+            ConditionalGuard::Validity(_)
+            | ConditionalGuard::Decision(_)
             | ConditionalGuard::Requirement(_)
             | ConditionalGuard::Truthy { .. }
             | ConditionalGuard::With { .. }
@@ -1338,7 +1339,8 @@ fn collect_positive_self_types(
                 collect_positive_self_types(guard, target_value_path, negated, out);
             }
         }
-        helm_schema_core::ConditionalGuard::Decision(_)
+        helm_schema_core::ConditionalGuard::Validity(_)
+        | helm_schema_core::ConditionalGuard::Decision(_)
         | helm_schema_core::ConditionalGuard::Requirement(_)
         | helm_schema_core::ConditionalGuard::Truthy { .. }
         | helm_schema_core::ConditionalGuard::With { .. }

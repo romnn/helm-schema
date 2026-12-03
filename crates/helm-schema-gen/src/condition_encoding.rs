@@ -1,11 +1,11 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use helm_schema_core::{
     CanonicalGuardComponents, CollectionDomain, CollectionQuantifier, ConditionalGuard,
-    GuardConjunction, GuardPrefix, GuardValue, RequirementCondition, RequirementConditionNode,
-    RequirementDecision, Segment, ValuePattern, ValuesPath,
+    GuardConjunction, GuardPrefix, GuardValue, Predicate, RequirementCondition,
+    RequirementConditionNode, RequirementDecision, Segment, ValuePattern, ValuesPath,
 };
 use serde_json::Value;
 use serde_yaml::Value as YamlValue;
@@ -48,7 +48,7 @@ impl ConditionPolarity {
     }
 }
 
-#[derive(PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct ConditionContextKey {
     values_document: usize,
     runtime_defaults: usize,
@@ -77,23 +77,47 @@ impl ConditionContextKey {
     }
 }
 
-#[derive(PartialEq, Eq, Hash)]
-struct GuardAvailabilityKey {
-    context: ConditionContextKey,
-    branch: GuardBranch,
-    shared: bool,
-}
-
-#[derive(PartialEq, Eq, Hash)]
-enum GuardBranch {
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum CompoundGuardId {
+    Decision(usize),
     Not(usize),
-    Junction(usize),
+    AllOf(usize),
+    AnyOf(usize),
 }
 
-struct GuardAvailability {
-    // The branch storage remains alive until the cache is dropped.
+impl CompoundGuardId {
+    pub(crate) fn of(guard: &ConditionalGuard) -> Option<Self> {
+        match guard {
+            ConditionalGuard::Decision(graph) => Some(Self::Decision(Arc::as_ptr(graph).addr())),
+            ConditionalGuard::Not(inner) => Some(Self::Not(Arc::as_ptr(inner).addr())),
+            ConditionalGuard::AllOf(guards) => Some(Self::AllOf(Arc::as_ptr(guards).addr())),
+            ConditionalGuard::AnyOf(guards) => Some(Self::AnyOf(Arc::as_ptr(guards).addr())),
+            _ => None,
+        }
+    }
+}
+
+enum CachedFragment {
+    Unqueried,
+    Unavailable,
+    Available(Arc<EncodedFragment>),
+}
+
+struct CompoundGuardEntry {
+    // Retain the immutable allocation identified by the key.
     _guard: ConditionalGuard,
-    available: bool,
+    available: Option<bool>,
+    fragment: CachedFragment,
+}
+
+impl CompoundGuardEntry {
+    fn new(guard: &ConditionalGuard) -> Self {
+        Self {
+            _guard: guard.clone(),
+            available: None,
+            fragment: CachedFragment::Unqueried,
+        }
+    }
 }
 
 #[derive(PartialEq, Eq, Hash)]
@@ -176,8 +200,9 @@ struct MaterializedPrefix {
 pub(crate) struct ConditionFragmentCache {
     fragments:
         HashMap<ConditionContextKey, BTreeMap<ConditionalGuard, Option<Arc<EncodedFragment>>>>,
-    branch_availability: HashMap<GuardAvailabilityKey, GuardAvailability>,
+    compounds: HashMap<(ConditionContextKey, CompoundGuardId, bool), CompoundGuardEntry>,
     prefixes: HashMap<ConditionPrefixKey, Arc<EncodedPrefix>>,
+    validity_prefixes: HashMap<usize, Arc<EncodedPrefix>>,
     prefix_availability: HashMap<ConditionPrefixKey, bool>,
     requirements: HashMap<RequirementContextKey, RequirementNodes<Option<Arc<EncodedFragment>>>>,
     requirement_availability: HashMap<RequirementContextKey, RequirementNodes<bool>>,
@@ -189,9 +214,15 @@ pub(crate) struct ConditionFragmentCache {
     type_partitions: TypePartitionMemo,
     reserved: BTreeSet<String>,
     shared: bool,
-    decision_nodes: Option<HashMap<u64, Vec<String>>>,
+    decision_nodes: HashMap<u64, Vec<String>>,
+    terminal_conditions: bool,
     /// The schema of each distinct value pattern, which depends on the pattern alone.
-    pattern_schemas: HashMap<Arc<ValuePattern>, Option<Value>>,
+    pattern_schemas: HashMap<ValuePattern, Option<Value>>,
+    /// The reference to each analysis-validity node's definition, by encoding context.
+    validity_nodes: HashMap<(u64, ConditionContextKey), SchemaNode>,
+    /// The reference to each analysis-validity atom's definition, by encoding context; `None`
+    /// where a widening position leaves the atom out.
+    validity_atoms: HashMap<(u64, ConditionContextKey), Option<SchemaNode>>,
 }
 
 impl ConditionFragmentCache {
@@ -207,18 +238,8 @@ impl ConditionFragmentCache {
         .in_scope(|| {});
     }
 
-    /// Shares immutable decision bodies after conditional identity grouping has completed.
     pub(crate) fn begin_terminal_conditions(&mut self) {
-        if self.shared && self.decision_nodes.is_none() {
-            let mut nodes = HashMap::<u64, Vec<String>>::new();
-            for (name, body) in &self.definitions {
-                nodes
-                    .entry(condition_body_hash(body))
-                    .or_default()
-                    .push(name.clone());
-            }
-            self.decision_nodes = Some(nodes);
-        }
+        self.terminal_conditions = true;
     }
 
     pub(crate) fn supports_scope_guards<'guard>(
@@ -271,11 +292,21 @@ impl ConditionFragmentCache {
         );
     }
 
-    fn pattern_schema(&mut self, pattern: &Arc<ValuePattern>) -> Option<Value> {
-        self.pattern_schemas
-            .entry(Arc::clone(pattern))
-            .or_insert_with(|| value_pattern_schema(pattern))
-            .clone()
+    fn pattern_schema(&mut self, pattern: &ValuePattern) -> Option<Value> {
+        if let Some(schema) = self.pattern_schemas.get(pattern) {
+            return schema.clone();
+        }
+        let schema =
+            value_pattern_schema(pattern, |child| self.pattern_schema(child)).map(|body| {
+                if self.shared && body.is_object() && body.get("$ref").is_none() {
+                    self.define_condition("helm-value-pattern-", self.pattern_schemas.len(), body)
+                        .into_value()
+                } else {
+                    body
+                }
+            });
+        self.pattern_schemas.insert(pattern.clone(), schema.clone());
+        schema
     }
 
     #[tracing::instrument(skip_all, level = "debug")]
@@ -293,6 +324,40 @@ impl ConditionFragmentCache {
             .collect()
     }
 
+    pub(crate) fn conjunction_clauses(
+        &mut self,
+        guards: &[ConditionalGuard],
+        ancestor: &[String],
+        values: &YamlValue,
+        absence: AbsenceDefaults<'_>,
+        polarity: ConditionPolarity,
+    ) -> Vec<SchemaNode> {
+        guards
+            .iter()
+            .filter_map(|guard| {
+                self.conjunct_fragment(guard, ancestor, values, absence, polarity)
+                    .map(|fragment| fragment.schema.clone())
+            })
+            .collect()
+    }
+
+    // A positive claim needs proof of its validity even when its ordinary reach is widened.
+    fn conjunct_fragment(
+        &mut self,
+        guard: &ConditionalGuard,
+        ancestor: &[String],
+        values: &YamlValue,
+        absence: AbsenceDefaults<'_>,
+        polarity: ConditionPolarity,
+    ) -> Option<Arc<EncodedFragment>> {
+        let polarity = if matches!(guard, ConditionalGuard::Validity(_)) {
+            ConditionPolarity::Narrow
+        } else {
+            polarity
+        };
+        self.encoded_fragment(guard, ancestor, values, absence, polarity)
+    }
+
     /// Encodes a guard row without copying its shared prefix fragments.
     pub(crate) fn planned_conjunction(
         &mut self,
@@ -308,17 +373,7 @@ impl ConditionFragmentCache {
             tail,
         }) = guards.canonical_prefix_components().filter(|_| self.shared)
         else {
-            let fragments = guards
-                .iter()
-                .filter_map(|guard| {
-                    self.encoded_fragment(guard, ancestor, values, absence, polarity)
-                        .map(|fragment| PositionedFragment {
-                            preceding_prefix: 0,
-                            fragment,
-                        })
-                })
-                .collect();
-            return EncodedConjunction::new(None, fragments);
+            return self.planned_flat_conjunction(guards, ancestor, values, absence, polarity);
         };
         let key = ConditionPrefixKey {
             context: ConditionContextKey::new(ancestor, values, absence, polarity),
@@ -330,7 +385,7 @@ impl ConditionFragmentCache {
                 .iter()
                 .filter_map(|guard| {
                     let fragment =
-                        self.encoded_fragment(guard, ancestor, values, absence, polarity)?;
+                        self.conjunct_fragment(guard, ancestor, values, absence, polarity)?;
                     let position =
                         canonical_prefix.partition_point(|prefix_guard| prefix_guard < guard);
                     Some(PositionedFragment {
@@ -341,7 +396,7 @@ impl ConditionFragmentCache {
                 .collect::<Vec<_>>();
             let preceding_prefix = encoded.preceding_count(canonical_prefix.len());
             fragments.extend(tail.iter().filter_map(|guard| {
-                self.encoded_fragment(guard, ancestor, values, absence, polarity)
+                self.conjunct_fragment(guard, ancestor, values, absence, polarity)
                     .map(|fragment| PositionedFragment {
                         preceding_prefix,
                         fragment,
@@ -356,7 +411,7 @@ impl ConditionFragmentCache {
         let mut fragments = Vec::with_capacity(extras.len() + tail.len());
         let mut preceding_prefix = 0;
         for guard in guards {
-            let fragment = self.encoded_fragment(guard, ancestor, values, absence, polarity);
+            let fragment = self.conjunct_fragment(guard, ancestor, values, absence, polarity);
             if prefix_guards
                 .next_if(|prefix_guard| std::ptr::eq(*prefix_guard, guard))
                 .is_some()
@@ -375,6 +430,64 @@ impl ConditionFragmentCache {
         EncodedConjunction::new(Some(encoded), fragments)
     }
 
+    fn planned_flat_conjunction(
+        &mut self,
+        guards: &GuardConjunction,
+        ancestor: &[String],
+        values: &YamlValue,
+        absence: AbsenceDefaults<'_>,
+        polarity: ConditionPolarity,
+    ) -> EncodedConjunction {
+        let mut prefix = None;
+        let mut fragments = Vec::new();
+        let validities = guards
+            .iter()
+            .filter_map(|guard| {
+                if let ConditionalGuard::Validity(validity) = guard {
+                    Some(validity)
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+        if let Some(merged) = helm_schema_core::Validity::conjoin(validities) {
+            let guard = ConditionalGuard::Validity(merged);
+            if let Some(fragment) =
+                self.conjunct_fragment(&guard, ancestor, values, absence, polarity)
+            {
+                if self.shared {
+                    if !fragment.schema.is_empty_schema() {
+                        let address = Arc::as_ptr(&fragment).addr();
+                        let encoded = self
+                            .validity_prefixes
+                            .entry(address)
+                            .or_insert_with(|| Arc::new(EncodedPrefix::new(vec![Some(fragment)])));
+                        prefix = Some(Arc::clone(encoded));
+                    }
+                } else {
+                    fragments.push(PositionedFragment {
+                        preceding_prefix: 0,
+                        fragment,
+                    });
+                }
+            }
+        }
+        for guard in guards {
+            if matches!(guard, ConditionalGuard::Validity(_)) {
+                continue;
+            }
+            let Some(fragment) = self.conjunct_fragment(guard, ancestor, values, absence, polarity)
+            else {
+                continue;
+            };
+            fragments.push(PositionedFragment {
+                preceding_prefix: usize::from(prefix.is_some()),
+                fragment,
+            });
+        }
+        EncodedConjunction::new(prefix, fragments)
+    }
+
     /// Emits a condition plan after its legacy identity has been used for grouping.
     pub(crate) fn materialize_condition(&mut self, plan: &EncodedConditionPlan) -> SchemaNode {
         plan.materialize(self)
@@ -386,7 +499,28 @@ impl ConditionFragmentCache {
     }
 
     pub(crate) fn compact_condition_junctions(&mut self, document: &SchemaDocument) {
+        self.clear_encoding_caches();
         junctions::compact(document, &mut self.definitions);
+    }
+
+    pub(crate) fn clear_pre_materialization_caches(&mut self) {
+        self.fragments = HashMap::new();
+        self.compounds = HashMap::new();
+        self.prefixes = HashMap::new();
+        self.validity_prefixes = HashMap::new();
+        self.prefix_availability = HashMap::new();
+        self.requirements = HashMap::new();
+        self.requirement_availability = HashMap::new();
+        self.decision_nodes = HashMap::new();
+        self.pattern_schemas = HashMap::new();
+        self.validity_nodes = HashMap::new();
+        self.validity_atoms = HashMap::new();
+    }
+
+    fn clear_encoding_caches(&mut self) {
+        self.clear_pre_materialization_caches();
+        self.compact_prefixes = HashMap::new();
+        self.prefix_definitions = BTreeMap::new();
     }
 
     pub(crate) fn take_definitions(&mut self) -> BTreeMap<String, Value> {
@@ -400,19 +534,23 @@ impl ConditionFragmentCache {
             debug_assert!(Arc::ptr_eq(&cached.prefix, prefix));
             return Arc::clone(&cached.reference);
         }
-        let body = prefix.flat_schema().into_value();
-        let canonical = helm_schema_json_schema_walk::canonical_json_string(&body);
-        let reference = if let Some(reference) = self.prefix_definitions.get(&canonical) {
-            Arc::clone(reference)
+        let reference = if prefix.is_single() {
+            Arc::new(prefix.flat_schema())
         } else {
-            let reference = Arc::new(self.define_condition(
-                "helm-condition-prefix-",
-                self.prefix_definitions.len(),
-                body,
-            ));
-            self.prefix_definitions
-                .insert(canonical, Arc::clone(&reference));
-            reference
+            let body = prefix.flat_schema().into_value();
+            let canonical = helm_schema_json_schema_walk::canonical_json_string(&body);
+            if let Some(reference) = self.prefix_definitions.get(&canonical) {
+                Arc::clone(reference)
+            } else {
+                let reference = Arc::new(self.define_condition(
+                    "helm-condition-prefix-",
+                    self.prefix_definitions.len(),
+                    body,
+                ));
+                self.prefix_definitions
+                    .insert(canonical, Arc::clone(&reference));
+                reference
+            }
         };
         self.compact_prefixes.insert(
             address,
@@ -421,6 +559,123 @@ impl ConditionFragmentCache {
                 reference: Arc::clone(&reference),
             },
         );
+        reference
+    }
+
+    /// One reference to the definition of an analysis-validity node (ADR 0072 §2), built with
+    /// its anchors' and atoms' definitions the first time the node is encoded in this context.
+    ///
+    /// A node's definition is `allOf[anchor, atoms…]` and an atom's is `anyOf[not reach, ok]`;
+    /// every node references one anchor, so a validator visits each definition once. Narrowing
+    /// positions (terminal clauses, exact decision tests) need a definition that implies the
+    /// node: a condition that does not encode drops out of the `anyOf`, and an atom with neither
+    /// part is `false`. A widening position needs one the node implies: an atom whose reach is
+    /// inexact or whose parts do not both encode is left out.
+    fn validity_fragment(
+        &mut self,
+        validity: &helm_schema_core::Validity,
+        ancestor: &[String],
+        values: &YamlValue,
+        absence: AbsenceDefaults<'_>,
+        polarity: ConditionPolarity,
+    ) -> Option<SchemaNode> {
+        if !self.shared {
+            return None;
+        }
+        let context = || ConditionContextKey::new(ancestor, values, absence, polarity);
+        let pending = validity
+            .ancestry()
+            .take_while(|node| !self.validity_nodes.contains_key(&(node.key(), context())))
+            .cloned()
+            .collect::<Vec<_>>();
+        for node in pending.into_iter().rev() {
+            let mut parts = node
+                .anchor()
+                .map(|anchor| self.validity_nodes.get(&(anchor.key(), context())).cloned())
+                .map_or(Some(Vec::new()), |anchor| anchor.map(|anchor| vec![anchor]))?;
+            if !parts.iter().any(SchemaNode::is_false_schema) {
+                for atom in node.atoms() {
+                    parts.extend(self.validity_atom(atom, ancestor, values, absence, polarity));
+                }
+            }
+            parts.retain(|part| !part.is_empty_schema());
+            let reference = if parts.iter().any(SchemaNode::is_false_schema) {
+                SchemaNode::foreign(Value::Bool(false))
+            } else if parts.len() < 2 {
+                SchemaNode::all_of(parts)
+            } else {
+                let ordinal = self.validity_nodes.len();
+                self.define_condition(
+                    "helm-validity-",
+                    ordinal,
+                    SchemaNode::all_of(parts).into_value(),
+                )
+            };
+            self.validity_nodes
+                .insert((node.key(), context()), reference);
+        }
+        self.validity_nodes
+            .get(&(validity.key(), context()))
+            .cloned()
+    }
+
+    /// The reference to one validity atom's definition in this context, or `None` where a
+    /// widening position leaves the atom out.
+    fn validity_atom(
+        &mut self,
+        atom: &helm_schema_core::ValidityAtom,
+        ancestor: &[String],
+        values: &YamlValue,
+        absence: AbsenceDefaults<'_>,
+        polarity: ConditionPolarity,
+    ) -> Option<SchemaNode> {
+        let key = (
+            atom.key(),
+            ConditionContextKey::new(ancestor, values, absence, polarity),
+        );
+        if let Some(reference) = self.validity_atoms.get(&key) {
+            return reference.clone();
+        }
+        let always_reached = *atom.reach() == helm_schema_core::Predicate::True;
+        let lowered = atom.lowered();
+        let mut encode = |guard: Option<&ConditionalGuard>, polarity| {
+            guard.and_then(|guard| self.fragment(guard, ancestor, values, absence, polarity))
+        };
+        let not_reach = if always_reached {
+            Some(SchemaNode::foreign(Value::Bool(false)))
+        } else {
+            encode(lowered.reach.as_ref(), polarity.flipped()).map(SchemaNode::not)
+        };
+        let ok = encode(lowered.ok.as_ref(), polarity);
+        let body = match polarity {
+            ConditionPolarity::Narrow | ConditionPolarity::Exact => {
+                let alternatives = not_reach.into_iter().chain(ok).collect::<Vec<_>>();
+                Some(if alternatives.is_empty() {
+                    let _bound = tracing::debug_span!(
+                        target: "helm_schema_gen::counters",
+                        "validity_atom_false"
+                    )
+                    .entered();
+                    SchemaNode::foreign(Value::Bool(false))
+                } else {
+                    SchemaNode::any_of(alternatives)
+                })
+            }
+            ConditionPolarity::Widen => match (not_reach, ok) {
+                (Some(not_reach), Some(ok)) if atom.exact_reach() => {
+                    Some(SchemaNode::any_of(vec![not_reach, ok]))
+                }
+                _ => None,
+            },
+        };
+        let reference = body.map(|body| {
+            if body.is_false_schema() || body.is_empty_schema() {
+                return body;
+            }
+            let ordinal = self.validity_atoms.len();
+            self.define_condition("helm-validity-atom-", ordinal, body.into_value())
+        });
+        self.validity_atoms.insert(key, reference.clone());
         reference
     }
 
@@ -433,14 +688,21 @@ impl ConditionFragmentCache {
         self.define_condition("helm-condition-", ordinal, body)
     }
 
+    fn existing_decision(&self, body: &Value) -> Option<SchemaNode> {
+        let names = self.decision_nodes.get(&condition_body_hash(body))?;
+        let name = names
+            .iter()
+            .find(|name| self.definitions.get(*name) == Some(body))?;
+        Some(condition_reference(name))
+    }
+
     fn define_decision_condition(&mut self, body: Value) -> SchemaNode {
-        if let Some(nodes) = &self.decision_nodes
-            && let Some(names) = nodes.get(&condition_body_hash(&body))
-            && let Some(name) = names
-                .iter()
-                .find(|name| self.definitions.get(*name) == Some(&body))
-        {
-            return condition_reference(name);
+        if let Some(existing) = self.existing_decision(&body) {
+            if self.terminal_conditions {
+                return existing;
+            }
+            // Conditional host grouping observes the root name. Its body can still be shared.
+            return self.define_leaf_condition(existing.into_value());
         }
         self.define_leaf_condition(body)
     }
@@ -453,12 +715,10 @@ impl ConditionFragmentCache {
             }
             ordinal += 1;
         };
-        if let Some(nodes) = &mut self.decision_nodes {
-            nodes
-                .entry(condition_body_hash(&body))
-                .or_default()
-                .push(name.clone());
-        }
+        self.decision_nodes
+            .entry(condition_body_hash(&body))
+            .or_default()
+            .push(name.clone());
         self.definitions.insert(name.clone(), body);
         condition_reference(&name)
     }
@@ -510,49 +770,46 @@ impl ConditionFragmentCache {
         values: &YamlValue,
         absence: AbsenceDefaults<'_>,
     ) -> bool {
-        let (branch, children) = match guard {
-            ConditionalGuard::Decision(graph) => {
-                return graph.decisions().iter().all(|node| {
-                    node.test.is_exact_requirement_atom()
-                        && self.encodes_fully(&node.test, ancestor, values, absence)
-                });
-            }
-            ConditionalGuard::Requirement(graph) => {
-                return self.requirement_encodes_fully(graph, ancestor, values, absence);
-            }
-            ConditionalGuard::Not(inner) => (
-                GuardBranch::Not(Arc::as_ptr(inner).addr()),
-                std::slice::from_ref(inner.as_ref()),
-            ),
-            ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => (
-                GuardBranch::Junction(Arc::as_ptr(guards).addr()),
-                guards.as_slice(),
-            ),
-            other => {
-                return self
-                    .encoded_fragment(other, ancestor, values, absence, ConditionPolarity::Widen)
-                    .is_some();
-            }
-        };
-        let key = GuardAvailabilityKey {
-            context: ConditionContextKey::new(ancestor, values, absence, ConditionPolarity::Widen),
-            branch,
-            shared: self.shared,
-        };
-        if let Some(cached) = self.branch_availability.get(&key) {
-            return cached.available;
+        let key = CompoundGuardId::of(guard).map(|id| {
+            (
+                ConditionContextKey::new(ancestor, values, absence, ConditionPolarity::Widen),
+                id,
+                self.shared,
+            )
+        });
+        if let Some(available) = key
+            .as_ref()
+            .and_then(|key| self.compounds.get(key))
+            .and_then(|entry| entry.available)
+        {
+            return available;
         }
-        let available = !children.is_empty()
-            && children
-                .iter()
-                .all(|guard| self.encodes_fully(guard, ancestor, values, absence));
-        self.branch_availability.insert(
-            key,
-            GuardAvailability {
-                _guard: guard.clone(),
-                available,
-            },
-        );
+        let available = match guard {
+            ConditionalGuard::Validity(_) => true,
+            ConditionalGuard::Decision(graph) => graph.decisions().iter().all(|node| {
+                node.test.is_exact_requirement_atom()
+                    && self.encodes_fully(&node.test, ancestor, values, absence)
+            }),
+            ConditionalGuard::Requirement(graph) => {
+                self.requirement_encodes_fully(graph, ancestor, values, absence)
+            }
+            ConditionalGuard::Not(inner) => self.encodes_fully(inner, ancestor, values, absence),
+            ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => {
+                !guards.is_empty()
+                    && guards
+                        .iter()
+                        .all(|guard| self.encodes_fully(guard, ancestor, values, absence))
+            }
+            other => self
+                .fragment(other, ancestor, values, absence, ConditionPolarity::Widen)
+                .is_some(),
+        };
+        if let Some(key) = key {
+            self.compounds
+                .entry(key)
+                .or_insert_with(|| CompoundGuardEntry::new(guard))
+                .available = Some(available);
+        }
         available
     }
 
@@ -617,25 +874,44 @@ impl ConditionFragmentCache {
         absence: AbsenceDefaults<'_>,
         polarity: ConditionPolarity,
     ) -> bool {
+        self.check_requirements_encoding(
+            guard,
+            RequirementEncoding {
+                ancestor,
+                values,
+                absence,
+                polarity,
+            },
+            &mut HashSet::new(),
+        )
+    }
+
+    fn check_requirements_encoding(
+        &mut self,
+        guard: &ConditionalGuard,
+        encoding: RequirementEncoding<'_>,
+        visited: &mut HashSet<(*const ConditionalGuard, ConditionPolarity)>,
+    ) -> bool {
         match guard {
-            ConditionalGuard::Requirement(graph) => self
-                .encode_requirement(
-                    graph,
-                    RequirementEncoding {
-                        ancestor,
-                        values,
-                        absence,
-                        polarity,
-                    },
-                )
-                .is_some(),
+            ConditionalGuard::Requirement(graph) => {
+                self.encode_requirement(graph, encoding).is_some()
+            }
             ConditionalGuard::Not(inner) => {
-                self.requirements_encode_fully(inner, ancestor, values, absence, polarity.flipped())
+                !visited.insert((std::ptr::from_ref(guard), encoding.polarity))
+                    || self.check_requirements_encoding(
+                        inner,
+                        RequirementEncoding {
+                            polarity: encoding.polarity.flipped(),
+                            ..encoding
+                        },
+                        visited,
+                    )
             }
             ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => {
-                guards.iter().all(|guard| {
-                    self.requirements_encode_fully(guard, ancestor, values, absence, polarity)
-                })
+                !visited.insert((std::ptr::from_ref(guard), encoding.polarity))
+                    || guards
+                        .iter()
+                        .all(|guard| self.check_requirements_encoding(guard, encoding, visited))
             }
             _ => true,
         }
@@ -673,29 +949,48 @@ impl ConditionFragmentCache {
             );
         }
         let context = ConditionContextKey::new(ancestor, values, absence, polarity);
-        if let Some(fragment) = self
+        let compound = CompoundGuardId::of(guard).map(|id| (context.clone(), id, self.shared));
+        if let Some(entry) = compound.as_ref().and_then(|key| self.compounds.get(key)) {
+            match &entry.fragment {
+                CachedFragment::Unqueried => {}
+                CachedFragment::Unavailable => return None,
+                CachedFragment::Available(fragment) => return Some(fragment.clone()),
+            }
+        }
+        let cached = self
             .fragments
             .get(&context)
             .and_then(|guards| guards.get(guard))
-        {
-            return fragment.clone();
+            .cloned();
+        let fragment = cached.unwrap_or_else(|| {
+            let mut fragment =
+                build_single_condition_fragment(guard, ancestor, values, absence, polarity, self);
+            if self.shared
+                && matches!(
+                    guard,
+                    ConditionalGuard::Not(_)
+                        | ConditionalGuard::AllOf(_)
+                        | ConditionalGuard::AnyOf(_)
+                )
+                && let Some(body) = fragment.take()
+            {
+                fragment = Some(self.define_decision_condition(body.into_value()));
+            }
+            let fragment = fragment.map(|schema| Arc::new(EncodedFragment::new(schema)));
+            self.fragments
+                .entry(context)
+                .or_default()
+                .insert(guard.clone(), fragment.clone());
+            fragment
+        });
+        if let Some(compound) = compound {
+            self.compounds
+                .entry(compound)
+                .or_insert_with(|| CompoundGuardEntry::new(guard))
+                .fragment = fragment
+                .clone()
+                .map_or(CachedFragment::Unavailable, CachedFragment::Available);
         }
-        let mut fragment =
-            build_single_condition_fragment(guard, ancestor, values, absence, polarity, self);
-        if self.shared
-            && matches!(
-                guard,
-                ConditionalGuard::Not(_) | ConditionalGuard::AllOf(_) | ConditionalGuard::AnyOf(_)
-            )
-            && let Some(body) = fragment.take()
-        {
-            fragment = Some(self.define_leaf_condition(body.into_value()));
-        }
-        let fragment = fragment.map(|schema| Arc::new(EncodedFragment::new(schema)));
-        self.fragments
-            .entry(context)
-            .or_default()
-            .insert(guard.clone(), fragment.clone());
         fragment
     }
 
@@ -872,6 +1167,7 @@ fn condition_reference(name: &str) -> SchemaNode {
 
 fn guard_needs_no_private_decisions(guard: &ConditionalGuard) -> bool {
     match guard {
+        ConditionalGuard::Validity(_) => false,
         ConditionalGuard::Decision(graph) => graph.decisions().is_empty(),
         ConditionalGuard::Requirement(graph) => requirement_needs_no_private_decisions(graph),
         ConditionalGuard::Not(inner) => guard_needs_no_private_decisions(inner),
@@ -977,6 +1273,13 @@ fn build_single_condition_fragment(
     let runtime_defaults_doc = absence.runtime_defaults;
     let dependency_roots = absence.dependency_roots;
     match guard {
+        ConditionalGuard::Validity(validity) => cache.validity_fragment(
+            validity,
+            ancestor_segments,
+            values_yaml_doc,
+            absence,
+            polarity,
+        ),
         ConditionalGuard::Truthy { path } | ConditionalGuard::With { path } => {
             let declared = yaml_value_at_path(values_yaml_doc, path);
             // Helm COALESCES mapping values with a declared mapping default
@@ -1385,7 +1688,14 @@ fn build_single_condition_fragment(
                 let yes = nodes.get(*when_true)?.clone().into_value();
                 let no = nodes.get(*when_false)?.clone().into_value();
                 let body = serde_json::json!({ "if": test.into_value(), "then": yes, "else": no });
-                nodes.push(cache.define_decision_condition(body));
+                let reference = if nodes.len() == graph.root() {
+                    cache.define_decision_condition(body)
+                } else {
+                    cache
+                        .existing_decision(&body)
+                        .unwrap_or_else(|| cache.define_leaf_condition(body))
+                };
+                nodes.push(reference);
             }
             nodes.get(graph.root()).cloned()
         }
@@ -1404,16 +1714,48 @@ fn build_single_condition_fragment(
             if guards.is_empty() && polarity == ConditionPolarity::Exact {
                 return Some(SchemaNode::foreign(Value::Bool(true)));
             }
-            let clauses = cache.clauses(
-                guards,
-                ancestor_segments,
-                values_yaml_doc,
-                absence,
-                polarity,
-            );
+            let validities = guards
+                .iter()
+                .filter_map(|guard| {
+                    if let ConditionalGuard::Validity(validity) = guard {
+                        Some(validity)
+                    } else {
+                        None
+                    }
+                })
+                .collect::<Vec<_>>();
+            let (expected_len, clauses) = if validities.len() >= 2 {
+                let mut merged = Vec::with_capacity(guards.len() - validities.len() + 1);
+                if let Some(validity) = helm_schema_core::Validity::conjoin(validities) {
+                    merged.push(ConditionalGuard::Validity(validity));
+                }
+                merged.extend(
+                    guards
+                        .iter()
+                        .filter(|guard| !matches!(guard, ConditionalGuard::Validity(_)))
+                        .cloned(),
+                );
+                let clauses = cache.clauses(
+                    &merged,
+                    ancestor_segments,
+                    values_yaml_doc,
+                    absence,
+                    polarity,
+                );
+                (merged.len(), clauses)
+            } else {
+                let clauses = cache.clauses(
+                    guards,
+                    ancestor_segments,
+                    values_yaml_doc,
+                    absence,
+                    polarity,
+                );
+                (guards.len(), clauses)
+            };
             (!clauses.is_empty()
-                && (polarity != ConditionPolarity::Exact || clauses.len() == guards.len()))
-            .then(|| SchemaNode::all_of(clauses))
+                && (polarity != ConditionPolarity::Exact || clauses.len() == expected_len))
+                .then(|| SchemaNode::all_of(clauses))
         }
         ConditionalGuard::AnyOf(guards) => {
             if guards.is_empty() && polarity == ConditionPolarity::Exact {
@@ -1966,7 +2308,10 @@ pub fn evaluate_guard_set_on_values<'guard>(
     Some(all)
 }
 
-fn value_pattern_schema(pattern: &ValuePattern) -> Option<Value> {
+fn value_pattern_schema(
+    pattern: &ValuePattern,
+    mut child_schema: impl FnMut(&ValuePattern) -> Option<Value>,
+) -> Option<Value> {
     Some(match pattern {
         ValuePattern::Any => Value::Bool(true),
         ValuePattern::Scalar => serde_json::json!({"type": ["null", "boolean", "number"]}),
@@ -1991,10 +2336,10 @@ fn value_pattern_schema(pattern: &ValuePattern) -> Option<Value> {
         ValuePattern::Array { prefix, items } => {
             let prefix = prefix
                 .iter()
-                .map(value_pattern_schema)
+                .map(&mut child_schema)
                 .collect::<Option<Vec<_>>>()?;
             let items = match items.as_deref() {
-                Some(items) => Some(value_pattern_schema(items)?),
+                Some(items) => Some(child_schema(items)?),
                 None => None,
             };
             if prefix.is_empty() {
@@ -2007,20 +2352,20 @@ fn value_pattern_schema(pattern: &ValuePattern) -> Option<Value> {
             }
         }
         ValuePattern::Object { keys, values } => serde_json::json!({
-            "type": "object", "propertyNames": value_pattern_schema(keys)?,
-            "additionalProperties": value_pattern_schema(values)?,
+            "type": "object", "propertyNames": child_schema(keys)?,
+            "additionalProperties": child_schema(values)?,
         }),
-        ValuePattern::Not(pattern) => serde_json::json!({"not": value_pattern_schema(pattern)?}),
+        ValuePattern::Not(pattern) => serde_json::json!({"not": child_schema(pattern)?}),
         ValuePattern::AllOf(patterns) if patterns.is_empty() => Value::Bool(true),
         ValuePattern::AllOf(patterns) => {
-            serde_json::json!({"allOf": patterns.iter().map(value_pattern_schema).collect::<Option<Vec<_>>>()?})
+            serde_json::json!({"allOf": patterns.iter().map(&mut child_schema).collect::<Option<Vec<_>>>()?})
         }
         ValuePattern::Contains(pattern) => {
-            serde_json::json!({"type": "array", "contains": value_pattern_schema(pattern)?})
+            serde_json::json!({"type": "array", "contains": child_schema(pattern)?})
         }
         ValuePattern::AnyOf(patterns) if patterns.is_empty() => Value::Bool(false),
         ValuePattern::AnyOf(patterns) => {
-            serde_json::json!({"anyOf": patterns.iter().map(value_pattern_schema).collect::<Option<Vec<_>>>()?})
+            serde_json::json!({"anyOf": patterns.iter().map(&mut child_schema).collect::<Option<Vec<_>>>()?})
         }
     })
 }
@@ -2135,75 +2480,188 @@ fn evaluate_guard_on_values(guard: &ConditionalGuard, values_yaml_doc: &YamlValu
     }) {
         return None;
     }
-    evaluate_known_guard_on_values(guard, values_yaml_doc)
+    evaluate_known_guard_node(guard, values_yaml_doc, &mut HashMap::new())
 }
 
-/// Whether the guard's truth on the remaining inputs is independent of this
-/// dependency member being filled or deleted by coalescing.
-pub(crate) fn guard_ignores_default_presence(
-    guard: &ConditionalGuard,
-    path: &ValuesPath,
-    values_yaml_doc: &YamlValue,
-    runtime_defaults: &YamlValue,
-) -> bool {
-    if path.segments().any(Segment::is_each_member)
-        || !matches!(
-            yaml_value_at_path(values_yaml_doc, path),
-            Some(YamlValue::String(_) | YamlValue::Bool(_) | YamlValue::Number(_))
-        )
-    {
-        return false;
+/// Cofactors of one guard, sharing its original subgraphs across tested dependency paths.
+pub(crate) struct DependencyPresence<'a> {
+    guard: &'a ConditionalGuard,
+    paths: HashMap<*const ConditionalGuard, Arc<BTreeSet<ValuesPath>>>,
+    predicates: HashMap<*const ConditionalGuard, Predicate>,
+    normalizer: helm_schema_core::PredicateMemo,
+}
+
+impl<'a> DependencyPresence<'a> {
+    pub(crate) fn new(guard: &'a ConditionalGuard) -> Self {
+        Self {
+            guard,
+            paths: HashMap::new(),
+            predicates: HashMap::new(),
+            normalizer: helm_schema_core::PredicateMemo::new(),
+        }
     }
-    let cofactor = |values: &YamlValue| {
-        specialize_dependency_guard(guard, path, values)
+
+    /// Whether filling or deleting this scalar leaves the guard unchanged.
+    pub(crate) fn ignores(
+        &mut self,
+        subject: &ValuesPath,
+        values: &YamlValue,
+        runtime_defaults: &YamlValue,
+    ) -> bool {
+        if subject.segments().any(Segment::is_each_member)
+            || !matches!(
+                yaml_value_at_path(values, subject),
+                Some(YamlValue::String(_) | YamlValue::Bool(_) | YamlValue::Number(_))
+            )
+        {
+            return false;
+        }
+        let mut scopes = HashMap::new();
+        let Some(omitted) = self.cofactor(subject, &YamlValue::Null, &mut scopes) else {
+            return false;
+        };
+        let mut equivalent = |document: &YamlValue| {
+            self.cofactor(subject, document, &mut scopes)
+                .is_some_and(|present| {
+                    present == omitted
+                        || self.normalizer.normalize(present)
+                            == self.normalizer.normalize(omitted.clone())
+                })
+        };
+        if !equivalent(values) || !equivalent(runtime_defaults) {
+            return false;
+        }
+        let null_leaf = subject
+            .segments()
+            .rev()
+            .try_fold(YamlValue::Null, |value, segment| {
+                let key = YamlValue::String(segment.literal()?.to_owned());
+                Some(YamlValue::Mapping(serde_yaml::Mapping::from_iter([(
+                    key, value,
+                )])))
+            });
+        null_leaf.is_some_and(|document| equivalent(&document))
+    }
+
+    fn cofactor(
+        &mut self,
+        subject: &ValuesPath,
+        values: &YamlValue,
+        scopes: &mut HashMap<*const ConditionalGuard, DependencyScope>,
+    ) -> Option<Predicate> {
+        self.specialize(self.guard, subject, values, scopes, &mut HashMap::new())
             .filter(|predicate| !predicate.contains_approximation())
-            .map(helm_schema_core::Predicate::normalize_boolean)
-    };
-    let Some(omitted) = cofactor(&YamlValue::Null) else {
-        return false;
-    };
-    if cofactor(values_yaml_doc).as_ref() != Some(&omitted)
-        || cofactor(runtime_defaults).as_ref() != Some(&omitted)
-    {
-        return false;
     }
-    let null_leaf = path
-        .segments()
-        .rev()
-        .try_fold(YamlValue::Null, |value, segment| {
-            let key = YamlValue::String(segment.literal()?.to_owned());
-            Some(YamlValue::Mapping(serde_yaml::Mapping::from_iter([(
-                key, value,
-            )])))
-        });
-    null_leaf.is_some_and(|document| cofactor(&document).as_ref() == Some(&omitted))
-}
 
-fn specialize_dependency_guard(
-    guard: &ConditionalGuard,
-    subject: &ValuesPath,
-    values: &YamlValue,
-) -> Option<helm_schema_core::Predicate> {
-    use helm_schema_core::Predicate;
-    let paths = guard.value_paths();
-    if paths
-        .iter()
-        .all(|path| path == subject || path.is_descendant_of(subject))
-    {
-        return evaluate_guard_on_values(guard, values).map(|holds| {
-            if holds {
-                Predicate::True
+    fn paths(&mut self, guard: &'a ConditionalGuard) -> Arc<BTreeSet<ValuesPath>> {
+        let key = std::ptr::from_ref(guard);
+        if let Some(paths) = self.paths.get(&key) {
+            return Arc::clone(paths);
+        }
+        let paths = match guard {
+            ConditionalGuard::Not(inner) => self.paths(inner),
+            ConditionalGuard::AllOf(parts) | ConditionalGuard::AnyOf(parts) => {
+                let mut paths = BTreeSet::new();
+                for part in parts.iter() {
+                    paths.extend(self.paths(part).iter().cloned());
+                }
+                Arc::new(paths)
+            }
+            ConditionalGuard::Validity(validity) => Arc::new(validity.value_paths()),
+            other => Arc::new(other.value_paths()),
+        };
+        self.paths.insert(key, Arc::clone(&paths));
+        paths
+    }
+
+    fn predicate(&mut self, guard: &'a ConditionalGuard) -> Predicate {
+        let key = std::ptr::from_ref(guard);
+        if let Some(predicate) = self.predicates.get(&key) {
+            return predicate.clone();
+        }
+        let predicate = match guard {
+            ConditionalGuard::Not(inner) => self.predicate(inner).negated(),
+            ConditionalGuard::AllOf(parts) => {
+                Predicate::all(parts.iter().map(|part| self.predicate(part)).collect())
+            }
+            ConditionalGuard::AnyOf(parts) => {
+                Predicate::Or(parts.iter().map(|part| self.predicate(part)).collect())
+            }
+            other => other.predicate(),
+        };
+        self.predicates.insert(key, predicate.clone());
+        predicate
+    }
+
+    fn specialize(
+        &mut self,
+        guard: &'a ConditionalGuard,
+        subject: &ValuesPath,
+        values: &YamlValue,
+        scopes: &mut HashMap<*const ConditionalGuard, DependencyScope>,
+        specialized: &mut HashMap<*const ConditionalGuard, Option<Predicate>>,
+    ) -> Option<Predicate> {
+        let key = std::ptr::from_ref(guard);
+        if let Some(predicate) = specialized.get(&key) {
+            return predicate.clone();
+        }
+        if let ConditionalGuard::Validity(validity) = guard {
+            return validity
+                .value_paths_ref()
+                .iter()
+                .all(|path| {
+                    path != subject
+                        && !path.is_descendant_of(subject)
+                        && !subject.is_descendant_of(path)
+                })
+                .then(|| self.predicate(guard));
+        }
+        let scope = *scopes.entry(key).or_insert_with(|| {
+            let paths = self.paths(guard);
+            if paths
+                .iter()
+                .all(|path| path == subject || path.is_descendant_of(subject))
+            {
+                DependencyScope::Subject
+            } else if paths.iter().all(|path| {
+                path != subject
+                    && !path.is_descendant_of(subject)
+                    && !subject.is_descendant_of(path)
+            }) {
+                DependencyScope::Unrelated
             } else {
-                Predicate::False
+                DependencyScope::Mixed
             }
         });
+        let predicate = match scope {
+            DependencyScope::Subject => evaluate_guard_on_values(guard, values).map(|holds| {
+                if holds {
+                    Predicate::True
+                } else {
+                    Predicate::False
+                }
+            }),
+            DependencyScope::Unrelated => Some(self.predicate(guard)),
+            DependencyScope::Mixed => specialize_mixed_guard(guard, |child| {
+                self.specialize(child, subject, values, scopes, specialized)
+            }),
+        };
+        specialized.insert(key, predicate.clone());
+        predicate
     }
-    if paths.iter().all(|path| {
-        path != subject && !path.is_descendant_of(subject) && !subject.is_descendant_of(path)
-    }) {
-        return Some(guard.predicate());
-    }
-    let specialize = |guard| specialize_dependency_guard(guard, subject, values);
+}
+
+#[derive(Clone, Copy)]
+enum DependencyScope {
+    Subject,
+    Unrelated,
+    Mixed,
+}
+
+fn specialize_mixed_guard<'a>(
+    guard: &'a ConditionalGuard,
+    mut specialize: impl FnMut(&'a ConditionalGuard) -> Option<Predicate>,
+) -> Option<Predicate> {
     match guard {
         ConditionalGuard::Not(inner) => Some(specialize(inner.as_ref())?.negated()),
         ConditionalGuard::AllOf(parts) | ConditionalGuard::AnyOf(parts) => {
@@ -2229,6 +2687,18 @@ fn specialize_dependency_guard(
                     yes.clone()
                 } else if test == Predicate::False {
                     no.clone()
+                } else if *yes == Predicate::True && *no == Predicate::False {
+                    test
+                } else if *yes == Predicate::False && *no == Predicate::True {
+                    test.negated()
+                } else if *yes == Predicate::True {
+                    Predicate::Or(vec![test, no.clone()])
+                } else if *no == Predicate::False {
+                    Predicate::all(vec![test, yes.clone()])
+                } else if *yes == Predicate::False {
+                    Predicate::all(vec![test.negated(), no.clone()])
+                } else if *no == Predicate::True {
+                    Predicate::Or(vec![test.negated(), yes.clone()])
                 } else {
                     Predicate::Or(vec![
                         Predicate::all(vec![test.clone(), yes.clone()]),
@@ -2245,19 +2715,30 @@ fn specialize_dependency_guard(
 fn evaluate_known_guard_on_values(
     guard: &ConditionalGuard,
     values_yaml_doc: &YamlValue,
+    evaluated: &mut HashMap<*const ConditionalGuard, Option<bool>>,
+) -> Option<bool> {
+    let key = std::ptr::from_ref(guard);
+    if let Some(result) = evaluated.get(&key) {
+        return *result;
+    }
+    let result = evaluate_known_guard_node(guard, values_yaml_doc, evaluated);
+    evaluated.insert(key, result);
+    result
+}
+
+fn evaluate_known_guard_node(
+    guard: &ConditionalGuard,
+    values_yaml_doc: &YamlValue,
+    evaluated: &mut HashMap<*const ConditionalGuard, Option<bool>>,
 ) -> Option<bool> {
     match guard {
         ConditionalGuard::Truthy { path } | ConditionalGuard::With { path } => {
             Some(yaml_value_at_path(values_yaml_doc, path).is_some_and(yaml_value_is_truthy))
         }
-        ConditionalGuard::Eq { path, value } => Some(guard_value_matches_optional_yaml(
-            value,
-            yaml_value_at_path(values_yaml_doc, path),
-        )),
-        ConditionalGuard::NotEq { path, value } => Some(!guard_value_matches_optional_yaml(
-            value,
-            yaml_value_at_path(values_yaml_doc, path),
-        )),
+        ConditionalGuard::Eq { path, value } | ConditionalGuard::NotEq { path, value } => Some(
+            guard_value_matches_optional_yaml(value, yaml_value_at_path(values_yaml_doc, path))
+                == matches!(guard, ConditionalGuard::Eq { .. }),
+        ),
         ConditionalGuard::Absent { path } => {
             Some(yaml_value_at_path(values_yaml_doc, path).is_none())
         }
@@ -2331,21 +2812,68 @@ fn evaluate_known_guard_on_values(
                     || usize::try_from(*bound).is_ok_and(|bound| mapping.len() >= bound)
         )),
         ConditionalGuard::Not(inner) => {
-            evaluate_guard_on_values(inner, values_yaml_doc).map(|v| !v)
+            evaluate_known_guard_on_values(inner, values_yaml_doc, evaluated).map(|v| !v)
         }
         ConditionalGuard::Decision(graph) => evaluate_requirement_guard(graph, values_yaml_doc),
         ConditionalGuard::Requirement(graph) => {
             evaluate_requirement_condition(graph, values_yaml_doc)
         }
-        ConditionalGuard::AllOf(guards) => {
-            evaluate_guard_set_on_values(guards.iter(), values_yaml_doc)
+        ConditionalGuard::Validity(validity) => evaluate_validity(validity, values_yaml_doc),
+        ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => {
+            evaluate_known_guard_junction(
+                guards,
+                matches!(guard, ConditionalGuard::AllOf(_)),
+                values_yaml_doc,
+                evaluated,
+            )
         }
-        ConditionalGuard::AnyOf(guards) => guards
-            .iter()
-            .map(|guard| evaluate_guard_on_values(guard, values_yaml_doc))
-            .collect::<Option<Vec<_>>>()
-            .map(|results| results.into_iter().any(|result| result)),
     }
+}
+
+fn evaluate_known_guard_junction(
+    guards: &[ConditionalGuard],
+    conjunction: bool,
+    values: &YamlValue,
+    evaluated: &mut HashMap<*const ConditionalGuard, Option<bool>>,
+) -> Option<bool> {
+    let mut outcome = conjunction;
+    for child in guards {
+        let result = evaluate_known_guard_on_values(child, values, evaluated)?;
+        outcome = if conjunction {
+            outcome && result
+        } else {
+            outcome || result
+        };
+    }
+    Some(outcome)
+}
+
+/// Evaluates the definition an analysis-validity node encodes to in a narrowing position.
+fn evaluate_validity(
+    validity: &helm_schema_core::Validity,
+    values_yaml_doc: &YamlValue,
+) -> Option<bool> {
+    let mut holds = true;
+    for atom in validity
+        .ancestry()
+        .flat_map(helm_schema_core::Validity::atoms)
+    {
+        let lowered = atom.lowered();
+        let not_reach = if *atom.reach() == helm_schema_core::Predicate::True {
+            Some(false)
+        } else {
+            match lowered.reach.as_ref() {
+                Some(guard) => Some(!evaluate_guard_on_values(guard, values_yaml_doc)?),
+                None => None,
+            }
+        };
+        let ok = match lowered.ok.as_ref() {
+            Some(guard) => Some(evaluate_guard_on_values(guard, values_yaml_doc)?),
+            None => None,
+        };
+        holds &= not_reach.unwrap_or(false) || ok.unwrap_or(false);
+    }
+    Some(holds)
 }
 
 /// Whether the declared list carries an item equal to the scalar literal

@@ -616,11 +616,11 @@ impl InputUnions {
 
 pub(super) fn join_data(
     join: &mut super::heap_select::MemberJoin<'_>,
+    input_path: Option<&ValuesPath>,
     yes: &ObjectData,
     no: &ObjectData,
     budget: &mut super::work::WorkBudget,
 ) -> Result<ObjectData, JoinError> {
-    let arena = join.arena;
     let decision = join.decision;
     match (yes, no) {
         (
@@ -634,6 +634,7 @@ pub(super) fn join_data(
             },
         ) => Ok(join_map_data(
             join,
+            input_path,
             yes,
             yes_remainder.clone(),
             no,
@@ -653,7 +654,7 @@ pub(super) fn join_data(
                 reachable: no_reachable,
             },
         ) => Ok(ObjectData::Widened {
-            inputs: join_input_sets(yes, no, Some(&arena.input_unions), budget),
+            inputs: join_input_sets(yes, no, Some(&join.arena.input_unions), budget),
             reachable: yes_reachable.union(no_reachable),
         }),
         (ObjectData::Widened { inputs, reachable }, ObjectData::Map { fields, remainder })
@@ -668,6 +669,7 @@ pub(super) fn join_data(
         (ObjectData::Widened { inputs, reachable }, ObjectData::Map { fields, remainder }) => {
             Ok(join_map_data(
                 join,
+                input_path,
                 &Rc::default(),
                 super::layers::unknown_members(inputs, reachable),
                 fields,
@@ -678,6 +680,7 @@ pub(super) fn join_data(
         (ObjectData::Map { fields, remainder }, ObjectData::Widened { inputs, reachable }) => {
             Ok(join_map_data(
                 join,
+                input_path,
                 fields,
                 remainder.clone(),
                 &Rc::default(),
@@ -802,6 +805,7 @@ fn union_inputs(
 
 fn join_map_data(
     join: &mut super::heap_select::MemberJoin<'_>,
+    input_path: Option<&ValuesPath>,
     yes: &Rc<super::ObjectFields>,
     yes_remainder: Remainder,
     no: &Rc<super::ObjectFields>,
@@ -832,6 +836,8 @@ fn join_map_data(
                 join.arena,
                 [&yes_field, &no_field],
                 [&yes_remainder, &no_remainder],
+                input_path,
+                key,
             )
         });
         if existing.is_none_or(|field_before| !field_before.shares_storage(&field)) {
@@ -870,68 +876,71 @@ impl Heap {
     }
 }
 
-fn widened_join_member(arena: &Arena, fields: [&Field; 2], remainders: [&Remainder; 2]) -> Field {
+fn widened_join_member(
+    arena: &Arena,
+    fields: [&Field; 2],
+    remainders: [&Remainder; 2],
+    input_path: Option<&ValuesPath>,
+    key: &str,
+) -> Field {
     use helm_schema_core::Predicate;
 
+    let mut inputs = BTreeSet::new();
+    let mut aliases = super::Reach::empty();
+    let mut may_be_absent = false;
     let mut values = Vec::new();
-    let mut pending = fields.to_vec();
-    let mut seen = AHashSet::new();
-    let mut remaining = 128usize;
-    let mut unknown = false;
-    let mut absent = false;
-    while let Some(field) = pending.pop() {
-        if !seen.insert(std::ptr::from_ref(field)) {
-            continue;
-        }
-        let Some(next) = remaining.checked_sub(1) else {
-            break;
-        };
-        remaining = next;
-        match field {
-            Field::Absent => absent = true,
-            Field::Unknown => unknown = true,
-            Field::Present(value) => values.push(value),
-            Field::Select {
-                decision: _,
-                yes,
-                no,
-            } => pending.extend([yes.as_ref(), no.as_ref()]),
-        }
-    }
-    let (inputs, aliases) = if remaining == 0 {
-        (BTreeSet::from([ValuesPath::default()]), super::Reach::Top)
-    } else {
-        let mut inputs = BTreeSet::new();
-        let mut aliases = values_reach(values.iter().copied());
-        for value in values {
-            inputs.extend(value.inputs());
-        }
-        if unknown {
-            for remainder in remainders {
-                match remainder {
-                    Remainder::Layered(layers) => {
-                        inputs.extend(
-                            layers
-                                .unknown_inputs()
-                                .into_iter()
-                                .flat_map(|known| known.iter().cloned()),
-                        );
-                        aliases = aliases.union(&layers.references());
-                    }
-                    Remainder::Unknown { inputs: known } => {
-                        inputs.extend(known.iter().cloned());
-                        aliases = super::Reach::Top;
-                    }
-                    Remainder::Input => {
-                        inputs.insert(ValuesPath::default());
-                        aliases = super::Reach::Top;
-                    }
-                    Remainder::Closed | Remainder::Open => {}
-                }
+    for (field, remainder) in fields.into_iter().zip(remainders) {
+        let mut pending = vec![field];
+        let mut seen = AHashSet::new();
+        let mut unknown = false;
+        while let Some(field) = pending.pop() {
+            if !seen.insert(std::ptr::from_ref(field)) {
+                continue;
+            }
+            match field {
+                Field::Absent => may_be_absent = true,
+                Field::Unknown => unknown = true,
+                Field::Present(value) => values.push(value),
+                Field::Select {
+                    decision: _,
+                    yes,
+                    no,
+                } => pending.extend([yes.as_ref(), no.as_ref()]),
             }
         }
-        (inputs, aliases)
-    };
+        if unknown {
+            may_be_absent = true;
+            match remainder {
+                Remainder::Layered(layers) => {
+                    inputs.extend(
+                        layers
+                            .unknown_inputs()
+                            .into_iter()
+                            .flat_map(|known| known.iter().cloned()),
+                    );
+                    aliases = aliases.union(&layers.references());
+                }
+                Remainder::Unknown { inputs: known } => {
+                    inputs.extend(known.iter().cloned());
+                    aliases = super::Reach::Top;
+                }
+                Remainder::Input => {
+                    let mut path = input_path.cloned().unwrap_or_default();
+                    if input_path.is_some() {
+                        path.push(key);
+                    }
+                    aliases = aliases.union(&super::Reach::bounded(
+                        BTreeSet::new(),
+                        BTreeSet::from([path.clone()]),
+                    ));
+                    inputs.insert(path);
+                }
+                Remainder::Closed | Remainder::Open => {}
+            }
+        }
+    }
+    aliases = aliases.union(&values_reach(values.iter().copied()));
+    inputs.extend(values.into_iter().flat_map(Value::inputs));
     let present = Value::with_influences(
         Value::leaf(Datum::Unknown(super::UnknownValue {
             types: super::TypeCoverage::Unresolved,
@@ -940,7 +949,7 @@ fn widened_join_member(arena: &Arena, fields: [&Field; 2], remainders: [&Remaind
         inputs,
         lost!(flat HeapJoin),
     );
-    if !unknown && !absent && remaining > 0 {
+    if !may_be_absent {
         return Field::Present(present);
     }
     Field::Select {
@@ -1234,7 +1243,11 @@ fn map_reach(fields: &super::ObjectFields, remainder: &Remainder) -> super::Reac
     }
     let mut values = Vec::new();
     let mut pending: Vec<&Field> = fields.values().collect();
+    let mut seen = AHashSet::new();
     while let Some(field) = pending.pop() {
+        if !seen.insert(std::ptr::from_ref(field)) {
+            continue;
+        }
         match field {
             Field::Absent | Field::Unknown => {}
             Field::Present(value) => values.push(value),
@@ -1262,8 +1275,8 @@ pub(super) fn data_reach(data: &ObjectData) -> super::Reach {
 }
 
 /// A member of these values: reached through them, it references only what they may.
-pub(super) fn unknown_member(
-    values: &[Value],
+pub(super) fn unknown_member<'a>(
+    values: impl IntoIterator<Item = &'a Value>,
     inputs: BTreeSet<ValuesPath>,
     lost: &'static crate::losses::Lost,
 ) -> Value {

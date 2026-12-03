@@ -37,7 +37,7 @@ fn exhausted_join_of_widened_operands_keeps_unknown_provenance_local() -> eyre::
             multiplicity: Multiplicity::Singleton,
             data: ObjectData::Widened {
                 inputs: Rc::new(BTreeSet::from([ValuesPath::parse(path)])),
-                reachable: crate::value::Reach::Bounded(std::rc::Rc::default()),
+                reachable: crate::value::Reach::empty(),
             },
         }))
     };
@@ -59,7 +59,7 @@ fn exhausted_join_of_widened_operands_keeps_unknown_provenance_local() -> eyre::
     )
     .ok_or_eyre("bounded join dropped the object")?;
     // Both operands are already widened, so exhaustion must not erase their dependencies.
-    sim_assert_eq!(have: &joined.data, want: &ObjectData::Widened { inputs: Rc::new(BTreeSet::from([ValuesPath::default()])), reachable: crate::value::Reach::Bounded(std::rc::Rc::default()) });
+    sim_assert_eq!(have: &joined.data, want: &ObjectData::Widened { inputs: Rc::new(BTreeSet::from([ValuesPath::default()])), reachable: crate::value::Reach::empty() });
     sim_assert_eq!(have: state.heap.version.field(&other_id, "saved"), want: Field::Present(Value::string("exact")));
     Ok(())
 }
@@ -87,7 +87,7 @@ fn widened_join_reuses_union_when_original_path_is_already_present() -> eyre::Re
             multiplicity: Multiplicity::Singleton,
             data: ObjectData::Widened {
                 inputs,
-                reachable: crate::value::Reach::Bounded(std::rc::Rc::default()),
+                reachable: crate::value::Reach::empty(),
             },
         }))
     };
@@ -167,6 +167,7 @@ fn member_join_bound_keeps_its_sibling_and_possible_aliases() -> eyre::Result<()
     )));
     let joined = crate::value::heap::join_data(
         &mut MemberJoin::new(&state.heap.arena, &test("outer")),
+        None,
         &yes,
         &no,
         &mut WorkBudget::new(128),

@@ -128,9 +128,16 @@ pub fn name_definitions(
     rename_in_container(schema, definitions.keyword, &renames);
 }
 
+/// Leave half a MiB of headroom before using the shorter Draft-07 pointer prefix.
+const SHORT_POINTER_THRESHOLD: usize = crate::HELM_MAX_CHART_FILE_BYTES - 512 * 1024;
+
 /// Renames root definitions to short base-62 keys.
 ///
 /// The most referenced definition receives the shortest key.
+/// A Draft-07 document within half a MiB of Helm's limit or above it
+/// moves its root `definitions` map to `d` and rewrites `#/definitions/…`
+/// references to `#/d/…`, which [`rename_definitions`] inverts back to
+/// `definitions`.
 /// Nothing is renamed, and the map is empty, unless every reference is a plain
 /// resolvable `#/…` pointer: a non-local, unresolved or anchor reference, a
 /// dynamic or recursive reference, or a nested
@@ -140,6 +147,12 @@ pub fn shorten_definition_names(schema: &Value) -> ShortenedSchema {
     let short_names = short_definition_names(schema);
     let mut shortened = schema.clone();
     rename_definitions(&mut shortened, &short_names);
+    if !short_names.is_empty()
+        && serde_json::to_vec(&shortened)
+            .is_ok_and(|bytes| bytes.len() + 1 > SHORT_POINTER_THRESHOLD)
+    {
+        shorten_definitions_container(&mut shortened);
+    }
     let mut readable_names = BTreeMap::new();
     let mut names_changed = false;
     for (readable, short) in short_names {
@@ -151,6 +164,53 @@ pub fn shorten_definition_names(schema: &Value) -> ShortenedSchema {
         readable_names,
         shortened: names_changed,
     }
+}
+
+/// Root container used above [`SHORT_POINTER_THRESHOLD`] in a Draft-07 document.
+///
+/// Using a one-character JSON Pointer container (`#/d/<key>`) avoids
+/// plain-name `$id` fragment anchors (which collide in `jsonschema` 0.56's
+/// location cache) while remaining a valid Draft-07 JSON Pointer and
+/// bijectively invertible via [`rename_definitions`].
+const COMPACT_DEFINITIONS_CONTAINER: &str = "d";
+const COMPACT_DEFINITIONS_PREFIX: &str = "#/d/";
+
+fn shorten_definitions_container(schema: &mut Value) {
+    if !matches!(
+        schema.get("$schema").and_then(Value::as_str),
+        Some(
+            "http://json-schema.org/draft-07/schema#" | "https://json-schema.org/draft-07/schema#"
+        )
+    ) || schema.get("$id").is_some()
+        || schema.get("id").is_some()
+        || schema.get(COMPACT_DEFINITIONS_CONTAINER).is_some()
+        || !schema
+            .get("definitions")
+            .is_some_and(serde_json::Value::is_object)
+    {
+        return;
+    }
+    // Rewrite references while definitions still live under `"definitions"` so
+    // `visit_subschemas_mut` walks every definition body as well as the root.
+    rewrite_definitions_prefix_to_compact(schema);
+    if let Some(root) = schema.as_object_mut()
+        && let Some(definitions) = root.remove("definitions")
+    {
+        root.insert(COMPACT_DEFINITIONS_CONTAINER.to_owned(), definitions);
+    }
+}
+
+fn rewrite_definitions_prefix_to_compact(schema: &mut Value) {
+    if let Some(Value::String(reference)) = schema.get_mut("$ref")
+        && let Some(rest) = reference.strip_prefix("#/definitions/")
+    {
+        *reference = format!("{COMPACT_DEFINITIONS_PREFIX}{rest}");
+    }
+    visit_subschemas_mut(schema, ReferenceSiblings::Visit, &mut |child| {
+        if !is_nested_resource(child) {
+            rewrite_definitions_prefix_to_compact(child);
+        }
+    });
 }
 
 /// Expands short keys in diagnostic pointers into the renamed container.
@@ -235,7 +295,54 @@ fn definition_pointer_token(keyword: DefinitionsKeyword, name: &str) -> String {
 pub fn rename_definitions(schema: &mut Value, renames: &BTreeMap<String, String>) {
     if let Some(keyword) = DefinitionsKeyword::existing_in(schema) {
         rename_in_container(schema, keyword, renames);
+    } else if !renames.is_empty()
+        && schema
+            .get(COMPACT_DEFINITIONS_CONTAINER)
+            .and_then(Value::as_object)
+            .is_some_and(|defs| defs.keys().any(|key| renames.contains_key(key)))
+    {
+        restore_compact_container_and_rename(schema, renames);
     }
+}
+
+fn restore_compact_container_and_rename(schema: &mut Value, renames: &BTreeMap<String, String>) {
+    if let Some(root) = schema.as_object_mut()
+        && let Some(Value::Object(definitions)) = root.remove(COMPACT_DEFINITIONS_CONTAINER)
+    {
+        let mut rekeyed = Map::new();
+        for (name, body) in definitions {
+            let name = renames.get(&name).cloned().unwrap_or(name);
+            rekeyed.insert(name, body);
+        }
+        root.insert(
+            DefinitionsKeyword::Definitions.as_str().to_owned(),
+            Value::Object(rekeyed),
+        );
+    }
+    rewrite_compact_references_to_definitions(schema, renames);
+}
+
+fn rewrite_compact_references_to_definitions(
+    schema: &mut Value,
+    renames: &BTreeMap<String, String>,
+) {
+    if let Some(Value::String(reference)) = schema.get_mut("$ref")
+        && let Some(rest) = reference.strip_prefix(COMPACT_DEFINITIONS_PREFIX)
+        && let Some(parsed) = parse_definition_reference(&format!("#/definitions/{rest}"))
+    {
+        let target_name = renames.get(&parsed.name).cloned().unwrap_or(parsed.name);
+        *reference = DefinitionReference {
+            keyword: DefinitionsKeyword::Definitions,
+            name: target_name,
+            suffix: parsed.suffix,
+        }
+        .to_reference();
+    }
+    visit_subschemas_mut(schema, ReferenceSiblings::Visit, &mut |child| {
+        if !is_nested_resource(child) {
+            rewrite_compact_references_to_definitions(child, renames);
+        }
+    });
 }
 
 fn rename_in_container(

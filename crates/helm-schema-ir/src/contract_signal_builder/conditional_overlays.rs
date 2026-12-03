@@ -65,6 +65,13 @@ pub(super) fn lowerable_conditional_guard_set(
         }
         extend_lowerable_predicate(predicate, &source_path, &mut guards, queries)?;
     }
+    guards.extend(
+        contract_use
+            .validity
+            .iter()
+            .cloned()
+            .map(ConditionalGuard::Validity),
+    );
     ConditionalGuard::canonicalize_conjunction(&mut guards);
     Some(guards)
 }
@@ -246,6 +253,13 @@ pub(super) fn lowerable_conditional_guard_subset(
             guards.extend(lowered);
         }
     }
+    guards.extend(
+        contract_use
+            .validity
+            .iter()
+            .cloned()
+            .map(ConditionalGuard::Validity),
+    );
     ConditionalGuard::canonicalize_conjunction(&mut guards);
     guards
 }
@@ -340,9 +354,19 @@ pub(super) fn predicate_to_guard(
 
 fn project_predicate_guard(
     predicate: &Predicate,
-    target_value_path: Option<&ValuesPath>,
-    projected: &mut ahash::AHashMap<GuardProjectionKey, Option<ConditionalGuard>>,
+    target: Option<&ValuesPath>,
+    projected: &mut ahash::AHashMap<GuardProjectionKey, Option<ProjectedGuard>>,
 ) -> Option<ConditionalGuard> {
+    project_guard(predicate, target, projected).map(|guard| guard.guard)
+}
+
+fn project_guard(
+    predicate: &Predicate,
+    target_value_path: Option<&ValuesPath>,
+    projected: &mut ahash::AHashMap<GuardProjectionKey, Option<ProjectedGuard>>,
+) -> Option<ProjectedGuard> {
+    use helm_schema_core::PredicateKind;
+
     let key = GuardProjectionKey {
         predicate: predicate.clone(),
         target: target_value_path.cloned(),
@@ -351,61 +375,62 @@ fn project_predicate_guard(
         return guard.clone();
     }
     let guard = (|| match predicate.kind() {
-        helm_schema_core::PredicateKind::True
-        | helm_schema_core::PredicateKind::False
-        | helm_schema_core::PredicateKind::Approximate { .. } => None,
-        helm_schema_core::PredicateKind::Guard(guard) => {
-            guard_to_conditional_guard(guard, target_value_path)
+        PredicateKind::True | PredicateKind::False | PredicateKind::Approximate { .. } => None,
+        PredicateKind::Guard(guard) => {
+            guard_to_conditional_guard(guard, target_value_path).map(ProjectedGuard::leaf)
         }
-        // Predicates inside a negation are load-bearing even when they test
-        // the target itself. Dropping a target conjunct from `not (a &&
-        // target)` widens the branch into states where the render never
-        // occurs (for example a `default` fallback shadowed by its primary).
-        // A negated range-key equality has no document-level encoding: the
-        // else-arm runs for every OTHER member even when the named key is
-        // also present, so inverting the has-key lowering would be unsound.
-        helm_schema_core::PredicateKind::Not(inner) => {
+        // Self-guards under negation are load-bearing. Negated range keys instead test
+        // every other member, which a document-level key test cannot express.
+        PredicateKind::Not(inner) => {
             if matches!(
                 inner.kind(),
-                helm_schema_core::PredicateKind::Guard(Guard::RangeKeyEquals { .. })
+                PredicateKind::Guard(Guard::RangeKeyEquals { .. })
             ) {
                 return None;
             }
-            Some(ConditionalGuard::Not(std::sync::Arc::new(
-                project_predicate_guard(inner, None, projected)?,
-            )))
+            let ProjectedGuard {
+                guard,
+                has_wildcard,
+            } = project_guard(inner, None, projected)?;
+            Some(ProjectedGuard {
+                guard: ConditionalGuard::Not(guard.into()),
+                has_wildcard,
+            })
         }
-        helm_schema_core::PredicateKind::And(predicates) => {
+        PredicateKind::And(predicates) => {
+            let arms = predicates
+                .iter()
+                .map(|predicate| project_guard(predicate, target_value_path, projected))
+                .collect::<Option<Vec<_>>>()?;
+            let has_wildcard = arms.iter().any(|arm| arm.has_wildcard);
+            let mut guards = arms.into_iter().map(|arm| arm.guard).collect::<Vec<_>>();
+            guards.sort();
+            guards.dedup();
+            let guard = match guards.as_slice() {
+                [] => return None,
+                [guard] => guard.clone(),
+                _ => ConditionalGuard::AllOf(guards.into()),
+            };
+            Some(ProjectedGuard {
+                guard,
+                has_wildcard,
+            })
+        }
+        PredicateKind::Or(predicates) => {
+            // Self-guards inside a disjunction retain their literal paths.
             let mut guards = predicates
                 .iter()
-                .map(|predicate| project_predicate_guard(predicate, target_value_path, projected))
+                .map(|predicate| {
+                    let arm = project_guard(predicate, None, projected)?;
+                    (!arm.has_wildcard).then_some(arm.guard)
+                })
                 .collect::<Option<Vec<_>>>()?;
-            ConditionalGuard::canonicalize_conjunction(&mut guards);
-            match guards.as_slice() {
-                [] => None,
-                [guard] => Some(guard.clone()),
-                _ => Some(ConditionalGuard::AllOf(guards.into())),
-            }
-        }
-        helm_schema_core::PredicateKind::Or(predicates) => {
-            // Inside a disjunction a guard on the target itself is
-            // load-bearing (`or .Values.other (and .Values.self .flag)`),
-            // unlike a top-level self conjunct (the row's own firing
-            // condition), so arms encode their paths literally.
-            let mut guards = predicates
-                .iter()
-                .map(|predicate| project_predicate_guard(predicate, None, projected))
-                .collect::<Option<Vec<_>>>()?;
-            if guards
-                .iter()
-                .flat_map(ConditionalGuard::value_paths)
-                .any(|path| path_contains_wildcard(&path.encode()))
-            {
-                return None;
-            }
-            ConditionalGuard::canonicalize_conjunction(&mut guards);
-            (target_value_path.is_some() || !guards.is_empty())
-                .then_some(ConditionalGuard::AnyOf(guards.into()))
+            guards.sort();
+            guards.dedup();
+            (target_value_path.is_some() || !guards.is_empty()).then(|| ProjectedGuard {
+                guard: ConditionalGuard::AnyOf(guards.into()),
+                has_wildcard: false,
+            })
         }
     })();
     projected.insert(key, guard.clone());
@@ -421,8 +446,16 @@ pub(super) fn extend_lowerable_predicate(
     match predicate.kind() {
         helm_schema_core::PredicateKind::True
         | helm_schema_core::PredicateKind::False
-        | helm_schema_core::PredicateKind::Approximate { .. }
-        | helm_schema_core::PredicateKind::Guard(Guard::Range { .. }) => return None,
+        | helm_schema_core::PredicateKind::Guard(Guard::Range { .. })
+        | helm_schema_core::PredicateKind::Approximate {
+            sound_subset: None, ..
+        } => return None,
+        helm_schema_core::PredicateKind::Approximate {
+            sound_subset: Some(subset),
+            ..
+        } => {
+            out.push(queries.project(subset, None)?);
+        }
         helm_schema_core::PredicateKind::Guard(Guard::With { path }) if path == target => {}
         helm_schema_core::PredicateKind::Guard(Guard::With { .. }) => {
             out.push(queries.project(predicate, None)?);
@@ -494,30 +527,158 @@ pub(super) fn extend_lowerable_predicate(
     Some(())
 }
 
+#[derive(Clone)]
+struct ProjectedGuard {
+    guard: ConditionalGuard,
+    has_wildcard: bool,
+}
+
+impl ProjectedGuard {
+    fn leaf(guard: ConditionalGuard) -> Self {
+        let has_wildcard = guard
+            .value_paths()
+            .iter()
+            .any(|path| path_contains_wildcard(&path.encode()));
+        Self {
+            guard,
+            has_wildcard,
+        }
+    }
+}
+
+impl RowGuardQueries {
+    /// A terminal-clause conjunct may lower through an approximate predicate's
+    /// recognized SOUND SUBSET: the clause then rejects a subset of the real
+    /// failing states (firing less often is safe in this positive position).
+    /// The subset must never lower through a negation — `predicate_to_guard`'s
+    /// `Not` arm keeps returning `None` for approximate inners.
+    pub(super) fn terminal(&mut self, predicate: &Predicate) -> Option<ConditionalGuard> {
+        self.positive(predicate).map(|projected| projected.guard)
+    }
+
+    pub(super) fn is_document_predicate(&mut self, predicate: &Predicate) -> bool {
+        if let Some(result) = self.document_predicates.get(predicate) {
+            return *result;
+        }
+        let result = match predicate.kind() {
+            helm_schema_core::PredicateKind::True | helm_schema_core::PredicateKind::False => true,
+            helm_schema_core::PredicateKind::Approximate {
+                marker: _,
+                paths: _,
+                role: _,
+                sound_subset: _,
+            } => false,
+            helm_schema_core::PredicateKind::Guard(guard) => {
+                !matches!(
+                    guard,
+                    Guard::Range { path: _ }
+                        | Guard::RangeKeyPrefix { path: _, prefix: _ }
+                        | Guard::RangeKeyEquals { path: _, key: _ }
+                        | Guard::RangeKeyMatches {
+                            path: _,
+                            pattern: _
+                        }
+                ) && !predicate
+                    .value_paths()
+                    .iter()
+                    .any(values_path_contains_wildcard)
+            }
+            helm_schema_core::PredicateKind::Not(inner) => self.is_document_predicate(inner),
+            helm_schema_core::PredicateKind::And(items)
+            | helm_schema_core::PredicateKind::Or(items) => {
+                items.iter().all(|item| self.is_document_predicate(item))
+            }
+        };
+        self.document_predicates.insert(predicate.clone(), result);
+        result
+    }
+
+    fn positive(&mut self, predicate: &Predicate) -> Option<ProjectedGuard> {
+        if let Some(guard) = self.positive.get(predicate) {
+            return guard.clone();
+        }
+        let projected = self.lower(predicate);
+        self.positive.insert(predicate.clone(), projected.clone());
+        projected
+    }
+
+    fn lower(&mut self, predicate: &Predicate) -> Option<ProjectedGuard> {
+        use helm_schema_core::PredicateKind;
+
+        match predicate.kind() {
+            // Truthy non-collections also abort at range, before entering the body.
+            PredicateKind::Guard(Guard::Range { path }) => {
+                Some(ProjectedGuard::leaf(ConditionalGuard::Truthy {
+                    path: path.clone(),
+                }))
+            }
+            PredicateKind::Approximate {
+                sound_subset: Some(subset),
+                ..
+            } => project_guard(subset, None, &mut self.projections),
+            // Every proved disjunct suffices on its own. A conjunction needs every arm.
+            PredicateKind::Or(items) => {
+                let arms = items
+                    .iter()
+                    .filter_map(|item| self.positive(item))
+                    .filter(|arm| !arm.has_wildcard)
+                    .collect();
+                Self::junction(arms, false)
+            }
+            PredicateKind::And(items) => {
+                let arms = items
+                    .iter()
+                    .map(|item| self.positive(item))
+                    .collect::<Option<Vec<_>>>()?;
+                Self::junction(arms, true)
+            }
+            _ => project_guard(predicate, None, &mut self.projections),
+        }
+    }
+
+    fn junction(arms: Vec<ProjectedGuard>, conjunction: bool) -> Option<ProjectedGuard> {
+        let has_wildcard = arms.iter().any(|arm| arm.has_wildcard);
+        let mut guards = arms.into_iter().map(|arm| arm.guard).collect::<Vec<_>>();
+        guards.sort();
+        guards.dedup();
+        let guard = match guards.as_slice() {
+            [] => return None,
+            [guard] => guard.clone(),
+            _ if conjunction => ConditionalGuard::AllOf(guards.into()),
+            _ => ConditionalGuard::AnyOf(guards.into()),
+        };
+        Some(ProjectedGuard {
+            guard,
+            has_wildcard,
+        })
+    }
+}
+
 pub(super) fn guard_to_conditional_guard(
     guard: &Guard,
     target: Option<&ValuesPath>,
 ) -> Option<ConditionalGuard> {
     // Recurse before validating paths so each leaf keeps its own attribution policy.
     if let Guard::AnyOf { alternatives } = guard {
-        return Some(ConditionalGuard::AnyOf(
-            alternatives
-                .iter()
-                .map(|alternative| {
-                    let mut guards = alternative
-                        .iter()
-                        .map(|guard| guard_to_conditional_guard(guard, target))
-                        .collect::<Option<Vec<_>>>()?;
-                    ConditionalGuard::canonicalize_conjunction(&mut guards);
-                    match guards.as_slice() {
-                        [] => None,
-                        [guard] => Some(guard.clone()),
-                        _ => Some(ConditionalGuard::AllOf(guards.into())),
-                    }
-                })
-                .collect::<Option<Vec<_>>>()?
-                .into(),
-        ));
+        let mut arms = alternatives
+            .iter()
+            .map(|alternative| {
+                let mut guards = alternative
+                    .iter()
+                    .map(|guard| guard_to_conditional_guard(guard, target))
+                    .collect::<Option<Vec<_>>>()?;
+                guards.sort();
+                guards.dedup();
+                match guards.as_slice() {
+                    [] => None,
+                    [guard] => Some(guard.clone()),
+                    _ => Some(ConditionalGuard::AllOf(guards.into())),
+                }
+            })
+            .collect::<Option<Vec<_>>>()?;
+        arms.sort();
+        arms.dedup();
+        return Some(ConditionalGuard::AnyOf(arms.into()));
     }
     if matches!(guard, Guard::With { .. }) && target.is_some() {
         return None;
@@ -541,6 +702,31 @@ pub(super) fn guard_to_conditional_guard(
                 lowerable_guard_path(&path, target)?;
             }
         }
+    }
+    if let Guard::Range { path } = guard {
+        // A map or sequence runs when nonempty. An integer runs for a positive count.
+        let collection = ConditionalGuard::AnyOf(
+            ["array", "object"]
+                .into_iter()
+                .map(|kind| ConditionalGuard::TypeIs {
+                    path: path.clone(),
+                    schema_type: kind.to_owned(),
+                })
+                .collect::<Vec<_>>()
+                .into(),
+        );
+        return Some(ConditionalGuard::AnyOf(
+            vec![
+                ConditionalGuard::AllOf(
+                    vec![collection, ConditionalGuard::Truthy { path: path.clone() }].into(),
+                ),
+                ConditionalGuard::IntGt {
+                    path: path.clone(),
+                    bound: 0,
+                },
+            ]
+            .into(),
+        ));
     }
     // Positive key equality selects exactly one member, so at document level it
     // means the collection has that key (prometheus's serverFiles dispatch).
@@ -576,7 +762,9 @@ pub(super) fn guard_to_conditional_guard(
 /// Pure predicate queries shared by the rows of one signal derivation.
 #[derive(Default)]
 pub(super) struct RowGuardQueries {
-    projections: ahash::AHashMap<GuardProjectionKey, Option<ConditionalGuard>>,
+    positive: ahash::AHashMap<Predicate, Option<ProjectedGuard>>,
+    document_predicates: ahash::AHashMap<Predicate, bool>,
+    projections: ahash::AHashMap<GuardProjectionKey, Option<ProjectedGuard>>,
     evidence: ahash::AHashMap<Predicate, Option<Rc<RowGuardEvidence>>>,
     type_tests: ahash::AHashMap<Predicate, BTreeSet<ValuesPath>>,
 }
@@ -595,74 +783,12 @@ impl RowGuardQueries {
         project_predicate_guard(predicate, target, &mut self.projections)
     }
 
-    /// A terminal-clause conjunct may lower through an approximate predicate's
-    /// recognized SOUND SUBSET: the clause then rejects a subset of the real
-    /// failing states (firing less often is safe in this positive position).
-    /// The subset must never lower through a negation — `predicate_to_guard`'s
-    /// `Not` arm keeps returning `None` for approximate inners.
-    pub(super) fn terminal(&mut self, predicate: &Predicate) -> Option<ConditionalGuard> {
-        // A range body runs exactly for a non-empty collection, and truthiness
-        // is that test everywhere the distinction can matter to a TERMINATING
-        // clause: the remaining truthy values (a string, a number, a bool) are
-        // the ones `range` refuses to iterate, so the render terminates at the
-        // range itself. Both readings of a truthy subject therefore terminate,
-        // which is what this clause claims.
-        if let helm_schema_core::PredicateKind::Guard(Guard::Range { path }) = predicate.kind() {
-            return Some(ConditionalGuard::Truthy { path: path.clone() });
-        }
-        if let helm_schema_core::PredicateKind::Approximate {
-            sound_subset: Some(sound_subset),
-            ..
-        } = predicate.kind()
-        {
-            return self.project(sound_subset, None);
-        }
-        // A disjunction of strengthened arms implies the real disjunction, so
-        // it stays inside the clause's positive position (jenkins' two-sided
-        // `$replicas` domain check).
-        if let helm_schema_core::PredicateKind::Or(items) = predicate.kind()
-            && predicate.contains_approximation()
-        {
-            let mut guards = items
-                .iter()
-                .map(|item| self.terminal(item))
-                .collect::<Option<Vec<_>>>()?;
-            ConditionalGuard::canonicalize_conjunction(&mut guards);
-            return match guards.as_slice() {
-                [] => None,
-                [guard] => Some(guard.clone()),
-                _ => Some(ConditionalGuard::AnyOf(guards.into())),
-            };
-        }
-        // A conjunction strengthens all-or-nothing: each conjunct's sound
-        // strengthening strengthens the whole, while dropping one would widen
-        // it (cilium's `and (ge …) (le …)` cluster-id window arms inside the
-        // ENI check's disjunction).
-        if let helm_schema_core::PredicateKind::And(items) = predicate.kind()
-            && predicate.contains_approximation()
-        {
-            let mut guards = items
-                .iter()
-                .map(|item| self.terminal(item))
-                .collect::<Option<Vec<_>>>()?;
-            ConditionalGuard::canonicalize_conjunction(&mut guards);
-            return match guards.as_slice() {
-                [] => None,
-                [guard] => Some(guard.clone()),
-                _ => Some(ConditionalGuard::AllOf(guards.into())),
-            };
-        }
-        self.project(predicate, None)
-    }
-
     pub(super) fn evidence(&mut self, predicate: &Predicate) -> Option<Rc<RowGuardEvidence>> {
         let projections = &mut self.projections;
         self.evidence
             .entry(predicate.clone())
             .or_insert_with(|| {
-                let mut guards = vec![project_predicate_guard(predicate, None, projections)?];
-                ConditionalGuard::canonicalize_conjunction(&mut guards);
-                let guard = guards.pop()?;
+                let guard = project_predicate_guard(predicate, None, projections)?;
                 Some(Rc::new(RowGuardEvidence {
                     paths: guard.value_paths(),
                     guard,

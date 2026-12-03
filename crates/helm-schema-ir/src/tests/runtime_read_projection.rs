@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 use helm_schema_core::{ApproximationRole, Guard, GuardDnf, Predicate, PredicateKind, ValuesPath};
 use test_util::prelude::sim_assert_eq;
@@ -6,7 +7,8 @@ use test_util::prelude::sim_assert_eq;
 use crate::ValueKind;
 use crate::fragment_eval::ValueRead;
 use crate::value::{
-    DocumentExecution, Exit, FileOutput, Flow, Normal, ReadCoverage, RuntimeRead, State, Value,
+    DocumentExecution, Exit, FileOutput, Flow, Normal, ReadCoverage, Remainder, RuntimeRead, State,
+    Value,
 };
 
 fn state(reads: impl IntoIterator<Item = RuntimeRead>) -> State {
@@ -66,6 +68,7 @@ fn original_reads(execution: &DocumentExecution) -> Vec<ValueRead> {
                         }),
                     ),
                 ),
+                validity: read.validity.clone(),
                 resource: None,
                 provenance: Vec::new(),
                 dependency: true,
@@ -93,6 +96,7 @@ fn memoized_read_conditions_preserve_all_rows_and_coverage_lanes() {
             .into_iter()
             .enumerate()
             .map(|(index, coverage)| RuntimeRead {
+                validity: None,
                 coverage,
                 path: ValuesPath::parse(&format!("input.key{index}")),
                 condition: if index.is_multiple_of(2) {
@@ -128,6 +132,7 @@ fn default_fallback_paths_keep_their_combined_condition_transfer() {
         }))),
     );
     let shared = state(["first", "second"].map(|path| RuntimeRead {
+        validity: None,
         coverage: ReadCoverage::DefaultFallback,
         path: ValuesPath::parse(path),
         condition: condition.clone(),
@@ -176,6 +181,7 @@ fn equal_read_conditions_with_different_dag_sharing_keep_budget_abstention() {
     assert!(Predicate::True.exactly_implies(&shared));
     assert!(!Predicate::True.exactly_implies(&unshared));
     let read = |subset| RuntimeRead {
+        validity: None,
         coverage: ReadCoverage::ExactPath,
         path: ValuesPath::parse("input"),
         condition: Predicate::Approximate(
@@ -211,4 +217,31 @@ fn equal_read_conditions_with_different_dag_sharing_keep_budget_abstention() {
         );
         sim_assert_eq!(have: actual, want: expected);
     }
+}
+
+#[test]
+fn region_batch_preserves_distinct_guard_dags() {
+    let mut shared = state([]);
+    shared.heap.map(Remainder::Unknown {
+        inputs: Rc::new(BTreeSet::from([ValuesPath::parse("region")])),
+    });
+    let mut unshared = shared.clone();
+    for (state, shares_nodes) in [(&mut shared, true), (&mut unshared, false)] {
+        let guard = Predicate::Approximate(
+            "bounded region".to_owned(),
+            BTreeSet::new(),
+            ApproximationRole::Control,
+            Some(Box::new(tautology(13, shares_nodes))),
+        );
+        state
+            .reads
+            .observe_heap(Rc::clone(&state.heap.version), guard);
+    }
+
+    let execution = document([shared, unshared]);
+    let mut expected = original_reads(&execution);
+    expected.sort();
+    expected.dedup();
+    sim_assert_eq!(have: expected.len(), want: 2);
+    sim_assert_eq!(have: execution.projection_reads(), want: expected);
 }

@@ -7,11 +7,12 @@
 //! - [`LinkKind::Branch`]: a template branch was taken (reachability).
 //! - [`LinkKind::Survival`]: a check passed on the path. Helm rejects every document that failed
 //!   it, so survival refines values and feasibility but never appears in an exported guard.
-//! - [`LinkKind::Assume`]: an analysis validity assumption. Facts below it are claimed only
-//!   under it, so it is exported and never dropped.
+//!
+//! Analysis validity is not a link: it is a chain beside the path ([`super::validity`]), which
+//! facts conjoin once when they are recorded.
 //!
 //! Every link memoizes the runtime guard of its whole prefix and of its exported prefix
-//! (branches and assumptions), so export shares prefixes instead of copying conjunctions.
+//! (branches), so export shares prefixes instead of copying conjunctions.
 
 use std::cell::OnceCell;
 use std::rc::Rc;
@@ -26,32 +27,21 @@ use super::{Coverage, DecisionEdge};
 pub(super) enum LinkKind {
     Branch,
     Survival,
-    Assume,
 }
 
 impl LinkKind {
     /// Whether the condition is part of the guard exported with a fact.
     pub(super) fn is_exported(self) -> bool {
         match self {
-            Self::Branch | Self::Assume => true,
+            Self::Branch => true,
             Self::Survival => false,
-        }
-    }
-
-    /// Whether the condition holds on every document reaching the link. An assumption is not
-    /// such a fact: it restricts what the analysis claims, not which documents run.
-    pub(super) fn is_feasibility(self) -> bool {
-        match self {
-            Self::Branch | Self::Survival => true,
-            Self::Assume => false,
         }
     }
 
     fn kept(self, view: View) -> bool {
         match view {
             View::Exported => self.is_exported(),
-            View::Feasibility => self.is_feasibility(),
-            View::Whole => true,
+            View::Feasibility => true,
         }
     }
 }
@@ -59,12 +49,10 @@ impl LinkKind {
 /// Which links a guard or predicate of a path conjoins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum View {
-    /// Branches and assumptions: the guard exported with a fact.
+    /// Branches: the guard exported with a fact.
     Exported,
     /// Branches and survivals: the documents that reach the point.
     Feasibility,
-    /// Every link: the documents that reach the point and on which the analysis claims it.
-    Whole,
 }
 
 #[derive(Debug)]
@@ -73,8 +61,8 @@ pub(super) struct PathLink {
     edge: DecisionEdge,
     kind: LinkKind,
     depth: usize,
-    /// Whether this link or one above it is an assumption.
-    assumed: bool,
+    /// The analysis validity active when this branch or survival link was evaluated.
+    validity: super::validity::Heads,
     /// The conjunction of the branch and survival links up to and including this one.
     guard: OnceCell<RuntimeGuard>,
     /// The conjunction of the exported links up to and including this one.
@@ -83,8 +71,6 @@ pub(super) struct PathLink {
     exported_predicate: OnceCell<Predicate>,
     /// The possible predicate of the branch and survival links.
     feasible_predicate: OnceCell<Predicate>,
-    /// The possible predicate of every link.
-    whole_predicate: OnceCell<Predicate>,
 }
 
 impl Drop for PathLink {
@@ -166,11 +152,6 @@ impl Path {
         self.head.is_none()
     }
 
-    /// Whether facts below the path are claimed only under an analysis assumption.
-    pub(super) fn assumed(&self) -> bool {
-        self.head.as_ref().is_some_and(|link| link.assumed)
-    }
-
     /// Whether both paths are the same allocation.
     pub(super) fn ptr_eq(&self, other: &Self) -> bool {
         match (&self.head, &other.head) {
@@ -180,32 +161,55 @@ impl Path {
         }
     }
 
-    /// The path extended by one condition.
+    /// The path extended by one condition evaluated under `validity`.
     #[tracing::instrument(
         skip_all,
         level = "debug",
         target = "helm_schema_ir::counters",
         name = "path_link"
     )]
-    pub(super) fn pushed(&self, edge: DecisionEdge, kind: LinkKind) -> Self {
+    pub(super) fn pushed_with_validity(
+        &self,
+        edge: DecisionEdge,
+        kind: LinkKind,
+        validity: super::validity::Heads,
+    ) -> Self {
         Self {
             head: Some(Rc::new(PathLink {
                 parent: self.clone(),
                 edge,
                 kind,
                 depth: self.len() + 1,
-                assumed: kind == LinkKind::Assume || self.assumed(),
+                validity,
                 guard: OnceCell::new(),
                 exported: OnceCell::new(),
                 exported_predicate: OnceCell::new(),
                 feasible_predicate: OnceCell::new(),
-                whole_predicate: OnceCell::new(),
             })),
         }
     }
 
+    /// The path extended by one condition.
+    pub(super) fn pushed(&self, edge: DecisionEdge, kind: LinkKind) -> Self {
+        self.pushed_with_validity(edge, kind, super::validity::Heads::default())
+    }
+
     pub(super) fn push(&mut self, edge: DecisionEdge, kind: LinkKind) {
         *self = self.pushed(edge, kind);
+    }
+
+    pub(super) fn push_with_validity(
+        &mut self,
+        edge: DecisionEdge,
+        kind: LinkKind,
+        validity: super::validity::Heads,
+    ) {
+        *self = self.pushed_with_validity(edge, kind, validity);
+    }
+
+    /// The analysis validity active when the latest link on this path was evaluated.
+    pub(super) fn validity(&self) -> Option<&super::validity::Heads> {
+        self.head.as_ref().map(|link| &link.validity)
     }
 
     pub(super) fn push_branch(&mut self, edge: DecisionEdge) {
@@ -329,7 +333,7 @@ impl Path {
             } else {
                 link.kind
             };
-            path.push(link.edge.clone(), link_kind);
+            path.push_with_validity(link.edge.clone(), link_kind, link.validity.clone());
         }
         path
     }
@@ -342,7 +346,7 @@ impl Path {
         path.truncate(first);
         for link in links.get(first..).unwrap_or_default() {
             if link.kind != kind {
-                path.push(link.edge.clone(), link.kind);
+                path.push_with_validity(link.edge.clone(), link.kind, link.validity.clone());
             }
         }
         Some(path)
@@ -358,7 +362,7 @@ impl super::Arena {
         })
     }
 
-    /// The runtime guard exported with a fact: branches and assumptions, never survival.
+    /// The runtime guard exported with a fact: branches, never survival.
     pub(super) fn exported_path_guard(&self, path: &Path) -> RuntimeGuard {
         Self::link_guard(path, View::Exported, &mut |guard, edge| {
             self.conjoin_edge(guard, edge)
@@ -368,17 +372,6 @@ impl super::Arena {
     /// [`Self::path_guard`] while the decision store is already borrowed.
     pub(super) fn path_guard_in(&self, store: &mut DecisionStore, path: &Path) -> RuntimeGuard {
         Self::link_guard(path, View::Feasibility, &mut |guard, edge| {
-            Self::conjoin_edge_in(store, guard, edge, &self.next_decision)
-        })
-    }
-
-    /// [`Self::exported_path_guard`] while the decision store is already borrowed.
-    pub(super) fn exported_path_guard_in(
-        &self,
-        store: &mut DecisionStore,
-        path: &Path,
-    ) -> RuntimeGuard {
-        Self::link_guard(path, View::Exported, &mut |guard, edge| {
             Self::conjoin_edge_in(store, guard, edge, &self.next_decision)
         })
     }
@@ -428,15 +421,33 @@ impl Path {
         self.predicate(View::Exported)
     }
 
-    /// The possible predicate of every link: where the analysis claims that the point is
-    /// reached.
-    pub(super) fn whole_predicate(&self) -> Predicate {
-        self.predicate(View::Whole)
-    }
-
     /// The possible predicate of the branches and survivals: what feasibility may assume.
     pub(super) fn feasible_predicate(&self) -> Predicate {
         self.predicate(View::Feasibility)
+    }
+
+    /// A proved sufficient condition for taking every exported (branch) link on this path.
+    ///
+    /// Partial branch links whose certified arm is non-false still prove reachability on the exact
+    /// subset of documents independent of unknown effects.
+    pub(super) fn sufficient_exported_predicate(&self) -> Option<Predicate> {
+        let mut guards = Vec::new();
+        for link in self.links() {
+            if !link.kind.is_exported() {
+                continue;
+            }
+            let [when_true, when_false] = link.edge.test.certified_guards()?;
+            let guard = if link.edge.taken {
+                when_true
+            } else {
+                when_false
+            };
+            if *guard == Predicate::False {
+                return None;
+            }
+            guards.push(guard.clone());
+        }
+        Some(Predicate::all(guards))
     }
 
     fn predicate(&self, view: View) -> Predicate {
@@ -447,7 +458,6 @@ impl Path {
         let memo = match view {
             View::Exported => &head.exported_predicate,
             View::Feasibility => &head.feasible_predicate,
-            View::Whole => &head.whole_predicate,
         };
         memo.get_or_init(|| {
             Predicate::all(

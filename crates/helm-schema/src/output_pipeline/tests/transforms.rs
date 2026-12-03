@@ -19,7 +19,7 @@ fn minimization_does_not_preserve_children_of_dead_owned_definitions() -> eyre::
         "$defs": {"dead": {"properties": {"a": repeated, "b": repeated}}},
         "type": "object"
     });
-    let owned = crate::output_pipeline::reachability::OwnedDefinitions::capture(&source);
+    let owned = crate::output_pipeline::reachability::OwnedDefinitions::generated(&source);
     let output = super::apply_output_transforms(
         source,
         std::path::Path::new("/unused"),

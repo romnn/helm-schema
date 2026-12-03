@@ -55,6 +55,32 @@ fn invalid_range_types_and_two_integer_variables_abort_before_the_body() {
 }
 
 #[test]
+fn initial_requires_a_sequence_before_range() -> eyre::Result<()> {
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    for function in ["initial", "mustInitial"] {
+        for source in [
+            format!(r"{{{{ range ({function} .Values.items) }}}}{{{{ end }}}}"),
+            format!(r"{{{{ range (.Values.items | {function}) }}}}{{{{ end }}}}"),
+        ] {
+            let guard = execute_document(&source, None, &db).abort_predicate();
+            for (document, aborts) in [
+                (serde_json::json!({"items": []}), false),
+                (serde_json::json!({"items": ["a", "b"]}), false),
+                (serde_json::json!({"items": {}}), true),
+                (serde_json::json!({"items": null}), true),
+                (serde_json::json!({}), true),
+            ] {
+                let observed = crate::tests::guard_oracle::predicate_holds(&guard, &document)?;
+                sim_assert_eq!(have: observed, want: aborts, "{source} with {document}");
+            }
+        }
+        let source = format!(r#"{{{{ {function} (index (dict) "missing") }}}}"#);
+        sim_assert_eq!(have: execute_document(&source, None, &db).abort_predicate(), want: Predicate::True);
+    }
+    Ok(())
+}
+
+#[test]
 fn string_range_keeps_current_and_later_backing_slots_live() {
     // Go's range variables retain reflect-backed string slots, including the current element.
     let source = indoc! {r#"
@@ -108,7 +134,7 @@ fn nonempty_over_budget_ranges_preserve_abort_and_do_not_execute_else() {
 #[test]
 fn unknown_range_keeps_zero_exit_and_terminal_body_flow() {
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    let exits = Executor { db: &db }.body(
+    let exits = Executor::new(&db).body(
         r#"{{ range . }}{{ fail "body" }}{{ else }}zero{{ end }}"#,
         None,
         State::new(Value::unknown()),
@@ -118,7 +144,7 @@ fn unknown_range_keeps_zero_exit_and_terminal_body_flow() {
 
     // Fresh local allocation does not write caller state; both zero and normal
     // exits still restore the outer scope.
-    let exits = Executor { db: &db }.body(
+    let exits = Executor::new(&db).body(
         indoc! {r#"
             {{ $outer := "kept" }}
             {{ range . }}{{ $local := dict }}{{ else }}zero{{ end }}
@@ -200,7 +226,7 @@ fn summary_havocs_writes_in_later_iterations_and_conditional_suffixes() {
 #[test]
 fn summary_unknown_length_retains_zero_and_nonzero_final_bindings() {
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    let exits = Executor { db: &db }.body(
+    let exits = Executor::new(&db).body(
         r#"{{ $x := "before" }}{{ range . }}{{ $x = "after" }}{{ end }}{{ if eq $x "before" }}{{ fail "zero" }}{{ end }}"#,
         None,
         State::new(Value::unknown()),
@@ -369,7 +395,7 @@ fn allocation_collapse_keeps_aliases_in_the_unknown_write_region() -> eyre::Resu
 /// Whether a `fail` in `source`, run over an unknown root, is reachable.
 fn reaches_fail(source: &str) -> bool {
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    Executor { db: &db }
+    Executor::new(&db)
         .body(source, None, State::new(Value::unknown()))
         .iter()
         .any(|exit| matches!(exit.flow, Flow::Abort(AbortReason::Fail)))
@@ -444,13 +470,13 @@ fn shadowed_and_rebound_bindings_are_not_carried() {
     assert!(!covers(&start, &rebind("outer", 0), scope));
 }
 
-/// An assumption set has its own Top; fresh choices cannot extend the pass ladder forever. The
-/// Top states the assumption the pass made instead of `False` (6a1 rework item 1), so the carried
-/// path still admits every document where that assumption holds.
+/// A validity chain has its own Top; fresh atoms cannot extend the pass ladder forever. The Top
+/// keeps the atoms the passes stated (6a1 rework item 1), so facts after the loop are still claimed
+/// on every document where those atoms hold.
 #[test]
 fn loop_top_covers_fresh_validity_assumptions() {
     use crate::value::loops::{Carried, CarriedScope, Widening};
-    use crate::value::{Coverage, DecisionEdge, path::LinkKind};
+    use crate::value::validity::Atom;
     use std::collections::BTreeSet;
 
     let state = State::new(Value::unknown());
@@ -460,18 +486,29 @@ fn loop_top_covers_fresh_validity_assumptions() {
         rebound: &rebound,
     };
     let mut carried = Carried::new(state);
+    let mut first = None;
     for index in 0..2 {
         let mut end = carried.state.clone();
-        let predicate = Predicate::truthy_path(format!("p{index}"));
-        let test = end
-            .heap
-            .arena
-            .decision(predicate.clone(), predicate.negated(), Coverage::Exact);
-        end.active
-            .push(DecisionEdge { test, taken: true }, LinkKind::Assume);
+        end.validity = end.heap.arena.append_validity(
+            &end.validity,
+            &[helm_schema_core::ValuesPath::default()],
+            Atom {
+                reach: Predicate::True,
+                exact_reach: true,
+                ok: Some(Predicate::truthy_path(format!("p{index}"))),
+            },
+        );
         carried.widen(&end, scope, Widening::Top);
         assert!(carried.covers(&end, scope));
-        sim_assert_eq!(have: carried.state.path_predicate(), want: Predicate::truthy_path("p0"));
+        let first = first.get_or_insert_with(|| end.validity.clone());
+        assert!(
+            carried
+                .state
+                .heap
+                .arena
+                .validity_holds(&carried.state.validity, first)
+        );
+        sim_assert_eq!(have: carried.state.path_predicate(), want: Predicate::True);
     }
 }
 

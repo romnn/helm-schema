@@ -160,7 +160,8 @@ fn implication_guards_supported<'guard>(
                     || path == target_value_path
                     || resolved_by_path.contains_key(path)
             }
-            ConditionalGuard::Decision(_)
+            ConditionalGuard::Validity(_)
+            | ConditionalGuard::Decision(_)
             | ConditionalGuard::Requirement(_)
             | ConditionalGuard::Eq { .. }
             | ConditionalGuard::NotEq { .. }
@@ -455,7 +456,8 @@ fn guards_supported_with_self_path(
                     || yaml_value_at_values_path(values_yaml_doc, path).is_some()
                     || resolved_by_path.contains_key(path)
             }
-            ConditionalGuard::Decision(_)
+            ConditionalGuard::Validity(_)
+            | ConditionalGuard::Decision(_)
             | ConditionalGuard::Requirement(_)
             | ConditionalGuard::Eq { .. }
             | ConditionalGuard::NotEq { .. }
@@ -541,12 +543,32 @@ pub(crate) fn append_terminal_clauses(
         predicate_memo,
         gate,
     );
+    let emissions = collect_terminal_emissions(
+        &prepared,
+        clauses.len(),
+        documents,
+        dependency_roots,
+        predicate_memo,
+        gate,
+    );
+    drop(prepared);
+    gate.finish_terminal_lint();
+    emissions.append(root_schema, gate);
+}
+
+fn collect_terminal_emissions(
+    prepared: &[PreparedTerminalClause<'_>],
+    clause_count: usize,
+    documents: &crate::emission_plan::RootValuesDocuments,
+    dependency_roots: &BTreeSet<Vec<String>>,
+    predicate_memo: &helm_schema_core::PredicateMemo,
+    gate: &mut UncoalescedRootGate<'_>,
+) -> TerminalEmissions {
     // Availability probes must not reserve names in the emitted condition definitions.
     let mut encodings = ConditionFragmentCache::default();
     let mut paths = crate::terminal_conditions::TerminalPathCache::default();
     let mut emissions = TerminalEmissions::default();
-    let rows_span = tracing::info_span!("prepare_terminal_rows", rows = clauses.len());
-    let rows_scope = rows_span.enter();
+    let _rows_span = tracing::info_span!("prepare_terminal_rows", rows = clause_count).entered();
     for (row_index, entry) in prepared.iter().enumerate() {
         if row_index.is_multiple_of(4_096)
             && tracing::enabled!(target: "helm_schema_gen::counters", tracing::Level::INFO)
@@ -614,9 +636,11 @@ pub(crate) fn append_terminal_clauses(
             );
         }
     }
-    drop(rows_scope);
-    drop(rows_span);
-    emissions.append(root_schema, gate);
+    if tracing::enabled!(target: "helm_schema_gen::counters", tracing::Level::INFO) {
+        emissions.record_storage();
+        gate.record_storage();
+    }
+    emissions
 }
 
 fn append_missing_ancestor_clause(
@@ -1185,7 +1209,8 @@ fn guard_holds_vacuously(guard: &ConditionalGuard) -> bool {
         | ConditionalGuard::ContainsEquals { .. }
         | ConditionalGuard::MinMembers { .. } => false,
         ConditionalGuard::Eq { value, .. } => matches!(value, GuardValue::Null),
-        ConditionalGuard::Decision(_)
+        ConditionalGuard::Validity(_)
+        | ConditionalGuard::Decision(_)
         | ConditionalGuard::Requirement(_)
         | ConditionalGuard::NotEq { .. }
         | ConditionalGuard::Absent { .. }

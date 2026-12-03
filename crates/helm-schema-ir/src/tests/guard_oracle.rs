@@ -80,7 +80,7 @@ fn matches(value: Option<&serde_json::Value>, pattern: &str) -> eyre::Result<Opt
 /// Whether one guard holds on a values document.
 pub(crate) fn guard_holds(guard: &Guard, document: &serde_json::Value) -> eyre::Result<bool> {
     match guard {
-        Guard::Truthy { path } => Ok(truthy(value_at(document, path)?)),
+        Guard::Truthy { path } | Guard::With { path } => Ok(truthy(value_at(document, path)?)),
         Guard::Not { path } => Ok(!truthy(value_at(document, path)?)),
         Guard::Eq { path, value } => Ok(equals(value_at(document, path)?, value)),
         Guard::NotEq { path, value } => Ok(!equals(value_at(document, path)?, value)),
@@ -146,6 +146,8 @@ pub(crate) fn guard_holds(guard: &Guard, document: &serde_json::Value) -> eyre::
             Some(serde_json::Value::Object(members)) => members.len() <= 1,
             _ => true,
         }),
+        Guard::Range { path } => Ok(range_runs(value_at(document, path)?)),
+        Guard::Validity(validity) => validity_holds(validity, document),
         Guard::CollectionPattern {
             path: _,
             domain: _,
@@ -158,8 +160,6 @@ pub(crate) fn guard_holds(guard: &Guard, document: &serde_json::Value) -> eyre::
             path: _,
             pattern: _,
         }
-        | Guard::Range { path: _ }
-        | Guard::With { path: _ }
         | Guard::Default { path: _ }
         | Guard::IntGt { path: _, bound: _ }
         | Guard::IntLt { path: _, bound: _ }
@@ -174,6 +174,42 @@ pub(crate) fn guard_holds(guard: &Guard, document: &serde_json::Value) -> eyre::
             eyre::bail!("the guard oracle does not evaluate {guard:?}")
         }
     }
+}
+
+fn range_runs(value: Option<&serde_json::Value>) -> bool {
+    match value {
+        Some(serde_json::Value::Array(items)) => !items.is_empty(),
+        Some(serde_json::Value::Object(map)) => !map.is_empty(),
+        Some(serde_json::Value::Number(number)) => number.as_i64().is_some_and(|count| count > 0),
+        None
+        | Some(
+            serde_json::Value::Null | serde_json::Value::Bool(_) | serde_json::Value::String(_),
+        ) => false,
+    }
+}
+
+fn validity_holds(
+    validity: &helm_schema_core::Validity,
+    document: &serde_json::Value,
+) -> eyre::Result<bool> {
+    for atom in validity
+        .ancestry()
+        .flat_map(helm_schema_core::Validity::atoms)
+    {
+        let effect = atom.lowered();
+        if let Some(reach) = &effect.reach
+            && !predicate_holds(&reach.predicate(), document)?
+        {
+            continue;
+        }
+        if let Some(ok) = &effect.ok
+            && predicate_holds(&ok.predicate(), document)?
+        {
+            continue;
+        }
+        return Ok(false);
+    }
+    Ok(true)
 }
 
 /// Whether a predicate holds on a values document; approximations are refused.

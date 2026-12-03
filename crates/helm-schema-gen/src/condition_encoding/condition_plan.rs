@@ -58,6 +58,10 @@ impl EncodedPrefix {
         }
     }
 
+    pub(super) fn is_single(&self) -> bool {
+        self.fragments.len() == 1
+    }
+
     pub(super) fn preceding_count(&self, index: usize) -> usize {
         self.preceding_counts
             .get(index)
@@ -323,13 +327,18 @@ impl EncodedConditionPlan {
         if !cache.shared {
             return self.flat_schema();
         }
+        if let [row] = self.rows.as_slice()
+            && row.prefix.as_ref().is_none_or(|prefix| prefix.is_single())
+        {
+            return row.flat_schema();
+        }
         let mut disjuncts = Vec::new();
         let mut shared = HashMap::new();
         for row in self.rows.iter() {
             let Some(prefix) = row
                 .prefix
                 .as_ref()
-                .filter(|prefix| prefix.fragments.len() > 1)
+                .filter(|prefix| !prefix.fragments.is_empty())
             else {
                 disjuncts.push(MaterializedDisjunct::Flat(row));
                 continue;

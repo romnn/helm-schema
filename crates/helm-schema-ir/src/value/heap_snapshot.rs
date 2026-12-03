@@ -134,9 +134,11 @@ impl HeapVersion {
     }
     #[tracing::instrument(skip_all)]
     pub(super) fn object(&self, object: &ObjectId) -> Option<Rc<ObjectVersion>> {
+        super::tpl_memo::note_object_read(object.ordinal);
         self.store.object(object)
     }
     pub(super) fn borrowed_object(&self, object: &ObjectId) -> Option<&ObjectVersion> {
+        super::tpl_memo::note_object_read(object.ordinal);
         self.store.borrowed(object)
     }
 }

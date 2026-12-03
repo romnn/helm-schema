@@ -231,3 +231,26 @@ fn cached_forms_keep_exhaustion_and_check_context_before_identity() -> eyre::Res
     assert_same_tables(&actual, &expected);
     Ok(())
 }
+
+#[test]
+fn exhausted_form_survives_reset_and_skips_unneeded_sibling() {
+    let state = State::new(Value::nil());
+    let arena = &state.heap.arena;
+    let context = Rc::as_ptr(&arena.guards.borrow().queries);
+    let (_, exhausted) = atom(arena);
+    let (_, sibling) = atom(arena);
+    let (split, _) = atom(arena);
+    let guard = arena
+        .guards
+        .borrow_mut()
+        .select(split, sibling.clone(), exhausted.clone());
+    let mut tables = CanonicalGuards::default();
+    tables.forms.insert(exhausted.id(), None);
+    for decision in 0..MAX_CANONICAL_NODES {
+        tables.make(decision as u64, FALSE, TRUE);
+    }
+    tables.start_query();
+    sim_assert_eq!(have: tables.forms.get(&exhausted.id()), want: Some(&None));
+    sim_assert_eq!(have: tables.form(&guard, context), want: None);
+    assert!(!tables.forms.contains_key(&sibling.id()));
+}

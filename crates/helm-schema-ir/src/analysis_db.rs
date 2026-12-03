@@ -9,7 +9,7 @@ use helm_schema_syntax::{ActionKind, ControlKind, TemplateAction, TemplatedDocum
 
 use crate::symbolic::SymbolicPolicy;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct ParsedProgramId {
     ordinal: u64,
 }
@@ -622,6 +622,18 @@ impl IrAnalysisDb {
                 Some((path.as_str(), value.as_str()))
             })
             .collect()
+    }
+
+    /// Parses and returns the chart-authored default program for a concrete values path when it
+    /// contains at least one valid Go-template action.
+    pub(crate) fn chart_default_tpl_source(
+        &self,
+        path: &helm_schema_core::ValuesPath,
+    ) -> Option<(&str, Rc<ParsedTemplateSource>)> {
+        let default_source = self.chart_default_strings.get(&path.encode())?;
+        let parsed = self.parsed_source(default_source, None, "gotpl");
+        let syntax = parsed.root.syntax()?;
+        (!syntax.actions.is_empty()).then_some((default_source.as_str(), parsed))
     }
 
     pub(crate) fn template_sources(&self) -> &[Rc<ParsedTemplateSource>] {

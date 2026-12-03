@@ -155,6 +155,7 @@ pub(super) enum ValueOperation {
     Copy,
     Pick(BTreeSet<String>),
     Merge { overwrite: bool },
+    SequenceParts,
 }
 
 impl ValueOperation {
@@ -175,6 +176,7 @@ impl ValueOperation {
             Self::Copy => lost!(flat DeepCopy),
             Self::Pick(_) => lost!(flat PickOmit),
             Self::Merge { overwrite: _ } => lost!(flat Merge),
+            Self::SequenceParts => lost!(flat Concat),
         }
     }
 }
@@ -401,11 +403,20 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     remaining -= 1;
                     let path = self.direct_input_path(datum, origin);
                     if let Some(path) = path {
-                        let unchanged = *proofs
+                        let guard = proofs
                             .entry(path.clone())
-                            .or_insert_with(|| self.original_unchanged(&path, heap));
-                        if unchanged {
-                            inputs.push(RawFormatInput { condition, path });
+                            .or_insert_with(|| self.original_unchanged_guard(&path, heap))
+                            .clone();
+                        if let Some(guard) = guard {
+                            let condition = if guard == Predicate::True {
+                                condition
+                            } else {
+                                self.predicates
+                                    .normalize(Predicate::all(vec![condition, guard]))
+                            };
+                            if condition != Predicate::False {
+                                inputs.push(RawFormatInput { condition, path });
+                            }
                         }
                     }
                 }
@@ -499,39 +510,52 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
     }
 
     pub(super) fn original_unchanged(&mut self, path: &ValuesPath, heap: &HeapVersion) -> bool {
+        self.original_unchanged_guard(path, heap) == Some(Predicate::True)
+    }
+
+    /// The exact condition under which the input tree at `path` is still unmodified in `heap`.
+    pub(super) fn original_unchanged_guard(
+        &mut self,
+        path: &ValuesPath,
+        heap: &HeapVersion,
+    ) -> Option<Predicate> {
         let root = ValuesPath::default();
-        if self
-            .inputs
+        self.inputs
             .get(&root)
-            .and_then(|backing| heap.borrowed_object(&backing.object))
-            .is_none()
-        {
-            return false;
-        }
+            .and_then(|backing| heap.borrowed_object(&backing.object))?;
+        let mut guards = Vec::new();
         let mut prefix = root;
         for segment in path.segments() {
             if !self.charge(1) {
-                return false;
+                return None;
             }
-            let Some(key) = segment.literal() else {
-                return false;
-            };
+            let key = segment.literal()?;
             if let Some(object) = self
                 .inputs
                 .get(&prefix)
                 .and_then(|backing| heap.borrowed_object(&backing.object))
             {
                 if object.multiplicity != super::Multiplicity::Singleton {
-                    return false;
+                    return None;
                 }
-                if !matches!(&object.data, ObjectData::Map { fields, remainder: Remainder::Input } if !fields.contains_key(key))
-                {
-                    return false;
+                let ObjectData::Map { fields, remainder } = &object.data else {
+                    return None;
+                };
+                if fields.contains_key(key) {
+                    return None;
                 }
+                let guard = remainder_input_guard(remainder)?;
+                push_unique_guard(&mut guards, guard);
             }
             prefix.push(key.to_owned());
         }
-        self.unchanged(path, heap)
+        let (omission_guard, omitted) = self.omissions_guarded(path, heap)?;
+        if !omitted.is_empty() {
+            return None;
+        }
+        push_unique_guard(&mut guards, omission_guard);
+        let combined = Predicate::all(guards);
+        combined.node_work(1024).is_some().then_some(combined)
     }
     /// Runs one placement's query under its own allowance.
     ///
@@ -754,7 +778,40 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     if let Some(source) = layers.shallow_source() {
                         return self.shallow_map(source, fields, heap, members, depth);
                     }
-                    if layers.decoded_input().is_none()
+                    if let Some(source) = layers.deep_source() {
+                        return self.deep_map(id, source, fields, heap, members, depth);
+                    }
+                    if let Some(guard) = layers.plain_input_guard() {
+                        if guard != Predicate::True {
+                            if let super::layers::Base::Select {
+                                decision,
+                                yes,
+                                no: _,
+                                unknown_inputs: _,
+                            } = &layers.base
+                            {
+                                let yes_input = yes.is_plain_input();
+                                return self.choice(
+                                    decision,
+                                    |query| {
+                                        if yes_input {
+                                            query.leaf_body(datum, origin, heap, members, depth)
+                                        } else {
+                                            Relationships::lost(lost!(LayeredMap))
+                                        }
+                                    },
+                                    |query| {
+                                        if yes_input {
+                                            Relationships::lost(lost!(LayeredMap))
+                                        } else {
+                                            query.leaf_body(datum, origin, heap, members, depth)
+                                        }
+                                    },
+                                );
+                            }
+                            return Relationships::lost(lost!(LayeredMap));
+                        }
+                    } else if layers.decoded_input().is_none()
                         || !heap.decoded_copy_unchanged(id, || self.charge(1))
                     {
                         return Relationships::lost(lost!(LayeredMap));
@@ -763,6 +820,17 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 _ => return Relationships::lost(lost!(UnknownObject)),
             }
         }
+        self.leaf_body(datum, origin, heap, members, depth)
+    }
+
+    fn leaf_body(
+        &mut self,
+        datum: &'a Datum,
+        origin: &'a super::Origin,
+        heap: &'a HeapVersion,
+        members: &[String],
+        depth: usize,
+    ) -> Relationships<'a> {
         if let Datum::Unknown(super::UnknownValue {
             types,
             aliases: super::Reach::Bounded(reach),
@@ -940,12 +1008,44 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             return Relationships::lost(lost!(PlacementBudget, PlacementWork));
         }
         self.refresh_aliases(&mut view, |query, arm| {
-            query.omissions_at(
+            query.omissions_at_guarded(
                 &arm.source,
                 heap,
                 members.is_empty() && arm.output_path.is_empty(),
             )
         });
+        view
+    }
+
+    fn deep_map(
+        &mut self,
+        id: &super::ObjectId,
+        source: &'a FrozenValue,
+        fields: &'a super::ObjectFields,
+        heap: &'a HeapVersion,
+        members: &[String],
+        depth: usize,
+    ) -> Relationships<'a> {
+        if let Some((key, rest)) = members.split_first()
+            && let Some(field) = fields.get(key)
+        {
+            return self.field(field, heap, rest, depth + 1);
+        }
+        let mut exhausted = false;
+        if !heap.deep_copy_children_unchanged(id, || {
+            exhausted = !self.charge(1);
+            !exhausted
+        }) {
+            return Relationships::lost(if exhausted {
+                lost!(PlacementBudget, PlacementWork)
+            } else {
+                lost!(LayeredMap)
+            });
+        }
+        let mut view = self.node(&source.value, &source.heap, members, depth + 1);
+        if members.is_empty() && !self.overlay(&mut view, fields, heap, depth + 1) {
+            return Relationships::lost(lost!(PlacementBudget, PlacementWork));
+        }
         view
     }
 
@@ -967,6 +1067,9 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         }
         if let ValueOperation::Pick(_) = &derivation.operation {
             return self.pick(datum, heap, members, depth);
+        }
+        if derivation.operation == ValueOperation::SequenceParts {
+            return Relationships::lost(derivation.operation.lost());
         }
         let mut requested = members.to_vec();
         if let ValueOperation::Member(key) = &derivation.operation {
@@ -1002,7 +1105,9 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         if matches!(derivation.operation, ValueOperation::Member(_))
             || derivation.operation == ValueOperation::Copy && matches!(datum, Datum::Unknown(_))
         {
-            self.refresh_aliases(&mut view, |query, arm| query.omissions(&arm.source, heap));
+            self.refresh_aliases(&mut view, |query, arm| {
+                query.omissions_guarded(&arm.source, heap)
+            });
         }
         if !self.charge(Self::copy_work(&view)) {
             return Relationships::lost(lost!(PlacementBudget, PlacementWork));
@@ -1029,14 +1134,31 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
     fn refresh_aliases(
         &mut self,
         view: &mut Relationships<'a>,
-        omissions: impl Fn(&mut Self, &Relationship<'a>) -> Option<BTreeSet<String>>,
+        omissions: impl Fn(&mut Self, &Relationship<'a>) -> Option<(Predicate, BTreeSet<String>)>,
     ) {
         let mut lost = Vec::new();
         view.known.retain_mut(|arm| {
-            let Some(omitted) = omissions(self, arm) else {
+            let Some((region_guard, omitted)) = omissions(self, arm) else {
                 lost.push(lost!(AliasOmission));
                 return false;
             };
+            if region_guard != Predicate::True {
+                arm.condition = self.predicates.normalize(Predicate::all(vec![
+                    arm.condition.clone(),
+                    region_guard.clone(),
+                ]));
+                view.unknown = self.predicates.normalize(Predicate::Or(vec![
+                    view.unknown.clone(),
+                    region_guard.negated(),
+                ]));
+                crate::losses::join_parts(
+                    &mut view.lost,
+                    crate::losses::parts(lost!(AliasOmission), None),
+                );
+                if arm.condition == Predicate::False {
+                    return false;
+                }
+            }
             arm.omitted_members.extend(omitted);
             if !arm.omitted_members.is_empty() {
                 let mapping = Predicate::from(helm_schema_core::Guard::TypeIs {
@@ -1144,8 +1266,8 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             return Relationships::lost(lost!(PlacementBudget, PlacementWork));
         }
         let mut view = Relationships::none();
-        // A pristine input known not to be a map is a value, not a view of its input region:
-        // later writes to the region's maps cannot change it.
+        // A non-map input keeps its scalar value across writes to the backing region.
+        // Arrays may still contain mutable members.
         let scalar_copy = members.is_empty()
             && matches!(
                 datum,
@@ -1157,10 +1279,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         if let Some(path) = &path {
             let mut source = path.clone();
             for key in members {
-                if !self.charge(1) {
-                    return Relationships::lost(lost!(PlacementBudget, PlacementWork));
-                }
-                if !self.charge(Self::path_work(&source)) {
+                if !self.charge(1) || !self.charge(Self::path_work(&source)) {
                     return Relationships::lost(lost!(PlacementBudget, PlacementWork));
                 }
                 source.to_mut().push(key.clone());
@@ -1169,31 +1288,36 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 self.scalar_or_unmutated_array_condition(&source, heap)
                     .map(|condition| (condition, BTreeSet::new()))
             } else {
-                self.omissions(&source, heap)
-                    .map(|omitted| (Predicate::True, omitted))
+                self.omissions_guarded(&source, heap)
             };
-            if let Some((mut condition, omitted_members)) = omitted {
+            if let Some((region_guard, omitted_members)) = omitted {
                 if !self.charge(1) {
                     return Relationships::lost(lost!(PlacementBudget, PlacementWork));
                 }
-                if !omitted_members.is_empty() {
+                if region_guard != Predicate::True {
+                    view.join_lost(crate::losses::parts(lost!(AliasOmission), None));
+                }
+                let condition = if omitted_members.is_empty() {
+                    region_guard
+                } else {
                     let mapping = Predicate::from(helm_schema_core::Guard::TypeIs {
                         path: source.as_ref().clone(),
                         schema_type: "object".to_owned(),
                     });
-                    condition = self
-                        .predicates
-                        .normalize(Predicate::all(vec![condition, mapping]));
-                }
+                    self.predicates
+                        .normalize(Predicate::all(vec![region_guard, mapping]))
+                };
                 view.unknown = condition.negated();
-                view.known.push(Relationship {
-                    condition,
-                    source,
-                    output_path: Vec::new(),
-                    omitted_members,
-                    preimage: Vec::new(),
-                    capture: None,
-                });
+                if condition != Predicate::False {
+                    view.known.push(Relationship {
+                        condition,
+                        source,
+                        output_path: Vec::new(),
+                        omitted_members,
+                        preimage: Vec::new(),
+                        capture: None,
+                    });
+                }
             } else {
                 view.lose(lost!(AliasOmission));
             }
@@ -1576,20 +1700,29 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         path: &helm_schema_core::ValuesPath,
         heap: &super::HeapVersion,
     ) -> Option<BTreeSet<String>> {
-        self.omissions_at(path, heap, false)
+        let (guard, omitted) = self.omissions_at_guarded(path, heap, false)?;
+        (guard == Predicate::True).then_some(omitted)
     }
 
-    fn omissions_at(
+    pub(super) fn omissions_guarded(
+        &mut self,
+        path: &helm_schema_core::ValuesPath,
+        heap: &super::HeapVersion,
+    ) -> Option<(Predicate, BTreeSet<String>)> {
+        self.omissions_at_guarded(path, heap, false)
+    }
+
+    fn omissions_at_guarded(
         &mut self,
         path: &ValuesPath,
         heap: &HeapVersion,
         frozen_slots: bool,
-    ) -> Option<BTreeSet<String>> {
+    ) -> Option<(Predicate, BTreeSet<String>)> {
         if self.omission_depth >= 128 {
             return None;
         }
         self.omission_depth += 1;
-        let result = self.omissions_inner(path, heap, frozen_slots);
+        let result = self.omissions_inner_guarded(path, heap, frozen_slots);
         self.omission_depth -= 1;
         result
     }
@@ -1674,55 +1807,57 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         })
     }
 
-    fn input_region_is_known(&mut self, path: &ValuesPath, heap: &HeapVersion) -> Option<()> {
+    fn input_region_guard(&mut self, path: &ValuesPath, heap: &HeapVersion) -> Option<Predicate> {
         if !self.charge(Self::path_work(path)) {
             return None;
         }
+        let mut guards = Vec::new();
         let mut prefix = helm_schema_core::ValuesPath::default();
         for segment in path.segments() {
             self.remaining = self.remaining.checked_sub(1)?;
-            if self
+            if let Some(object) = self
                 .inputs
                 .get(&prefix)
                 .and_then(|backing| heap.borrowed_object(&backing.object))
-                .is_some_and(|object| {
-                    !matches!(
-                        object.data,
-                        ObjectData::Map {
-                            fields: _,
-                            remainder: super::Remainder::Input
-                        }
-                    )
-                })
             {
-                return None;
+                let ObjectData::Map {
+                    fields: _,
+                    remainder,
+                } = &object.data
+                else {
+                    return None;
+                };
+                let guard = remainder_input_guard(remainder)?;
+                push_unique_guard(&mut guards, guard);
             }
             match segment {
                 helm_schema_core::Segment::Literal(key) => prefix.push(key.clone()),
                 helm_schema_core::Segment::EachMember => {
                     // A wildcard cannot bind overwritten or removed original collection members.
-                    if self
+                    if let Some(object) = self
                         .inputs
                         .get(&prefix)
                         .and_then(|backing| heap.borrowed_object(&backing.object))
-                        .is_some_and(|object| !pristine_input_backing(object))
                     {
-                        return None;
+                        let guard = pristine_input_backing_guard(object)?;
+                        push_unique_guard(&mut guards, guard);
                     }
                     prefix.push_each_member();
                 }
             }
         }
-        Some(())
+        let combined = Predicate::all(guards);
+        combined.node_work(1024).is_some().then_some(combined)
     }
 
-    fn omissions_inner(
+    fn omissions_inner_guarded(
         &mut self,
         path: &helm_schema_core::ValuesPath,
         heap: &super::HeapVersion,
         frozen_slots: bool,
-    ) -> Option<BTreeSet<String>> {
-        self.input_region_is_known(path, heap)?;
+    ) -> Option<(Predicate, BTreeSet<String>)> {
+        let mut guards = Vec::new();
+        push_unique_guard(&mut guards, self.input_region_guard(path, heap)?);
         let mut omitted = BTreeSet::new();
         if let Some(object) = self
             .inputs
@@ -1734,13 +1869,10 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 multiplicity: _,
                 data,
             } = object;
-            let ObjectData::Map {
-                fields,
-                remainder: super::Remainder::Input,
-            } = data
-            else {
+            let ObjectData::Map { fields, remainder } = data else {
                 return None;
             };
+            push_unique_guard(&mut guards, remainder_input_guard(remainder)?);
             // A shallow copy holds the old slots, while nested objects stay shared.
             if !frozen_slots {
                 for (key, field) in fields.iter() {
@@ -1764,7 +1896,8 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             let Some(object) = heap.borrowed_object(&backing.object) else {
                 continue;
             };
-            if pristine_input_backing(object) {
+            if let Some(guard) = pristine_input_backing_guard(object) {
+                push_unique_guard(&mut guards, guard);
                 continue;
             }
             let super::ObjectVersion {
@@ -1772,13 +1905,10 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 multiplicity: _,
                 data,
             } = object;
-            let ObjectData::Map {
-                fields,
-                remainder: super::Remainder::Input,
-            } = data
-            else {
+            let ObjectData::Map { fields, remainder } = data else {
                 return None;
             };
+            push_unique_guard(&mut guards, remainder_input_guard(remainder)?);
             for (key, field) in fields.iter() {
                 self.remaining = self.remaining.checked_sub(1)?;
                 if key.contains("<no value>") || !self.serializable_field(field, heap) {
@@ -1793,14 +1923,18 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             self.remaining = self.remaining.checked_sub(key.len().div_ceil(64))?;
             omitted.insert(key.clone());
         }
-        Some(omitted)
+        let combined = Predicate::all(guards);
+        combined
+            .node_work(1024)
+            .is_some()
+            .then_some((combined, omitted))
     }
 
     fn serializable_field(&mut self, field: &super::Field, heap: &HeapVersion) -> bool {
         super::json_query::field(
             field,
             "",
-            heap,
+            &super::json_query::HeapRef::Borrowed(heap),
             0,
             &mut BTreeSet::new(),
             &mut Serializable { query: self },
@@ -1810,7 +1944,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
     pub(super) fn serializable_value(&mut self, value: &Value, heap: &HeapVersion) -> bool {
         super::json_query::value(
             value,
-            heap,
+            &super::json_query::HeapRef::Borrowed(heap),
             0,
             &mut BTreeSet::new(),
             &mut Serializable { query: self },
@@ -1824,6 +1958,27 @@ struct Serializable<'query, 'values, 'inputs> {
 
 impl super::json_query::Fact for Serializable<'_, '_, '_> {
     type Output = bool;
+    fn covered(
+        &mut self,
+        source: &FrozenValue,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> bool {
+        super::json_query::value(
+            &source.value,
+            &super::json_query::HeapRef::Shared(&source.heap),
+            depth + 1,
+            active,
+            self,
+        )
+    }
+    fn covered_input(&mut self, _path: &ValuesPath, decoded: bool) -> bool {
+        !decoded
+    }
+    fn remembered(&self, _heap: &HeapVersion, _object: &super::ObjectId) -> Option<bool> {
+        None
+    }
+    fn remember(&mut self, _heap: &HeapVersion, _object: &super::ObjectId, _output: &bool) {}
     fn charge(&mut self, _depth: usize) -> bool {
         self.query.charge(1)
     }
@@ -1842,7 +1997,13 @@ impl super::json_query::Fact for Serializable<'_, '_, '_> {
     fn decisive(&self, value: &bool) -> bool {
         !value
     }
-    fn examine(&mut self, value: &Value, heap: &HeapVersion, _depth: usize) -> Option<bool> {
+    fn examine(
+        &mut self,
+        value: &Value,
+        heap: &super::json_query::HeapRef<'_>,
+        _depth: usize,
+    ) -> Option<bool> {
+        let heap = heap.as_ref();
         let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
             return None;
         };
@@ -1910,11 +2071,33 @@ impl super::json_query::Fact for Serializable<'_, '_, '_> {
     }
 }
 
-fn pristine_input_backing(object: &super::ObjectVersion) -> bool {
-    matches!(object, super::ObjectVersion {
-        revision: _, multiplicity: _,
-        data: ObjectData::Map { fields, remainder: super::Remainder::Input },
-    } if fields.is_empty())
+fn remainder_input_guard(remainder: &Remainder) -> Option<Predicate> {
+    match remainder {
+        Remainder::Input => Some(Predicate::True),
+        Remainder::Layered(layers) => layers.plain_input_guard(),
+        Remainder::Closed | Remainder::Open | Remainder::Unknown { inputs: _ } => None,
+    }
+}
+
+fn push_unique_guard(guards: &mut Vec<Predicate>, guard: Predicate) {
+    if guard != Predicate::True && !guards.contains(&guard) {
+        guards.push(guard);
+    }
+}
+
+fn pristine_input_backing_guard(object: &super::ObjectVersion) -> Option<Predicate> {
+    let super::ObjectVersion {
+        revision: _,
+        multiplicity: _,
+        data: ObjectData::Map { fields, remainder },
+    } = object
+    else {
+        return None;
+    };
+    fields
+        .is_empty()
+        .then(|| remainder_input_guard(remainder))
+        .flatten()
 }
 
 /// Serialization followed by its matching decoder preserves structured input coverage.
@@ -1935,6 +2118,7 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
                 | ValueOperation::SplitSegment(_)
                 | ValueOperation::Pick(_)
                 | ValueOperation::Merge { overwrite: _ }
+                | ValueOperation::SequenceParts
                 | ValueOperation::Format(TextFormat::Value | TextFormat::String)
                 | ValueOperation::Numeric(_)
                 | ValueOperation::Descriptor { kind_only: _ }
@@ -2459,7 +2643,8 @@ fn operation_member_presence(operation: &ValueOperation) -> MemberPresence {
         | ValueOperation::Pick(_)
         | ValueOperation::Decode(_)
         | ValueOperation::SplitLiteral { separator: _ }
-        | ValueOperation::Merge { overwrite: _ } => MemberPresence::unknown(),
+        | ValueOperation::Merge { overwrite: _ }
+        | ValueOperation::SequenceParts => MemberPresence::unknown(),
     }
 }
 /// A value's membership in a pattern, lifted to its inputs.
@@ -2625,7 +2810,8 @@ impl<'a> RelationshipQuery<'a, '_> {
             | ValueOperation::Member(_)
             | ValueOperation::Copy
             | ValueOperation::Pick(_)
-            | ValueOperation::Merge { overwrite: _ } => return LexicalPreimage::undecided(),
+            | ValueOperation::Merge { overwrite: _ }
+            | ValueOperation::SequenceParts => return LexicalPreimage::undecided(),
         };
         // A text transform's operand is a string: no other kind reaches its output.
         self.lexical_source(

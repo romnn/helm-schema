@@ -161,6 +161,12 @@ impl<T> PartialEq for RankedLiteral<T> {
 
 impl<T> Eq for RankedLiteral<T> {}
 
+impl<T> Hash for RankedLiteral<T> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.rank.hash(state);
+    }
+}
+
 impl<T> PartialOrd for RankedLiteral<T> {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
@@ -182,16 +188,10 @@ fn rank_mask<T>(key: &[RankedLiteral<T>]) -> Option<u128> {
     Some(mask)
 }
 
-struct Resolution<T> {
-    left_index: usize,
-    right_index: usize,
-    common: Vec<T>,
-}
-
+#[derive(Clone)]
 struct Disjunct<T> {
     literals: Vec<T>,
     mask: Option<u128>,
-    retained: bool,
 }
 
 impl<T> Disjunct<T> {
@@ -199,12 +199,171 @@ impl<T> Disjunct<T> {
         Self {
             mask: mask(&literals),
             literals,
-            retained: true,
         }
     }
 }
 
-fn minimize_ranked_disjunction<T: Clone + Ord>(
+struct RowSlot<T> {
+    row: Disjunct<T>,
+    alive: bool,
+    whole: u64,
+    literal_hashes: Vec<u64>,
+}
+
+struct ResolutionIndex<T> {
+    hash_state: ahash::RandomState,
+    slots: Vec<RowSlot<T>>,
+    live: BTreeMap<Vec<T>, usize>,
+    pending: BTreeSet<Vec<T>>,
+    postings: ahash::AHashMap<(usize, u64), Vec<usize>>,
+}
+
+impl<T: Clone + Ord + Hash> ResolutionIndex<T> {
+    fn new(initial: Vec<Disjunct<T>>) -> Self {
+        let mut index = Self {
+            hash_state: ahash::RandomState::new(),
+            slots: Vec::with_capacity(initial.len()),
+            live: BTreeMap::new(),
+            pending: BTreeSet::new(),
+            postings: ahash::AHashMap::new(),
+        };
+        for row in initial {
+            index.insert_initial(row);
+        }
+        index
+    }
+
+    fn insert_initial(&mut self, row: Disjunct<T>) {
+        let len = row.literals.len();
+        let literal_hashes = row
+            .literals
+            .iter()
+            .map(|literal| self.hash_state.hash_one(literal))
+            .collect::<Vec<_>>();
+        let whole = literal_hashes.iter().fold(0, |acc, hash| acc ^ hash);
+        let id = self.slots.len();
+        for hash in &literal_hashes {
+            self.postings
+                .entry((len, whole ^ hash))
+                .or_default()
+                .push(id);
+        }
+        self.live.insert(row.literals.clone(), id);
+        self.pending.insert(row.literals.clone());
+        self.slots.push(RowSlot {
+            row,
+            alive: true,
+            whole,
+            literal_hashes,
+        });
+    }
+
+    fn find_partner(
+        &self,
+        left_id: usize,
+        are_complementary: impl Fn(&T, &T) -> bool,
+        candidates: &mut Vec<usize>,
+    ) -> Option<(usize, Vec<T>)> {
+        let left_slot = self.slots.get(left_id)?;
+        let len = left_slot.row.literals.len();
+        if !left_slot.alive || len == 0 {
+            return None;
+        }
+        candidates.clear();
+        for &hash in &left_slot.literal_hashes {
+            if let Some(posting) = self.postings.get(&(len, left_slot.whole ^ hash)) {
+                for &other_id in posting {
+                    if other_id != left_id
+                        && let Some(other) = self.slots.get(other_id)
+                        && other.alive
+                        && other.row.literals > left_slot.row.literals
+                    {
+                        candidates.push(other_id);
+                    }
+                }
+            }
+        }
+        candidates.sort_unstable_by(|&a, &b| {
+            let left = self.slots.get(a).map(|slot| &slot.row.literals);
+            let right = self.slots.get(b).map(|slot| &slot.row.literals);
+            left.cmp(&right)
+        });
+        candidates.dedup();
+        for &right_id in candidates.iter() {
+            let Some(right_slot) = self.slots.get(right_id) else {
+                continue;
+            };
+            if matches!((left_slot.row.mask, right_slot.row.mask), (Some(left), Some(right))
+                if (left ^ right).count_ones() != 2)
+            {
+                continue;
+            }
+            if let Some(common) = resolve_complementary_keys_by(
+                &left_slot.row.literals,
+                &right_slot.row.literals,
+                &are_complementary,
+            ) {
+                return Some((right_id, common));
+            }
+        }
+        None
+    }
+
+    fn record_resolution(
+        &mut self,
+        left_id: usize,
+        left_literals: &[T],
+        right_id: usize,
+        common: Vec<T>,
+        mask: impl Fn(&[T]) -> Option<u128>,
+    ) {
+        if let Some(slot) = self.slots.get_mut(left_id) {
+            slot.alive = false;
+        }
+        self.live.remove(left_literals);
+        if let Some(right_slot) = self.slots.get_mut(right_id) {
+            right_slot.alive = false;
+            self.live.remove(&right_slot.row.literals);
+        }
+        if self.live.contains_key(&common) {
+            return;
+        }
+        let new_len = common.len();
+        let literal_hashes = common
+            .iter()
+            .map(|literal| self.hash_state.hash_one(literal))
+            .collect::<Vec<_>>();
+        let whole = literal_hashes.iter().fold(0, |acc, hash| acc ^ hash);
+        let new_id = self.slots.len();
+        // Any surviving row sharing `new_len - 1` literals and sorting before `common`
+        // may now have `common` as a complementary partner.
+        for &hash in &literal_hashes {
+            let posting = self.postings.entry((new_len, whole ^ hash)).or_default();
+            if posting.len() > 32 {
+                posting.retain(|&id| self.slots.get(id).is_some_and(|slot| slot.alive));
+            }
+            for &other_id in posting.iter() {
+                if let Some(other) = self.slots.get(other_id)
+                    && other.alive
+                    && other.row.literals < common
+                {
+                    self.pending.insert(other.row.literals.clone());
+                }
+            }
+            posting.push(new_id);
+        }
+        self.live.insert(common.clone(), new_id);
+        self.pending.insert(common.clone());
+        self.slots.push(RowSlot {
+            row: Disjunct::new(common, mask),
+            alive: true,
+            whole,
+            literal_hashes,
+        });
+    }
+}
+
+fn minimize_ranked_disjunction<T: Clone + Ord + Hash>(
     keys: Vec<Vec<T>>,
     are_complementary: impl Copy + Fn(&T, &T) -> bool,
     mask: impl Copy + Fn(&[T]) -> Option<u128>,
@@ -213,85 +372,99 @@ fn minimize_ranked_disjunction<T: Clone + Ord>(
         key.windows(2)
             .all(|pair| matches!(pair, [left, right] if left < right))
     }));
-    let mut keys = keys
+    let mut initial = keys
         .into_iter()
         .map(|key| Disjunct::new(key, mask))
         .collect::<Vec<_>>();
-    keys.sort_by(|left, right| left.literals.cmp(&right.literals));
-    keys.dedup_by(|left, right| left.literals == right.literals);
+    initial.sort_by(|left, right| left.literals.cmp(&right.literals));
+    initial.dedup_by(|left, right| left.literals == right.literals);
     if tracing::enabled!(tracing::Level::DEBUG) {
         tracing::Span::current().record(
             "masked",
-            keys.iter().filter(|row| row.mask.is_some()).count(),
+            initial.iter().filter(|row| row.mask.is_some()).count(),
         );
     }
-    loop {
-        let mut resolved = None;
-        'search: for (index, left) in keys.iter().enumerate() {
-            for (other_index, right) in keys.iter().enumerate().skip(index + 1) {
-                // A complete rank mask can reject pairs before the original resolver runs.
-                if left.literals.len() != right.literals.len()
-                    || matches!((left.mask, right.mask), (Some(left), Some(right))
-                        if (left ^ right).count_ones() != 2)
-                {
-                    continue;
-                }
-                if let Some(common) = resolve_complementary_keys_by(
-                    &left.literals,
-                    &right.literals,
-                    are_complementary,
-                ) {
-                    resolved = Some(Resolution {
-                        left_index: index,
-                        right_index: other_index,
-                        common,
-                    });
-                    break 'search;
-                }
-            }
-        }
-        let Some(Resolution {
-            left_index,
-            right_index,
-            common,
-        }) = resolved
-        else {
-            break;
+
+    // Incrementally maintain leave-one-out postings and a sorted set of unchecked rows
+    // so each resolution touches only its O(L) neighbors instead of re-indexing all N rows.
+    let mut index = ResolutionIndex::new(initial);
+    let mut candidates = Vec::new();
+    while let Some(left_literals) = index.pending.pop_first() {
+        let Some(&left_id) = index.live.get(&left_literals) else {
+            continue;
         };
-        keys.remove(right_index);
-        keys.remove(left_index);
-        if let Err(insert_at) = keys.binary_search_by(|row| row.literals.cmp(&common)) {
-            keys.insert(insert_at, Disjunct::new(common, mask));
+        if let Some((right_id, common)) =
+            index.find_partner(left_id, are_complementary, &mut candidates)
+        {
+            index.record_resolution(left_id, &left_literals, right_id, common, mask);
         }
     }
 
-    for index in 0..keys.len() {
-        let Some(candidate) = keys.get(index) else {
-            continue;
-        };
-        let retained = !keys.iter().enumerate().any(|(other_index, other)| {
-            index != other_index
-                && match (other.mask, candidate.mask) {
-                    (Some(subset), Some(superset)) => {
-                        other.literals.len() < candidate.literals.len()
-                            && subset & superset == subset
+    let survivors = index
+        .live
+        .into_values()
+        .filter_map(|id| index.slots.get(id).map(|slot| slot.row.clone()))
+        .collect::<Vec<_>>();
+    let absorbed = subsumed_disjuncts(&survivors);
+    survivors
+        .into_iter()
+        .zip(absorbed)
+        .filter_map(|(row, absorbed)| (!absorbed).then_some(row.literals))
+        .collect()
+}
+
+fn subsumed_disjuncts<T: Ord + Hash>(keys: &[Disjunct<T>]) -> Vec<bool> {
+    let mut absorbed = vec![false; keys.len()];
+    let Some(first) = keys.first() else {
+        return absorbed;
+    };
+    if first.literals.is_empty() {
+        if let Some((_, tail)) = absorbed.split_first_mut() {
+            tail.fill(true);
+        }
+        return absorbed;
+    }
+    if keys
+        .iter()
+        .all(|row| row.literals.len() == first.literals.len())
+    {
+        return absorbed;
+    }
+
+    let mut counts = ahash::AHashMap::<&T, usize>::new();
+    for literal in keys.iter().flat_map(|row| &row.literals) {
+        *counts.entry(literal).or_default() += 1;
+    }
+    let mut by_size = keys.iter().enumerate().collect::<Vec<_>>();
+    by_size.sort_by_key(|(_, row)| row.literals.len());
+    let mut postings = ahash::AHashMap::<&T, Vec<&Disjunct<T>>>::new();
+    for (index, candidate) in by_size {
+        let found_subset = candidate
+            .literals
+            .iter()
+            .filter_map(|literal| postings.get(literal))
+            .flatten()
+            .any(|other| {
+                other.literals.len() < candidate.literals.len()
+                    && match (other.mask, candidate.mask) {
+                        (Some(subset), Some(superset)) => subset & superset == subset,
+                        _ => key_is_strict_subset_by(&other.literals, &candidate.literals),
                     }
-                    _ => key_is_strict_subset_by(&other.literals, &candidate.literals),
-                }
-        });
-        if let Some(row) = keys.get_mut(index) {
-            row.retained = retained;
+            });
+        if let Some(slot) = absorbed.get_mut(index) {
+            *slot = found_subset;
+        }
+        // A retained term can subsume only rows that contain its least common literal.
+        if !found_subset
+            && let Some(pivot) = candidate
+                .literals
+                .iter()
+                .min_by_key(|literal| counts.get(*literal))
+        {
+            postings.entry(pivot).or_default().push(candidate);
         }
     }
-    keys.into_iter()
-        .filter_map(
-            |Disjunct {
-                 literals,
-                 mask: _,
-                 retained,
-             }| { retained.then_some(literals) },
-        )
-        .collect()
+    absorbed
 }
 
 fn truthy_literal(guard: &ConditionalGuard) -> Option<(&ValuesPath, bool)> {

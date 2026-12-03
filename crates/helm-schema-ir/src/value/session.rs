@@ -164,12 +164,9 @@ fn execute_chart_files(
     }
     let mut files: Vec<_> = sources.into_iter().enumerate().collect();
     files.sort_by(|(_, left), (_, right)| helm_template_order(&left.name, &right.name));
-    let mut assumptions = InstanceAssumptions::new(files.iter().map(|(_, source)| {
-        owning_chart(charts, &source.name).map(|chart| chart.namespace.as_str())
-    }));
+    let executor = Executor::new(db);
     let mut executing = None;
-    let count = files.len();
-    for (position, (index, source)) in files.iter().enumerate() {
+    for (index, source) in &files {
         let chart = owning_chart(charts, &source.name);
         let context = chart
             .and_then(|chart| roots.get(&chart.namespace))
@@ -184,79 +181,21 @@ fn execute_chart_files(
                 begin_instance(state);
             }
         }
-        let before = assumptions_made(&states);
         let enabled = chart.map_or(&helm_schema_core::Predicate::True, |chart| &chart.enabled);
         let mut execution = if *enabled == helm_schema_core::Predicate::True {
-            execute_file(&mut states, source, context, db, &file_catalogs)
+            execute_file(&mut states, source, context, &executor, &file_catalogs)
         } else {
-            execute_activated_file(&mut states, enabled, source, context, db, &file_catalogs)
+            execute_activated_file(
+                &mut states,
+                enabled,
+                source,
+                context,
+                &executor,
+                &file_catalogs,
+            )
         };
         execution.exits.splice(0..0, std::mem::take(&mut startup));
         seal(Some(*index), execution);
-        if assumptions_made(&states) != before {
-            assumptions.assumed(instance, context);
-        }
-        if position + 1 < count {
-            states = assumptions.after_file(position, instance, states);
-        }
-    }
-}
-
-/// How many analysis assumptions the render the continuations share has made.
-fn assumptions_made(states: &[State]) -> Option<u64> {
-    states
-        .first()
-        .map(|state| state.heap.arena.assumptions_made.get())
-}
-
-/// The chart instances whose files made the analysis assumptions the paths hold. Helm's schedule
-/// can return to an instance after another one ran, so an instance's assumptions are discharged
-/// only once every assuming instance has run its last file.
-struct InstanceAssumptions<'a> {
-    last_files: BTreeMap<Option<&'a str>, usize>,
-    assuming: BTreeMap<Option<&'a str>, Value>,
-    ended: BTreeSet<Option<&'a str>>,
-}
-
-impl<'a> InstanceAssumptions<'a> {
-    fn new(instances: impl Iterator<Item = Option<&'a str>>) -> Self {
-        Self {
-            last_files: instances
-                .enumerate()
-                .map(|(position, instance)| (instance, position))
-                .collect(),
-            assuming: BTreeMap::new(),
-            ended: BTreeSet::new(),
-        }
-    }
-
-    fn assumed(&mut self, instance: Option<&'a str>, context: &Value) {
-        self.assuming.insert(instance, context.clone());
-    }
-
-    /// The continuations after the file at `position`: once no later file of an assuming
-    /// instance remains, their assumptions are discharged.
-    fn after_file(
-        &mut self,
-        position: usize,
-        instance: Option<&'a str>,
-        states: Vec<State>,
-    ) -> Vec<State> {
-        if self.last_files.get(&instance) != Some(&position) {
-            return states;
-        }
-        self.ended.insert(instance);
-        if self.assuming.is_empty() || !self.assuming.keys().all(|owner| self.ended.contains(owner))
-        {
-            return states;
-        }
-        let contexts = std::mem::take(&mut self.assuming)
-            .into_values()
-            .collect::<Vec<_>>();
-        states
-            .into_iter()
-            .flat_map(|state| super::operations::discharge_assumptions(&contexts, state))
-            .collect()
     }
 }
 
@@ -267,7 +206,7 @@ fn execute_activated_file(
     enabled: &helm_schema_core::Predicate,
     source: &Rc<ParsedTemplateSource>,
     context: &Value,
-    db: &IrAnalysisDb,
+    executor: &Executor<'_>,
     file_catalogs: &BTreeMap<String, Value>,
 ) -> FileExecution {
     let mut skipped = Vec::new();
@@ -289,7 +228,7 @@ fn execute_activated_file(
             active.push(enabled);
         }
     }
-    let execution = execute_file(&mut active, source, context, db, file_catalogs);
+    let execution = execute_file(&mut active, source, context, executor, file_catalogs);
     active.extend(skipped);
     *states = join_file_states(active);
     execution
@@ -531,7 +470,7 @@ fn execute_file(
     states: &mut Vec<State>,
     source: &ParsedTemplateSource,
     root: &Value,
-    db: &IrAnalysisDb,
+    executor: &Executor<'_>,
     file_catalogs: &BTreeMap<String, Value>,
 ) -> FileExecution {
     let mut programs = BTreeMap::new();
@@ -552,7 +491,7 @@ fn execute_file(
     for mut state in std::mem::take(states) {
         if let Some(target) = state.map_target(root) {
             let files = file_catalogs
-                .get(db.chart_instance(&source.name))
+                .get(executor.db.chart_instance(&source.name))
                 .cloned()
                 .unwrap_or_else(|| {
                     let empty = state.heap.map(Remainder::Closed);
@@ -562,8 +501,8 @@ fn execute_file(
         }
         begin_file(&mut state, root, source.root.source_path(), &occurrence);
         let namespace = Rc::clone(&state.namespace);
-        for lookup in namespace.resolve(&source.name, state) {
-            exits.extend(execute_lookup(lookup, &occurrence, &mut programs, db));
+        for lookup in namespace.resolve(&source.name, state, None) {
+            exits.extend(execute_lookup(lookup, &occurrence, &mut programs, executor));
         }
     }
     let mut exits = exits.finish();
@@ -606,7 +545,7 @@ fn execute_lookup(
     }: TemplateLookup,
     occurrence: &FileOccurrence,
     programs: &mut BTreeMap<ParsedProgramId, ExecutedProgram>,
-    db: &IrAnalysisDb,
+    executor: &Executor<'_>,
 ) -> Vec<Exit> {
     match resolution {
         TemplateResolution::Found(program) => {
@@ -616,7 +555,7 @@ fn execute_lookup(
                     program: Rc::clone(&program),
                     occurrence: occurrence.for_body(&state),
                 });
-            Executor { db }.parsed_file_body(
+            executor.parsed_file_body(
                 program.source(),
                 program.source_path(),
                 program.syntax(),
@@ -624,13 +563,10 @@ fn execute_lookup(
                 &body.occurrence,
             )
         }
-        TemplateResolution::Missing => {
-            state.record_failure(&helm_schema_core::Predicate::True);
-            vec![Exit {
-                state,
-                flow: Flow::Abort(AbortReason::MissingTemplate),
-            }]
-        }
+        TemplateResolution::Missing => vec![Exit {
+            state,
+            flow: Flow::Abort(AbortReason::MissingTemplate),
+        }],
         TemplateResolution::Unknown => {
             state.mark_invocation_incomplete();
             super::operations::invalidate(&mut state, lost!(HelperTarget, Opaque));

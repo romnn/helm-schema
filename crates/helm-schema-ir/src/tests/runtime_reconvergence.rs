@@ -577,7 +577,7 @@ fn heap_observations_freeze_input_identity_when_a_summary_object_is_reused() {
     let object = state.heap.allocate(
         ObjectData::Widened {
             inputs: Rc::default(),
-            reachable: crate::value::Reach::Bounded(std::rc::Rc::default()),
+            reachable: crate::value::Reach::empty(),
         },
         Multiplicity::Summary,
     );
@@ -612,7 +612,7 @@ fn coverage_cache_keys_keep_independent_sessions_separate() {
         state.heap.allocate(
             ObjectData::Widened {
                 inputs: Rc::new(BTreeSet::from([ValuesPath::parse(path)])),
-                reachable: crate::value::Reach::Bounded(std::rc::Rc::default()),
+                reachable: crate::value::Reach::empty(),
             },
             Multiplicity::Singleton,
         );
@@ -1060,7 +1060,7 @@ fn terminal_object_provenance_keeps_exact_work_and_does_not_invent_input_identit
         Case {
             data: ObjectData::Widened {
                 inputs: Rc::new(inputs.clone()),
-                reachable: crate::value::Reach::Bounded(std::rc::Rc::default()),
+                reachable: crate::value::Reach::empty(),
             },
             inputs,
             work: 4,

@@ -1033,31 +1033,42 @@ impl CanonicalGuards {
         if let Some(form) = self.forms.get(&root.id) {
             return *form;
         }
-        let mut pending = vec![(guard, true)];
-        pending.extend(
-            [root.test.runtime.as_ref(), Some(&root.yes), Some(&root.no)]
-                .into_iter()
-                .flatten()
-                .map(|part| (part, false)),
-        );
-        while let Some((guard, expanded)) = pending.pop() {
+        let mut pending = vec![(guard, 0)];
+        'form: while let Some((guard, start)) = pending.pop() {
             let RuntimeGuard::Branch(node) = guard else {
                 continue;
             };
-            // FormNode ids repeat across contexts, so the context is checked before the memo.
             if !std::ptr::eq(Rc::as_ptr(&node.queries), context) {
                 return None;
             }
             if self.forms.contains_key(&node.id) {
                 continue;
             }
-            let parts = [node.test.runtime.as_ref(), Some(&node.yes), Some(&node.no)];
-            if !expanded {
-                pending.push((guard, true));
-                pending.extend(parts.into_iter().flatten().map(|part| (part, false)));
-                continue;
+            let parts = [Some(&node.no), Some(&node.yes), node.test.runtime.as_ref()];
+            for (position, part) in parts.into_iter().enumerate().skip(start) {
+                let Some(part @ RuntimeGuard::Branch(child)) = part else {
+                    continue;
+                };
+                if !std::ptr::eq(Rc::as_ptr(&child.queries), context) {
+                    return None;
+                }
+                match self.forms.get(&child.id) {
+                    Some(Some(_)) => {}
+                    Some(None) => {
+                        self.forms.insert(node.id, None);
+                        continue 'form;
+                    }
+                    None => {
+                        pending.push((guard, position));
+                        pending.push((part, 0));
+                        continue 'form;
+                    }
+                }
             }
-            let form = self.compose(node.test.id, parts);
+            let form = self.compose(
+                node.test.id,
+                [node.test.runtime.as_ref(), Some(&node.yes), Some(&node.no)],
+            );
             if form.is_none() {
                 let _bound =
                     tracing::debug_span!(target: "helm_schema_ir::counters", "canonical_bound")
@@ -1088,7 +1099,8 @@ impl CanonicalGuards {
         if self.nodes.len() >= MAX_CANONICAL_NODES {
             self.nodes.clear();
             self.unique.clear();
-            self.forms.clear();
+            // Exhaustion belongs to the immutable runtime node; only form IDs expire.
+            self.forms.retain(|_, form| form.is_none());
             self.composed.clear();
             self.compatible.clear();
         }
@@ -1100,6 +1112,20 @@ impl CanonicalGuards {
             RuntimeGuard::True => Some(TRUE),
             RuntimeGuard::Branch(node) => self.forms.get(&node.id).copied().flatten(),
         }
+    }
+
+    pub(super) fn has_forms(
+        &self,
+        guards: [&RuntimeGuard; 2],
+        context: *const super::GuardQueries,
+    ) -> bool {
+        guards.into_iter().all(|guard| match guard {
+            RuntimeGuard::False | RuntimeGuard::True => true,
+            RuntimeGuard::Branch(node) => {
+                std::ptr::eq(Rc::as_ptr(&node.queries), context)
+                    && self.forms.contains_key(&node.id)
+            }
+        })
     }
 
     /// Whether `left` can evaluate to `left_value` while `right` evaluates to `right_value`;

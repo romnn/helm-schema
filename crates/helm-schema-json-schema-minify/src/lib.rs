@@ -4,6 +4,7 @@
 //! JSON Schema document, finds repeated schema subtrees, and rewrites repeated
 //! occurrences to internal definitions and `$ref` entries.
 
+mod compact_draft07;
 mod definition_graph;
 mod junction_groups;
 mod naming;
@@ -23,6 +24,9 @@ pub use naming::{
     name_definitions, rename_definitions, shorten_definition_names,
 };
 
+/// The maximum size of a chart file, including its final newline, accepted by Helm.
+pub const HELM_MAX_CHART_FILE_BYTES: usize = 5 * 1024 * 1024;
+
 /// Deduplicate repeated JSON Schema subtrees into root-level definitions.
 ///
 /// Only schema-position objects are eligible. Data arrays and objects used as
@@ -41,6 +45,11 @@ pub fn minimize_schema(
 ) -> Value {
     let has_private_definitions = anonymous.values().any(Vec::is_empty);
     definition_graph::compact(&mut schema, anonymous);
+    if has_private_definitions
+        && definition_count(&schema) >= compact_draft07::COMPACT_DEFINITION_THRESHOLD
+    {
+        compact_draft07::compact_property_tests(&mut schema);
+    }
     let (mut minimized, generated) = extract_repeated_subschemas(schema);
     let mut anonymous = anonymous.clone();
     for id in generated {
@@ -49,12 +58,22 @@ pub fn minimize_schema(
     single_use::inline_single_use_definitions(&mut minimized);
     if has_private_definitions {
         junction_groups::flatten_junctions(&mut minimized);
+        if definition_count(&minimized) >= compact_draft07::COMPACT_DEFINITION_THRESHOLD {
+            compact_draft07::compact(&mut minimized, &mut anonymous);
+        }
     }
     name_definitions(&mut minimized, &anonymous, names);
     if has_private_definitions {
         junction_groups::share_reference_groups(&mut minimized);
     }
     minimized
+}
+
+fn definition_count(schema: &Value) -> usize {
+    schema
+        .get("definitions")
+        .and_then(Value::as_object)
+        .map_or(0, Map::len)
 }
 
 /// Extracts repeated subtrees under planning ids, which are returned.
@@ -550,6 +569,47 @@ fn normalize_logical_schema_at(schema: &mut Value, protected: &BTreeSet<usize>, 
 
 fn value_address(value: &Value) -> usize {
     std::ptr::from_ref(value).addr()
+}
+
+fn assertion_keywords(object: &Map<String, Value>) -> bool {
+    object.keys().all(|keyword| {
+        matches!(
+            keyword.as_str(),
+            "$ref"
+                | "allOf"
+                | "anyOf"
+                | "oneOf"
+                | "not"
+                | "if"
+                | "then"
+                | "else"
+                | "type"
+                | "enum"
+                | "const"
+                | "required"
+                | "properties"
+                | "additionalProperties"
+                | "patternProperties"
+                | "propertyNames"
+                | "dependencies"
+                | "maximum"
+                | "minimum"
+                | "exclusiveMaximum"
+                | "exclusiveMinimum"
+                | "multipleOf"
+                | "pattern"
+                | "minLength"
+                | "maxLength"
+                | "minItems"
+                | "maxItems"
+                | "uniqueItems"
+                | "items"
+                | "additionalItems"
+                | "contains"
+                | "minProperties"
+                | "maxProperties"
+        )
+    })
 }
 
 fn has_reference_scope(schema: &Value) -> bool {

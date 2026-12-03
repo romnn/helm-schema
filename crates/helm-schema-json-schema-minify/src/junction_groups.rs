@@ -156,16 +156,20 @@ fn splice_junctions(
 
 #[tracing::instrument(skip_all)]
 pub(crate) fn share_reference_groups(schema: &mut Value) {
+    share_groups(schema, MIN_GROUPED_REFERENCES);
+}
+
+pub(crate) fn share_groups(schema: &mut Value, minimum: usize) -> Vec<String> {
     if !draft_07(schema) {
-        return;
+        return Vec::new();
     }
     let keyword = GENERATED_DEFINITIONS.as_str();
     let Some(definitions) = schema.get(keyword).and_then(Value::as_object) else {
-        return;
+        return Vec::new();
     };
     let prefix = GENERATED_DEFINITIONS.reference("");
     let mut demand = HashMap::<String, usize>::new();
-    visit_junctions(schema, &mut |_, _, items| {
+    visit_junctions(schema, minimum, &mut |_, _, items| {
         for reference in items
             .iter()
             .filter_map(|item| pure_reference(item, &prefix))
@@ -178,10 +182,10 @@ pub(crate) fn share_reference_groups(schema: &mut Value) {
         }
     });
     if !demand.values().any(|count| *count > 1) {
-        return;
+        return Vec::new();
     }
     let Some(protected) = protected_reference_targets(schema) else {
-        return;
+        return Vec::new();
     };
     let mut demand = demand.into_iter().collect::<Vec<_>>();
     // Adjacent ranks put the most widely reused operands in the same intervals.
@@ -199,7 +203,7 @@ pub(crate) fn share_reference_groups(schema: &mut Value) {
         .collect::<HashMap<_, _>>();
     let mut groups = ReferenceGroups::default();
     let mut roots = HashMap::new();
-    visit_junctions(schema, &mut |node, keyword, items| {
+    visit_junctions(schema, minimum, &mut |node, keyword, items| {
         let address = value_address(node);
         if protected.contains(&address) {
             return;
@@ -208,7 +212,7 @@ pub(crate) fn share_reference_groups(schema: &mut Value) {
             .iter()
             .filter_map(|item| ranks.get(pure_reference(item, &prefix)?).copied())
             .collect::<Vec<_>>();
-        if operands.len() < MIN_GROUPED_REFERENCES {
+        if operands.len() < minimum {
             return;
         }
         operands.sort_unstable();
@@ -224,12 +228,12 @@ pub(crate) fn share_reference_groups(schema: &mut Value) {
         &reserved,
     );
     if names.iter().all(Option::is_none) {
-        return;
+        return Vec::new();
     }
 
     groups.rewrite_junctions(schema, &roots, &references, &names, &prefix);
     let Some(definitions) = schema.get_mut(keyword).and_then(Value::as_object_mut) else {
-        return;
+        return Vec::new();
     };
     for (group, name) in groups.groups.iter().zip(&names) {
         let Some(name) = name else {
@@ -242,18 +246,23 @@ pub(crate) fn share_reference_groups(schema: &mut Value) {
         }
         definitions.insert(name.clone(), json!({(keyword): items}));
     }
+    names.into_iter().flatten().collect()
 }
 
-fn visit_junctions(node: &Value, visit: &mut impl FnMut(&Value, &'static str, &[Value])) {
+fn visit_junctions(
+    node: &Value,
+    minimum: usize,
+    visit: &mut impl FnMut(&Value, &'static str, &[Value]),
+) {
     if let Some(keyword) = junction_keyword(node)
         && let Some(items) = node.get(keyword).and_then(Value::as_array)
-        && items.len() >= MIN_GROUPED_REFERENCES
+        && items.len() >= minimum
     {
         visit(node, keyword, items);
     }
     visit_subschemas(node, ReferenceSiblings::Visit, &mut |child| {
         if !has_reference_scope(child) {
-            visit_junctions(child, visit);
+            visit_junctions(child, minimum, visit);
         }
     });
 }

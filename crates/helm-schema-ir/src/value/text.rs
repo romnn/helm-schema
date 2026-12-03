@@ -668,8 +668,49 @@ fn value_text(
                     index: _,
                 }
                 | Datum::Unknown(_),
-            origin: _,
-        }) => value.exact_text().ok_or(Unresolved::Unknown),
+            origin,
+        }) => {
+            if let Some(text) = value.exact_text() {
+                return Ok(text);
+            }
+            let Some(derivation) = origin.derivation.as_deref() else {
+                return Err(Unresolved::Unknown);
+            };
+            match &derivation.operation {
+                super::relationship::ValueOperation::Text(transform) => {
+                    let source = value_text(&derivation.source, outcome, remaining)?;
+                    transform
+                        .apply(&source, 64 * 1024)
+                        .ok_or(Unresolved::Unknown)
+                }
+                super::relationship::ValueOperation::Trim => {
+                    Ok(value_text(&derivation.source, outcome, remaining)?
+                        .trim()
+                        .to_owned())
+                }
+                super::relationship::ValueOperation::Format(
+                    super::relationship::TextFormat::Value,
+                ) => value_text(&derivation.source, outcome, remaining),
+                super::relationship::ValueOperation::Format(
+                    super::relationship::TextFormat::String,
+                ) if derivation.source.go_type() == super::kinds::GoType::String => {
+                    value_text(&derivation.source, outcome, remaining)
+                }
+                super::relationship::ValueOperation::Format(_)
+                | super::relationship::ValueOperation::Capability { decision: _ }
+                | super::relationship::ValueOperation::Length { nonempty: _ }
+                | super::relationship::ValueOperation::Decode(_)
+                | super::relationship::ValueOperation::SplitLiteral { separator: _ }
+                | super::relationship::ValueOperation::SplitSegment(_)
+                | super::relationship::ValueOperation::Numeric(_)
+                | super::relationship::ValueOperation::Descriptor { kind_only: _ }
+                | super::relationship::ValueOperation::Member(_)
+                | super::relationship::ValueOperation::Copy
+                | super::relationship::ValueOperation::Pick(_)
+                | super::relationship::ValueOperation::Merge { overwrite: _ }
+                | super::relationship::ValueOperation::SequenceParts => Err(Unresolved::Unknown),
+            }
+        }
     }
 }
 
@@ -678,6 +719,14 @@ pub(super) fn buffer_text(
     outcome: &Outcome<'_>,
     remaining: &mut usize,
 ) -> Result<String, Unresolved> {
+    if buffer.parts.iter().any(|node| {
+        matches!(
+            node.content(),
+            super::TextPart::Unknown(_) | super::TextPart::Repeat(_)
+        )
+    }) {
+        return Err(Unresolved::Unknown);
+    }
     let mut text = String::new();
     for node in &buffer.parts {
         *remaining = remaining.checked_sub(1).ok_or(Unresolved::Exhausted)?;

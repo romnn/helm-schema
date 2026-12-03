@@ -130,6 +130,9 @@ pub(crate) struct Consumption {
     pub(crate) path: ValuesPath,
     pub(crate) domain: ConsumptionDomain,
     guard: RuntimeGuard,
+    /// The analysis validity the consumption was recorded under (ADR 0072 §2), conjoined with
+    /// its guard when it is frozen.
+    validity: Option<helm_schema_core::Validity>,
     activation: Vec<Guard>,
     scope: String,
     scope_identity: RequirementScope,
@@ -145,11 +148,19 @@ pub(crate) struct ConsumptionKey {
 }
 
 impl Consumption {
-    pub(super) fn opaque_document_member_host(&self) -> Option<(&ValuesPath, bool, &RuntimeGuard)> {
+    pub(super) fn opaque_document_member_host(
+        &self,
+    ) -> Option<(
+        &ValuesPath,
+        bool,
+        &RuntimeGuard,
+        Option<&helm_schema_core::Validity>,
+    )> {
         let Self {
             path,
             domain,
             guard,
+            validity,
             activation,
             scope: _,
             scope_identity: _,
@@ -178,11 +189,49 @@ impl Consumption {
             ([kind], false) if kind == "null" => true,
             _ => return None,
         };
-        Some((path, allows_nil, guard))
+        Some((path, allows_nil, guard, validity.as_ref()))
     }
 
     pub(super) fn restrict_to(&mut self, guards: &[Guard]) {
         self.activation.extend_from_slice(guards);
+    }
+
+    pub(super) fn reguard(
+        &self,
+        caller_exported_guard: &RuntimeGuard,
+        caller_validity: Option<helm_schema_core::Validity>,
+        caller_reach: &Predicate,
+        caller_exact: bool,
+        arena: &super::Arena,
+    ) -> Option<Self> {
+        let Self {
+            path,
+            domain,
+            guard,
+            validity,
+            activation,
+            scope: _,
+            scope_identity: _,
+            binder,
+        } = self;
+        let guard = arena.intersect_runtime_guards(caller_exported_guard, guard);
+        if guard.is_impossible() {
+            return None;
+        }
+        let summary_validity = validity
+            .as_ref()
+            .and_then(|validity| arena.reguard_validity(validity, caller_reach, caller_exact));
+        let validity = arena.conjoined_validity([caller_validity, summary_validity]);
+        Some(Self {
+            path: path.clone(),
+            domain: domain.clone(),
+            guard,
+            validity,
+            activation: activation.clone(),
+            scope: arena.requirement_scope.borrow().clone(),
+            scope_identity: arena.requirement_identity.borrow().clone(),
+            binder: binder.clone(),
+        })
     }
 
     pub(super) fn history_fingerprint(&self) -> u64 {
@@ -190,12 +239,19 @@ impl Consumption {
             path,
             domain: _,
             guard,
+            validity,
             activation: _,
             scope: _,
             scope_identity,
             binder,
         } = self;
-        super::history::fingerprint(&(path, guard.id(), scope_identity.address(), binder))
+        super::history::fingerprint(&(
+            path,
+            guard.id(),
+            validity.as_ref().map(helm_schema_core::Validity::key),
+            scope_identity.address(),
+            binder,
+        ))
     }
 
     pub(super) fn freeze(
@@ -207,6 +263,7 @@ impl Consumption {
             path,
             domain,
             guard,
+            validity,
             activation,
             scope,
             scope_identity,
@@ -214,13 +271,15 @@ impl Consumption {
         } = self;
         // Known domains are preimages of the identifiable raw input frozen at consumption.
         // A transformed operand without identity never enters that lane.
+        let frozen = guard.freeze_requirement(scope_identity, remaining, memo).unwrap_or_else(|| {
+            let _bound = tracing::debug_span!(target: "helm_schema_ir::counters", "requirement_freeze_bound").entered();
+            std::sync::Arc::new(FrozenRequirementGuard::Unknown(scope_identity.clone()))
+        });
         FrozenConsumption {
             path: path.clone(),
             domain: domain.clone(),
-            guard: guard.freeze_requirement(scope_identity, remaining, memo).unwrap_or_else(|| {
-                let _bound = tracing::debug_span!(target: "helm_schema_ir::counters", "requirement_freeze_bound").entered();
-                std::sync::Arc::new(FrozenRequirementGuard::Unknown(scope_identity.clone()))
-            }),
+            guard: frozen,
+            validity: validity.clone(),
             activation: activation.clone(),
             scope: scope.clone(),
             scope_identity: scope_identity.clone(),
@@ -272,6 +331,9 @@ pub(crate) struct FrozenConsumption {
     pub(crate) path: ValuesPath,
     pub(crate) domain: ConsumptionDomain,
     guard: std::sync::Arc<FrozenRequirementGuard>,
+    /// The analysis validity the consumption was recorded under (ADR 0072 §2): one conjunct
+    /// beside the guard, conjoined with the clauses its scope folds to.
+    validity: Option<helm_schema_core::Validity>,
     activation: Vec<Guard>,
     scope: String,
     scope_identity: RequirementScope,
@@ -462,12 +524,20 @@ impl FrozenConsumption {
             path: _,
             domain: _,
             guard,
+            validity,
             activation,
             scope: _,
             scope_identity: _,
             binder: _,
         } = self;
-        matches!(guard.as_ref(), FrozenRequirementGuard::True) && activation.is_empty()
+        matches!(guard.as_ref(), FrozenRequirementGuard::True)
+            && validity.is_none()
+            && activation.is_empty()
+    }
+
+    /// The analysis validity the consumption was recorded under.
+    pub(crate) fn validity(&self) -> Option<&helm_schema_core::Validity> {
+        self.validity.as_ref()
     }
 
     pub(crate) fn order_key(
@@ -606,6 +676,7 @@ impl FrozenConsumption {
             path,
             domain,
             guard: _,
+            validity: _,
             activation: _,
             scope,
             scope_identity: _,
@@ -965,19 +1036,56 @@ fn predicate_atoms(
 impl State {
     /// Records a proved failure independently of a raw operand identity.
     pub(super) fn record_failure(&mut self, live: &Predicate) {
+        self.record_failure_under(live, None);
+    }
+
+    /// Records a proved failure using `validity_override` when every branch and immutable operand
+    /// feeding the failure was evaluated before later analysis-validity atoms.
+    pub(super) fn record_failure_under(
+        &mut self,
+        live: &Predicate,
+        validity_override: Option<&super::validity::Heads>,
+    ) {
+        if live == &Predicate::False {
+            return;
+        }
+        let heads = validity_override
+            .cloned()
+            .unwrap_or_else(|| self.validity.clone());
+        let validity = self.validity_reading_heads(
+            &heads,
+            &Predicate::all(vec![self.path_predicate(), live.clone()]),
+            BTreeSet::new,
+        );
+        self.record_failure_with_validity(live, validity);
+    }
+
+    pub(super) fn record_failure_with_validity(
+        &mut self,
+        live: &Predicate,
+        validity: Option<helm_schema_core::Validity>,
+    ) {
         if live == &Predicate::False {
             return;
         }
         let condition = super::output::RuntimeCondition::at_requirement(self);
-        let binder = self.loops.clone();
-        self.record_consumption(
-            ValuesPath::default(),
-            ConsumptionDomain::KnownFailure,
-            &[],
-            live,
-            &condition,
-            &binder,
-        );
+        let Some(guard) = condition.selected_requirement_guard(&[], live) else {
+            crate::losses::record_with(lost!(RequirementGuard), || live.value_paths());
+            return;
+        };
+        if guard.is_impossible() {
+            return;
+        }
+        self.consumptions.push(Consumption {
+            path: ValuesPath::default(),
+            domain: ConsumptionDomain::KnownFailure,
+            guard,
+            validity,
+            activation: Vec::new(),
+            scope: condition.requirement_scope(),
+            scope_identity: condition.requirement_identity(),
+            binder: self.loops.clone(),
+        });
     }
 
     pub(super) fn record_consumption(
@@ -1000,10 +1108,25 @@ impl State {
         if guard.is_impossible() {
             return;
         }
+        let validity = self.validity_reading(
+            &Predicate::all(vec![self.path_predicate(), live.clone()]),
+            || {
+                // `KnownFailure` uses the empty root path as a sentinel when a failure has no
+                // subject path; passing it as a read would match every subchart scope.
+                if path.segments().next().is_none()
+                    && matches!(domain, ConsumptionDomain::KnownFailure)
+                {
+                    BTreeSet::new()
+                } else {
+                    BTreeSet::from([path.clone()])
+                }
+            },
+        );
         self.consumptions.push(Consumption {
             path,
             domain,
             guard,
+            validity,
             activation: Vec::new(),
             scope: condition.requirement_scope(),
             scope_identity: condition.requirement_identity(),
@@ -1077,16 +1200,28 @@ pub(crate) fn map_consumption_paths(
     shared: bool,
 ) {
     let mut memo = ahash::AHashMap::new();
+    let mut validities = ahash::AHashMap::<u64, helm_schema_core::Validity>::new();
     for consumption in consumptions.iter_mut() {
         let FrozenConsumption {
             path,
             domain: _,
             guard,
+            validity,
             activation,
             scope: _,
             scope_identity,
             binder: _,
         } = consumption;
+        if let Some(node) = validity {
+            *node = if shared {
+                validities
+                    .entry(node.key())
+                    .or_insert_with(|| node.map_value_paths(map))
+                    .clone()
+            } else {
+                node.map_value_paths(map)
+            };
+        }
         let mut remaining = MAX_REQUIREMENT_MAPPING_WORK;
         if !shared {
             memo.clear();

@@ -88,6 +88,7 @@ fn invoke(executor: &Executor<'_>, function: &str, values: Vec<Value>, state: St
                         value,
                         site: 0,
                         form: ArgumentForm::Evaluated,
+                        local_validity: None,
                     })
                     .collect(),
                 site: 0,
@@ -109,7 +110,7 @@ fn decision(state: &State) -> Rc<FrozenTest> {
 
 fn correlated_constructor(function: &str) {
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    let executor = Executor { db: &db };
+    let executor = Executor::new(&db);
     let mut measured = Vec::new();
     for count in [1, 2, 4, 8, 16] {
         let state = State::new(Value::nil());
@@ -152,7 +153,7 @@ fn correlated_constructor_chain_enters_include_once() -> eyre::Result<()> {
         r#"{{ define "echo" }}{{ index .items 0 }}{{ end }}"#,
     );
     let db = IrAnalysisDb::new(&defines);
-    let executor = Executor { db: &db };
+    let executor = Executor::new(&db);
     let mut state = State::new(Value::nil());
     state.namespace = crate::value::namespace::Namespace::from_sources(
         db.template_sources().to_vec(),
@@ -204,7 +205,7 @@ fn correlated_constructor_chain_enters_include_once() -> eyre::Result<()> {
 fn conditional_dictionary_keys_still_split_and_repeated_keys_keep_the_last_member()
 -> eyre::Result<()> {
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    let executor = Executor { db: &db };
+    let executor = Executor::new(&db);
     let state = State::new(Value::nil());
     let test = decision(&state);
     let key = Value::select(Rc::clone(&test), Value::string("x"), Value::string("y"));
@@ -236,7 +237,7 @@ fn conditional_dictionary_keys_still_split_and_repeated_keys_keep_the_last_membe
 #[test]
 fn constructor_payload_choices_remain_exact_when_serialized() -> eyre::Result<()> {
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    let executor = Executor { db: &db };
+    let executor = Executor::new(&db);
     for function in ["list", "dict"] {
         let state = State::new(Value::nil());
         let test = decision(&state);
@@ -277,7 +278,7 @@ fn constructor_payload_choices_remain_exact_when_serialized() -> eyre::Result<()
 #[test]
 fn independent_constructor_members_do_not_form_an_execution_product() {
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    let executor = Executor { db: &db };
+    let executor = Executor::new(&db);
     let mut measured = std::collections::BTreeMap::new();
     let mut expected = std::collections::BTreeMap::new();
     for function in ["list", "dict"] {
@@ -321,7 +322,7 @@ fn independent_constructor_members_do_not_form_an_execution_product() {
 fn inspected_members_preserve_partial_choice_correlations_without_state_forks() -> eyre::Result<()>
 {
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    let executor = Executor { db: &db };
+    let executor = Executor::new(&db);
     for function in ["toJson", "join"] {
         let state = State::new(Value::nil());
         // Neither arm has an input predicate; only the shared runtime choice relates them.
@@ -378,7 +379,7 @@ fn constructor_argument_order_and_aliases_keep_frozen_serialization() {
 #[test]
 fn guarded_null_members_are_dropped_by_string_consumers() -> eyre::Result<()> {
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    let executor = Executor { db: &db };
+    let executor = Executor::new(&db);
     for function in ["join", "toStrings", "sortAlpha"] {
         let state = State::new(Value::nil());
         let test = decision(&state);
@@ -438,7 +439,7 @@ fn guarded_field_presence_serializes_from_the_frozen_snapshot() -> eyre::Result<
     use crate::value::{Field, Remainder};
 
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    let executor = Executor { db: &db };
+    let executor = Executor::new(&db);
     for function in ["toJson", "toYaml"] {
         let mut state = State::new(Value::nil());
         let test = decision(&state);
@@ -483,7 +484,7 @@ fn guarded_field_presence_serializes_from_the_frozen_snapshot() -> eyre::Result<
 #[test]
 fn guarded_constructor_members_keep_the_128_member_bound() -> eyre::Result<()> {
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    let executor = Executor { db: &db };
+    let executor = Executor::new(&db);
     for count in [127, 128, 129] {
         let state = State::new(Value::nil());
         let test = decision(&state);
@@ -530,7 +531,7 @@ fn guarded_constructor_members_keep_the_128_member_bound() -> eyre::Result<()> {
 #[test]
 fn guarded_merge_members_are_inspected_before_mutation() -> eyre::Result<()> {
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    let executor = Executor { db: &db };
+    let executor = Executor::new(&db);
     let state = State::new(Value::nil());
     let test = decision(&state);
     let member = Value::select(
@@ -577,7 +578,7 @@ fn guarded_merge_members_are_inspected_before_mutation() -> eyre::Result<()> {
 #[test]
 fn guarded_members_preserve_the_concrete_json_depth_boundary() -> eyre::Result<()> {
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    let executor = Executor { db: &db };
+    let executor = Executor::new(&db);
     for depth in [0, 30, 31, 32, 33] {
         let state = State::new(Value::nil());
         let test = decision(&state);

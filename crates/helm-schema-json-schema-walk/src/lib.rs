@@ -103,53 +103,29 @@ fn index_value(
 ) -> SchemaValueMetadata {
     let metadata = match value {
         Value::Object(object) => {
-            let follows_schema_children = matches!(
-                context,
-                SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray
-            );
-            let mut keys = object.keys().collect::<Vec<_>>();
-            keys.sort();
-            let children = keys
-                .into_iter()
-                .filter_map(|key| {
-                    let value = object.get(key)?;
-                    let child_context = match context {
-                        SchemaTraversalContext::SchemaMapValues => SchemaTraversalContext::Schema,
-                        SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray
-                            if follows_schema_children =>
-                        {
-                            schema_child_context_for_keyword(key)
-                        }
+            let mut children = Vec::with_capacity(object.len());
+            let mut child_scope = false;
+            for (key, value) in object {
+                let child_context = match context {
+                    SchemaTraversalContext::SchemaMapValues => SchemaTraversalContext::Schema,
+                    SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray => {
+                        schema_child_context_for_keyword(key)
+                    }
+                    SchemaTraversalContext::Data | SchemaTraversalContext::Ref => {
                         SchemaTraversalContext::Data
-                        | SchemaTraversalContext::Ref
-                        | SchemaTraversalContext::Schema
-                        | SchemaTraversalContext::SchemaArray => SchemaTraversalContext::Data,
-                    };
-                    let child = index_value(value, child_context, values);
-                    Some((key.as_str(), child))
-                })
-                .collect::<Vec<_>>();
-            let canonical_children = children
-                .iter()
-                .map(|(key, metadata)| (*key, metadata.canonical))
-                .collect::<Vec<_>>();
+                    }
+                };
+                let child = index_value(value, child_context, values);
+                child_scope |= child.contains_unsafe_reference_scope_keyword;
+                children.push((key.as_str(), child.canonical));
+            }
+            children.sort_unstable_by_key(|(key, _)| *key);
             let own_scope = matches!(
                 context,
                 SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray
             ) && object_has_unsafe_reference_scope_keyword(object);
-            let propagates_child_scope = match context {
-                SchemaTraversalContext::Data | SchemaTraversalContext::Ref => false,
-                SchemaTraversalContext::SchemaMapValues => true,
-                SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray => {
-                    follows_schema_children
-                }
-            };
-            let child_scope = propagates_child_scope
-                && children
-                    .iter()
-                    .any(|(_, metadata)| metadata.contains_unsafe_reference_scope_keyword);
             SchemaValueMetadata {
-                canonical: object_metadata(&canonical_children),
+                canonical: object_metadata(&children),
                 contains_unsafe_reference_scope_keyword: own_scope || child_scope,
             }
         }
@@ -163,23 +139,16 @@ fn index_value(
                 }
                 SchemaTraversalContext::SchemaMapValues => SchemaTraversalContext::SchemaMapValues,
             };
-            let children = items
-                .iter()
-                .map(|item| index_value(item, child_context, values))
-                .collect::<Vec<_>>();
+            let mut children = Vec::with_capacity(items.len());
+            let mut child_scope = false;
+            for item in items {
+                let child = index_value(item, child_context, values);
+                child_scope |= child.contains_unsafe_reference_scope_keyword;
+                children.push(child.canonical);
+            }
             SchemaValueMetadata {
-                canonical: array_metadata(
-                    &children
-                        .iter()
-                        .map(|metadata| metadata.canonical)
-                        .collect::<Vec<_>>(),
-                ),
-                contains_unsafe_reference_scope_keyword: !matches!(
-                    context,
-                    SchemaTraversalContext::Data | SchemaTraversalContext::Ref
-                ) && children
-                    .iter()
-                    .any(|metadata| metadata.contains_unsafe_reference_scope_keyword),
+                canonical: array_metadata(&children),
+                contains_unsafe_reference_scope_keyword: child_scope,
             }
         }
         scalar => SchemaValueMetadata {
@@ -303,25 +272,20 @@ fn object_has_unsafe_reference_scope_keyword(object: &Map<String, Value>) -> boo
 #[must_use]
 #[tracing::instrument(skip_all, fields(entries = value.as_object().map_or(0, serde_json::Map::len)))]
 pub fn canonical_json_string(value: &Value) -> String {
-    canonical_json_value(value).to_string()
-}
-
-fn canonical_json_value(value: &Value) -> Value {
-    match value {
-        Value::Object(object) => {
-            let mut out = serde_json::Map::new();
-            let mut keys: Vec<_> = object.keys().collect();
-            keys.sort();
-            for key in keys {
-                if let Some(value) = object.get(key) {
-                    out.insert(key.clone(), canonical_json_value(value));
-                }
-            }
-            Value::Object(out)
+    fn sorted(value: &Value) -> bool {
+        match value {
+            Value::Object(object) => object.keys().is_sorted() && object.values().all(sorted),
+            Value::Array(values) => values.iter().all(sorted),
+            _ => true,
         }
-        Value::Array(values) => Value::Array(values.iter().map(canonical_json_value).collect()),
-        other => other.clone(),
     }
+
+    if sorted(value) {
+        return value.to_string();
+    }
+    let mut ordered = value.clone();
+    ordered.sort_all_objects();
+    ordered.to_string()
 }
 
 /// Escape one JSON Pointer segment per RFC 6901 (`~` → `~0`, `/` → `~1`).

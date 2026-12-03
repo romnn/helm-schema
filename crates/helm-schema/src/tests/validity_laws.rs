@@ -1,0 +1,1709 @@
+//! Helm 4.2.3 laws for analysis validity beside the guard (ADR 0072 §2, §5).
+//!
+//! Ported from the read-effect lane: its 29 alias, order, bound and capture laws, its 23 circuit
+//! laws, its 8 join cases and its frozen-before-call reductions. Each document is the user overlay
+//! coalesced over the chart defaults (cross-checked against Helm's coalescer), and each verdict is
+//! real `helm template --kube-version 1.29.0`. `transfer/validity-laws/laws.py` regenerates every
+//! chart, overlay, coalesced document and Helm receipt.
+
+use color_eyre::eyre;
+use serde_json::{Value, json};
+use std::fmt::Write as _;
+
+use test_util::prelude::sim_assert_eq;
+
+use super::r3b_laws::template_law_schema;
+
+const CONFIG_MAP: &str = indoc::indoc! {"
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: law
+"};
+
+/// The values Helm validates: `overlay` coalesced over `defaults` (no key is nulled here).
+fn coalesced(defaults: &Value, overlay: &Value) -> Value {
+    match (defaults, overlay) {
+        (Value::Object(defaults), Value::Object(overlay)) => {
+            let mut merged = defaults.clone();
+            for (key, value) in overlay {
+                let value = match defaults.get(key) {
+                    Some(default) => coalesced(default, value),
+                    None => value.clone(),
+                };
+                merged.insert(key.clone(), value);
+            }
+            Value::Object(merged)
+        }
+        (_, overlay) => overlay.clone(),
+    }
+}
+
+/// Compares the schema's verdict on every case with Helm's: `true` where Helm renders.
+fn assert_cases(
+    defaults: &Value,
+    template: &str,
+    cases: &[(&str, Value, bool)],
+) -> eyre::Result<()> {
+    let schema = template_law_schema(
+        &serde_json::to_string(defaults)?,
+        &[template, CONFIG_MAP],
+        "",
+    )?;
+    let validator = jsonschema::validator_for(&schema)?;
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+const READER: &str = "{{- $_ := .Values.x.enabled -}}\n";
+const REPLACEMENT: &str = r#"{{- $_ := set .Values "x" (dict "enabled" true) -}}"#;
+
+fn reader_defaults() -> Value {
+    json!({"run": false, "program": "", "x": {"enabled": false}})
+}
+
+fn call(program: &str, data: &str) -> String {
+    format!("{{{{- $_ := tpl {program} {data} -}}}}\n")
+}
+
+/// `tpl` executes against its data argument (Helm `engine.go` `tpl`): a program run with the
+/// root context, or with a dict holding the same `.Values`, writes what the later read sees; one
+/// run with a detached or copied context writes nothing the read sees.
+fn assert_context_laws(data: &str, writes_values: bool) -> eyre::Result<()> {
+    let defaults = reader_defaults();
+    let conditional = format!(
+        "{{{{- if .Values.run -}}}}{}{{{{- end -}}}}{READER}",
+        call(".Values.program", data)
+    );
+    assert_cases(
+        &defaults,
+        &conditional,
+        &[
+            ("inert", json!({"run": true, "x": false}), false),
+            (
+                "skipped",
+                json!({"x": false, "program": REPLACEMENT}),
+                false,
+            ),
+            (
+                "replacement",
+                json!({"run": true, "x": false, "program": REPLACEMENT}),
+                writes_values,
+            ),
+            ("valid", json!({"run": true, "program": REPLACEMENT}), true),
+        ],
+    )?;
+    let unconditional = format!("{}{READER}", call(".Values.program", data));
+    assert_cases(
+        &defaults,
+        &unconditional,
+        &[(
+            "unconditional replacement",
+            json!({"x": false, "program": REPLACEMENT}),
+            writes_values,
+        )],
+    )
+}
+
+#[test]
+fn a_root_context_program_reaches_the_later_read() -> eyre::Result<()> {
+    assert_context_laws(".", true)
+}
+
+#[test]
+fn an_aliased_values_program_reaches_the_later_read() -> eyre::Result<()> {
+    assert_context_laws(r#"(dict "Values" .Values)"#, true)
+}
+
+#[test]
+#[ignore = "target: write-free reach scoped to the objects the argument reaches (read-effect footprint); the chain scopes an effect to its instance, so a detached context still taints the read"]
+fn a_detached_values_program_leaves_the_later_read() -> eyre::Result<()> {
+    assert_context_laws(r#"(dict "Values" (dict))"#, false)
+}
+
+#[test]
+#[ignore = "target: write-free reach scoped to the objects the argument reaches (read-effect footprint); the chain scopes an effect to its instance, so a deep copy still taints the read"]
+fn a_copied_context_program_leaves_the_later_read() -> eyre::Result<()> {
+    assert_context_laws("(deepCopy .)", false)
+}
+
+/// Template actions run in order: a comparison before the program reads the input, one after it
+/// reads the repair; a non-string program aborts at `tpl` itself.
+#[test]
+fn a_comparison_before_the_program_keeps_its_rejection() -> eyre::Result<()> {
+    let defaults = json!({"run": false, "program": "", "x": {"enabled": false}, "mode": "single"});
+    let comparison = "{{- $_ := eq .Values.mode \"single\" -}}\n";
+    let repair = r#"{{- $_ := set .Values "mode" "single" -}}"#;
+    assert_cases(
+        &defaults,
+        &format!("{comparison}{}", call(".Values.program", ".")),
+        &[(
+            "comparison before the repair",
+            json!({"mode": false, "program": repair}),
+            false,
+        )],
+    )
+}
+
+#[test]
+fn a_comparison_after_the_program_reads_its_repair() -> eyre::Result<()> {
+    let defaults = json!({"run": false, "program": "", "x": {"enabled": false}, "mode": "single"});
+    let comparison = "{{- $_ := eq .Values.mode \"single\" -}}\n";
+    let repair = r#"{{- $_ := set .Values "mode" "single" -}}"#;
+    assert_cases(
+        &defaults,
+        &format!("{}{comparison}", call(".Values.program", ".")),
+        &[
+            (
+                "repair before the comparison",
+                json!({"mode": false, "program": repair}),
+                true,
+            ),
+            (
+                "invalid program argument",
+                json!({"program": {"unexpected": "map"}}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Writes to a fresh local map never reach the receiver, however many there are.
+#[test]
+#[ignore = "target: write-free reach scoped to the objects the argument reaches (read-effect footprint); the detached program still taints the read"]
+fn many_disjoint_writes_keep_the_original_receiver() -> eyre::Result<()> {
+    let setters = (0..530).fold(String::new(), |mut setters, index| {
+        let _ = write!(
+            setters,
+            r#"{{{{- $_ := set $unrelated "k{index}" true -}}}}"#
+        );
+        setters
+    });
+    let template = format!(
+        "{}{{{{- $unrelated := dict -}}}}{setters}{READER}",
+        call(".Values.program", r#"(dict "Values" (dict))"#)
+    );
+    assert_cases(
+        &reader_defaults(),
+        &template,
+        &[
+            (
+                "many disjoint writes keep the original receiver",
+                json!({"x": false, "program": REPLACEMENT}),
+                false,
+            ),
+            ("valid control", json!({"program": REPLACEMENT}), true),
+        ],
+    )
+}
+
+/// 512 identical programs and a last repairing one: skipped, they leave the input; run, the last
+/// repairs it. The 512 calls state one atom.
+#[test]
+fn overlapping_writers_need_the_last_repair() -> eyre::Result<()> {
+    let mut defaults = reader_defaults();
+    if let Some(fields) = defaults.as_object_mut() {
+        fields.insert("repair".to_owned(), json!(""));
+    }
+    let template = format!(
+        "{{{{- if .Values.run -}}}}{}{}{{{{- end -}}}}{READER}",
+        call(".Values.program", ".").repeat(512),
+        call(".Values.repair", ".")
+    );
+    assert_cases(
+        &defaults,
+        &template,
+        &[
+            (
+                "all overlapping writers skipped",
+                json!({"x": false, "repair": REPLACEMENT}),
+                false,
+            ),
+            (
+                "last overlapping writer repairs",
+                json!({"run": true, "x": false, "repair": REPLACEMENT}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// `include` captures text and Sprig filters the captured strings (Helm `engine.go` `include`).
+#[test]
+#[ignore = "target: TextCapture of an unresolved sibling (the line accepts it too)"]
+fn an_unknown_sibling_capture_keeps_the_tls_failure() -> eyre::Result<()> {
+    let template = indoc::indoc! {r#"
+        {{- define "law.first" -}}{{ .Values.message }}{{- end -}}
+        {{- define "law.second" -}}{{ if .Values.tls }}TLS requires a certificate{{ end }}{{- end -}}
+        {{- $messages := list (include "law.first" .) -}}
+        {{- $messages = append $messages (include "law.second" .) -}}
+        {{- if join "\n" (without $messages "") -}}
+        {{- fail "validation failed" -}}
+        {{- end -}}
+    "#};
+    assert_cases(
+        &json!({"message": "", "tls": false}),
+        template,
+        &[
+            (
+                "unknown sibling keeps the TLS failure",
+                json!({"tls": true}),
+                false,
+            ),
+            ("two empty captures", json!({}), true),
+        ],
+    )
+}
+
+const AFFINITY: &str = indoc::indoc! {r#"
+
+    {{- with .Values.affinity }}
+    {{- $_ := hasKey . "podAffinity" }}
+    {{- end }}
+"#};
+const AFFINITY_WRITER: &str = r#"{{- $_ := set $.Values "affinity" (dict) -}}"#;
+const INERT: &str = "ordinary literal";
+
+/// Optional programs, one per guard: skipped or inert, the later `hasKey` still fails on a
+/// non-map affinity; the last one run can repair it.
+#[test]
+fn optional_programs_keep_the_affinity_failure() -> eyre::Result<()> {
+    for count in [1, 8, 16, 32] {
+        let body = (0..count)
+            .map(|index| {
+                format!(
+                    "{{{{- if .Values.go{index} -}}}}{{{{- $_ := tpl .Values.p{index} $ -}}}}{{{{- end -}}}}"
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let mut defaults = serde_json::Map::new();
+        defaults.insert("affinity".to_owned(), json!({}));
+        let mut all_inert = serde_json::Map::new();
+        for index in 0..count {
+            defaults.insert(format!("go{index}"), json!(false));
+            defaults.insert(format!("p{index}"), json!(""));
+            all_inert.insert(format!("go{index}"), json!(true));
+            all_inert.insert(format!("p{index}"), json!(INERT));
+        }
+        all_inert.insert("affinity".to_owned(), json!(true));
+        let mut last = serde_json::Map::new();
+        last.insert("affinity".to_owned(), json!(true));
+        last.insert(format!("go{}", count - 1), json!(true));
+        last.insert(format!("p{}", count - 1), json!(AFFINITY_WRITER));
+        assert_cases(
+            &Value::Object(defaults),
+            &format!("{body}{AFFINITY}"),
+            &[
+                ("all skipped", json!({"affinity": true}), false),
+                ("all inert", Value::Object(all_inert), false),
+                ("last repairs", Value::Object(last), true),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+fn karpenter(data: &str) -> String {
+    format!(
+        "{{{{- $_ := required \"cluster name\" .Values.clusterName -}}}}{{{{- if .Values.run -}}}}{{{{- $_ := tpl .Values.program {data} -}}}}{{{{- end -}}}}{AFFINITY}"
+    )
+}
+
+fn karpenter_defaults() -> Value {
+    json!({"clusterName": "filled", "affinity": {}, "run": false, "program": ""})
+}
+
+#[test]
+fn a_root_program_repairs_the_affinity() -> eyre::Result<()> {
+    assert_cases(
+        &karpenter_defaults(),
+        &karpenter("$"),
+        &[
+            (
+                "inert",
+                json!({"affinity": true, "run": true, "program": INERT}),
+                false,
+            ),
+            (
+                "skipped",
+                json!({"affinity": true, "program": AFFINITY_WRITER}),
+                false,
+            ),
+            (
+                "writer",
+                json!({"affinity": true, "run": true, "program": AFFINITY_WRITER}),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn a_copied_context_program_keeps_the_affinity_failure_when_inert() -> eyre::Result<()> {
+    assert_cases(
+        &karpenter_defaults(),
+        &karpenter("(deepCopy $)"),
+        &[
+            (
+                "inert",
+                json!({"affinity": true, "run": true, "program": INERT}),
+                false,
+            ),
+            (
+                "skipped",
+                json!({"affinity": true, "program": AFFINITY_WRITER}),
+                false,
+            ),
+        ],
+    )
+}
+
+#[test]
+#[ignore = "target: write-free reach scoped to the objects the argument reaches (read-effect footprint); a copied context still taints the later read"]
+fn a_copied_context_program_cannot_repair_the_affinity() -> eyre::Result<()> {
+    assert_cases(
+        &karpenter_defaults(),
+        &karpenter("(deepCopy $)"),
+        &[(
+            "writer",
+            json!({"affinity": true, "run": true, "program": AFFINITY_WRITER}),
+            false,
+        )],
+    )
+}
+
+const OVERWRITE: &str = indoc::indoc! {r#"
+    {{- $frozen := .Values.mode -}}
+    {{- $_ := tpl .Values.program $ -}}
+    {{- if .Values.overwrite -}}
+    {{- $_ := set .Values "x" (dict "enabled" true) -}}
+    {{- end -}}
+    {{- $_ := .Values.x.enabled -}}
+    {{- $_ := .Values.sibling.enabled -}}
+    {{- $_ := eq $frozen "allowed" -}}
+"#};
+const MODE_WRITER: &str = r#"{{- $_ := set $.Values "mode" "allowed" -}}"#;
+
+fn frozen_defaults() -> Value {
+    json!({
+        "program": "",
+        "mode": "allowed",
+        "overwrite": false,
+        "x": {"enabled": true},
+        "sibling": {"enabled": true},
+    })
+}
+
+/// A template write after the program replaces only its member; every other read still sees
+/// the input under an inert program.
+#[test]
+fn an_overwritten_member_renders_and_original_members_reject() -> eyre::Result<()> {
+    assert_cases(
+        &frozen_defaults(),
+        OVERWRITE,
+        &[
+            (
+                "selected member overwritten",
+                json!({"overwrite": true, "x": false}),
+                true,
+            ),
+            ("unselected member original", json!({"x": false}), false),
+            (
+                "inert program original",
+                json!({"overwrite": false, "x": false, "program": INERT}),
+                false,
+            ),
+            (
+                "sibling still original",
+                json!({"overwrite": true, "sibling": false}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// A scalar bound before the program keeps the value it read: the program's later write cannot
+/// repair it. The chain claims facts after an atom only under it, so these stay open until the
+/// frozen operand rule scopes the comparison to the read before the call.
+#[test]
+#[ignore = "target: S1 frozen operand rule (a scalar bound before the call is over-tainted by the later atom; sound, see transfer/design-validity-chain.md Risks)"]
+fn a_scalar_read_before_the_program_keeps_its_rejection() -> eyre::Result<()> {
+    let witness = json!({"mode": false, "overwrite": true, "program": MODE_WRITER});
+    let base = "{{- $frozen := .Values.mode -}}{{- $_ := tpl .Values.program $ -}}";
+    let check = "{{- $_ := eq $frozen \"allowed\" -}}\n";
+    let overwrite = r#"{{- if .Values.overwrite -}}{{- $_ := set .Values "x" (dict "enabled" true) -}}{{- end -}}"#;
+    let read = "{{- $_ := .Values.x.enabled -}}{{- $_ := .Values.sibling.enabled -}}";
+    for body in [
+        String::new(),
+        read.to_owned(),
+        "{{- if .Values.overwrite -}}{{- end -}}".to_owned(),
+        overwrite.to_owned(),
+        format!("{overwrite}{read}"),
+        r#"{{- if eq (sha256sum .Values.overwrite) "opaque" -}}{{- end -}}"#.to_owned(),
+    ] {
+        assert_cases(
+            &frozen_defaults(),
+            &format!("{base}{body}{check}"),
+            &[("frozen before call", witness.clone(), false)],
+        )?;
+    }
+    assert_cases(
+        &frozen_defaults(),
+        OVERWRITE,
+        &[("frozen before call", witness, false)],
+    )
+}
+
+fn join_defaults() -> Value {
+    json!({"mode": "allowed", "program": "", "switch": false})
+}
+
+const JOIN_CALL: &str = "{{- $_ := tpl .Values.program $ -}}";
+
+/// A join after the program keeps the values each arm selected; the inert program changes
+/// nothing, and a writer can change which arm runs.
+#[test]
+fn joins_keep_the_selected_values_beside_validity() -> eyre::Result<()> {
+    let switch_writer = r#"{{- $_ := set $.Values "switch" false -}}"#;
+    for template in [
+        format!(
+            "{{{{- $joined := \"allowed\" -}}}}{JOIN_CALL}{{{{- if .Values.switch -}}}}{{{{- $joined = true -}}}}{{{{- else -}}}}{{{{- $joined = \"allowed\" -}}}}{{{{- end -}}}}{{{{- $_ := eq $joined \"allowed\" -}}}}\n"
+        ),
+        format!(
+            "{{{{- $local := dict \"value\" \"allowed\" -}}}}{JOIN_CALL}{{{{- if .Values.switch -}}}}{{{{- $_ := set $local \"value\" true -}}}}{{{{- else -}}}}{{{{- $_ := set $local \"value\" \"allowed\" -}}}}{{{{- end -}}}}{{{{- $_ := eq $local.value \"allowed\" -}}}}\n"
+        ),
+    ] {
+        assert_cases(
+            &join_defaults(),
+            &template,
+            &[
+                (
+                    "inert program keeps the rejecting arm",
+                    json!({"switch": true}),
+                    false,
+                ),
+                (
+                    "inert program keeps the accepting arm",
+                    json!({"switch": false}),
+                    true,
+                ),
+                (
+                    "a writer can change the selected arm",
+                    json!({"switch": true, "program": switch_writer}),
+                    true,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_join_after_the_program_accepts_a_valid_earlier_operand() -> eyre::Result<()> {
+    let template = format!(
+        "{{{{- $frozen := .Values.mode -}}}}{JOIN_CALL}{{{{- if .Values.switch -}}}}{{{{- end -}}}}{{{{- $_ := eq $frozen \"allowed\" -}}}}\n"
+    );
+    assert_cases(
+        &join_defaults(),
+        &template,
+        &[(
+            "valid earlier operand renders",
+            json!({"program": MODE_WRITER}),
+            true,
+        )],
+    )
+}
+
+#[test]
+#[ignore = "target: S1 frozen operand rule (a scalar bound before the call is over-tainted by the later atom)"]
+fn a_join_after_the_program_keeps_an_earlier_operand_rejection() -> eyre::Result<()> {
+    let template = format!(
+        "{{{{- $frozen := .Values.mode -}}}}{JOIN_CALL}{{{{- if .Values.switch -}}}}{{{{- end -}}}}{{{{- $_ := eq $frozen \"allowed\" -}}}}\n"
+    );
+    assert_cases(
+        &join_defaults(),
+        &template,
+        &[(
+            "earlier operand still rejects",
+            json!({"mode": false, "switch": true, "program": MODE_WRITER}),
+            false,
+        )],
+    )
+}
+
+/// Counts every `helm_schema_ir::counters` span by name.
+struct Counters(std::sync::Arc<std::sync::Mutex<std::collections::BTreeMap<&'static str, usize>>>);
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Counters {
+    fn on_new_span(
+        &self,
+        attributes: &tracing::span::Attributes<'_>,
+        _id: &tracing::span::Id,
+        _context: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        let metadata = attributes.metadata();
+        if metadata.target() == "helm_schema_ir::counters"
+            && let Ok(mut counts) = self.0.lock()
+        {
+            *counts.entry(metadata.name()).or_default() += 1;
+        }
+    }
+}
+
+fn counters_of(template: &str) -> eyre::Result<std::collections::BTreeMap<&'static str, usize>> {
+    use tracing_subscriber::layer::SubscriberExt as _;
+    let counts = std::sync::Arc::default();
+    let subscriber = tracing_subscriber::registry().with(Counters(std::sync::Arc::clone(&counts)));
+    let defaults = json!({
+        "a": false, "b": false, "c": false, "name": "n", "v": "v",
+        "p1": "", "p2": "", "p3": "", "x": {"enabled": true},
+    });
+    tracing::subscriber::with_default(subscriber, || {
+        template_law_schema(
+            &serde_json::to_string(&defaults)?,
+            &[template, CONFIG_MAP],
+            "",
+        )
+    })?;
+    let counts = counts
+        .lock()
+        .map_err(|_| eyre::eyre!("a counting layer never panics"))?
+        .clone();
+    Ok(counts)
+}
+
+/// The chain's performance law (transfer/design-validity-chain.md): unknown programs add no
+/// runtime-guard node, compatibility query or value-choice lift over the same template with each
+/// `tpl` replaced by an action-free literal, and the chain holds at most one node per call plus
+/// one per join whose arms' heads differ.
+#[test]
+fn opaque_programs_cost_no_guard_work_over_their_literal_twin() -> eyre::Result<()> {
+    let template = |call: &dyn Fn(&str) -> String| {
+        format!(
+            indoc::indoc! {"
+                {{{{- if .Values.a }}}}{{{{ $_ := {} }}}}{{{{ end }}}}
+                {{{{- if .Values.b }}}}{{{{ $_ := {} }}}}{{{{ else }}}}{{{{ $_ := {} }}}}{{{{ end }}}}
+                {{{{- $_ := upper .Values.name }}}}
+                {{{{- if .Values.c }}}}{{{{ $_ := .Values.x.enabled }}}}{{{{ end }}}}
+                data:
+                  v: {{{{ .Values.v | quote }}}}
+            "},
+            call("p1"),
+            call("p2"),
+            call("p3"),
+        )
+    };
+    // Both templates first fail on a non-string program, so `tpl`'s own argument check decides
+    // nothing new; only the opaque template runs the programs, the twin formats them.
+    let strings = (1..=3).fold(String::new(), |mut strings, index| {
+        let _ = writeln!(
+            strings,
+            "{{{{- if not (kindIs \"string\" .Values.p{index}) }}}}{{{{ fail \"p{index}\" }}}}{{{{ end }}}}"
+        );
+        strings
+    });
+    let opaque = counters_of(&format!(
+        "{strings}{CONFIG_MAP}{}",
+        template(&|program| format!("tpl .Values.{program} $"))
+    ))?;
+    // The twin calls a function on the same operand, so both record the same invocations.
+    let literal = counters_of(&format!(
+        "{strings}{CONFIG_MAP}{}",
+        template(&|program| format!("printf \"%s\" .Values.{program}"))
+    ))?;
+    let guard_work = |counts: &std::collections::BTreeMap<&'static str, usize>| {
+        [
+            "runtime_guard_node",
+            "runtime_guard_compatibility",
+            "lift_value_choice",
+        ]
+        .map(|name| (name, counts.get(name).copied().unwrap_or_default()))
+    };
+    sim_assert_eq!(have: guard_work(&opaque), want: guard_work(&literal));
+    // Three calls, and one join (`if .Values.b`) whose arms stated different atoms.
+    let nodes = opaque.get("validity_node").copied().unwrap_or_default();
+    assert!(
+        nodes <= 3 + 1,
+        "{nodes} validity nodes for 3 calls and 1 differing join"
+    );
+    sim_assert_eq!(have: literal.get("validity_node").copied(), want: None);
+    Ok(())
+}
+
+/// Validates a multi-file chart against Helm 4.2.3 verdicts on coalesced overlays.
+fn assert_chart_cases(
+    defaults: &Value,
+    templates: &[(&str, &str)],
+    cases: &[(&str, Value, bool)],
+) -> eyre::Result<()> {
+    let values = serde_json::to_string(defaults)?;
+    let mut files = vec![
+        (
+            "Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: law
+                version: 0.1.0
+            "},
+        ),
+        ("values.yaml", values.as_str()),
+    ];
+    files.extend_from_slice(templates);
+    let schema = super::r3b_laws::law_schema(&files)?;
+    let validator = jsonschema::validator_for(&schema)?;
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// A chart-authored default `tpl` program that writes a map repairs a later field read on the
+/// default arm, while an overridden inert program still rejects.
+#[test]
+fn default_program_write_repairs_input_on_then_arm() -> eyre::Result<()> {
+    let defaults = json!({
+        "program": REPLACEMENT,
+        "x": {"enabled": false},
+    });
+    let template = format!("{}{READER}", call(".Values.program", "."));
+    assert_cases(
+        &defaults,
+        &template,
+        &[
+            ("default_valid", json!({}), true),
+            ("default_repaired", json!({"x": false}), true),
+            (
+                "overridden_inert_fails",
+                json!({"program": "plain", "x": false}),
+                false,
+            ),
+            (
+                "overridden_action_repaired",
+                json!({"program": format!("{REPLACEMENT}\n"), "x": false}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// A chart-authored default `tpl` program that conditionally overwrites a map with a scalar
+/// causes the later field read to reject on default-shaped documents.
+#[test]
+fn default_program_write_breaks_input_on_then_arm() -> eyre::Result<()> {
+    let defaults = json!({
+        "program": r#"{{- if .Values.break -}}{{- $_ := set .Values "x" false -}}{{- end -}}"#,
+        "break": false,
+        "x": {"enabled": true},
+    });
+    let template = format!("{}{READER}", call(".Values.program", "."));
+    assert_cases(
+        &defaults,
+        &template,
+        &[
+            ("default_safe", json!({}), true),
+            ("default_breaks", json!({"break": true}), false),
+            (
+                "overridden_inert_safe",
+                json!({"program": "plain", "break": true}),
+                true,
+            ),
+            (
+                "overridden_inert_bad_x",
+                json!({"program": "plain", "x": false}),
+                false,
+            ),
+            (
+                "overridden_action_repairs",
+                json!({"program": REPLACEMENT, "x": false}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// A chart-authored default `tpl` program that calls `required` on a missing value rejects
+/// default-shaped documents while keeping overridden programs open.
+#[test]
+fn default_program_required_abort_rejects_default_documents() -> eyre::Result<()> {
+    let defaults = json!({
+        "loki": {
+            "config": indoc::indoc! {r#"
+                {{- $bucket := required "Please define loki.storage.bucketNames.chunks" (dig "storage" "bucketNames" "chunks" "" .Values.loki) -}}
+                bucket: {{ $bucket }}
+            "#},
+            "storage": {"bucketNames": {"chunks": ""}},
+        }
+    });
+    let template = indoc::indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: law
+        data:
+          config.yaml: |
+            {{- tpl .Values.loki.config . | nindent 4 }}
+    "};
+    assert_chart_cases(
+        &defaults,
+        &[("templates/cm.yaml", template)],
+        &[
+            ("default_missing_chunks", json!({}), false),
+            (
+                "default_with_chunks",
+                json!({"loki": {"storage": {"bucketNames": {"chunks": "my-chunks"}}}}),
+                true,
+            ),
+            (
+                "overridden_inert_missing_chunks",
+                json!({"loki": {"config": "bucket: static"}}),
+                true,
+            ),
+            (
+                "overridden_action_missing_chunks",
+                json!({"loki": {"config": "{{ .Release.Name }}"}}),
+                true,
+            ),
+            (
+                "non_string_program",
+                json!({"loki": {"config": 123}}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// An overridden action-ful `tpl` program still takes the else arm and keeps its validity atom.
+#[test]
+fn overridden_program_keeps_validity_atom_on_else_arm() -> eyre::Result<()> {
+    let defaults = json!({
+        "program": "{{- .Values.tag -}}",
+        "tag": "v1",
+        "x": {"enabled": false},
+    });
+    let template = format!("{}{READER}", call(".Values.program", "."));
+    assert_cases(
+        &defaults,
+        &template,
+        &[
+            ("default_valid", json!({}), true),
+            ("default_bad_x", json!({"x": false}), false),
+            (
+                "overridden_inert_bad_x",
+                json!({"program": "plain", "x": false}),
+                false,
+            ),
+            (
+                "overridden_repairing_action",
+                json!({"program": REPLACEMENT, "x": false}),
+                true,
+            ),
+            (
+                "overridden_repairing_valid",
+                json!({"program": REPLACEMENT}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Tempo's shape: a read-only chart-authored default `tpl` program leaves a following `range`
+/// able to reject scalar collections on default-shaped documents.
+#[test]
+fn tempo_readonly_default_program_then_range_over_scalar_rejects() -> eyre::Result<()> {
+    let defaults = json!({
+        "config": indoc::indoc! {"
+            server:
+              port: {{ .Values.tempo.port }}
+        "},
+        "tempo": {
+            "port": 3200,
+            "extraArgs": {},
+        },
+    });
+    let template = indoc::indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: law
+          annotations:
+            checksum/config: {{ tpl .Values.config . | sha256sum }}
+        data:
+          args: |
+            {{- range $k, $v := .Values.tempo.extraArgs }}
+            - -{{ $k }}={{ $v }}
+            {{- end }}
+    "};
+    assert_chart_cases(
+        &defaults,
+        &[("templates/cm.yaml", template)],
+        &[
+            ("default_valid", json!({}), true),
+            (
+                "default_scalar_string_extra_args",
+                json!({"tempo": {"extraArgs": "bad"}}),
+                false,
+            ),
+            (
+                "default_scalar_bool_extra_args",
+                json!({"tempo": {"extraArgs": true}}),
+                false,
+            ),
+            (
+                "default_scalar_int_extra_args",
+                json!({"tempo": {"extraArgs": 1}}),
+                false,
+            ),
+            (
+                "overridden_inert_scalar_extra_args",
+                json!({"config": "server: {}", "tempo": {"extraArgs": "bad"}}),
+                false,
+            ),
+            (
+                "overridden_repairing_action",
+                json!({
+                    "config": r#"{{- $_ := set .Values.tempo "extraArgs" (dict) -}}"#,
+                    "tempo": {"extraArgs": "bad"},
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Repeated calls to a read-only chart-authored default `tpl` program across files and distinct
+/// guards preserve exact per-call verdicts and hit the memoization cache.
+#[test]
+fn repeated_readonly_default_program_memoizes_across_files_and_guards() -> eyre::Result<()> {
+    use tracing_subscriber::layer::SubscriberExt as _;
+    let defaults = json!({
+        "a": false,
+        "b": false,
+        "config": indoc::indoc! {r#"
+            {{- $req := required "need x" .Values.x -}}
+            val: {{ $req }}
+        "#},
+        "x": "",
+    });
+    let file_a = indoc::indoc! {"
+        {{- if .Values.a }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: law-a
+        data:
+          c: {{ tpl .Values.config . | sha256sum }}
+        {{- end }}
+    "};
+    let file_b = indoc::indoc! {"
+        {{- if .Values.b }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: law-b
+        data:
+          c: {{ tpl .Values.config . | sha256sum }}
+        {{- end }}
+    "};
+    let values = serde_json::to_string(&defaults)?;
+    let files = [
+        (
+            "Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: law
+                version: 0.1.0
+            "},
+        ),
+        ("values.yaml", values.as_str()),
+        ("templates/a.yaml", file_a),
+        ("templates/b.yaml", file_b),
+        ("templates/base.yaml", CONFIG_MAP),
+    ];
+    let counts = std::sync::Arc::default();
+    let subscriber = tracing_subscriber::registry().with(Counters(std::sync::Arc::clone(&counts)));
+    let schema =
+        tracing::subscriber::with_default(subscriber, || super::r3b_laws::law_schema(&files))?;
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("neither_enabled", json!({}), true),
+        ("a_enabled_missing_x", json!({"a": true}), false),
+        ("b_enabled_missing_x", json!({"b": true}), false),
+        ("b_enabled_with_x", json!({"b": true, "x": "ok"}), true),
+        (
+            "b_enabled_overridden",
+            json!({"b": true, "config": "static"}),
+            true,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    let counts = counts
+        .lock()
+        .map_err(|_| eyre::eyre!("a counting layer never panics"))?;
+    let hits = counts
+        .get("default_tpl_memo_hit")
+        .copied()
+        .unwrap_or_default();
+    assert!(
+        hits >= 1,
+        "expected at least one memo hit across repeated calls, got {counts:?}"
+    );
+    Ok(())
+}
+
+/// A default `tpl` program that reads `.Template.Name` must not reuse a cached summary from
+/// another file.
+#[test]
+fn default_program_reading_template_name_is_not_stale_across_files() -> eyre::Result<()> {
+    let defaults = json!({
+        "config": r#"{{- if contains "b.yaml" .Template.Name -}}{{- $r := required "need x" .Values.x -}}{{- end -}}"#,
+        "x": "",
+    });
+    let file_a = format!("{}{CONFIG_MAP}", call(".Values.config", "."));
+    let file_b = format!(
+        "{}{}",
+        call(".Values.config", "."),
+        CONFIG_MAP.replace("name: law", "name: law-b")
+    );
+    assert_chart_cases(
+        &defaults,
+        &[
+            ("templates/a.yaml", file_a.as_str()),
+            ("templates/b.yaml", file_b.as_str()),
+        ],
+        &[
+            ("default_missing_x_fails_in_b", json!({}), false),
+            ("default_with_x", json!({"x": "ok"}), true),
+            ("overridden_inert", json!({"config": "plain"}), true),
+        ],
+    )
+}
+
+/// A partial survival link from an earlier branch (whose failing arm already aborted) must not
+/// mask an exact-branch abort that follows after reconvergence.
+#[test]
+fn abort_after_partial_survival_still_rejects_default_documents() -> eyre::Result<()> {
+    let defaults = json!({
+        "first": false,
+        "probe": "ok",
+        "x": "",
+        "config": indoc::indoc! {r#"
+            {{- if .Values.first }}
+            {{- if not (contains "bad" (toJson .Values.probe)) }}ok{{- else }}{{- fail "bad" }}{{- end }}
+            {{- else }}
+            auth_enabled: true
+            {{- end }}
+            {{- $b := required "need x" .Values.x }}
+            bucket: {{ $b }}
+        "#},
+    });
+    let tpl = format!("{}{CONFIG_MAP}", call(".Values.config", "."));
+    assert_chart_cases(
+        &defaults,
+        &[("templates/cm.yaml", tpl.as_str())],
+        &[
+            ("default_missing_x_aborts", json!({}), false),
+            ("first_true_missing_x_aborts", json!({"first": true}), false),
+            ("default_with_x_valid", json!({"x": "chunks"}), true),
+            (
+                "first_true_with_x_valid",
+                json!({"first": true, "x": "chunks"}),
+                true,
+            ),
+            (
+                "overridden_inert_program_valid",
+                json!({"config": "plain: true\n"}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// An opaque ranged `tpl` on an untaken sibling branch must not erase the sufficient reach proof
+/// of an abort behind the clean arm after reconvergence.
+#[test]
+fn abort_behind_partial_branch_keeps_certified_sufficient_reach() -> eyre::Result<()> {
+    let defaults = json!({
+        "gate": false,
+        "items": [{"prog": "plain"}],
+        "x": "",
+    });
+    let tpl = format!(
+        "{}{CONFIG_MAP}",
+        indoc::indoc! {r#"
+            {{- if .Values.gate }}
+            {{- range .Values.items }}
+            {{- $_ := tpl .prog $ }}
+            {{- end }}
+            {{- end }}
+            {{- if .Values.gate }}
+            {{- else }}
+            {{- $_ := required "need x" .Values.x }}
+            {{- end }}
+        "#}
+    );
+    assert_chart_cases(
+        &defaults,
+        &[("templates/cm.yaml", tpl.as_str())],
+        &[
+            ("default_gate_false_missing_x_aborts", json!({}), false),
+            ("default_gate_false_with_x_valid", json!({"x": "ok"}), true),
+            (
+                "gate_true_inert_missing_x_valid",
+                json!({"gate": true}),
+                true,
+            ),
+            (
+                "gate_true_empty_items_missing_x_valid",
+                json!({"gate": true, "items": []}),
+                true,
+            ),
+        ],
+    )
+}
+
+fn sibling_opaque_tpl_schema(defaults: &Value) -> eyre::Result<Value> {
+    let values = serde_json::to_string(defaults)?;
+    let root_chart = indoc::indoc! {"
+        apiVersion: v2
+        name: law
+        version: 0.1.0
+        dependencies:
+          - name: alpha
+            version: 0.1.0
+            condition: alpha.enabled
+          - name: beta
+            version: 0.1.0
+            condition: beta.enabled
+    "};
+    let alpha_chart = indoc::indoc! {"
+        apiVersion: v2
+        name: alpha
+        version: 0.1.0
+    "};
+    let beta_chart = indoc::indoc! {"
+        apiVersion: v2
+        name: beta
+        version: 0.1.0
+    "};
+    // Helm renders `beta` before `alpha`, and both before `root` (descending slash count, then
+    // reverse lexical order).
+    let beta_tpl = indoc::indoc! {r"
+        {{- if .Values.global.prog }}{{- $_ := tpl .Values.global.prog $ }}{{- end }}
+        {{- $_ := tpl .Values.prog $ }}
+        {{- $_ := .Values.x.enabled }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: beta
+    "};
+    let alpha_tpl = indoc::indoc! {r"
+        {{- $_ := .Values.cfg.enabled }}
+        {{- $_ := .Values.global.flag.enabled }}
+        {{- if .Values.items }}
+        {{- range $k, $v := .Values.items }}
+        {{- $_ := upper $k }}
+        {{- end }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: alpha
+    "};
+    let root_tpl = indoc::indoc! {r"
+        {{- $_ := .Values.migrate.enabled }}
+        {{- if .Values.uwsgi }}
+        {{- range $k, $v := .Values.uwsgi }}
+        {{- $_ := upper $k }}
+        {{- end }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: root
+    "};
+    super::r3b_laws::law_schema(&[
+        ("Chart.yaml", root_chart),
+        ("values.yaml", values.as_str()),
+        ("templates/root.yaml", root_tpl),
+        ("charts/alpha/Chart.yaml", alpha_chart),
+        (
+            "charts/alpha/values.yaml",
+            indoc::indoc! {"
+                cfg:
+                  enabled: true
+                items:
+                  k: v
+            "},
+        ),
+        ("charts/alpha/templates/alpha.yaml", alpha_tpl),
+        ("charts/beta/Chart.yaml", beta_chart),
+        (
+            "charts/beta/values.yaml",
+            indoc::indoc! {r#"
+                prog: ""
+                x:
+                  enabled: true
+            "#},
+        ),
+        ("charts/beta/templates/beta.yaml", beta_tpl),
+    ])
+}
+
+/// A sibling subchart's opaque `tpl` (including one reading `.Values.global.*`) must not condition
+/// another chart instance's facts (member hosts, known failures, or `.Values.global` reads), while
+/// still conditioning its own instance's subsequent reads (Helm 4.2.3 `engine.go`).
+#[test]
+fn sibling_subchart_opaque_tpl_does_not_condition_other_instances() -> eyre::Result<()> {
+    let defaults = json!({
+        "global": {"prog": "", "flag": {"enabled": true}},
+        "migrate": {"enabled": true},
+        "uwsgi": {"listen": 1024},
+        "alpha": {
+            "enabled": true,
+            "cfg": {"enabled": true},
+            "items": {"k": "v"},
+        },
+        "beta": {
+            "enabled": true,
+            "prog": "",
+            "x": {"enabled": true},
+        },
+    });
+    let schema = sibling_opaque_tpl_schema(&defaults)?;
+    let validator = jsonschema::validator_for(&schema)?;
+    let action = r#"{{- $_ := set .Values "x" (dict "enabled" true) -}}"#;
+    let cases = [
+        ("defaults", json!({}), true),
+        (
+            "beta_repairs_own_x",
+            json!({"beta": {"prog": action, "x": false}}),
+            true,
+        ),
+        (
+            "beta_action_cannot_mask_alpha_member_host",
+            json!({
+                "global": {"prog": "{{ .Release.Name }}"},
+                "beta": {"prog": action},
+                "alpha": {"cfg": false},
+            }),
+            false,
+        ),
+        (
+            "beta_action_cannot_mask_alpha_global_read",
+            json!({
+                "global": {"prog": "{{ .Release.Name }}", "flag": false},
+                "beta": {"prog": action},
+            }),
+            false,
+        ),
+        (
+            "beta_action_cannot_mask_alpha_known_failure",
+            json!({
+                "global": {"prog": "{{ .Release.Name }}"},
+                "beta": {"prog": action},
+                "alpha": {"items": [{}]},
+            }),
+            false,
+        ),
+        (
+            "beta_action_cannot_mask_root_member_host",
+            json!({
+                "global": {"prog": "{{ .Release.Name }}"},
+                "beta": {"prog": action},
+                "migrate": false,
+            }),
+            false,
+        ),
+        (
+            "beta_action_cannot_mask_root_known_failure",
+            json!({
+                "global": {"prog": "{{ .Release.Name }}"},
+                "beta": {"prog": action},
+                "uwsgi": [{}],
+            }),
+            false,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// A disabled subchart whose opaque `tpl` lies under an unlowerable `*.global.*` guard must still
+/// preserve its activation condition (`enabled`) in the lowered necessary reach, so disabling the
+/// subchart discharges its validity atom instead of reopening root failures.
+#[test]
+fn disabled_subchart_opaque_tpl_under_global_guard_preserves_activation_condition()
+-> eyre::Result<()> {
+    let parent_chart = indoc::indoc! {r"
+        apiVersion: v2
+        name: parent
+        version: 0.1.0
+        dependencies:
+          - name: sub
+            version: 0.1.0
+            condition: sub.enabled
+    "};
+    let sub_chart = indoc::indoc! {r"
+        apiVersion: v2
+        name: sub
+        version: 0.1.0
+    "};
+    let sub_tpl = indoc::indoc! {r"
+        {{- if and .Values.global.flag (not .Values.useFiles) }}
+        {{- $_ := tpl (toYaml .Values.labels) $ }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: sub-cm
+    "};
+    let root_tpl = indoc::indoc! {r#"
+        {{- if eq .Values.db "sub" }}
+        {{- $_ := .Values.sub.password }}
+        {{- end }}
+        {{- range $k, $v := .Values.uwsgi }}
+        {{- $_ := upper $k }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: root-cm
+    "#};
+    let defaults = json!({
+        "db": "other",
+        "uwsgi": {},
+        "sub": {
+            "enabled": false,
+            "useFiles": false,
+            "password": "secret",
+            "labels": {},
+        },
+        "global": {
+            "flag": true,
+        },
+    });
+    let schema = super::r3b_laws::law_schema(&[
+        ("Chart.yaml", parent_chart),
+        (
+            "values.yaml",
+            indoc::indoc! {r"
+                db: other
+                uwsgi: {}
+                sub:
+                  enabled: false
+                global:
+                  flag: true
+            "},
+        ),
+        ("templates/root.yaml", root_tpl),
+        ("charts/sub/Chart.yaml", sub_chart),
+        (
+            "charts/sub/values.yaml",
+            indoc::indoc! {r"
+                useFiles: false
+                password: secret
+                labels: {}
+            "},
+        ),
+        ("charts/sub/templates/sub.yaml", sub_tpl),
+    ])?;
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        (
+            "disabled_subchart_still_rejects_bad_root_uwsgi",
+            json!({"uwsgi": [{}]}),
+            false,
+        ),
+        (
+            "enabled_subchart_with_inert_labels_still_rejects_bad_root_uwsgi",
+            json!({"sub": {"enabled": true}, "uwsgi": [{}]}),
+            false,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// Conditional opaque `tpl` whose program has no statable `action_free` predicate records
+/// `¬reach` instead of havocking the heap, while keeping reached repairing templates accepted
+/// (verified against Helm 4.2.3).
+#[test]
+fn conditional_unstatable_tpl_preserves_downstream_facts_when_unreached() -> eyre::Result<()> {
+    let defaults = json!({"extra": false, "parts": [], "items": {}});
+    let template = indoc::indoc! {r#"
+        {{- if .Values.extra }}
+        {{- $_ := tpl (join "" .Values.parts) $ }}
+        {{- end }}
+        {{- range $k, $v := .Values.items }}
+        {{- $_ := upper $k }}
+        {{- end }}
+    "#};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "unreached_bad_items_rejected",
+                json!({"items": [{}]}),
+                false,
+            ),
+            (
+                "reached_repair_accepted",
+                json!({
+                    "extra": true,
+                    "parts": [r#"{{- $_ := set .Values "items" (dict) -}}"#],
+                    "items": [{}],
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+/// An earlier template's requirement is not poisoned by a later template's `¬reach` validity
+/// atom (Helm 4.2.3 executes `z.yaml` before `a.yaml` in reverse lexical order).
+#[test]
+fn earlier_file_requirement_is_not_poisoned_by_later_unreached_tpl() -> eyre::Result<()> {
+    let defaults = json!({"extra": false, "parts": [], "items": {}});
+    let chart_yaml = indoc::indoc! {r"
+        apiVersion: v2
+        name: law
+        version: 0.1.0
+    "};
+    let values_yaml = serde_json::to_string(&defaults)?;
+    // Executes first in Helm's reverse lexical file order, before `a.yaml`'s `tpl`.
+    let earlier = indoc::indoc! {r"
+        {{- range $k, $v := .Values.items }}
+        {{- $_ := upper $k }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: z
+    "};
+    // Executes second, introducing a conditional opaque `tpl` before reading `.Values.items`.
+    let later = indoc::indoc! {r#"
+        {{- if .Values.extra }}
+        {{- $_ := tpl (join "" .Values.parts) $ }}
+        {{- end }}
+        {{- range $k, $v := .Values.items }}
+        {{- $_ := upper $k }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: a
+    "#};
+    let schema = super::r3b_laws::law_schema(&[
+        ("Chart.yaml", chart_yaml),
+        ("values.yaml", &values_yaml),
+        ("templates/z.yaml", earlier),
+        ("templates/a.yaml", later),
+    ])?;
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        (
+            "unreached_bad_items_rejected",
+            json!({"items": [{}]}),
+            false,
+        ),
+        (
+            "later_repair_still_fails_in_earlier_file",
+            json!({
+                "extra": true,
+                "parts": [r#"{{- $_ := set .Values "items" (dict) -}}"#],
+                "items": [{}],
+            }),
+            false,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// Chart-authored `{{` defaults wrapped in `toString` or a `typeIs "string" | ternary` helper
+/// execute on default values while keeping overriding `{{` programs accepted (Helm 4.2.3).
+#[test]
+fn default_tpl_program_unwraps_tostring_and_select_while_keeping_override_accepted()
+-> eyre::Result<()> {
+    let defaults = json!({
+        "secretName": "{{ upper .Values.label }}-tls",
+        "label": "ok",
+    });
+    let chart_yaml = indoc::indoc! {r"
+        apiVersion: v2
+        name: law
+        version: 0.1.0
+    "};
+    let values_yaml = serde_json::to_string(&defaults)?;
+    let helpers = indoc::indoc! {r#"
+        {{- define "render" -}}
+        {{- $value := typeIs "string" .value | ternary .value (.value | toYaml) }}
+        {{- if contains "{{" (toJson .value) }}
+        {{- tpl $value .context }}
+        {{- else }}
+        {{- $value }}
+        {{- end }}
+        {{- end -}}
+    "#};
+    let cm = indoc::indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: {{ tpl (.Values.secretName | toString) $ | quote }}
+          annotations:
+            rendered: {{ include "render" (dict "value" .Values.secretName "context" $) | quote }}
+    "#};
+    let schema = super::r3b_laws::law_schema(&[
+        ("Chart.yaml", chart_yaml),
+        ("values.yaml", &values_yaml),
+        ("templates/_helpers.tpl", helpers),
+        ("templates/cm.yaml", cm),
+    ])?;
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        (
+            "default_tpl_rejects_bad_label",
+            json!({"label": 123}),
+            false,
+        ),
+        (
+            "override_action_skips_label",
+            json!({"secretName": "{{ .Release.Name }}-tls", "label": 123}),
+            true,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// `tpl (toYaml (concat ...)) $` proves the serialized sequence action-free whenever each
+/// operand slice is action-free, while keeping any repairing `{{` element accepted (Helm 4.2.3).
+#[test]
+fn concat_toyaml_tpl_preserves_downstream_facts_when_parts_are_action_free() -> eyre::Result<()> {
+    let defaults = json!({"globalEnv": [], "localEnv": [], "items": {}});
+    let template = indoc::indoc! {r"
+        {{- with (concat .Values.globalEnv .Values.localEnv) }}
+        {{- $_ := tpl (toYaml .) $ }}
+        {{- end }}
+        {{- range $k, $v := .Values.items }}
+        {{- $_ := upper $k }}
+        {{- end }}
+    "};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "nonempty_inert_concat_rejects_bad_items",
+                json!({"globalEnv": [{"name": "A", "value": "1"}], "items": [{}]}),
+                false,
+            ),
+            (
+                "nonempty_repairing_concat_accepted",
+                json!({
+                    "globalEnv": [{"name": "A", "value": r#"{{- $_ := set .Values "items" (dict) -}}"#}],
+                    "items": [{}],
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+/// `tpl (toYaml (append ...)) $` and `tpl (toYaml (without ...)) $` prove the serialized
+/// sequence action-free whenever their operand values are action-free, while keeping repairing
+/// `{{` controls accepted (Helm 4.2.3).
+#[test]
+fn sequence_edit_and_without_toyaml_tpl_preserve_downstream_facts_when_action_free()
+-> eyre::Result<()> {
+    let defaults = json!({"base": [], "extra": "plain", "items": {}});
+    let template = indoc::indoc! {r#"
+        {{- with (append .Values.base .Values.extra) }}
+        {{- $_ := tpl (toYaml .) $ }}
+        {{- end }}
+        {{- with (without .Values.base "drop") }}
+        {{- $_ := tpl (toYaml .) $ }}
+        {{- end }}
+        {{- range $k, $v := .Values.items }}
+        {{- $_ := upper $k }}
+        {{- end }}
+    "#};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "inert_append_and_without_reject_bad_items",
+                json!({"base": ["keep"], "extra": "ok", "items": [{}]}),
+                false,
+            ),
+            (
+                "repairing_append_extra_accepted",
+                json!({
+                    "base": ["keep"],
+                    "extra": r#"{{- $_ := set .Values "items" (dict) -}}"#,
+                    "items": [{}],
+                }),
+                true,
+            ),
+            (
+                "repairing_base_element_accepted",
+                json!({
+                    "base": [r#"{{- $_ := set .Values "items" (dict) -}}"#],
+                    "items": [{}],
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Recording `PathLink` and local-binding validity keeps `required` on a pre-bound local variable
+/// inside a conditional opaque `tpl` branch rejected (Go locals holding `nil`/`""` are immutable
+/// across `tpl`), while still accepting repairs of post-`tpl` `.Values` reads and post-`tpl`
+/// branch guards (Helm 4.2.3).
+#[test]
+fn prebound_local_required_inside_conditional_tpl_branch_stays_rejected() -> eyre::Result<()> {
+    let defaults = json!({
+        "enabled": false,
+        "password": "",
+        "pw2": "",
+        "after": "ok",
+        "flag": false,
+        "parts": [],
+        "items": {},
+    });
+    let template = indoc::indoc! {r#"
+        {{- if .Values.enabled }}
+        {{- $pw := .Values.password }}
+        {{- $pw2 := .Values.pw2 }}
+        {{- $_ := tpl (join "" .Values.parts) $ }}
+        {{- $_ := required "password required" $pw }}
+        {{- $_ := required "after required" .Values.after }}
+        {{- if .Values.flag }}
+        {{- $_ := required "guarded required" $pw2 }}
+        {{- end }}
+        {{- end }}
+        {{- range $k, $v := .Values.items }}
+        {{- $_ := upper $k }}
+        {{- end }}
+    "#};
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "unreached_bad_items_rejected",
+                json!({"items": [{}]}),
+                false,
+            ),
+            (
+                "reached_missing_prebound_password_rejected",
+                json!({"enabled": true, "password": "", "parts": ["plain"]}),
+                false,
+            ),
+            (
+                "reached_tpl_set_cannot_repair_prebound_scalar",
+                json!({
+                    "enabled": true,
+                    "password": "",
+                    "parts": [r#"{{- $_ := set .Values "password" "fixed" -}}"#],
+                }),
+                false,
+            ),
+            (
+                "reached_tpl_set_can_repair_post_tpl_values_read",
+                json!({
+                    "enabled": true,
+                    "password": "ok",
+                    "after": "",
+                    "parts": [r#"{{- $_ := set .Values "after" "fixed" -}}"#],
+                }),
+                true,
+            ),
+            (
+                "reached_tpl_set_can_disable_post_tpl_branch_guard",
+                json!({
+                    "enabled": true,
+                    "password": "ok",
+                    "flag": true,
+                    "parts": [r#"{{- $_ := set .Values "flag" false -}}"#],
+                }),
+                true,
+            ),
+            (
+                "reached_valid_password_allows_tpl_repair_of_downstream_items",
+                json!({
+                    "enabled": true,
+                    "password": "ok",
+                    "parts": [r#"{{- $_ := set .Values "items" (dict) -}}"#],
+                    "items": [{}],
+                }),
+                true,
+            ),
+        ],
+    )
+}

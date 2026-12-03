@@ -83,6 +83,7 @@ pub(crate) enum HeapEffect {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct FunctionSemantics {
     known: bool,
+    deterministic: bool,
     pub(crate) input_read: InputRead,
     pub(crate) heap_effect: HeapEffect,
     pub(crate) success: SuccessType,
@@ -99,6 +100,7 @@ pub(crate) struct FunctionSemantics {
 
 const UNKNOWN: FunctionSemantics = FunctionSemantics {
     known: false,
+    deterministic: false,
     input_read: InputRead::Value,
     heap_effect: HeapEffect::Unknown,
     success: SuccessType::Selected,
@@ -264,12 +266,25 @@ const NONEMPTY: FunctionSemantics = FunctionSemantics {
 impl FunctionSemantics {
     const fn recognized(self) -> Self {
         Self {
+            deterministic: true,
             heap_effect: match self.heap_effect {
                 HeapEffect::Unknown => HeapEffect::ReadOnly,
                 HeapEffect::ReadOnly | HeapEffect::Operands => self.heap_effect,
             },
             ..self
         }
+    }
+
+    const fn nondeterministic(self) -> Self {
+        Self {
+            deterministic: false,
+            ..self
+        }
+    }
+
+    /// Reports whether the operation is audited deterministic for memoization (ADR 0069, 0072 §11).
+    pub(crate) const fn is_deterministic(self) -> bool {
+        self.deterministic
     }
 
     const fn reading(self, input_read: InputRead) -> Self {
@@ -365,15 +380,7 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         "fromJsonArray" | "fromYamlArray" => UNKNOWN.fixed(&[Text], Slice),
         "fromYaml" => PRESERVING.fixed(&[Text], Map),
         "ge" | "gt" | "le" | "lt" | "ne" => UNKNOWN.fixed(&[Unknown, Unknown], Bool),
-        "genCA" => UNKNOWN.selected(&[Text, Int], None),
-        "genCAWithKey" => UNKNOWN.selected(&[Text, Int, Text], None),
-        "genSelfSignedCert" => IP_CERTIFICATE.selected(&[Text, Slice, Slice, Int], None),
-        "genSelfSignedCertWithKey" => UNKNOWN.selected(&[Text, Slice, Slice, Int, Text], None),
-        "genSignedCert" => IP_CERTIFICATE.selected(&[Text, Slice, Slice, Int, Unknown], None),
-        "genSignedCertWithKey" => UNKNOWN.selected(&[Text, Slice, Slice, Int, Unknown, Text], None),
-        "htpasswd" | "trimAll" | "trimPrefix" | "trimSuffix" => {
-            TRANSFORM.fixed(&[Text, Text], Text)
-        }
+        "trimAll" | "trimPrefix" | "trimSuffix" => TRANSFORM.fixed(&[Text, Text], Text),
         "include" | "template" => UNKNOWN
             .fixed(&[Text, Unknown], Text)
             .writing(HeapEffect::Unknown),
@@ -383,7 +390,6 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         "int64" => NUMERIC_CAST.fixed(&[Unknown], Int64),
         "kindOf" | "typeOf" => DESCRIPTOR.fixed(&[Unknown], Text),
         "kindIs" | "typeIs" | "typeIsLike" => DESCRIPTOR.fixed(&[Text, Unknown], Bool),
-        "lookup" => KNOWN.fixed(&[Text, Text, Text, Text], Map),
         "biggest" | "max" | "min" | "mul" => ARITHMETIC.variadic(&[Unknown], Unknown, Int64),
         "maxf" | "minf" | "mulf" | "subf" => ARITHMETIC.variadic(&[Unknown], Unknown, Float64),
         "mustDateModify" => DURATION_PARSER.selected(&[Text, Unknown], None),
@@ -400,7 +406,7 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         "mustToJson" | "mustToRawJson" | "mustToPrettyJson" | "toJson" | "toRawJson"
         | "toPrettyJson" => UNKNOWN.fixed(&[Unknown], Text).reading(InputRead::Contents),
         "mustUniq" | "uniq" => PRESERVING_STRICT.fixed(&[Slice], Slice),
-        "now" => UNKNOWN.fixed(&[], Unknown),
+        "now" => UNKNOWN.fixed(&[], Unknown).nondeterministic(),
         "plural" => UNKNOWN.fixed(&[Text, Text, Int], Text),
         "print" | "println" => UNKNOWN
             .variadic(&[], Unknown, Text)
@@ -408,9 +414,9 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         "printf" => FORMATTER.variadic(&[Text], Unknown, Text),
         "quote" | "squote" | "urlquery" => STRINGIFIER.variadic(&[], Unknown, Text),
         "randAlpha" | "randAlphaNum" | "randAscii" | "randBytes" | "randNumeric" => {
-            UNKNOWN.fixed(&[Int], Text)
+            UNKNOWN.fixed(&[Int], Text).nondeterministic()
         }
-        "randInt" => UNKNOWN.fixed(&[Int, Int], Int),
+        "randInt" => UNKNOWN.fixed(&[Int, Int], Int).nondeterministic(),
         "regexSplit" => REGEX_SPLIT.fixed(&[Text, Text, Int], Slice),
         "repeat" | "trunc" => TRANSFORM.fixed(&[Int, Text], Text),
         "required" => UNKNOWN.selected(&[Text, Unknown], None),
@@ -433,7 +439,7 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         "until" => UNKNOWN.selected(&[Int], None),
         "untilStep" => UNKNOWN.selected(&[Int, Int, Int], None),
         "urlParse" => URL_PARSER.fixed(&[Text], Map),
-        "uuidv4" => NONEMPTY.fixed(&[], Text),
+        "uuidv4" => NONEMPTY.fixed(&[], Text).nondeterministic(),
         "wrapWith" => UNKNOWN.fixed(&[Int, Text, Text], Text),
         _ => collection_semantics(function),
     }
@@ -496,9 +502,8 @@ fn collection_semantics(function: &str) -> FunctionSemantics {
             .variadic(&[], Unknown, Text)
             .reading(InputRead::Contents),
         "date" => UNKNOWN.fixed(&[Text, Unknown], Text),
-        "ago" | "duration" | "durationRound" | "htmlDate" | "unixEpoch" => {
-            UNKNOWN.fixed(&[Unknown], Text)
-        }
+        "ago" => UNKNOWN.fixed(&[Unknown], Text).nondeterministic(),
+        "duration" | "durationRound" | "htmlDate" | "unixEpoch" => UNKNOWN.fixed(&[Unknown], Text),
         "htmlDateInZone" => UNKNOWN.fixed(&[Unknown, Text], Text),
         "dateInZone" | "date_in_zone" => UNKNOWN.fixed(&[Text, Unknown, Text], Text),
         "dateModify" | "date_modify" => UNKNOWN.selected(&[Text, Unknown], None),
@@ -507,11 +512,12 @@ fn collection_semantics(function: &str) -> FunctionSemantics {
         "toDecimal" => UNKNOWN.fixed(&[Unknown], Int64),
         "div" | "mod" => UNKNOWN.fixed(&[Unknown, Unknown], Int64),
         "divf" => UNKNOWN.variadic(&[Unknown], Unknown, Float64),
-        "b32dec" | "b32enc" | "base" | "bcrypt" | "camelcase" | "dir" | "ext" | "genPrivateKey"
-        | "getHostByName" | "initials" | "kebabcase" | "nospace" | "osBase" | "osClean"
-        | "osDir" | "osExt" | "regexQuoteMeta" | "snakecase" | "swapcase" | "untitle" => {
-            UNKNOWN.fixed(&[Text], Text)
+        "bcrypt" | "genPrivateKey" | "getHostByName" => {
+            UNKNOWN.fixed(&[Text], Text).nondeterministic()
         }
+        "b32dec" | "b32enc" | "base" | "camelcase" | "dir" | "ext" | "initials" | "kebabcase"
+        | "nospace" | "osBase" | "osClean" | "osDir" | "osExt" | "regexQuoteMeta" | "snakecase"
+        | "swapcase" | "untitle" => UNKNOWN.fixed(&[Text], Text),
         "isAbs" | "osIsAbs" => UNKNOWN.fixed(&[Text], Bool),
         "hello" => UNKNOWN.fixed(&[], Text),
         "derivePassword" => UNKNOWN.fixed(&[Unknown, Text, Text, Text, Text], Text),
@@ -519,13 +525,40 @@ fn collection_semantics(function: &str) -> FunctionSemantics {
             .fixed(&[Unknown, Unknown], Bool)
             .reading(InputRead::Contents),
         "toToml" | "urlJoin" => UNKNOWN.fixed(&[Unknown], Text).reading(InputRead::Contents),
-        "decryptAES" | "encryptAES" | "mustRegexFind" | "regexFind" | "trimall" => {
+        "encryptAES" => UNKNOWN.fixed(&[Text, Text], Text).nondeterministic(),
+        "decryptAES" | "mustRegexFind" | "regexFind" | "trimall" => {
             UNKNOWN.fixed(&[Text, Text], Text)
         }
         "mustWithout" | "without" => UNKNOWN
             .variadic(&[Unknown], Unknown, Slice)
             .reading(InputRead::Contents),
-        "shuffle" => UNKNOWN.fixed(&[Text], Text),
+        "shuffle" => UNKNOWN.fixed(&[Text], Text).nondeterministic(),
+        _ => external_semantics(function),
+    }
+}
+
+fn external_semantics(function: &str) -> FunctionSemantics {
+    match function {
+        "genCA" => UNKNOWN.selected(&[Text, Int], None).nondeterministic(),
+        "genCAWithKey" => UNKNOWN
+            .selected(&[Text, Int, Text], None)
+            .nondeterministic(),
+        "genSelfSignedCert" => IP_CERTIFICATE
+            .selected(&[Text, Slice, Slice, Int], None)
+            .nondeterministic(),
+        "genSelfSignedCertWithKey" => UNKNOWN
+            .selected(&[Text, Slice, Slice, Int, Text], None)
+            .nondeterministic(),
+        "genSignedCert" => IP_CERTIFICATE
+            .selected(&[Text, Slice, Slice, Int, Unknown], None)
+            .nondeterministic(),
+        "genSignedCertWithKey" => UNKNOWN
+            .selected(&[Text, Slice, Slice, Int, Unknown, Text], None)
+            .nondeterministic(),
+        "htpasswd" => TRANSFORM.fixed(&[Text, Text], Text).nondeterministic(),
+        "lookup" => KNOWN
+            .fixed(&[Text, Text, Text, Text], Map)
+            .nondeterministic(),
         _ => UNKNOWN,
     }
 }

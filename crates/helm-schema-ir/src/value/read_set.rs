@@ -1,28 +1,124 @@
 use std::cell::OnceCell;
-use std::cmp::Ordering;
-use std::collections::BTreeMap;
-
-use ahash::AHashSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use super::RuntimeRead;
+use ahash::{AHashMap, AHashSet};
+use helm_schema_core::{Predicate, Validity, ValuesPath};
 
-type Link = Option<Rc<Node>>;
+use super::{ReadCoverage, RuntimeRead};
+
+fn coverage_bit(coverage: ReadCoverage) -> u16 {
+    match coverage {
+        ReadCoverage::ExactPath => 1 << 0,
+        ReadCoverage::UnknownRegion => 1 << 1,
+        ReadCoverage::DefaultFallback => 1 << 2,
+        ReadCoverage::RootMergeFallback => 1 << 3,
+        ReadCoverage::OpaqueValuesRoot => 1 << 4,
+        ReadCoverage::SerializedInfluence => 1 << 5,
+        ReadCoverage::MemberHost { allows_nil: false } => 1 << 6,
+        ReadCoverage::MemberHost { allows_nil: true } => 1 << 7,
+        ReadCoverage::MapArgument { allows_nil: false } => 1 << 8,
+        ReadCoverage::MapArgument { allows_nil: true } => 1 << 9,
+    }
+}
+
+fn coverage_mask(coverages: &[ReadCoverage]) -> u16 {
+    coverages
+        .iter()
+        .fold(0_u16, |mask, coverage| mask | coverage_bit(*coverage))
+}
+
+/// Persistent append/union DAG of recorded reads.
+///
+/// Inserts and branch unions are O(1) persistent shares; deduplication and ordering happen
+/// once when a file or loop materializes its read set.
+#[derive(Debug)]
+enum ReadLog {
+    Empty,
+    One {
+        coverages: u16,
+        parent: Option<Rc<Self>>,
+        read: Rc<RuntimeRead>,
+    },
+    Batch {
+        coverages: u16,
+        parent: Option<Rc<Self>>,
+        coverage: ReadCoverage,
+        paths: Box<[ValuesPath]>,
+        condition: Predicate,
+        validity: Option<Validity>,
+    },
+    Union {
+        coverages: u16,
+        left: Rc<Self>,
+        right: Rc<Self>,
+    },
+}
+
+impl ReadLog {
+    fn coverages(&self) -> u16 {
+        match self {
+            Self::Empty => 0,
+            Self::One { coverages, .. }
+            | Self::Batch { coverages, .. }
+            | Self::Union { coverages, .. } => *coverages,
+        }
+    }
+}
+
+impl Drop for ReadLog {
+    fn drop(&mut self) {
+        let mut pending = Vec::new();
+        detach_log(self, &mut pending);
+        while let Some(log) = pending.pop() {
+            if let Ok(mut log) = Rc::try_unwrap(log) {
+                detach_log(&mut log, &mut pending);
+            }
+        }
+    }
+}
+
+fn detach_log(log: &mut ReadLog, pending: &mut Vec<Rc<ReadLog>>) {
+    match log {
+        ReadLog::Empty => {}
+        ReadLog::One {
+            coverages: _,
+            parent,
+            read: _,
+        }
+        | ReadLog::Batch {
+            coverages: _,
+            parent,
+            coverage: _,
+            paths: _,
+            condition: _,
+            validity: _,
+        } => pending.extend(parent.take()),
+        ReadLog::Union {
+            coverages: _,
+            left,
+            right,
+        } => {
+            let empty = Rc::new(ReadLog::Empty);
+            pending.push(std::mem::replace(left, Rc::clone(&empty)));
+            pending.push(std::mem::replace(right, empty));
+        }
+    }
+}
 
 #[derive(Debug)]
-struct Node {
-    entry: Rc<RuntimeRead>,
-    left: Link,
-    right: Link,
-    height: usize,
-    length: usize,
+struct MaterializedReads {
+    witnesses: Box<[Rc<RuntimeRead>]>,
+    #[cfg(test)]
+    key_count: usize,
 }
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct ReadSet {
-    root: Link,
+    log: Option<Rc<ReadLog>>,
     coverage: Option<Rc<CoverageRequest>>,
-    resolved: OnceCell<Link>,
+    recorded: OnceCell<Rc<MaterializedReads>>,
+    resolved: OnceCell<Rc<MaterializedReads>>,
 }
 
 #[derive(Debug)]
@@ -31,7 +127,7 @@ enum CoverageRequest {
     Observe {
         parent: Option<Rc<Self>>,
         heap: Rc<super::HeapVersion>,
-        condition: helm_schema_core::Predicate,
+        condition: Predicate,
     },
     Union {
         yes: Rc<Self>,
@@ -68,76 +164,137 @@ fn detach_coverage(request: &mut CoverageRequest, pending: &mut Vec<Rc<CoverageR
 }
 
 impl ReadSet {
+    #[cfg(test)]
     pub(super) fn len(&self) -> usize {
-        length(&self.root)
+        self.recorded_materialized().key_count
     }
 
     pub(super) fn clear(&mut self) {
-        self.root = None;
+        self.log = None;
         self.coverage = None;
+        self.recorded.take();
         self.resolved.take();
     }
 
     #[tracing::instrument(skip_all, level = "debug", target = "helm_schema_ir::value::read_work")]
-    pub(super) fn insert(&mut self, entry: RuntimeRead) -> bool {
+    pub(super) fn insert(&mut self, entry: RuntimeRead) {
+        if let Some(ReadLog::One {
+            coverages: _,
+            parent: _,
+            read,
+        }) = self.log.as_deref()
+            && read.as_ref() == &entry
+        {
+            return;
+        }
+        self.recorded.take();
         self.resolved.take();
-        let before = self.len();
-        self.root = Some(insert(&self.root, Rc::new(entry)));
-        self.len() != before
+        let parent = self.log.take();
+        let coverages =
+            parent.as_deref().map_or(0, ReadLog::coverages) | coverage_bit(entry.coverage);
+        self.log = Some(Rc::new(ReadLog::One {
+            coverages,
+            parent,
+            read: Rc::new(entry),
+        }));
     }
 
-    pub(super) fn insert_regions(
+    #[tracing::instrument(skip_all, level = "debug", target = "helm_schema_ir::value::read_work")]
+    pub(super) fn insert_batch(
         &mut self,
-        paths: &std::collections::BTreeSet<helm_schema_core::ValuesPath>,
-        condition: &helm_schema_core::Predicate,
+        paths: Vec<ValuesPath>,
+        coverage: ReadCoverage,
+        condition: &Predicate,
+        validity: Option<&Validity>,
     ) {
         if paths.is_empty() {
             return;
         }
+        self.recorded.take();
         self.resolved.take();
-        let mut reads = paths.iter().map(|path| RuntimeRead {
-            coverage: super::ReadCoverage::UnknownRegion,
-            path: path.clone(),
+        let parent = self.log.take();
+        let coverages = parent.as_deref().map_or(0, ReadLog::coverages) | coverage_bit(coverage);
+        self.log = Some(Rc::new(ReadLog::Batch {
+            coverages,
+            parent,
+            coverage,
+            paths: paths.into_boxed_slice(),
             condition: condition.clone(),
-        });
-        self.root = union(&self.root, &from_sorted(&mut reads, paths.len()));
+            validity: validity.cloned(),
+        }));
+    }
+
+    pub(super) fn insert_regions(&mut self, paths: &BTreeSet<ValuesPath>, condition: &Predicate) {
+        if paths.is_empty() {
+            return;
+        }
+        self.insert_batch(
+            paths.iter().cloned().collect(),
+            ReadCoverage::UnknownRegion,
+            condition,
+            None,
+        );
     }
 
     pub(super) fn union(&self, other: &Self) -> Self {
+        let log = match (&self.log, &other.log) {
+            (Some(left), Some(right)) if Rc::ptr_eq(left, right) => Some(Rc::clone(left)),
+            (Some(left), Some(right)) => Some(Rc::new(ReadLog::Union {
+                coverages: left.coverages() | right.coverages(),
+                left: Rc::clone(left),
+                right: Rc::clone(right),
+            })),
+            (left, right) => left.clone().or_else(|| right.clone()),
+        };
+        let coverage = match (&self.coverage, &other.coverage) {
+            (Some(yes), Some(no)) if !Rc::ptr_eq(yes, no) => {
+                Some(Rc::new(CoverageRequest::Union {
+                    yes: Rc::clone(yes),
+                    no: Rc::clone(no),
+                }))
+            }
+            (yes, no) => yes.clone().or_else(|| no.clone()),
+        };
         Self {
-            root: union(&self.root, &other.root),
-            coverage: match (&self.coverage, &other.coverage) {
-                (Some(yes), Some(no)) if !Rc::ptr_eq(yes, no) => {
-                    Some(Rc::new(CoverageRequest::Union {
-                        yes: Rc::clone(yes),
-                        no: Rc::clone(no),
-                    }))
-                }
-                (yes, no) => yes.clone().or_else(|| no.clone()),
-            },
+            log,
+            coverage,
+            recorded: OnceCell::new(),
             resolved: OnceCell::new(),
         }
     }
 
-    pub(super) fn without_coverage(&self, coverage: super::ReadCoverage) -> Self {
-        if !contains_coverage(&self.root, coverage) {
+    #[cfg(test)]
+    pub(super) fn without_coverage(&self, coverage: ReadCoverage) -> Self {
+        let recorded = self.recorded_materialized();
+        if !recorded
+            .witnesses
+            .iter()
+            .any(|read| read.coverage == coverage)
+        {
             return self.clone();
         }
-        Self {
-            root: union(
-                &before_coverage(&self.root, coverage),
-                &after_coverage(&self.root, coverage),
-            ),
+        let mut filtered = Self {
+            log: None,
             coverage: self.coverage.clone(),
+            recorded: OnceCell::new(),
             resolved: OnceCell::new(),
+        };
+        for read in &recorded.witnesses {
+            if read.coverage != coverage {
+                let parent = filtered.log.take();
+                let coverages =
+                    parent.as_deref().map_or(0, ReadLog::coverages) | coverage_bit(read.coverage);
+                filtered.log = Some(Rc::new(ReadLog::One {
+                    coverages,
+                    parent,
+                    read: Rc::clone(read),
+                }));
+            }
         }
+        filtered
     }
 
-    pub(super) fn observe_heap(
-        &mut self,
-        heap: Rc<super::HeapVersion>,
-        condition: helm_schema_core::Predicate,
-    ) {
+    pub(super) fn observe_heap(&mut self, heap: Rc<super::HeapVersion>, condition: Predicate) {
         self.resolved.take();
         if let Some(request) = &self.coverage
             && let CoverageRequest::Observe {
@@ -157,69 +314,354 @@ impl ReadSet {
         }));
     }
 
-    fn projection(&self) -> &Link {
-        self.resolved.get_or_init(|| {
-            let mut reads = Self {
-                root: self.root.clone(),
-                ..Self::default()
-            };
-            let mut groups = BTreeMap::<_, Vec<_>>::new();
-            let mut pending = Vec::new();
-            if let Some(request) = &self.coverage {
-                pending.push(request.as_ref());
+    pub(super) fn regions<'a>(sets: impl IntoIterator<Item = &'a Self>) -> RegionProjection<'a> {
+        let mut groups = BTreeMap::<_, Vec<_>>::new();
+        let mut distinct_guard_nodes = AHashSet::new();
+        let mut pending: Vec<_> = sets
+            .into_iter()
+            .filter_map(|reads| reads.coverage.as_deref())
+            .collect();
+        pending.reverse();
+        let mut seen = AHashSet::new();
+        while let Some(request) = pending.pop() {
+            if !seen.insert(std::ptr::from_ref(request)) {
+                continue;
             }
-            let mut seen = AHashSet::new();
-            while let Some(request) = pending.pop() {
-                if !seen.insert(std::ptr::from_ref(request)) {
-                    continue;
-                }
-                match request {
-                    CoverageRequest::Empty => {}
-                    CoverageRequest::Observe {
-                        parent,
-                        heap,
-                        condition,
-                    } => {
-                        groups
-                            .entry((condition, heap.input_paths.id(), heap.arena.as_ptr()))
-                            .or_default()
-                            .push(heap.as_ref());
-                        if let Some(parent) = parent {
-                            pending.push(parent.as_ref());
+            match request {
+                CoverageRequest::Empty => {}
+                CoverageRequest::Observe {
+                    parent,
+                    heap,
+                    condition,
+                } => {
+                    match groups.entry((condition, heap.input_paths.id(), heap.arena.as_ptr())) {
+                        std::collections::btree_map::Entry::Vacant(group) => {
+                            group.insert(vec![heap.as_ref()]);
+                        }
+                        std::collections::btree_map::Entry::Occupied(mut group) => {
+                            if group.key().0.node_id() != condition.node_id() {
+                                distinct_guard_nodes.insert(condition);
+                            }
+                            group.get_mut().push(heap.as_ref());
                         }
                     }
-                    CoverageRequest::Union { yes, no } => {
-                        pending.extend([no.as_ref(), yes.as_ref()]);
+                    if let Some(parent) = parent {
+                        pending.push(parent.as_ref());
                     }
                 }
-            }
-            for ((condition, _generation, _arena), mut roots) in groups {
-                roots.sort_unstable_by_key(|root| root.id.ordinal);
-                roots.dedup_by_key(|root| root.id.ordinal);
-                if let Some(first) = roots.first() {
-                    super::heap_regions::project(condition, &first.input_paths, &roots, &mut reads);
+                CoverageRequest::Union { yes, no } => {
+                    pending.extend([no.as_ref(), yes.as_ref()]);
                 }
             }
-            reads.root
+        }
+        RegionProjection {
+            groups,
+            distinct_guard_nodes,
+        }
+    }
+
+    fn recorded_materialized(&self) -> &Rc<MaterializedReads> {
+        self.recorded
+            .get_or_init(|| Rc::new(materialize_logs(self.log.as_deref(), None)))
+    }
+
+    fn projection(&self) -> &Rc<MaterializedReads> {
+        self.resolved.get_or_init(|| {
+            if self.coverage.is_none() {
+                return Rc::clone(self.recorded_materialized());
+            }
+            let projected = self.project_regions(|_| true);
+            Rc::clone(projected.recorded_materialized())
         })
     }
 
-    /// The recorded reads of `coverage`, in order. A heap observation projects only
-    /// [`super::ReadCoverage::UnknownRegion`] reads, so other coverages need no projection.
-    pub(super) fn recorded(&self, coverage: super::ReadCoverage) -> Vec<&RuntimeRead> {
-        let mut reads = Vec::new();
-        collect_coverage(self.root.as_deref(), coverage, &mut reads);
+    pub(super) fn project_regions(&self, include: impl FnMut(&Predicate) -> bool) -> Self {
+        let mut reads = Self {
+            log: self.log.clone(),
+            ..Self::default()
+        };
+        let mut regions = Self::regions([self]);
+        regions.retain(include);
+        regions.visit(|condition, paths| reads.insert_regions(paths, condition));
         reads
     }
 
+    /// Collects recorded reads across all `sets`, visiting every shared log node once.
+    pub(super) fn collect_recorded_all<'a>(
+        sets: impl IntoIterator<Item = &'a Self>,
+    ) -> Box<[Rc<RuntimeRead>]> {
+        materialize_logs(sets.into_iter().filter_map(|set| set.log.as_deref()), None).witnesses
+    }
+
+    /// Collects recorded reads whose coverage is in `coverages`, visiting every shared node once.
+    pub(super) fn collect_recorded_coverages<'a>(
+        sets: impl IntoIterator<Item = &'a Self>,
+        coverages: &[ReadCoverage],
+    ) -> Box<[Rc<RuntimeRead>]> {
+        materialize_logs(
+            sets.into_iter().filter_map(|set| set.log.as_deref()),
+            Some(coverages),
+        )
+        .witnesses
+    }
+
+    /// The recorded reads of `coverage`, in order. A heap observation projects only
+    /// [`ReadCoverage::UnknownRegion`] reads, so other coverages need no projection.
+    pub(super) fn recorded(&self, coverage: ReadCoverage) -> Vec<&RuntimeRead> {
+        if self
+            .log
+            .as_deref()
+            .is_none_or(|log| log.coverages() & coverage_bit(coverage) == 0)
+        {
+            return Vec::new();
+        }
+        let witnesses = &self.recorded_materialized().witnesses;
+        let start = witnesses.partition_point(|read| read.coverage < coverage);
+        witnesses
+            .get(start..)
+            .unwrap_or_default()
+            .iter()
+            .take_while(|read| read.coverage == coverage)
+            .map(Rc::as_ref)
+            .collect()
+    }
+
     pub(super) fn iter(&self) -> ReadIter<'_> {
-        let root = self.projection();
-        let mut result = ReadIter {
-            pending: Vec::new(),
-            remaining: length(root),
+        ReadIter(self.projection().witnesses.iter())
+    }
+
+    pub(super) fn iter_recorded(&self) -> ReadIter<'_> {
+        ReadIter(self.recorded_materialized().witnesses.iter())
+    }
+}
+
+enum ReadWitnesses {
+    Single(Rc<RuntimeRead>),
+    Multiple(Vec<Rc<RuntimeRead>>),
+}
+
+fn push_read_witness(
+    entries: &mut AHashMap<(ReadCoverage, ValuesPath, Predicate), ReadWitnesses>,
+    read: Rc<RuntimeRead>,
+) {
+    let key = (read.coverage, read.path.clone(), read.condition.clone());
+    match entries.entry(key) {
+        std::collections::hash_map::Entry::Vacant(slot) => {
+            slot.insert(ReadWitnesses::Single(read));
+        }
+        std::collections::hash_map::Entry::Occupied(mut slot) => match slot.get_mut() {
+            ReadWitnesses::Single(existing) => {
+                if existing.validity != read.validity {
+                    let first = Rc::clone(existing);
+                    let mut list = vec![first, read];
+                    list.sort_unstable_by(|left, right| left.validity.cmp(&right.validity));
+                    *slot.get_mut() = ReadWitnesses::Multiple(list);
+                }
+            }
+            ReadWitnesses::Multiple(existing) => {
+                if let Err(position) =
+                    existing.binary_search_by(|known| known.validity.cmp(&read.validity))
+                {
+                    existing.insert(position, read);
+                }
+            }
+        },
+    }
+}
+
+/// Collects unique log nodes in chronological post-order (parents before children), pruning
+/// sub-DAGs whose coverage bitmask cannot match `allowed_mask`.
+fn collect_log_order<'a>(
+    roots: impl IntoIterator<Item = &'a ReadLog>,
+    allowed_mask: Option<u16>,
+) -> Vec<&'a ReadLog> {
+    let mut stack: Vec<(&'a ReadLog, bool)> = roots
+        .into_iter()
+        .filter(|log| allowed_mask.is_none_or(|mask| log.coverages() & mask != 0))
+        .map(|log| (log, false))
+        .collect();
+    stack.reverse();
+    let mut visited = AHashSet::new();
+    let mut order: Vec<&'a ReadLog> = Vec::new();
+    while let Some((log, expanded)) = stack.pop() {
+        if expanded {
+            order.push(log);
+            continue;
+        }
+        if allowed_mask.is_some_and(|mask| log.coverages() & mask == 0)
+            || !visited.insert(std::ptr::from_ref(log))
+        {
+            continue;
+        }
+        stack.push((log, true));
+        match log {
+            ReadLog::Empty => {}
+            ReadLog::One {
+                coverages: _,
+                parent,
+                read: _,
+            }
+            | ReadLog::Batch {
+                coverages: _,
+                parent,
+                coverage: _,
+                paths: _,
+                condition: _,
+                validity: _,
+            } => {
+                if let Some(parent) = parent {
+                    stack.push((parent.as_ref(), false));
+                }
+            }
+            ReadLog::Union {
+                coverages: _,
+                left,
+                right,
+            } => {
+                stack.push((right.as_ref(), false));
+                stack.push((left.as_ref(), false));
+            }
+        }
+    }
+    order
+}
+
+fn sort_materialized_entries(
+    entries: &AHashMap<(ReadCoverage, ValuesPath, Predicate), ReadWitnesses>,
+) -> MaterializedReads {
+    #[cfg(test)]
+    let key_count = entries.len();
+    if entries.is_empty() {
+        return MaterializedReads {
+            witnesses: Box::new([]),
+            #[cfg(test)]
+            key_count: 0,
         };
-        result.descend(root.as_deref());
-        result
+    }
+
+    // Rank distinct predicates once so sorting compares integer ranks instead of deep predicate trees.
+    let mut distinct_conditions: Vec<&Predicate> = entries
+        .keys()
+        .map(|(_, _, condition)| condition)
+        .collect::<AHashSet<_>>()
+        .into_iter()
+        .collect();
+    distinct_conditions.sort();
+    let condition_rank: AHashMap<&Predicate, usize> = distinct_conditions
+        .into_iter()
+        .enumerate()
+        .map(|(rank, condition)| (condition, rank))
+        .collect();
+    let mut ranked: Vec<(ReadCoverage, &ValuesPath, usize, &ReadWitnesses)> = entries
+        .iter()
+        .map(|((coverage, path, condition), entry)| {
+            (
+                *coverage,
+                path,
+                condition_rank.get(condition).copied().unwrap_or(usize::MAX),
+                entry,
+            )
+        })
+        .collect();
+    ranked.sort_unstable_by(|left, right| {
+        left.0
+            .cmp(&right.0)
+            .then_with(|| left.1.cmp(right.1))
+            .then_with(|| left.2.cmp(&right.2))
+    });
+    let mut witnesses = Vec::with_capacity(ranked.len());
+    for (_, _, _, entry) in ranked {
+        match entry {
+            ReadWitnesses::Single(read) => witnesses.push(Rc::clone(read)),
+            ReadWitnesses::Multiple(reads) => witnesses.extend(reads.iter().cloned()),
+        }
+    }
+    MaterializedReads {
+        witnesses: witnesses.into_boxed_slice(),
+        #[cfg(test)]
+        key_count,
+    }
+}
+
+fn materialize_logs<'a>(
+    roots: impl IntoIterator<Item = &'a ReadLog>,
+    coverages: Option<&[ReadCoverage]>,
+) -> MaterializedReads {
+    let allowed_mask = coverages.map(coverage_mask);
+    let order = collect_log_order(roots, allowed_mask);
+    let mut entries = AHashMap::new();
+    for log in order {
+        match log {
+            ReadLog::Empty
+            | ReadLog::Union {
+                coverages: _,
+                left: _,
+                right: _,
+            } => {}
+            ReadLog::One {
+                coverages: _,
+                parent: _,
+                read,
+            } => {
+                if allowed_mask.is_none_or(|mask| mask & coverage_bit(read.coverage) != 0) {
+                    push_read_witness(&mut entries, Rc::clone(read));
+                }
+            }
+            ReadLog::Batch {
+                coverages: _,
+                parent: _,
+                coverage,
+                paths,
+                condition,
+                validity,
+            } => {
+                if allowed_mask.is_none_or(|mask| mask & coverage_bit(*coverage) != 0) {
+                    for path in paths {
+                        push_read_witness(
+                            &mut entries,
+                            Rc::new(RuntimeRead {
+                                coverage: *coverage,
+                                path: path.clone(),
+                                condition: condition.clone(),
+                                validity: validity.clone(),
+                            }),
+                        );
+                    }
+                }
+            }
+        }
+    }
+    sort_materialized_entries(&entries)
+}
+
+type RegionGroupKey<'a> = (&'a Predicate, u64, *const super::Arena);
+
+pub(super) struct RegionProjection<'a> {
+    groups: BTreeMap<RegionGroupKey<'a>, Vec<&'a super::HeapVersion>>,
+    pub(super) distinct_guard_nodes: AHashSet<&'a Predicate>,
+}
+
+impl<'a> RegionProjection<'a> {
+    pub(super) fn conditions(&self) -> impl Iterator<Item = &'a Predicate> + '_ {
+        self.groups.keys().map(|(condition, _, _)| *condition)
+    }
+
+    pub(super) fn retain(&mut self, mut include: impl FnMut(&Predicate) -> bool) {
+        self.groups
+            .retain(|(condition, _, _), _| include(condition));
+    }
+
+    pub(super) fn visit(self, mut visit: impl FnMut(&'a Predicate, &BTreeSet<ValuesPath>)) {
+        for ((condition, _generation, _arena), mut roots) in self.groups {
+            roots.sort_unstable_by_key(|root| root.id.ordinal);
+            roots.dedup_by_key(|root| root.id.ordinal);
+            if let Some(first) = roots.first() {
+                visit(
+                    condition,
+                    &super::heap_regions::projected_paths(&first.input_paths, &roots),
+                );
+            }
+        }
     }
 }
 
@@ -250,265 +692,21 @@ impl<'a> IntoIterator for &'a ReadSet {
     }
 }
 
-pub(super) struct ReadIter<'a> {
-    pending: Vec<&'a Node>,
-    remaining: usize,
-}
-
-impl<'a> ReadIter<'a> {
-    fn descend(&mut self, mut current: Option<&'a Node>) {
-        while let Some(node) = current {
-            self.pending.push(node);
-            current = node.left.as_deref();
-        }
-    }
-}
+pub(super) struct ReadIter<'a>(std::slice::Iter<'a, Rc<RuntimeRead>>);
 
 impl<'a> Iterator for ReadIter<'a> {
     type Item = &'a RuntimeRead;
 
     fn next(&mut self) -> Option<Self::Item> {
-        let node = self.pending.pop()?;
-        self.remaining -= 1;
-        self.descend(node.right.as_deref());
-        Some(&node.entry)
+        self.0.next().map(Rc::as_ref)
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        (self.remaining, Some(self.remaining))
+        self.0.size_hint()
     }
 }
 
 impl ExactSizeIterator for ReadIter<'_> {}
-
-fn height(link: &Link) -> usize {
-    link.as_ref().map_or(0, |node| node.height)
-}
-
-fn length(link: &Link) -> usize {
-    link.as_ref().map_or(0, |node| node.length)
-}
-
-// Coverage is the leading sort key, so filtering cuts two search boundaries.
-fn collect_coverage<'a>(
-    node: Option<&'a Node>,
-    coverage: super::ReadCoverage,
-    reads: &mut Vec<&'a RuntimeRead>,
-) {
-    let Some(node) = node else {
-        return;
-    };
-    let order = node.entry.coverage.cmp(&coverage);
-    if order != Ordering::Less {
-        collect_coverage(node.left.as_deref(), coverage, reads);
-    }
-    if order == Ordering::Equal {
-        reads.push(&node.entry);
-    }
-    if order != Ordering::Greater {
-        collect_coverage(node.right.as_deref(), coverage, reads);
-    }
-}
-
-fn contains_coverage(root: &Link, coverage: super::ReadCoverage) -> bool {
-    let mut current = root.as_ref();
-    while let Some(node) = current {
-        match node.entry.coverage.cmp(&coverage) {
-            Ordering::Less => current = node.right.as_ref(),
-            Ordering::Greater => current = node.left.as_ref(),
-            Ordering::Equal => return true,
-        }
-    }
-    false
-}
-
-fn before_coverage(root: &Link, coverage: super::ReadCoverage) -> Link {
-    let root = root.as_ref()?;
-    if root.entry.coverage >= coverage {
-        return before_coverage(&root.left, coverage);
-    }
-    let right = before_coverage(&root.right, coverage);
-    if same_link(&root.right, &right) {
-        return Some(Rc::clone(root));
-    }
-    Some(join(Rc::clone(&root.entry), root.left.clone(), right))
-}
-
-fn after_coverage(root: &Link, coverage: super::ReadCoverage) -> Link {
-    let root = root.as_ref()?;
-    if root.entry.coverage <= coverage {
-        return after_coverage(&root.right, coverage);
-    }
-    let left = after_coverage(&root.left, coverage);
-    if same_link(&root.left, &left) {
-        return Some(Rc::clone(root));
-    }
-    Some(join(Rc::clone(&root.entry), left, root.right.clone()))
-}
-
-fn same_link(left: &Link, right: &Link) -> bool {
-    match (left, right) {
-        (None, None) => true,
-        (Some(left), Some(right)) => Rc::ptr_eq(left, right),
-        (None, Some(_)) | (Some(_), None) => false,
-    }
-}
-
-fn from_sorted(entries: &mut impl Iterator<Item = RuntimeRead>, len: usize) -> Link {
-    if len == 0 {
-        return None;
-    }
-    let left = from_sorted(entries, len / 2);
-    let entry = entries.next()?;
-    let right = from_sorted(entries, len - len / 2 - 1);
-    Some(node(Rc::new(entry), left, right))
-}
-
-fn node(entry: Rc<RuntimeRead>, left: Link, right: Link) -> Rc<Node> {
-    Rc::new(Node {
-        height: 1 + height(&left).max(height(&right)),
-        length: 1 + length(&left) + length(&right),
-        entry,
-        left,
-        right,
-    })
-}
-
-fn balance(entry: Rc<RuntimeRead>, left: Link, right: Link) -> Rc<Node> {
-    if height(&left) > height(&right) + 1
-        && let Some(left) = &left
-    {
-        if height(&left.right) > height(&left.left)
-            && let Some(pivot) = &left.right
-        {
-            return node(
-                Rc::clone(&pivot.entry),
-                Some(node(
-                    Rc::clone(&left.entry),
-                    left.left.clone(),
-                    pivot.left.clone(),
-                )),
-                Some(node(entry, pivot.right.clone(), right)),
-            );
-        }
-        return node(
-            Rc::clone(&left.entry),
-            left.left.clone(),
-            Some(node(entry, left.right.clone(), right)),
-        );
-    }
-    if height(&right) > height(&left) + 1
-        && let Some(right) = &right
-    {
-        if height(&right.left) > height(&right.right)
-            && let Some(pivot) = &right.left
-        {
-            return node(
-                Rc::clone(&pivot.entry),
-                Some(node(entry, left, pivot.left.clone())),
-                Some(node(
-                    Rc::clone(&right.entry),
-                    pivot.right.clone(),
-                    right.right.clone(),
-                )),
-            );
-        }
-        return node(
-            Rc::clone(&right.entry),
-            Some(node(entry, left, right.left.clone())),
-            right.right.clone(),
-        );
-    }
-    node(entry, left, right)
-}
-
-fn insert(root: &Link, entry: Rc<RuntimeRead>) -> Rc<Node> {
-    let Some(current) = root else {
-        return node(entry, None, None);
-    };
-    let (left, right) = match entry.cmp(&current.entry) {
-        Ordering::Equal => return Rc::clone(current),
-        Ordering::Less => {
-            let left = insert(&current.left, entry);
-            if current
-                .left
-                .as_ref()
-                .is_some_and(|old| Rc::ptr_eq(old, &left))
-            {
-                return Rc::clone(current);
-            }
-            (Some(left), current.right.clone())
-        }
-        Ordering::Greater => {
-            let right = insert(&current.right, entry);
-            if current
-                .right
-                .as_ref()
-                .is_some_and(|old| Rc::ptr_eq(old, &right))
-            {
-                return Rc::clone(current);
-            }
-            (current.left.clone(), Some(right))
-        }
-    };
-    balance(Rc::clone(&current.entry), left, right)
-}
-
-// All left entries precede entry, and all right entries follow it; subtree heights may differ.
-fn join(entry: Rc<RuntimeRead>, left: Link, right: Link) -> Rc<Node> {
-    if height(&left) > height(&right) + 1
-        && let Some(root) = &left
-    {
-        let tail = join(entry, root.right.clone(), right);
-        return balance(Rc::clone(&root.entry), root.left.clone(), Some(tail));
-    }
-    if height(&right) > height(&left) + 1
-        && let Some(root) = &right
-    {
-        let head = join(entry, left, root.left.clone());
-        return balance(Rc::clone(&root.entry), Some(head), root.right.clone());
-    }
-    node(entry, left, right)
-}
-
-// Partition around entry, omitting an equal entry; join restores AVL balance after each cut.
-fn split(root: &Link, entry: &RuntimeRead) -> (Link, Link) {
-    let Some(root) = root else {
-        return (None, None);
-    };
-    match entry.cmp(&root.entry) {
-        Ordering::Equal => (root.left.clone(), root.right.clone()),
-        Ordering::Less => {
-            let (lower, upper) = split(&root.left, entry);
-            (
-                lower,
-                Some(join(Rc::clone(&root.entry), upper, root.right.clone())),
-            )
-        }
-        Ordering::Greater => {
-            let (lower, upper) = split(&root.right, entry);
-            (
-                Some(join(Rc::clone(&root.entry), root.left.clone(), lower)),
-                upper,
-            )
-        }
-    }
-}
-
-fn union(left: &Link, right: &Link) -> Link {
-    let (Some(left), Some(right)) = (left, right) else {
-        return left.clone().or_else(|| right.clone());
-    };
-    if Rc::ptr_eq(left, right) {
-        return Some(Rc::clone(left));
-    }
-    let (lower, upper) = split(&Some(Rc::clone(right)), &left.entry);
-    Some(join(
-        Rc::clone(&left.entry),
-        union(&left.left, &lower),
-        union(&left.right, &upper),
-    ))
-}
 
 #[cfg(test)]
 #[path = "../tests/persistent_read_set.rs"]

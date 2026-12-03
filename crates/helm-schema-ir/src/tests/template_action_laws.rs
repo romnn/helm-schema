@@ -353,12 +353,16 @@ fn literal_openers_execute_tpl_and_an_unconditional_root_tpl_is_assumed_action_f
         have: site.value().identity(),
         want: Some(&helm_schema_core::ValuesPath::parse("after")),
     );
+    sim_assert_eq!(have: site.condition(), want: Predicate::True);
     assert!(
-        site.condition()
-            .value_paths()
-            .contains(&helm_schema_core::ValuesPath::parse("program")),
-        "the read is not claimed under the program assumption: {:?}",
-        site.condition()
+        site.validity().is_some_and(|validity| {
+            validity
+                .value_paths_ref()
+                .contains(&helm_schema_core::ValuesPath::parse("program"))
+        }),
+        "the read is not claimed under the program assumption: condition={:?} validity={:?}",
+        site.condition(),
+        site.validity()
     );
     Ok(())
 }
@@ -454,7 +458,7 @@ fn execute_initial_release(source: &str, db: &IrAnalysisDb) -> crate::value::Doc
     let occurrence = crate::value::session::FileOccurrence::new(&state);
     state.enter_file_call(&root, &occurrence);
     let parsed = db.parsed_source(source, None, "gotpl");
-    let exits = crate::value::eval::Executor { db }.parsed_file_body(
+    let exits = crate::value::eval::Executor::new(db).parsed_file_body(
         source,
         None,
         parsed.root.syntax(),

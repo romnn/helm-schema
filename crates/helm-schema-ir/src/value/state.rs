@@ -40,12 +40,20 @@ pub(super) struct ContinuationKey {
 
 impl State {
     pub(super) fn with_heap(argument: Value, heap: Heap) -> Self {
-        let frame = Frame::call(argument, heap.arena.call(), None, &heap.arena);
+        let frame = Frame::call(
+            argument,
+            heap.arena.call(),
+            None,
+            &super::validity::Heads::default(),
+            None,
+            &heap.arena,
+        );
         let namespace = super::namespace::Namespace::unknown(&heap.arena);
         Self {
             heap,
             frames: vec![frame],
             active: super::path::Path::default(),
+            validity: super::validity::Heads::default(),
             output: super::TextBuffer::default(),
             output_widened: false,
             observation_count: super::output::BranchCounts::default(),
@@ -75,10 +83,13 @@ impl State {
     ) -> Value {
         let mut widened = std::collections::BTreeSet::new();
         let value = join_frame_value(decision, yes, no, &self.heap, &self.heap, &mut widened);
+        let condition = self.path_predicate();
         for path in widened {
+            let validity = self.validity_reading_path(&condition, &path);
             self.reads.insert(super::RuntimeRead {
                 path,
-                condition: self.path_predicate(),
+                condition: condition.clone(),
+                validity,
                 coverage: super::ReadCoverage::UnknownRegion,
             });
         }
@@ -103,8 +114,16 @@ impl State {
             .rev()
             .nth(1)
             .map(|frame| frame.continuation);
+        let validity = &self.validity;
         if let Some(frame) = self.frames.last_mut() {
             let frame = Rc::make_mut(frame);
+            if validity.is_empty() {
+                frame.binding_validity.remove(&name);
+            } else {
+                frame
+                    .binding_validity
+                    .insert(name.clone(), validity.clone());
+            }
             if frame.bindings.insert(name, value).is_none() {
                 frame.continuation = self.heap.arena.frame_layout(FrameLayout {
                     parent,
@@ -117,12 +136,21 @@ impl State {
     }
 
     pub(super) fn assign(&mut self, name: &str, value: Value) -> bool {
+        let validity = &self.validity;
         for frame in self.frames.iter_mut().rev() {
-            if frame.bindings.contains_key(name)
-                && let Some(binding) = Rc::make_mut(frame).bindings.get_mut(name)
-            {
-                *binding = value;
-                return true;
+            if frame.bindings.contains_key(name) {
+                let frame = Rc::make_mut(frame);
+                if let Some(binding) = frame.bindings.get_mut(name) {
+                    *binding = value;
+                    if validity.is_empty() {
+                        frame.binding_validity.remove(name);
+                    } else {
+                        frame
+                            .binding_validity
+                            .insert(name.to_owned(), validity.clone());
+                    }
+                    return true;
+                }
             }
             if matches!(frame.boundary, FrameBoundary::Call(_)) {
                 break;
@@ -135,6 +163,26 @@ impl State {
         for frame in self.frames.iter().rev() {
             if let Some(value) = frame.bindings.get(name) {
                 return Some(value);
+            }
+            if matches!(frame.boundary, FrameBoundary::Call(_)) {
+                break;
+            }
+        }
+        None
+    }
+
+    /// Returns the analysis validity active when local `name` was last bound or assigned
+    /// (`None` means unbound).
+    pub(super) fn read_local_validity(&self, name: &str) -> Option<super::validity::Heads> {
+        for frame in self.frames.iter().rev() {
+            if frame.bindings.contains_key(name) {
+                return Some(
+                    frame
+                        .binding_validity
+                        .get(name)
+                        .cloned()
+                        .unwrap_or_default(),
+                );
             }
             if matches!(frame.boundary, FrameBoundary::Call(_)) {
                 break;
@@ -159,6 +207,20 @@ impl State {
         None
     }
 
+    /// Returns the analysis validity active when the innermost `.` was bound
+    /// (`None` means no active `.`).
+    pub(super) fn dot_validity(&self) -> Option<super::validity::Heads> {
+        for frame in self.frames.iter().rev() {
+            if frame.dot.is_some() {
+                return Some(frame.dot_validity.clone().unwrap_or_default());
+            }
+            if matches!(frame.boundary, FrameBoundary::Call(_)) {
+                break;
+            }
+        }
+        None
+    }
+
     pub(super) fn enter_scope(&mut self, dot: Option<Value>) {
         let continuation = self.heap.arena.frame_layout(FrameLayout {
             parent: self.frames.last().map(|frame| frame.continuation),
@@ -166,10 +228,15 @@ impl State {
             names: Vec::new(),
             has_dot: dot.is_some(),
         });
+        let dot_validity =
+            (dot.is_some() && !self.validity.is_empty()).then(|| self.validity.clone());
         self.frames.push(Rc::new(Frame {
             continuation,
             bindings: BTreeMap::new(),
+            binding_validity: BTreeMap::new(),
             dot,
+            dot_validity,
+            target_validity: None,
             boundary: FrameBoundary::Lexical,
         }));
     }
@@ -187,12 +254,38 @@ impl State {
         }
     }
 
-    pub(super) fn enter_call(&mut self, argument: &Value) {
+    pub(super) fn selected_target_validity(
+        &self,
+        operand: Option<&super::Operand>,
+    ) -> Option<super::validity::Heads> {
+        let caller = self
+            .frames
+            .iter()
+            .rev()
+            .find(|frame| matches!(frame.boundary, FrameBoundary::Call(_)))
+            .and_then(|frame| frame.target_validity.as_ref());
+        let name = operand.and_then(|operand| {
+            if operand.form == super::ArgumentForm::DirectLiteral {
+                None
+            } else {
+                Some(operand.local_validity.as_ref().unwrap_or(&self.validity))
+            }
+        });
+        join_optional_validity(&self.heap.arena, caller, name).filter(|heads| !heads.is_empty())
+    }
+
+    pub(super) fn enter_call(
+        &mut self,
+        argument: &Value,
+        target_validity: Option<super::validity::Heads>,
+    ) {
         let argument = self.evaluated_member_entry(argument);
         self.frames.push(Frame::call(
             argument,
             self.heap.arena.call(),
             self.frames.last().map(|frame| frame.continuation),
+            &self.validity,
+            target_validity,
             &self.heap.arena,
         ));
     }
@@ -207,6 +300,8 @@ impl State {
             argument,
             occurrence.call,
             self.frames.last().map(|frame| frame.continuation),
+            &self.validity,
+            None,
             &self.heap.arena,
         ));
     }
@@ -236,10 +331,12 @@ impl State {
             })
     }
 
-    /// Claims the facts below only where `program` holds no template action, so running it
-    /// writes nothing. Returns false, adding nothing, when no such documents can be stated.
-    pub(super) fn assume_action_free(&mut self, program: &Value) -> bool {
-        let mut remaining = 512;
+    /// Claims the facts recorded from here on only where `program` holds no template action, so
+    /// running it writes nothing (ADR 0072 §2, §5): the atom `reach ⇒ ok` joins the validity
+    /// chains of every chart instance whose objects `argument` reaches.
+    /// Returns false when neither the program nor its reach gives a validity condition.
+    pub(super) fn assume_action_free(&mut self, program: &Value, argument: &Value) -> bool {
+        let mut remaining = 2048;
         let action_free = super::text_actions::action_free(
             &self.heap.freeze(program),
             &self.heap.arena.input_objects.borrow(),
@@ -251,24 +348,81 @@ impl State {
                 tracing::debug_span!(target: "helm_schema_ir::counters", "action_free_bound")
                     .entered();
         }
-        if action_free == helm_schema_core::Predicate::False || action_free.contains_approximation()
+        if action_free == helm_schema_core::Predicate::True
+            || self.path_implies_action_free(&action_free)
+        {
+            return true;
+        }
+        let ok = (action_free != helm_schema_core::Predicate::False
+            && !action_free.contains_approximation())
+        .then_some(action_free);
+        // The exported links give a necessary condition of reaching the call.
+        // Keep the write-free predicate for lowering, where it can be encodable on its own.
+        let reach = self
+            .heap
+            .arena
+            .predicate_memo
+            .normalize(self.active.exported_predicate());
+        if reach == helm_schema_core::Predicate::False {
+            return true;
+        }
+        let exact_reach = self.active.exported_coverage_exact();
+        // Even partial branch coverage proves the call was skipped outside its possible reach.
+        // Preserve that fact for calls receiving the root chart context.
+        let root_context = super::operations::instance_values_path(argument, self)
+            .is_some_and(|path| path.segments().next().is_none());
+        if ok.is_none()
+            && (reach == helm_schema_core::Predicate::True || !exact_reach && !root_context)
         {
             return false;
         }
-        let negated = action_free.negated();
-        let test = self
+        let scopes = super::operations::validity_scopes(argument, self);
+        let atom = super::validity::Atom {
+            reach,
+            exact_reach,
+            ok,
+        };
+        self.validity = self
             .heap
             .arena
-            .decision(action_free, negated, super::Coverage::Exact);
-        if test.constant_outcome() != Some(true) {
-            let made = &self.heap.arena.assumptions_made;
-            made.set(made.get() + 1);
-            self.active.push(
-                DecisionEdge { test, taken: true },
-                super::path::LinkKind::Assume,
-            );
-        }
+            .append_validity(&self.validity, &scopes, atom);
         true
+    }
+
+    fn path_implies_action_free(&self, action_free: &helm_schema_core::Predicate) -> bool {
+        if action_free.node_work(512).is_none() {
+            return false;
+        }
+        let targets = action_free.value_paths();
+        if targets.is_empty() {
+            return false;
+        }
+        let mut context = self
+            .active
+            .links()
+            .into_iter()
+            .rev()
+            .filter(|link| link.kind().is_exported())
+            .map(|link| link.edge().test.possible_predicate(link.edge().taken))
+            .filter(|predicate| {
+                predicate.node_work(512).is_some()
+                    && predicate.value_paths().iter().any(|path| {
+                        targets.iter().any(|target| {
+                            path == target
+                                || path.is_descendant_of(target)
+                                || target.is_descendant_of(path)
+                        })
+                    })
+            })
+            .take(16)
+            .collect::<Vec<_>>();
+        if context.is_empty() {
+            return false;
+        }
+        context.push(action_free.negated());
+        let counterexample = helm_schema_core::Predicate::all(context);
+        counterexample.node_work(512).is_some()
+            && !self.heap.arena.predicate_memo.may_be_true(counterexample)
     }
 
     /// The continuation that took one outcome of a template branch.
@@ -286,7 +440,7 @@ impl State {
         let mut active = self.active.clone();
         let forced = test.constant_outcome() == Some(taken);
         if !forced {
-            active.push(DecisionEdge { test, taken }, kind);
+            active.push_with_validity(DecisionEdge { test, taken }, kind, self.validity.clone());
         }
         let mut output = self.output.clone();
         let output_widened = if output.counter.is_some() || self.output_widened {
@@ -304,6 +458,7 @@ impl State {
             heap: self.heap.fork(),
             frames: self.frames.clone(),
             active,
+            validity: self.validity.clone(),
             output,
             output_widened,
             observation_count: self.observation_count.clone(),
@@ -327,6 +482,8 @@ impl Frame {
         argument: Value,
         call: u64,
         parent: Option<u64>,
+        validity: &super::validity::Heads,
+        target_validity: Option<super::validity::Heads>,
         arena: &super::Arena,
     ) -> Rc<Self> {
         let boundary = FrameBoundary::Call(call);
@@ -336,10 +493,19 @@ impl Frame {
             names: vec!["$".to_owned()],
             has_dot: true,
         });
+        let binding_validity = if validity.is_empty() {
+            BTreeMap::new()
+        } else {
+            BTreeMap::from([("$".to_owned(), validity.clone())])
+        };
+        let dot_validity = (!validity.is_empty()).then(|| validity.clone());
         Rc::new(Self {
             continuation,
             bindings: BTreeMap::from([("$".to_owned(), argument.clone())]),
+            binding_validity,
             dot: Some(argument),
+            dot_validity,
+            target_validity,
             boundary,
         })
     }
@@ -384,8 +550,9 @@ impl State {
             heap: yes_heap,
             frames: yes_frames,
             active: _,
-            reads: yes_reads,
-            consumptions: yes_consumptions,
+            validity: _,
+            reads: _,
+            consumptions: _,
             calls: yes_calls,
             program: yes_program,
             namespace: yes_namespace,
@@ -403,8 +570,9 @@ impl State {
             heap: no_heap,
             frames: no_frames,
             active: _,
-            reads: no_reads,
-            consumptions: no_consumptions,
+            validity: _,
+            reads: _,
+            consumptions: _,
             calls: no_calls,
             program: no_program,
             namespace: no_namespace,
@@ -433,42 +601,44 @@ impl State {
         {
             return None;
         }
-        let mut heap = yes_heap.clone();
-        if let Err(err) = heap.join(decision, yes_heap, no_heap) {
+        let mut heap = yes.heap.clone();
+        if let Err(err) = heap.join(decision, &yes.heap, &no.heap) {
             tracing::trace!(?err, "decline incompatible branch heap join");
             return None;
         }
         let mut widened_inputs = std::collections::BTreeSet::new();
         let frames = join_frames(
             decision,
-            yes_frames,
-            no_frames,
-            yes_heap,
-            no_heap,
+            &yes.frames,
+            &no.frames,
+            &yes.heap,
+            &no.heap,
             &mut widened_inputs,
         )?;
-        let mut joined = State {
+        let validity = yes.heap.arena.join_validity(&yes.validity, &no.validity);
+        let mut joined = Self {
             heap,
             frames,
             active,
+            validity,
             output: super::TextBuffer::default(),
             output_widened: false,
             observation_count: super::output::BranchCounts::default(),
             invocation_count: super::output::BranchCounts::default(),
             sites: super::history::History::default(),
             text_sites: super::history::History::default(),
-            reads: yes_reads.union(no_reads),
-            consumptions: yes_consumptions.union_by_hashed(
-                no_consumptions,
+            reads: yes.reads.union(&no.reads),
+            consumptions: yes.consumptions.union_by_hashed(
+                &no.consumptions,
                 PartialEq::eq,
                 Consumption::history_fingerprint,
             ),
-            calls: yes_calls.clone(),
-            program: *yes_program,
-            namespace: Rc::clone(yes_namespace),
+            calls: yes.calls.clone(),
+            program: yes.program,
+            namespace: Rc::clone(&yes.namespace),
             invocations: super::history::History::default(),
             invocation_records_complete: true,
-            loops: yes_loops.clone(),
+            loops: yes.loops.clone(),
         };
         joined.observe_join_coverage(widened_inputs);
         joined.merge_observations(decision, yes, no);
@@ -480,9 +650,11 @@ impl State {
     ) {
         let condition = self.path_predicate();
         for path in widened_inputs {
+            let validity = self.validity_reading_path(&condition, &path);
             self.reads.insert(super::RuntimeRead {
                 path,
                 condition: condition.clone(),
+                validity,
                 coverage: super::ReadCoverage::UnknownRegion,
             });
         }
@@ -549,7 +721,7 @@ pub(super) fn join_frame_value(
     inputs.extend(no_heap.freeze(no).inputs());
     widened.extend(inputs.iter().cloned());
     tracing::debug!(reason = "value_fanout", "widen joined binding");
-    Value::influenced(inputs, lost!(flat FrameJoin))
+    super::heap::unknown_member([yes, no], inputs, lost!(flat FrameJoin))
 }
 
 fn join_frames(
@@ -570,19 +742,33 @@ fn join_frames(
             let Frame {
                 continuation,
                 bindings: yes_bindings,
+                binding_validity: yes_binding_validity,
                 dot: yes_dot,
+                dot_validity: yes_dot_validity,
+                target_validity: yes_target_validity,
                 boundary,
             } = yes.as_ref();
             let Frame {
                 continuation: _,
                 bindings: no_bindings,
+                binding_validity: no_binding_validity,
                 dot: no_dot,
+                dot_validity: no_dot_validity,
+                target_validity: no_target_validity,
                 boundary: _,
             } = no.as_ref();
+            let mut binding_validity = BTreeMap::new();
             let bindings = yes_bindings
                 .iter()
                 .filter_map(|(name, yes)| {
                     no_bindings.get(name).map(|no| {
+                        if let Some(joined) = join_optional_validity(
+                            &yes_heap.arena,
+                            yes_binding_validity.get(name),
+                            no_binding_validity.get(name),
+                        ) {
+                            binding_validity.insert(name.clone(), joined);
+                        }
                         (
                             name.clone(),
                             join_frame_value(
@@ -609,12 +795,36 @@ fn join_frames(
                 (None, None) => None,
                 (Some(_), None) | (None, Some(_)) => return None,
             };
+            let dot_validity = join_optional_validity(
+                &yes_heap.arena,
+                yes_dot_validity.as_ref(),
+                no_dot_validity.as_ref(),
+            );
             Some(Rc::new(Frame {
                 continuation: *continuation,
                 bindings,
+                binding_validity,
                 dot,
+                dot_validity,
+                target_validity: join_optional_validity(
+                    &yes_heap.arena,
+                    yes_target_validity.as_ref(),
+                    no_target_validity.as_ref(),
+                ),
                 boundary: *boundary,
             }))
         })
         .collect::<Option<Vec<_>>>()
+}
+
+fn join_optional_validity(
+    arena: &super::Arena,
+    left: Option<&super::validity::Heads>,
+    right: Option<&super::validity::Heads>,
+) -> Option<super::validity::Heads> {
+    match (left, right) {
+        (None, None) => None,
+        (Some(head), None) | (None, Some(head)) => Some(head.clone()),
+        (Some(left), Some(right)) => Some(arena.join_validity(left, right)),
+    }
 }

@@ -11,13 +11,25 @@ struct DefinitionId {
 
 #[derive(Debug, Default)]
 pub(crate) struct OwnedDefinitions {
+    names: BTreeSet<DefinitionId>,
+    generated_keyword: Option<DefinitionsKeyword>,
+}
+
+pub(crate) struct DefinitionSnapshot {
     original: BTreeMap<DefinitionId, Value>,
     generated_keyword: Option<DefinitionsKeyword>,
 }
 
 impl OwnedDefinitions {
-    pub(crate) fn capture(schema: &Value) -> Self {
+    pub(crate) fn generated(schema: &Value) -> Self {
         Self {
+            names: root_definitions(schema).into_keys().collect(),
+            generated_keyword: DefinitionsKeyword::existing_in(schema),
+        }
+    }
+
+    pub(crate) fn capture(schema: &Value) -> DefinitionSnapshot {
+        DefinitionSnapshot {
             generated_keyword: DefinitionsKeyword::existing_in(schema),
             original: root_definitions(schema)
                 .into_iter()
@@ -29,22 +41,30 @@ impl OwnedDefinitions {
     /// Whether the generator still owns root definition `name` unchanged.
     pub(crate) fn owns_root_definition(&self, name: &str) -> bool {
         self.generated_keyword.is_some_and(|keyword| {
-            self.original.contains_key(&DefinitionId {
+            self.names.contains(&DefinitionId {
                 keyword: keyword.as_str().to_string(),
                 name: name.to_string(),
             })
         })
     }
+}
 
-    pub(crate) fn retain_unchanged(mut self, schema: &Value) -> Self {
-        self.original.retain(|id, definition| {
-            schema
-                .get(&id.keyword)
-                .and_then(Value::as_object)
-                .and_then(|definitions| definitions.get(&id.name))
-                == Some(definition)
-        });
-        self
+impl DefinitionSnapshot {
+    pub(crate) fn retain_unchanged(self, schema: &Value) -> OwnedDefinitions {
+        let Self {
+            original,
+            generated_keyword,
+        } = self;
+        OwnedDefinitions {
+            names: original
+                .into_iter()
+                .filter_map(|(id, original)| {
+                    let current = schema.get(&id.keyword)?.get(&id.name)?;
+                    (*current == original).then_some(id)
+                })
+                .collect(),
+            generated_keyword,
+        }
     }
 }
 
@@ -55,13 +75,13 @@ pub(crate) fn prune_unreachable_owned_definitions(
     schema: &mut Value,
     owned: &OwnedDefinitions,
 ) -> usize {
-    if owned.original.is_empty() {
+    if owned.names.is_empty() {
         return 0;
     }
     let all_definitions = root_definitions(schema);
     let mut reachable = BTreeSet::new();
     for id in all_definitions.keys() {
-        if !owned.original.contains_key(id) {
+        if !owned.names.contains(id) {
             reachable.insert(id.clone());
         }
     }
@@ -90,8 +110,8 @@ pub(crate) fn prune_unreachable_owned_definitions(
     }
 
     let removable = owned
-        .original
-        .keys()
+        .names
+        .iter()
         .filter(|id| !reachable.contains(*id))
         .cloned()
         .collect::<Vec<_>>();

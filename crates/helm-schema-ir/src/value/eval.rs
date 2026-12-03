@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+
 use super::scalar_value::ScalarContent;
 use super::{Exit, Flow, Normal, ScalarType, State, Value};
 use crate::losses::lost;
@@ -6,7 +8,19 @@ use helm_schema_core::GuardValue;
 
 pub(super) struct Executor<'a> {
     pub(super) db: &'a crate::analysis_db::IrAnalysisDb,
+    /// Cached observations retain the arena, so the render executor owns their cache.
+    pub(super) tpl_memo: RefCell<super::tpl_memo::MemoTable>,
 }
+
+impl<'a> Executor<'a> {
+    pub(super) fn new(db: &'a crate::analysis_db::IrAnalysisDb) -> Self {
+        Self {
+            db,
+            tpl_memo: RefCell::default(),
+        }
+    }
+}
+
 impl Executor<'_> {
     pub(super) fn expression(
         &self,

@@ -141,6 +141,7 @@ fn replacement_and_materialized_mutated_hosts_do_not_constrain_original_input_ki
 fn summarized_execution_keeps_host_proofs_under_their_own_condition() {
     let mut state = State::new(Value::nil());
     state.reads.insert(super::RuntimeRead {
+        validity: None,
         coverage: ReadCoverage::MemberHost { allows_nil: false },
         path: ValuesPath::parse("probe"),
         condition: Predicate::truthy_path("enabled"),

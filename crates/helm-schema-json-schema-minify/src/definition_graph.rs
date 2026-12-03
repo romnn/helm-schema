@@ -1,6 +1,9 @@
 //! Canonical sharing of existing private definitions.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+mod equivalence;
+mod predicates;
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{BuildHasher as _, RandomState};
 
 use helm_schema_json_schema_walk::{
@@ -9,13 +12,24 @@ use helm_schema_json_schema_walk::{
 };
 use serde_json::Value;
 
-use crate::{DefinitionOrigin, has_reference_scope, protected_reference_targets, value_address};
+use crate::{
+    DefinitionOrigin, has_reference_scope, normalize_logical_schema_at,
+    protected_reference_targets, value_address,
+};
 
 const DOCUMENT: usize = 0;
 
 /// Compacts private draft-07 decisions and shares exact bodies after canonicalizing references.
-#[tracing::instrument(skip_all, fields(definitions = tracing::field::Empty, removed = tracing::field::Empty))]
 pub(crate) fn compact(schema: &mut Value, anonymous: &BTreeMap<String, Vec<DefinitionOrigin>>) {
+    compact_with_canonical_junctions(schema, anonymous, false);
+}
+
+#[tracing::instrument(skip_all, fields(definitions = tracing::field::Empty, removed = tracing::field::Empty))]
+pub(crate) fn compact_with_canonical_junctions(
+    schema: &mut Value,
+    anonymous: &BTreeMap<String, Vec<DefinitionOrigin>>,
+    canonical_junctions: bool,
+) {
     if !anonymous.values().any(Vec::is_empty) {
         return;
     }
@@ -29,6 +43,9 @@ pub(crate) fn compact(schema: &mut Value, anonymous: &BTreeMap<String, Vec<Defin
             "http://json-schema.org/draft-07/schema#" | "https://json-schema.org/draft-07/schema#"
         )
     );
+    let mut meanings = (canonical_junctions
+        && crate::compact_draft07::can_share_predicates(schema))
+    .then(equivalence::Equivalence::default);
     let order = graph.finish_order();
     graph.protect_cycles(&order);
     tracing::Span::current().record("definitions", graph.vertices.len() - 1);
@@ -39,6 +56,13 @@ pub(crate) fn compact(schema: &mut Value, anonymous: &BTreeMap<String, Vec<Defin
     let mut removed = Vec::new();
     for id in order {
         let Some(definition) = graph.shareable(id) else {
+            if let Some(meanings) = &mut meanings
+                && let Some(definition) = graph.definition(id)
+                && let (Some(reference), Some(body)) =
+                    (&definition.reference, definition.body(schema))
+            {
+                meanings.define(&mut body.clone(), reference);
+            }
             continue;
         };
         let Some(slot) = definition.body_mut(schema) else {
@@ -49,6 +73,17 @@ pub(crate) fn compact(schema: &mut Value, anonymous: &BTreeMap<String, Vec<Defin
             compact_boolean_decision(&mut body);
         }
         graph.rewrite_references(&mut body, &representatives, false);
+        if canonical_junctions {
+            normalize_logical_schema_at(&mut body, &BTreeSet::new(), true);
+            if let Some(child) = singleton_junction(&mut body) {
+                body = child;
+            }
+        }
+        if let Some(meanings) = &mut meanings
+            && let Some(reference) = &definition.reference
+        {
+            meanings.define(&mut body, reference);
+        }
         let alias = pure_reference(&body)
             .and_then(|reference| graph.references.get(reference).copied())
             .filter(|target| graph.shareable(*target).is_some());
@@ -68,22 +103,51 @@ pub(crate) fn compact(schema: &mut Value, anonymous: &BTreeMap<String, Vec<Defin
             }
             equivalent
         });
-        if let Some(equivalent) = equivalent
+        if let Some(canonical) = equivalent.and_then(|id| representatives.get(id).copied())
             && let Some(representative) = representatives.get_mut(id)
         {
-            *representative = equivalent;
+            *representative = canonical;
             removed.push(id);
         } else if let Some(slot) = definition.body_mut(schema) {
             *slot = body;
         }
     }
     tracing::Span::current().record("removed", removed.len());
+    if let Some(meanings) = &mut meanings
+        && let Some(root) = schema.as_object_mut()
+    {
+        let definitions = root.remove("definitions");
+        visit_subschemas_mut(schema, ReferenceSiblings::Skip, &mut |child| {
+            meanings.reduce(child, false);
+        });
+        if let Some(definitions) = definitions
+            && let Some(root) = schema.as_object_mut()
+        {
+            root.insert("definitions".into(), definitions);
+        }
+    }
     for id in removed {
         if let Some(definition) = graph.definition(id) {
             definition.remove(schema);
         }
     }
     graph.rewrite_references(schema, &representatives, true);
+}
+
+fn singleton_junction(body: &mut Value) -> Option<Value> {
+    let object = body.as_object_mut()?;
+    if object.len() != 1 {
+        return None;
+    }
+    let (keyword, arms) = object.iter_mut().next()?;
+    if !matches!(keyword.as_str(), "allOf" | "anyOf") {
+        return None;
+    }
+    let arms = arms.as_array_mut()?;
+    if arms.len() == 1 {
+        return arms.pop();
+    }
+    None
 }
 
 fn compact_boolean_decision(body: &mut Value) {

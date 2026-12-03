@@ -111,6 +111,25 @@ impl GuardDnf {
         Self::from_keys(normalize_disjunction(conjunctions))
     }
 
+    /// Unions conditions that were normalized before their evidence was grouped.
+    #[must_use]
+    pub fn union_all<'a>(conditions: impl IntoIterator<Item = &'a Self>) -> Self {
+        let mut conditions = conditions.into_iter();
+        let Some(first) = conditions.next() else {
+            return Self::never();
+        };
+        let Some(second) = conditions.next() else {
+            return first.clone();
+        };
+        let keys = [first, second]
+            .into_iter()
+            .chain(conditions)
+            .flat_map(|condition| condition.0.iter())
+            .map(|term| term.iter().cloned().collect())
+            .collect();
+        Self::from_keys(minimize_disjunction_by(keys, predicates_are_complementary))
+    }
+
     fn from_keys(keys: Vec<Vec<Predicate>>) -> Self {
         Self(Arc::new(
             keys.into_iter()

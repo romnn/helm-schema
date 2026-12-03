@@ -41,14 +41,16 @@ pub(in crate::value) fn run_capture(
 ) -> eyre::Result<TextBuffer> {
     let db = IrAnalysisDb::new(&DefineIndex::new());
     let program = db.parsed_source(source, None, "capture");
-    let executions = Executor { db: &db }.execute_helper_branch(
+    let executions = Executor::new(&db).execute_helper_branch(
         "include",
         HelperBranch {
             state,
             target: HelperTarget::Program(Rc::clone(&program.root)),
+            tpl_source: None,
         },
         argument,
         &[],
+        None,
     );
     sim_assert_eq!(have: executions.len(), want: 1);
     let Exit { state, flow } = executions.into_iter().next().ok_or_eyre("missing exit")?;

@@ -15,8 +15,8 @@ use serde_json::Value;
 use serde_yaml::Value as YamlValue;
 
 use crate::condition_encoding::{
-    AbsenceDefaults, ConditionFragmentCache, ConditionPolarity, EncodedConditionPlan,
-    EncodedConjunction, evaluate_guard_set_on_values, guard_ignores_default_presence,
+    AbsenceDefaults, CompoundGuardId, ConditionFragmentCache, ConditionPolarity,
+    DependencyPresence, EncodedConditionPlan, EncodedConjunction, evaluate_guard_set_on_values,
     input_path_present_condition,
 };
 use crate::emission_report::{LintDocument, LintOutcome, LintWithdrawal};
@@ -50,6 +50,11 @@ struct DependencyBoundaryKey {
     roots: BTreeSet<Vec<String>>,
     composed: usize,
     runtime: usize,
+}
+
+struct TestedGuardPaths {
+    _guard: ConditionalGuard,
+    paths: Rc<BTreeSet<ValuesPath>>,
 }
 
 #[derive(Default)]
@@ -119,6 +124,10 @@ impl LintProofDocument {
             self,
             Self::Floor | Self::CreatedFloor | Self::ProjectedCoalesced
         )
+    }
+
+    fn has_stable_address(self) -> bool {
+        !matches!(self, Self::CreatedFloor)
     }
 }
 
@@ -276,6 +285,10 @@ pub(crate) struct UncoalescedRootGate<'a> {
     validators: LintValidators<'a>,
     floor_prefixes: RefCell<BTreeMap<usize, Rc<FloorPrefixFacts>>>,
     floor_overrides: RefCell<FloorOverrideCache>,
+    tested_guard_paths: RefCell<HashMap<CompoundGuardId, TestedGuardPaths>>,
+    dependency_guard_ignores: RefCell<HashMap<(CompoundGuardId, ValuesPath, usize, usize), bool>>,
+    floor_validity_holds: RefCell<HashMap<helm_schema_core::Validity, bool>>,
+    validity_overlaps_unknown: RefCell<HashMap<helm_schema_core::Validity, bool>>,
 }
 
 impl<'a> UncoalescedRootGate<'a> {
@@ -315,6 +328,10 @@ impl<'a> UncoalescedRootGate<'a> {
             validators: LintValidators::new(definitions),
             floor_prefixes: RefCell::new(BTreeMap::new()),
             floor_overrides: RefCell::default(),
+            tested_guard_paths: RefCell::default(),
+            dependency_guard_ignores: RefCell::default(),
+            floor_validity_holds: RefCell::default(),
+            validity_overlaps_unknown: RefCell::default(),
         }
     }
 
@@ -338,7 +355,7 @@ impl<'a> UncoalescedRootGate<'a> {
     ) -> Vec<SchemaNode> {
         self.conditions
             .borrow_mut()
-            .clauses(guards, ancestor, values, absence, polarity)
+            .conjunction_clauses(guards, ancestor, values, absence, polarity)
     }
 
     pub(crate) fn planned_conjunction(
@@ -455,6 +472,19 @@ impl<'a> UncoalescedRootGate<'a> {
     pub(crate) fn finish_conditional_lint(&mut self) {
         self.record_floor_override_cache();
         self.validators.release_compiled_parts();
+        self.dependency_guard_ignores.get_mut().clear();
+    }
+
+    /// Releases lint and guard-encoding caches after terminal rows are prepared
+    /// and before they are materialized into the output document.
+    pub(crate) fn finish_terminal_lint(&mut self) {
+        self.finish_conditional_lint();
+        *self.floor_prefixes.get_mut() = BTreeMap::new();
+        *self.floor_overrides.get_mut() = FloorOverrideCache::default();
+        *self.tested_guard_paths.get_mut() = HashMap::new();
+        *self.floor_validity_holds.get_mut() = HashMap::new();
+        *self.validity_overlaps_unknown.get_mut() = HashMap::new();
+        self.conditions.get_mut().clear_pre_materialization_caches();
     }
 
     /// The `then` part `if condition then then_value`, anchored at
@@ -525,15 +555,26 @@ impl<'a> UncoalescedRootGate<'a> {
             return LintGuardPaths::default();
         }
         let mut paths = LintGuardPaths::default();
-        for path in guard.value_paths().iter().filter_map(ValuesPath::parent) {
-            let segments = path.segments().collect::<Vec<_>>();
-            collect_missing_override_tables(
-                Some(floor),
-                self.coalesced_defaults,
-                &segments,
-                &ValuesPath::default(),
-                &mut paths.override_tables,
-            );
+        let collect_parent = |path: &ValuesPath, out: &mut BTreeSet<ValuesPath>| {
+            if let Some(parent) = path.parent() {
+                let segments = parent.segments().collect::<Vec<_>>();
+                collect_missing_override_tables(
+                    Some(floor),
+                    self.coalesced_defaults,
+                    &segments,
+                    &ValuesPath::default(),
+                    out,
+                );
+            }
+        };
+        if let ConditionalGuard::Validity(head) = guard {
+            for path in head.value_paths_ref() {
+                collect_parent(path, &mut paths.override_tables);
+            }
+        } else {
+            for path in guard.value_paths() {
+                collect_parent(&path, &mut paths.override_tables);
+            }
         }
         paths
     }
@@ -771,7 +812,8 @@ impl<'a> UncoalescedRootGate<'a> {
             context.boundaries =
                 self.collect_dependency_boundaries(raw, anchor, std::iter::once(guard), encoding);
         }
-        let keep_floor_guard = !failing.floor.is_empty() && holds_on(guard, floor_yaml);
+        let keep_floor_guard =
+            !failing.floor.is_empty() && self.guard_holds_on_floor(guard, floor_yaml);
         for document in failing
             .raw
             .into_iter()
@@ -825,12 +867,13 @@ impl<'a> UncoalescedRootGate<'a> {
         )?;
         let mut picked = Vec::new();
         for (document, value) in documents {
+            let stable = document.has_stable_address();
             let mut instances = Vec::new();
             collect_anchored_instances(value, ancestor, &mut instances);
             picked.extend(
                 instances
                     .into_iter()
-                    .filter(|instance| !validator.is_valid(instance))
+                    .filter(|instance| !self.is_valid_instance(&validator, instance, stable))
                     .map(|value| LintProofInstance { document, value }),
             );
         }
@@ -860,7 +903,7 @@ impl<'a> UncoalescedRootGate<'a> {
             },
         ))
         .into_value();
-        let projected_away = !holds_on(guard, floor);
+        let projected_away = !self.guard_holds_on_floor(guard, floor);
         let definitions = self.conditions.borrow();
         let Some(validator) = self.validators.constraint_validator(
             &condition,
@@ -879,7 +922,11 @@ impl<'a> UncoalescedRootGate<'a> {
                 .enumerate()
                 .filter_map(|(index, instance)| {
                     (!(projected_away && instance.document.projects_guards())
-                        && validator.is_valid(instance.value))
+                        && self.is_valid_instance(
+                            &validator,
+                            instance.value,
+                            instance.document.has_stable_address(),
+                        ))
                     .then_some(index)
                 })
                 .collect(),
@@ -913,16 +960,56 @@ impl<'a> UncoalescedRootGate<'a> {
     }
 
     fn guard_overlaps_unknown(&self, guard: &ConditionalGuard) -> bool {
-        !self.unknown.is_empty()
-            && guard.value_paths().iter().any(|path| {
-                self.unknown.iter().any(|unknown| {
-                    on_path(
-                        path.segments()
-                            .map(|segment| segment.literal().map(str::to_owned)),
-                        unknown,
-                    )
-                })
+        if self.unknown.is_empty() {
+            return false;
+        }
+        let path_overlaps = |path: &ValuesPath| {
+            self.unknown.iter().any(|unknown| {
+                on_path(
+                    path.segments()
+                        .map(|segment| segment.literal().map(str::to_owned)),
+                    unknown,
+                )
             })
+        };
+        if let ConditionalGuard::Validity(head) = guard {
+            if let Some(&cached) = self.validity_overlaps_unknown.borrow().get(head) {
+                return cached;
+            }
+            let overlaps = head.value_paths_ref().iter().any(path_overlaps);
+            self.validity_overlaps_unknown
+                .borrow_mut()
+                .insert(head.clone(), overlaps);
+            return overlaps;
+        }
+        guard.value_paths().iter().any(path_overlaps)
+    }
+
+    fn guard_holds_on_floor(&self, guard: &ConditionalGuard, floor: &YamlValue) -> bool {
+        if let ConditionalGuard::Validity(head) = guard {
+            if let Some(&cached) = self.floor_validity_holds.borrow().get(head) {
+                return cached;
+            }
+            let holds = holds_on(guard, floor);
+            self.floor_validity_holds
+                .borrow_mut()
+                .insert(head.clone(), holds);
+            return holds;
+        }
+        holds_on(guard, floor)
+    }
+
+    fn is_valid_instance(
+        &self,
+        validator: &ConstraintValidator,
+        instance: &Value,
+        stable: bool,
+    ) -> bool {
+        if stable {
+            self.validators.is_valid_stable(validator, instance)
+        } else {
+            validator.is_valid(instance)
+        }
     }
 
     fn withdraw_overlap(&mut self, ancestor_segments: &[String]) {
@@ -968,7 +1055,13 @@ impl<'a> UncoalescedRootGate<'a> {
             BTreeSet::new()
         };
         let mut document = (!deciding_paths.is_empty()).then_some(LintDocument::Floor);
-        if self.fails_only_lint(&instances, &coalesced_instances, constraint, &then_value) {
+        if self.fails_only_lint(
+            &instances,
+            true,
+            &coalesced_instances,
+            constraint,
+            &then_value,
+        ) {
             document = Some(LintDocument::Root);
             self.collect_deciding_paths(
                 uncoalesced_root,
@@ -1004,7 +1097,7 @@ impl<'a> UncoalescedRootGate<'a> {
                 .is_some_and(|validator| {
                     coalesced_instances
                         .iter()
-                        .all(|instance| validator.is_valid(instance))
+                        .all(|instance| self.validators.is_valid_stable(validator, instance))
                 })
         {
             document.get_or_insert(LintDocument::Floor);
@@ -1131,6 +1224,26 @@ impl<'a> UncoalescedRootGate<'a> {
         dependency_boundary_leaves(boundaries.union(&extra_boundaries))
     }
 
+    fn tested_guard_paths(&self, guard: &ConditionalGuard) -> Rc<BTreeSet<ValuesPath>> {
+        let collect = || {
+            let mut paths = guard.value_paths();
+            collect_tested_keys(guard, &mut paths);
+            Rc::new(paths)
+        };
+        let Some(id) = CompoundGuardId::of(guard) else {
+            return collect();
+        };
+        self.tested_guard_paths
+            .borrow_mut()
+            .entry(id)
+            .or_insert_with(|| TestedGuardPaths {
+                _guard: guard.clone(),
+                paths: collect(),
+            })
+            .paths
+            .clone()
+    }
+
     fn collect_dependency_boundaries<'guard>(
         &self,
         raw: &Value,
@@ -1139,34 +1252,64 @@ impl<'a> UncoalescedRootGate<'a> {
         encoding: GuardEncoding<'_>,
     ) -> BTreeSet<ValuesPath> {
         let mut boundaries = BTreeSet::new();
+        let roots = encoding
+            .absence
+            .dependency_roots
+            .iter()
+            .map(|root| ValuesPath::from_segments(root.iter().cloned().map(Segment::from)))
+            .collect::<Vec<_>>();
+        let composed_addr = std::ptr::from_ref(encoding.values_yaml_doc).addr();
+        let runtime_addr = std::ptr::from_ref(encoding.absence.runtime_defaults).addr();
         for guard in guards {
-            let mut paths = guard.value_paths();
-            collect_tested_keys(guard, &mut paths);
-            for path in &paths {
+            let guard_id = CompoundGuardId::of(guard);
+            let mut presence = None;
+            for path in self.tested_guard_paths(guard).iter() {
                 let mut under_dependency = false;
-                for root in encoding.absence.dependency_roots {
-                    let root = ValuesPath::from_segments(root.iter().cloned().map(Segment::from));
-                    if path != &root && !path.is_descendant_of(&root) {
+                for root in &roots {
+                    if path != root && !path.is_descendant_of(root) {
                         continue;
                     }
                     under_dependency = true;
                     // A missing dependency root can be recreated before template execution.
-                    if anchor != &root && !anchor.is_descendant_of(&root) {
-                        boundaries.insert(root);
+                    if anchor != root && !anchor.is_descendant_of(root) {
+                        boundaries.insert(root.clone());
                     }
                 }
                 if under_dependency {
                     let segments = path.segments().collect::<Vec<_>>();
                     if presence_at(raw, &segments) != Presence::Value
                         && presence_at(self.coalesced_defaults, &segments) == Presence::Value
-                        && !guard_ignores_default_presence(
-                            guard,
-                            path,
-                            encoding.values_yaml_doc,
-                            encoding.absence.runtime_defaults,
-                        )
                     {
-                        boundaries.insert(path.clone());
+                        let ignores = if let Some(id) = guard_id {
+                            let key = (id, path.clone(), composed_addr, runtime_addr);
+                            if let Some(&cached) = self.dependency_guard_ignores.borrow().get(&key)
+                            {
+                                cached
+                            } else {
+                                let result = presence
+                                    .get_or_insert_with(|| DependencyPresence::new(guard))
+                                    .ignores(
+                                        path,
+                                        encoding.values_yaml_doc,
+                                        encoding.absence.runtime_defaults,
+                                    );
+                                self.dependency_guard_ignores
+                                    .borrow_mut()
+                                    .insert(key, result);
+                                result
+                            }
+                        } else {
+                            presence
+                                .get_or_insert_with(|| DependencyPresence::new(guard))
+                                .ignores(
+                                    path,
+                                    encoding.values_yaml_doc,
+                                    encoding.absence.runtime_defaults,
+                                )
+                        };
+                        if !ignores {
+                            boundaries.insert(path.clone());
+                        }
                     }
                 }
             }
@@ -1188,8 +1331,7 @@ impl<'a> UncoalescedRootGate<'a> {
     ) {
         let mut candidates = BTreeSet::new();
         for guard in guards {
-            candidates.extend(guard.value_paths());
-            collect_tested_keys(guard, &mut candidates);
+            candidates.extend(self.tested_guard_paths(guard).iter().cloned());
         }
         collect_property_paths(then_value, anchor, &mut candidates);
         for path in candidates {
@@ -1215,10 +1357,15 @@ impl<'a> UncoalescedRootGate<'a> {
             let mut held = Vec::new();
             let mut table_paths = BTreeSet::new();
             for guard in canonical.iter() {
-                if holds_on(guard, floor) {
+                if self.guard_holds_on_floor(guard, floor) {
                     held.push(guard.clone());
                 }
-                table_paths.extend(guard.value_paths().iter().filter_map(ValuesPath::parent));
+                if let ConditionalGuard::Validity(head) = guard {
+                    table_paths
+                        .extend(head.value_paths_ref().iter().filter_map(ValuesPath::parent));
+                } else {
+                    table_paths.extend(guard.value_paths().iter().filter_map(ValuesPath::parent));
+                }
             }
             let held_prefix = if held.len() == canonical.len() {
                 prefix.clone()
@@ -1332,15 +1479,10 @@ impl<'a> UncoalescedRootGate<'a> {
                 if let Some(projected) = requirement_on_lint_floor(graph, floor_yaml) {
                     held_extras.push(projected);
                 }
-            } else if holds_on(guard, floor_yaml) {
+            } else if self.guard_holds_on_floor(guard, floor_yaml) {
                 held_extras.push(guard.clone());
             }
-            for path in guard.value_paths() {
-                let segments = path.segments().collect::<Vec<_>>();
-                if let Some((_, parents)) = segments.split_last() {
-                    create_override_tables(&mut created, self.coalesced_defaults, parents);
-                }
-            }
+            create_guard_override_tables(guard, self.coalesced_defaults, &mut created);
         }
         let mut member_paths = BTreeSet::new();
         collect_property_paths(then_value, anchor, &mut member_paths);
@@ -1378,6 +1520,7 @@ impl<'a> UncoalescedRootGate<'a> {
             &mut coalesced_instances,
         );
         let mut failing = Vec::new();
+        let created_stable = matches!(created, Cow::Borrowed(_));
         let created = match created {
             Cow::Borrowed(_) => Rc::clone(&base),
             Cow::Owned(value) => {
@@ -1387,10 +1530,16 @@ impl<'a> UncoalescedRootGate<'a> {
                 Rc::new(value)
             }
         };
-        for document in [Rc::clone(floor), created] {
+        for (document, stable) in [(Rc::clone(floor), true), (created, created_stable)] {
             let mut instances = Vec::new();
             collect_anchored_instances(&document, ancestor_segments, &mut instances);
-            if self.fails_only_lint(&instances, &coalesced_instances, constraint, then_value) {
+            if self.fails_only_lint(
+                &instances,
+                stable,
+                &coalesced_instances,
+                constraint,
+                then_value,
+            ) {
                 failing.push(document);
             }
         }
@@ -1444,6 +1593,7 @@ impl<'a> UncoalescedRootGate<'a> {
     fn fails_only_lint(
         &self,
         lint_instances: &[&Value],
+        lint_stable: bool,
         coalesced_instances: &[&Value],
         constraint: &LintConstraint,
         then_value: &Value,
@@ -1456,10 +1606,10 @@ impl<'a> UncoalescedRootGate<'a> {
         };
         lint_instances
             .iter()
-            .any(|instance| !validator.is_valid(instance))
+            .any(|instance| !self.is_valid_instance(validator, instance, lint_stable))
             && coalesced_instances
                 .iter()
-                .all(|instance| validator.is_valid(instance))
+                .all(|instance| self.validators.is_valid_stable(validator, instance))
     }
 
     fn prepared_validator<'b>(
@@ -1648,9 +1798,19 @@ fn requirement_requires_a_deciding_absence(
 /// needed to switch it on. A guard over ranged members, or one the typed
 /// evaluator cannot decide, counts as switchable.
 fn holds_on(guard: &ConditionalGuard, floor: &YamlValue) -> bool {
-    for path in guard.value_paths() {
-        if path.segments().any(Segment::is_each_member) {
+    if let ConditionalGuard::Validity(head) = guard {
+        if head
+            .value_paths_ref()
+            .iter()
+            .any(|path| path.segments().any(Segment::is_each_member))
+        {
             return false;
+        }
+    } else {
+        for path in guard.value_paths() {
+            if path.segments().any(Segment::is_each_member) {
+                return false;
+            }
         }
     }
     evaluate_guard_set_on_values(std::slice::from_ref(guard), floor) == Some(true)
@@ -1757,6 +1917,28 @@ fn collect_missing_override_tables(
             tables.insert(path.clone());
         }
         collect_missing_override_tables(declared, value, tail, &path, tables);
+    }
+}
+
+fn create_guard_override_tables(
+    guard: &ConditionalGuard,
+    coalesced: &Value,
+    created: &mut Cow<'_, Value>,
+) {
+    if let ConditionalGuard::Validity(head) = guard {
+        for path in head.value_paths_ref() {
+            let segments = path.segments().collect::<Vec<_>>();
+            if let Some((_, parents)) = segments.split_last() {
+                create_override_tables(created, coalesced, parents);
+            }
+        }
+    } else {
+        for path in guard.value_paths() {
+            let segments = path.segments().collect::<Vec<_>>();
+            if let Some((_, parents)) = segments.split_last() {
+                create_override_tables(created, coalesced, parents);
+            }
+        }
     }
 }
 

@@ -26,7 +26,7 @@ const MAX_MERGE_DEPTH: usize = 32;
 pub(super) type Outcomes = Rc<[(Rc<FrozenTest>, bool)]>;
 
 /// `guard` narrowed by one more branch outcome.
-fn extended(guard: &Outcomes, decision: &Rc<FrozenTest>, taken: bool) -> Outcomes {
+pub(super) fn extended(guard: &Outcomes, decision: &Rc<FrozenTest>, taken: bool) -> Outcomes {
     guard
         .iter()
         .cloned()
@@ -53,9 +53,9 @@ fn within_layer_bound(merges: &[MergeLayer]) -> bool {
 /// How an object resolves a key it has not written.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Layers {
-    base: Base,
+    pub(super) base: Base,
     /// Merges applied over the base, oldest first.
-    merges: Vec<MergeLayer>,
+    pub(super) merges: Vec<MergeLayer>,
 }
 
 /// The remainder of a map whose other keys and members are unknown: they depend on `inputs`
@@ -114,7 +114,7 @@ pub(super) fn covering_remainder(yes: &Remainder, no: &Remainder) -> Remainder {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Base {
+pub(super) enum Base {
     /// The key is absent.
     Closed,
     /// The key reads the object's own input path.
@@ -138,7 +138,7 @@ enum Base {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum CopyDepth {
+pub(super) enum CopyDepth {
     Shallow,
     Deep,
 }
@@ -152,14 +152,14 @@ enum InputSlot {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct MergeLayer {
+pub(super) struct MergeLayer {
     /// The source map, frozen at the merge: its scalars are read as they were then.
-    source: FrozenValue,
-    overwrite: bool,
+    pub(super) source: FrozenValue,
+    pub(super) overwrite: bool,
     /// Keys the merge resolved eagerly; the layer does not apply to them.
-    explicit: Rc<BTreeSet<String>>,
+    pub(super) explicit: Rc<BTreeSet<String>>,
     /// The branch outcomes under which the merge ran; empty when it ran on every path.
-    guard: Outcomes,
+    pub(super) guard: Outcomes,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -769,19 +769,24 @@ impl State {
         else {
             return (test, value.clone(), value.clone());
         };
-        let typed = |types| Value {
+        let nonmap_aliases = if origin.derivation.is_none()
+            && let Some(path) = &origin.identity
+            && *aliases == super::Reach::Top
+        {
+            super::Reach::bounded(BTreeSet::new(), BTreeSet::from([path.clone()]))
+        } else {
+            aliases.clone()
+        };
+        let typed = |types, aliases| Value {
             node: Rc::new(ValueNode::Leaf(Leaf {
-                datum: Datum::Unknown(UnknownValue {
-                    types,
-                    aliases: aliases.clone(),
-                }),
+                datum: Datum::Unknown(UnknownValue { types, aliases }),
                 origin: origin.clone(),
             })),
         };
         (
             test,
-            typed(TypeCoverage::Map(MapType::Interface)),
-            typed(TypeCoverage::InputNonMap),
+            typed(TypeCoverage::Map(MapType::Interface), aliases.clone()),
+            typed(TypeCoverage::InputNonMap, nonmap_aliases),
         )
     }
 
@@ -820,6 +825,48 @@ impl State {
             .decision(Predicate::False, Predicate::False, Coverage::Partial)
     }
 
+    fn merge_select_into(
+        &mut self,
+        target: &ObjectId,
+        source: &Value,
+        overwrite: bool,
+        depth: usize,
+        guard: &Outcomes,
+    ) -> bool {
+        let ValueNode::Select { decision, yes, no } = source.node.as_ref() else {
+            return false;
+        };
+        match self
+            .heap
+            .arena
+            .path_guard(&self.active)
+            .implies_test(decision)
+        {
+            Some(true) => self.merge_into(target, yes, overwrite, depth, guard),
+            Some(false) => self.merge_into(target, no, overwrite, depth, guard),
+            None => {
+                let yes_nonmap = is_known_nonmap(yes);
+                let no_nonmap = is_known_nonmap(no);
+                if yes_nonmap && no_nonmap {
+                    return true;
+                }
+                if yes_nonmap {
+                    return self.merge_into(target, no, overwrite, depth, guard);
+                }
+                if no_nonmap {
+                    return self.merge_into(target, yes, overwrite, depth, guard);
+                }
+                if guard.len() >= 6 {
+                    return false;
+                }
+                let yes_guard = extended(guard, decision, true);
+                let no_guard = extended(guard, decision, false);
+                self.merge_into(target, yes, overwrite, depth + 1, &yes_guard)
+                    && self.merge_into(target, no, overwrite, depth + 1, &no_guard)
+            }
+        }
+    }
+
     /// Merges `source` into the map object `target` as mergo does, in place. Returns false when
     /// the merge cannot be represented; the caller then widens its operands.
     pub(super) fn merge_into(
@@ -833,7 +880,11 @@ impl State {
         if depth > MAX_MERGE_DEPTH {
             return false;
         }
-        let Some(source) = map_operand(source) else {
+        let source = self.consumed(source);
+        if matches!(source.node.as_ref(), ValueNode::Select { .. }) {
+            return self.merge_select_into(target, &source, overwrite, depth, guard);
+        }
+        let Some(source) = map_operand(&source) else {
             return false;
         };
         let Some(storage) = self.heap.version.object(target) else {
@@ -853,7 +904,23 @@ impl State {
         let Some((source_keys, source_open)) = source_keys else {
             return false;
         };
-        explicit.extend(source_keys);
+        // An unwritten key receiving a scalar on one branch can stay in its source
+        // layer. No nested map is mutated, and a join can still read the other arm.
+        let mut layered = source_open;
+        let closed_base = matches!(remainder, Remainder::Closed)
+            || matches!(remainder, Remainder::Layered(layers) if matches!(layers.base, Base::Closed));
+        for key in source_keys {
+            if closed_base
+                && (!self.active.is_empty() || !guard.is_empty())
+                && !explicit.contains(&key)
+                && matches!(self.member_at(&frozen, &key), Field::Present(ref value)
+                    if self.map_test(value).constant_outcome() == Some(false))
+            {
+                layered = true;
+            } else {
+                explicit.insert(key);
+            }
+        }
         let path = self.heap.version.input_paths.get(target).cloned();
         let mut writes = Vec::new();
         // Mergo walks source keys in Go's random map order; when two of them recurse into one
@@ -891,7 +958,7 @@ impl State {
                 return false;
             }
         }
-        if source_open {
+        if layered {
             let layer = MergeLayer {
                 source: frozen,
                 overwrite,
@@ -1084,7 +1151,7 @@ impl State {
                 }
             }
             Remainder::Open => Layers {
-                base: Base::Unknown(Rc::default(), super::Reach::Top),
+                base: Base::Unknown(Rc::default(), super::Reach::empty()),
                 merges: vec![layer.clone()],
             },
             Remainder::Unknown { inputs } => Layers {
@@ -1617,6 +1684,25 @@ impl State {
     }
 }
 
+/// Whether a leaf is known not to be a map (Sprig's `merge` aborts on it).
+pub(super) fn is_known_nonmap(value: &Value) -> bool {
+    matches!(
+        value.node.as_ref(),
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Unknown(UnknownValue {
+                types: TypeCoverage::InputNonMap | TypeCoverage::Scalar(_) | TypeCoverage::Sequence,
+                aliases: _,
+            }) | Datum::Scalar {
+                go_type: _,
+                content: _,
+            } | Datum::Text(_)
+                | Datum::Sequence(_)
+                | Datum::Strings(_),
+            origin: _,
+        })
+    )
+}
+
 /// The map arm of a merge operand: Sprig's `merge` aborts on a non-map, so the arm that is not
 /// a map never reaches the merge.
 pub(super) fn map_operand(value: &Value) -> Option<Value> {
@@ -1639,26 +1725,9 @@ pub(super) fn map_operand(value: &Value) -> Option<Value> {
                     })
                 )
             };
-            let nonmap = |value: &Value| {
-                matches!(
-                    value.node.as_ref(),
-                    ValueNode::Leaf(Leaf {
-                        datum: Datum::Unknown(UnknownValue {
-                            types: TypeCoverage::InputNonMap
-                                | TypeCoverage::Scalar(_)
-                                | TypeCoverage::Sequence,
-                            aliases: _,
-                        }) | Datum::Scalar {
-                            go_type: _,
-                            content: _,
-                        } | Datum::Text(_),
-                        origin: _,
-                    })
-                )
-            };
-            if map(yes) && nonmap(no) {
+            if map(yes) && is_known_nonmap(no) {
                 Some(yes.clone())
-            } else if map(no) && nonmap(yes) {
+            } else if map(no) && is_known_nonmap(yes) {
                 Some(no.clone())
             } else {
                 None
@@ -1740,6 +1809,54 @@ impl super::HeapVersion {
         }
         true
     }
+    /// Whether every allocated nested copy child under `root` is still an untouched deep copy.
+    pub(super) fn deep_copy_children_unchanged(
+        &self,
+        root: &ObjectId,
+        mut charge: impl FnMut() -> bool,
+    ) -> bool {
+        let Some(arena) = self.arena.upgrade() else {
+            return false;
+        };
+        if arena.aggregate_summary.get().is_some() {
+            return false;
+        }
+        let children = arena.copy_children.borrow();
+        let mut pending = Vec::new();
+        for (_, child) in copy_child_entries(&children, root) {
+            if !charge() {
+                return false;
+            }
+            if self.has_allocated_object(child) {
+                pending.push(child);
+            }
+        }
+        while let Some(object) = pending.pop() {
+            if !charge()
+                || !matches!(
+                    self.borrowed_object(object),
+                    Some(ObjectVersion {
+                        data: ObjectData::Map { fields, remainder: Remainder::Layered(layers) },
+                        multiplicity: Multiplicity::Singleton,
+                        revision: _,
+                    }) if fields.is_empty()
+                        && layers.deep_source().is_some()
+                        && layers.merges.is_empty()
+                )
+            {
+                return false;
+            }
+            for (_, child) in copy_child_entries(&children, object) {
+                if !charge() {
+                    return false;
+                }
+                if self.has_allocated_object(child) {
+                    pending.push(child);
+                }
+            }
+        }
+        true
+    }
 }
 
 impl Layers {
@@ -1753,6 +1870,63 @@ impl Layers {
             Some(source)
         } else {
             None
+        }
+    }
+
+    pub(super) fn deep_source(&self) -> Option<&FrozenValue> {
+        if let Base::Copy {
+            source,
+            depth: CopyDepth::Deep,
+        } = &self.base
+            && self.merges.is_empty()
+        {
+            Some(source)
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn is_plain_input(&self) -> bool {
+        self.merges.is_empty() && matches!(self.base, Base::Input)
+    }
+
+    /// Exact guard under which these layers read identically to `Base::Input` with no merges.
+    pub(super) fn plain_input_guard(&self) -> Option<Predicate> {
+        self.plain_input_guard_at(0)
+    }
+
+    fn plain_input_guard_at(&self, depth: usize) -> Option<Predicate> {
+        if !self.merges.is_empty() || depth >= 8 {
+            return None;
+        }
+        match &self.base {
+            Base::Input => Some(Predicate::True),
+            Base::Select {
+                decision,
+                yes,
+                no,
+                unknown_inputs: _,
+            } => {
+                let [when_true, when_false] = decision.certified_guards()?;
+                let yes_guard = yes
+                    .plain_input_guard_at(depth + 1)
+                    .map(|g| Predicate::all(vec![when_true.clone(), g]));
+                let no_guard = no
+                    .plain_input_guard_at(depth + 1)
+                    .map(|g| Predicate::all(vec![when_false.clone(), g]));
+                match (yes_guard, no_guard) {
+                    (Some(a), Some(b)) => Some(Predicate::Or(vec![a, b])),
+                    (Some(g), None) | (None, Some(g)) if g != Predicate::False => Some(g),
+                    _ => None,
+                }
+            }
+            Base::Closed
+            | Base::Copy {
+                source: _,
+                depth: _,
+            }
+            | Base::DecodedInput(_)
+            | Base::Unknown(_, _) => None,
         }
     }
 
@@ -1807,6 +1981,67 @@ impl Layers {
             base: Base::Unknown(Rc::new(inputs), aliases),
             merges: Vec::new(),
         }
+    }
+
+    /// What `fact` proves of every member an unwritten key can read: the base's members and
+    /// each merge source's, as they were when the copy or merge read them. `path` is the
+    /// object's own input path, read by an input base.
+    pub(super) fn contents<F: super::json_query::Fact>(
+        &self,
+        path: Option<&ValuesPath>,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+        fact: &mut F,
+    ) -> F::Output {
+        if !fact.charge(depth) {
+            return fact.unknown();
+        }
+        let base = match &self.base {
+            Base::Closed => fact.join(Vec::new()),
+            Base::Input => match path {
+                Some(path) => fact.covered_input(path, false),
+                None => fact.unknown(),
+            },
+            Base::DecodedInput(path) => fact.covered_input(path, true),
+            Base::Copy { source, depth: _ } => fact.covered(source, depth, active),
+            Base::Unknown(_, _) => fact.unknown(),
+            Base::Select {
+                decision,
+                yes,
+                no,
+                unknown_inputs,
+            } => {
+                let yes = yes.contents(path, depth + 1, active, fact);
+                let no = no.contents(path, depth + 1, active, fact);
+                let selected = fact.select(decision, yes, no);
+                if unknown_inputs.is_some() {
+                    fact.join(vec![selected, fact.unknown()])
+                } else {
+                    selected
+                }
+            }
+        };
+        let mut results = vec![base];
+        for layer in &self.merges {
+            if results.last().is_some_and(|result| fact.decisive(result)) {
+                break;
+            }
+            if !fact.charge(depth) {
+                return fact.unknown();
+            }
+            // A layer contributes only on the branch outcomes under which its merge ran.
+            let mut contributed = fact.covered(&layer.source, depth, active);
+            for (decision, taken) in layer.guard.iter().rev() {
+                let none = fact.join(Vec::new());
+                contributed = if *taken {
+                    fact.select(decision, contributed, none)
+                } else {
+                    fact.select(decision, none, contributed)
+                };
+            }
+            results.push(contributed);
+        }
+        fact.join(results)
     }
 
     /// The inputs an unknown base still depends on.
@@ -1967,7 +2202,7 @@ fn as_layers(remainder: &Remainder) -> Rc<Layers> {
         Remainder::Closed => Base::Closed,
         Remainder::Input => Base::Input,
         Remainder::Layered(layers) => return Rc::clone(layers),
-        Remainder::Open => Base::Unknown(Rc::default(), super::Reach::Top),
+        Remainder::Open => Base::Unknown(Rc::default(), super::Reach::empty()),
         Remainder::Unknown { inputs } => Base::Unknown(Rc::clone(inputs), super::Reach::Top),
     };
     Rc::new(Layers {

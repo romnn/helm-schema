@@ -116,3 +116,15 @@ fn complete_child_visitors_keep_reference_leaf_policy_explicit() {
         "examples": [{"type": "integer"}]
     }));
 }
+
+#[test]
+fn canonical_json_sorts_nested_objects_and_preserves_array_order() -> Result<(), serde_json::Error>
+{
+    let want = r#"{"a":[{"a":1,"z":0},2,1],"z":{"a":"line\n","b":true}}"#;
+    let unsorted = r#"{"z":{"b":true,"a":"line\n"},"a":[{"z":0,"a":1},2,1]}"#;
+    for input in [want, unsorted] {
+        let value: Value = serde_json::from_str(input)?;
+        sim_assert_eq!(have: canonical_json_string(&value), want: want);
+    }
+    Ok(())
+}

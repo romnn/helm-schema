@@ -1241,6 +1241,7 @@ fn coalesce_guard_holds(guard: &Guard, document: &serde_json::Value) -> eyre::Re
         | Guard::Range { path: _ }
         | Guard::With { path: _ }
         | Guard::Default { path: _ }
+        | Guard::Validity(_)
         | Guard::TypeIs {
             path: _,
             schema_type: _,

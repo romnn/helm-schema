@@ -189,11 +189,13 @@ fn presence_reads_survive_materialization_and_known_field_proofs() -> eyre::Resu
                 value: map.clone(),
                 site: 0,
                 form: crate::value::ArgumentForm::Evaluated,
+                local_validity: None,
             },
             crate::value::Operand {
                 value: Value::string("known"),
                 site: 1,
                 form: crate::value::ArgumentForm::DirectLiteral,
+                local_validity: None,
             },
         ],
         site: 0,

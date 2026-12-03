@@ -22,6 +22,7 @@ impl From<Predicate> for RuntimeCondition {
             arena,
             admitted: domain,
             ambient,
+            validity: None,
             admission: Admission::All,
         }
     }
@@ -79,6 +80,7 @@ fn retained_ambient_edges_survive_later_state_mutation() {
         arena: Rc::clone(&state.heap.arena),
         admitted: state.heap.arena.path_guard(&state.active),
         ambient: state.active.clone(),
+        validity: None,
         admission: Admission::All,
     };
     sim_assert_eq!(have: condition.ambient.ptr_eq(&state.active), want: true);
@@ -109,6 +111,7 @@ fn retained_ambient_edges_survive_later_state_mutation() {
         arena: Rc::clone(&state.heap.arena),
         admitted: state.heap.arena.path_guard(&state.active),
         ambient: state.active.clone(),
+        validity: None,
         admission: Admission::All,
     };
     let shared = cached_condition.predicate();
@@ -143,12 +146,14 @@ fn equal_joint_domains_preserve_distinct_partial_ambient_envelopes() {
         arena: Rc::clone(&arena),
         admitted: arena.path_guard(&state.active),
         ambient: state.active.clone(),
+        validity: None,
         admission: Admission::All,
     };
     let exact_condition = RuntimeCondition {
         arena: Rc::clone(&arena),
         admitted: input_domain,
         ambient: crate::value::path::Path::from(vec![edge(exact, true)]),
+        validity: None,
         admission: Admission::All,
     };
     sim_assert_eq!(have: partial.admitted.clone(), want: exact_condition.admitted.clone());
@@ -161,6 +166,7 @@ fn equal_joint_domains_preserve_distinct_partial_ambient_envelopes() {
         arena: Rc::clone(&arena),
         admitted: arena.intersect_runtime_guards(&first, &second),
         ambient: crate::value::path::Path::from(vec![edge(arena.budget_test(first), true)]),
+        validity: None,
         admission: Admission::Restricted(second),
     };
     // Joint admission resolves the shared opaque choice before exporting either polarity.

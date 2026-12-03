@@ -195,6 +195,9 @@ pub struct ContractUse {
     pub kind: ValueKind,
     /// Normalized condition under which the use renders.
     pub condition: GuardDnf,
+    /// Analysis assumptions under which the rendered use was observed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validity: Option<crate::Validity>,
     /// Kubernetes resource owning the rendered path, when known.
     pub resource: Option<ResourceRef>,
     /// Template locations and helper chains that produced the use.
@@ -304,6 +307,7 @@ impl ContractUse {
             path,
             kind,
             condition,
+            validity: None,
             resource,
             provenance: provenance.into_iter().collect(),
             stringified: false,
@@ -360,6 +364,7 @@ impl ContractUse {
             path: _,
             kind: _,
             condition,
+            validity,
             resource: _,
             provenance: _,
             stringified: _,
@@ -380,6 +385,9 @@ impl ContractUse {
             condition.map_value_paths_shared(map);
         } else {
             condition.map_value_paths(map);
+        }
+        if let Some(head) = validity {
+            *head = head.map_value_paths(map);
         }
         if let Some(merge) = merge_layers {
             for layer in &mut merge.layers {

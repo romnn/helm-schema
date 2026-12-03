@@ -98,13 +98,14 @@ fn resource_observations<'a>(
     observed_facts.resources.iter().filter_map(
         move |crate::observed_facts::ObservedResource {
                   condition,
+                  validity,
                   resource,
               }| {
             let condition = predicate_memo.normalize(condition.clone());
             if condition == helm_schema_core::Predicate::False {
                 return None;
             }
-            let activation = if condition == helm_schema_core::Predicate::True {
+            let mut activation = if condition == helm_schema_core::Predicate::True {
                 Some(Vec::new())
             } else if condition.contains_approximation()
                 || condition.value_paths().iter().any(|path| {
@@ -116,6 +117,14 @@ fn resource_observations<'a>(
             } else {
                 row_guards.terminal(&condition).map(|guard| vec![guard])
             };
+            if let Some(guards) = &mut activation {
+                guards.extend(
+                    validity
+                        .iter()
+                        .cloned()
+                        .map(helm_schema_core::ConditionalGuard::Validity),
+                );
+            }
             Some(helm_schema_core::ResourceObservation {
                 resource: resource.clone(),
                 activation,

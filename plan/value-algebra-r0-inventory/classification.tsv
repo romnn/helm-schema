@@ -23,7 +23,7 @@ alias:value/mod.rs:ObjectFields	R	persistent field-map type alias; owns no insta
 alias:value/mod.rs:ObjectPage	R	representation of ObjectPage	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 alias:value/read_set.rs:IntoIter	R	representation of IntoIter	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 alias:value/read_set.rs:Item	R	representation of Item	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
-alias:value/read_set.rs:Link	R	representation of Link	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
+alias:value/read_set.rs:RegionGroupKey	R	coverage guard, frozen input registration and arena	region projection groups	keep		validity-s1r9	
 alias:value/text.rs:Outcome	D	borrowed selection query for frozen decisions	pure text specialization under the existing runtime guard	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 alias:value/text_actions.rs:Output	D	derived JSON template-opener condition	content fold returns the canonical truth-condition algebra	keep		shared JSON fold audit, 2026-11-02	""
 alias:value/text_dag.rs:IntoIter	R	output-order iteration over the persistent chunks	private canonical value/runtime representation	keep		R3b step 7a1 persistent output, 2026-11-17	
@@ -87,7 +87,9 @@ field:contract_normalization.rs:RenderSite.text_preimage	K	borrowed render compa
 field:contract_signal_builder/conditional_overlays.rs:GuardProjectionKey.predicate	K	immutable predicate graph node in one conditional-guard projection	query-local DAG translation keyed by predicate and target-context mode	keep		Slice 3 shared predicate audit, 2026-10-28	
 field:contract_signal_builder/conditional_overlays.rs:GuardProjectionKey.target	K	Separates guard projections by the typed source target.	Row guard projection key	keep		Slice 3 R3 carrier audit	
 field:contract_signal_builder/conditional_overlays.rs:RowGuardEvidence.paths	K	cached value paths of one canonical projected guard	derived guard projection held for one signal derivation	keep		step 5b m7u+m7w landing, 2026-11-25	
+field:contract_signal_builder/conditional_overlays.rs:RowGuardQueries.document_predicates	K	document-level terminal eligibility of one immutable predicate	terminal capture projection	keep		validity-s1	
 field:contract_signal_builder/conditional_overlays.rs:RowGuardQueries.evidence	K	memoized target-free predicate projection and path inventory	signal-local cache keyed by structural predicate	keep		step 5b m7u+m7w landing, 2026-11-25	
+field:contract_signal_builder/conditional_overlays.rs:RowGuardQueries.positive	K	positive terminal projection and wildcard inventory	per terminal predicate DAG	keep		validity-s1	
 field:contract_signal_builder/conditional_overlays.rs:RowGuardQueries.projections	K	Retains the lowered guard for each projection key.	Row guard projection memo	keep		Slice 3 R3 carrier audit	
 field:contract_signal_builder/conditional_overlays.rs:RowGuardQueries.type_tests	K	memoized paths tested for type by one predicate	signal-local cache keyed by structural predicate	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:contract_signal_builder/contract_rows.rs:ContractPathAccumulator.fallback_type_hints	X	contract builder	-	keep		rework2	
@@ -269,6 +271,7 @@ field:fragment_eval/eval.rs:ParentShellArm.shell	O	output structure	O buffer	kee
 field:fragment_eval/eval.rs:Projection.db	D	borrowed phase projection Projection.db	pure projection of DocumentExecution	keep		R3b construction root audit, 2026-10-26	
 field:fragment_eval/eval.rs:Projection.document	D	borrowed sealed executed document placement	shared file ownership supplies output parentage	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:fragment_eval/eval.rs:Projection.execution	D	borrowed phase projection Projection.execution	pure projection of DocumentExecution	keep		R3b construction root audit, 2026-10-26	
+field:fragment_eval/eval.rs:Projection.guarded_rows	K	conjoined row and placement conditions	row stamping and mapping	keep		validity-s1	
 field:fragment_eval/eval.rs:Projection.query	K	shared borrowed relationship request	one query memo per placed document; local captured placements own their scoped requests	keep		C06b5 placement and query performance audit, 2026-10-30	
 field:fragment_eval/eval.rs:Projection.resources	D	derived resource locations for the placed document	resource headers and List envelopes projected from executed ownership	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:fragment_eval/eval.rs:ValueRead.values_path	O	read observation	ObservedFacts	keep		rework2	
@@ -450,6 +453,7 @@ field:value/control.rs:RangeExits.continuation	V	the output carried by a stable 
 field:value/control.rs:RangeSummary.first	V	exact first key and value captured at range entry	first pass of the canonical range transfer	keep		R3b 6a1 review: exact first member of summarized ranges	""
 field:value/control.rs:RangeSummary.member	V	bounded range member carried by the canonical loop runner	single runtime Value; common captured scalar type without representative content	keep		C05 summary member owner audit, 2026-10-27	
 field:value/eval.rs:Executor.db	D	derived runtime query/transfer/join plan Executor.db	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
+field:value/eval.rs:Executor.tpl_memo	K	pure tpl execution summaries	per-analysis summary cache	keep		validity-s4	
 field:value/guard.rs:DecisionNode.no	V	canonical runtime value/control owner DecisionNode.no	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/guard.rs:DecisionNode.test	V	canonical runtime value/control owner DecisionNode.test	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/guard.rs:DecisionNode.yes	V	canonical runtime value/control owner DecisionNode.yes	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
@@ -543,7 +547,10 @@ field:value/heap_transfer.rs:JoinObject.paths	R	transient object-transfer, compa
 field:value/heap_transfer.rs:JoinObject.yes	R	transient object-transfer, comparison or reclamation representation; owns no independent constraint fact	persistent store construction and synchronous reclamation	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
 field:value/heap_transfer.rs:WidenedPair.no	K	Identifies the false arm storage version for the current join.	Widened storage pair key	keep		Slice 3 R3 carrier audit	
 field:value/heap_transfer.rs:WidenedPair.yes	K	Identifies the true arm storage version for the current join.	Widened storage pair key	keep		Slice 3 R3 carrier audit	
+field:value/helpers.rs:CallerFrame.namespace	V	namespace to restore after a template call	caller frame	keep		validity-s4	
+field:value/helpers.rs:CallerFrame.output	V	output prefix to restore after a template call	caller frame	keep		validity-s4	
 field:value/helpers.rs:HelperBranch.state	V	one helper execution alternative carrying canonical State	sole runtime State with shared heap and namespace; no parallel evaluator	keep		C04a source-owner reconciliation, 2026-10-26	
+field:value/helpers.rs:HelperBranch.tpl_source	V	literal source of the chart default program arm	tpl output provenance	keep		validity-s4	
 field:value/input_paths.rs:InputPaths.root	V	persistent original-input identity metadata	immutable shared registry; captured versions retain their historical object identities	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
 field:value/input_writes.rs:InputWrites.entries	K	bounded original-input write projection	derived solely from immutable heap events and input identities; consulted by verification	keep		S2 simplified representation ownership audit, 2026-11-02	
 field:value/invoke.rs:ArgumentAssembly.exits	V	canonical runtime value/control owner ArgumentAssembly.exits	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
@@ -588,15 +595,16 @@ field:value/mod.rs:Arena.input_queries	K	bounded frozen provenance query memo	op
 field:value/mod.rs:Arena.input_unions	K	bounded shared provenance union cache	immutable input keys and weak union results; no observation handles retained	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
 field:value/mod.rs:Arena.instance_objects	K	instance ownership index keyed by object identity	arena-scoped index from instance object identity to values path	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/mod.rs:Arena.member_scratch	K	Shares the allocated pointer-keyed choice and guard tables across fork joins and layered reads.	Bounded member query workspace	keep		Slice 3 R3 carrier audit	
+field:value/mod.rs:Arena.namespace_overlays	K	namespace overlay memo	invocation namespace and parsed program	keep		validity-s4	
 field:value/mod.rs:Arena.object_answers	K	reusable query scratch capacity	empty table reused between bounded object queries; cleared before return and never retained as evidence	keep		heap-history ownership cache audit, 2026-10-31	
 field:value/mod.rs:Arena.region_paths	K	cache of observed regions keyed by immutable heap generations	arena-scoped memo keyed by immutable heap region identity	keep		step 5b m7u+m7w landing, 2026-11-25	
+field:value/mod.rs:Arena.validity	G	hash-consed analysis-validity chain (ADR 0072 §2)	beside the guard: one Guard::Validity conjunct per fact	keep		validity-s1	
 field:value/mod.rs:Arena.widened_queries	K	session-local bounded widened-view memo	immutable heap history remains authoritative when entries expire or are evicted	keep		heap2 ownership source audit, 2026-10-30	""
 field:value/mod.rs:AssignmentBinding.binding	R	one assignment operation input	value owner	keep		S shrink: owned input, no independent fact producer	
 field:value/mod.rs:AssignmentBinding.scalar_dispatch	R	one assignment operation input	value owner	keep		S shrink: owned input, no independent fact producer	
 field:value/mod.rs:AssignmentBinding.truthy_reduction	R	one assignment operation input	value owner	keep		S shrink: owned input, no independent fact producer	
 field:value/mod.rs:CallOutcome.execution	V	canonical runtime value/control owner CallOutcome.execution	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:CompletedExecution.execution	V	canonical runtime value/control owner CompletedExecution.execution	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
-field:value/mod.rs:CompletedExecution.helper_return	V	canonical runtime value/control owner CompletedExecution.helper_return	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:CompletedExecution.invocation	V	canonical runtime value/control owner CompletedExecution.invocation	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:ContentView.arms	D	borrowed view of sealed owner	value owner	keep		R2 reviewed design, seal	
 field:value/mod.rs:DecisionEdge.test	G	guard context DecisionEdge.test	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
@@ -614,8 +622,11 @@ field:value/mod.rs:Execution.exits	V	canonical runtime value/control owner Execu
 field:value/mod.rs:Exit.flow	V	canonical runtime value/control owner Exit.flow	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:Exit.state	V	canonical runtime value/control owner Exit.state	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:ExitBuffer.exits	V	canonical runtime value/control owner ExitBuffer.exits	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
+field:value/mod.rs:Frame.binding_validity	V	non-empty analysis validity active when each local binding was last bound or assigned	private canonical Value/Flow/frame/invocation data	keep		aaf lane, 2026-12-02	
 field:value/mod.rs:Frame.bindings	F	canonical live state owner Frame.bindings	sole Frame/Heap store	keep		R3b construction root audit, 2026-10-26	field:expr_eval.rs:HelperArgBindings.value,field:fragment_eval/eval.rs:Interpreter.root_value_dot
 field:value/mod.rs:Frame.dot	V	canonical runtime value/control owner Frame.dot	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
+field:value/mod.rs:Frame.dot_validity	V	non-empty analysis validity active when Frame.dot was bound	private canonical Value/Flow/frame/invocation data	keep		aaf lane, 2026-12-02	
+field:value/mod.rs:Frame.target_validity	V	analysis validity under which the enclosing helper program was selected	private canonical Value/Flow/frame/invocation data	keep		VAL/AAF helper lookup	
 field:value/mod.rs:FrozenTest.runtime	G	guard context FrozenTest.runtime	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:FrozenTest.when_false	G	guard context FrozenTest.when_false	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:FrozenTest.when_true	G	guard context FrozenTest.when_true	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
@@ -631,8 +642,6 @@ field:value/mod.rs:HeapVersion.input_paths	V	immutable original-input identity s
 field:value/mod.rs:HeapVersion.node	V	canonical immutable heap version	initial installs, field and slot deltas, scoped unknown writes and constant-sized joins	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
 field:value/mod.rs:HeapVersion.pages	V	canonical runtime value/control owner HeapVersion.pages	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:HeapVersion.store	V	canonical immutable store root for the frozen heap version	persistent Store owns contents and allocation identities; no history links	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
-field:value/mod.rs:HelperReturn.namespace	V	caller namespace restored after helper or tpl execution	canonical namespace handle in the existing helper return frame	keep		C04a source-owner reconciliation, 2026-10-26	
-field:value/mod.rs:HelperReturn.output	V	canonical runtime value/control owner HelperReturn.output	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:InputBacking.map_type	V	canonical runtime value/control owner InputBacking.map_type	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:InterfaceSequence.storage	V	canonical runtime value/control owner InterfaceSequence.storage	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:Invocation.callee	V	typed function or receiver method call target	single invocation boundary; receiver remains canonical Value	keep		C04a source-owner reconciliation, 2026-10-26	
@@ -663,6 +672,7 @@ field:value/mod.rs:LocalSlotView.truthy_reduction	D	borrowed view of sealed owne
 field:value/mod.rs:LocalSlotView.typeof_source	D	borrowed view of sealed owner	value owner	keep		R2 reviewed design, seal	
 field:value/mod.rs:Normal.value	V	canonical runtime value/control owner Normal.value	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:ObjectVersion.data	F	canonical live state owner ObjectVersion.data	sole Frame/Heap store	keep		R3b construction root audit, 2026-10-26	field:eval_effect.rs:Effects.local_set_mutations,field:fragment_eval/eval.rs:Interpreter.member_host_conversions
+field:value/mod.rs:Operand.local_validity	V	analysis validity active when an operand came directly from a local binding or dot	private canonical Value/Flow/frame/invocation data	keep		aaf lane, 2026-12-02	
 field:value/mod.rs:Operand.value	V	canonical runtime value/control owner Operand.value	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:Origin.derivation	V	canonical operation source preimage	frozen operation derivation retained on the canonical value origin	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
 field:value/mod.rs:Origin.identity	V	canonical runtime value/control owner Origin.identity	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
@@ -699,6 +709,7 @@ field:value/mod.rs:State.output	O	executed observation State.output	in-walk immu
 field:value/mod.rs:State.reads	O	executed observation State.reads	in-walk immutable read/text/site observations	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:State.sites	O	executed observation State.sites	in-walk immutable read/text/site observations	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:State.text_sites	O	executed observation State.text_sites	in-walk immutable read/text/site observations	keep		R3b construction root audit, 2026-10-26	
+field:value/mod.rs:State.validity	G	current validity heads per chart-instance scope	beside the guard	keep		validity-s1	
 field:value/mod.rs:StateBuffer.exits	V	canonical runtime value/control owner StateBuffer.exits	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:TextBuffer.arena	V	canonical runtime value/control owner TextBuffer.arena	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:TextBuffer.counter	V	optional text count owner for live buffers	private runtime text budget accounting	keep		R3b bounded text capture audit, 2026-11-22	
@@ -717,9 +728,13 @@ field:value/namespace.rs:NamespaceBuild.namespace	V	namespace produced by source
 field:value/namespace.rs:NamespaceFailure.enabled	G	activation region of this startup failure	activation predicate on a namespace construction abort	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/namespace.rs:TemplateLookup.state	V	lookup alternative carrying canonical execution State	existing runtime branch and namespace resolution	keep		C04a source-owner reconciliation, 2026-10-26	
 field:value/operations.rs:DecodeSnapshot.heap	D	Heap version captured at serialization.	Operation-local read of the frozen heap.	keep		decoder member-read landing, 2026-11-25	
+field:value/operations.rs:DecodeSnapshot.unchanged_guards	D	Input-region guards required to treat decoded inputs as unmodified.	Operation-local accumulation of the decoder guard.	keep		neon merge/toYaml breakthrough, 2026-12-01	
 field:value/operations.rs:DecodeSnapshot.yaml_inputs	D	Input regions that need a YAML stability proof.	Operation-local accumulation of the decoder guard.	keep		decoder member-read landing, 2026-11-25	
 field:value/operations.rs:MapFields.fields	D	derived runtime query/transfer/join plan MapFields.fields	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
 field:value/operations.rs:MapFields.remainder	D	derived map remainder at the current heap snapshot	per-call map query derived from canonical heap	keep		member access ownership audit, 2026-10-29	
+field:value/operations.rs:MergeCall.all_arguments	D	Borrowed argument slice for recursive merge destination dispatch.	Operation-local parameter carrier for merge_destination.	keep		neon merge/toYaml breakthrough, 2026-12-01	
+field:value/operations.rs:MergeCall.influences	D	Borrowed input influences for recursive merge destination dispatch.	Operation-local parameter carrier for merge_destination.	keep		neon merge/toYaml breakthrough, 2026-12-01	
+field:value/operations.rs:MergeCall.sources	D	Borrowed source slice for recursive merge destination dispatch.	Operation-local parameter carrier for merge_destination.	keep		neon merge/toYaml breakthrough, 2026-12-01	
 field:value/operations.rs:ReachContext.guard	D	borrowed path guard threaded through reachability traversal	derived from the canonical active path	keep		set/unset lane inventory, 2026-12-01	
 field:value/operations.rs:ReachContext.state	D	borrowed interpreter state threaded through reachability traversal	derived from the executing interpreter state	keep		set/unset lane inventory, 2026-12-01	
 field:value/operations.rs:Reached.inputs	D	input subtree prefixes found by the alias query	derived from the canonical reachable value and heap	keep		set/unset lane inventory, 2026-12-01	
@@ -737,6 +752,7 @@ field:value/output.rs:CountExpression.kind	D	derived branch count expression Cou
 field:value/output.rs:CountExpression.threshold	K	bounded count threshold query cache CountExpression.threshold	derived count-query memo, no independent semantic producer	keep		R3b construction root audit, 2026-10-26	
 field:value/output.rs:CountThreshold.results	K	bounded count threshold query cache CountThreshold.results	derived count-query memo, no independent semantic producer	keep		R3b construction root audit, 2026-10-26	
 field:value/output.rs:CountThresholdResult.guard	K	bounded count threshold query cache CountThresholdResult.guard	derived count-query memo, no independent semantic producer	keep		R3b construction root audit, 2026-10-26	
+field:value/output.rs:FailureProof.condition	G	sufficient condition of abort	document failure captures	keep		validity-s1	
 field:value/output.rs:JsonQuery.choice	R	first unselected frozen decision in bounded serialization	existing runtime decision returned to the value lifter	keep		R3b operand-lifting ownership audit, 2026-10-28	
 field:value/output.rs:JsonQuery.outcome	R	borrowed active-path decision query	canonical runtime guard specialization	keep		R3b operand-lifting ownership audit, 2026-10-28	
 field:value/output.rs:PayloadQuery.inputs	K	borrowed input-object index	canonical arena provenance indexed for frozen snapshot queries	keep		C06b frozen serialization query ownership, 2026-10-29	
@@ -771,20 +787,20 @@ field:value/path.rs:PathLink.exported_predicate	K	memoized exported predicate of
 field:value/path.rs:PathLink.feasible_predicate	K	memoized feasibility predicate of a path	pure projection of the immutable prefix	keep		R3b step 3 conditions, 2026-11-11	
 field:value/path.rs:PathLink.guard	K	memoized feasibility guard of a path prefix	pure projection of the immutable prefix; shares prefixes across forks	keep		R3b step 3 conditions, 2026-11-11	
 field:value/path.rs:PathLink.parent	G	guard context PathLink.parent	shared prefix of a prefix-linked path	keep		R3b step 3 conditions, 2026-11-11	
-field:value/path.rs:PathLink.whole_predicate	K	memoized whole-path predicate for abort clauses	pure projection of the immutable prefix	keep		R3b step 3 conditions, 2026-11-11	
+field:value/path.rs:PathLink.validity	V	analysis validity active when a branch or survival path link was evaluated	private canonical Value/Flow/frame/invocation data	keep		aaf lane, 2026-12-02	
 field:value/query.rs:KnownInputObject.storage	D	already-materialized provenance traversal seed	query-local borrow of canonical branch storage avoids re-querying the same history; existing alias traversal remains authoritative	keep		heap2 ownership source audit, 2026-10-30	""
 field:value/query.rs:PathPredicateCache.active	K	weak active-vector identity cache key	weak ownership prevents stale cache hits and retains no execution handles	keep		E/F performance cache audit, 2026-10-30	""
 field:value/query.rs:PathPredicateCache.predicate	K	cached exported active-path predicate	pure immutable projection; runtime guard checks retain their original execution order	keep		E/F performance cache audit, 2026-10-30	""
 field:value/query.rs:TruthBudget.unknown	V	fresh hidden truth-query fallback decision	single runtime query; shared only across mutually exclusive cases of one invocation operand	keep		C04a scoped choice ownership, 2026-10-26	
 field:value/quoted.rs:FormatContext.kind	K	formatted runtime kind cache key	canonical runtime type selects applicable collection domains and participates in the complete query identity	keep		text query cache ownership audit, 2026-11-02	""
 field:value/quoted.rs:FormatContext.path	K	pure formatted-text transfer key	input path and lexical start determine the unconditional formatted transfer; conditions compose after lookup	keep		text query cache ownership audit, 2026-11-02	""
-field:value/read_set.rs:Node.entry	V	canonical runtime value/control owner Node.entry	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
-field:value/read_set.rs:Node.left	V	canonical runtime value/control owner Node.left	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
-field:value/read_set.rs:Node.right	V	canonical runtime value/control owner Node.right	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
-field:value/read_set.rs:ReadIter.pending	D	derived runtime query/transfer/join plan ReadIter.pending	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
+field:value/read_set.rs:MaterializedReads.witnesses	K	cached sorted explicit read witnesses materialized on demand from ReadSet.log	derived read-log materialization cache	keep		validity-cpu	
 field:value/read_set.rs:ReadSet.coverage	O	shared deferred heap coverage observations	frozen heap roots and execution conditions; no eager object storage	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
+field:value/read_set.rs:ReadSet.log	O	persistent shared DAG of explicit read observations (O(1) insert and union)	canonical explicit read observations	keep		validity-cpu	
+field:value/read_set.rs:ReadSet.recorded	K	memoized materialized explicit reads derived from ReadSet.log	derived read-log materialization cache	keep		validity-cpu	
 field:value/read_set.rs:ReadSet.resolved	K	derived coverage projection cache	canonical observations and heap history remain authoritative	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
-field:value/read_set.rs:ReadSet.root	V	canonical runtime value/control owner ReadSet.root	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
+field:value/read_set.rs:RegionProjection.distinct_guard_nodes	D	equal guards whose proof DAGs differ	preserve guard representatives while batching region projection	keep		validity-s1r9	
+field:value/read_set.rs:RegionProjection.groups	D	immutable heap versions grouped for region projection	transient projection of observed coverage	keep		validity-s1r9	
 field:value/relationship.rs:Derivation.operation	V	executed operation preimage	canonical value origin owns operation and frozen source	keep		text transfer ownership audit, 2026-11-02	""
 field:value/relationship.rs:Derivation.source	R	frozen operation operand	canonical operation derivation owns its operand snapshot	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
 field:value/relationship.rs:LexicalPreimage.matched	D	lexical membership lifted to inputs	query output over the canonical frozen value graph	keep		PARSE1 lexical/ordering certificate audit, 2026-11-06	
@@ -815,7 +831,6 @@ field:value/relationship.rs:Relationships.unknown	D	unknown relationship coverag
 field:value/relationship.rs:Serializable.query	K	borrowed canonical relationship query	encodability fold shares the authoritative frozen graph and work budget	keep		shared JSON fold audit, 2026-11-02	""
 field:value/scalar_value.rs:ExecutedScalarView.projection	D	ephemeral rendered-content query over an executed emission	value owner; opaque fragment-consumer view	keep		C09 builder source audit, 2026-10-28	
 field:value/session.rs:FileExecution.exits	O	completed exits of the single file execution owner	same-execution sealed observations projected directly per file	keep		C04a source-owner reconciliation, 2026-10-26	
-field:value/session.rs:InstanceAssumptions.assuming	V	chart root values retained for discharging assumptions	instance input backing used to discharge default assumptions	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/session.rs:Piece.site	V	canonical runtime value/control owner Piece.site	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/site_index.rs:SiteIndex.observations	K	program-occurrence and ordinal lookup	guarded source-site records remain distinct and borrowed	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/state.rs:ContinuationJoin.active	D	derived runtime query/transfer/join plan ContinuationJoin.active	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
@@ -830,6 +845,7 @@ field:value/state.rs:State.slots	F	State facade: transposed SymbolicLocalState.s
 field:value/text_actions.rs:ActionContents.heap	K	borrowed frozen JSON-content snapshot	one immutable heap is shared by the entire content fold	keep		shared JSON fold audit, 2026-11-02	""
 field:value/text_actions.rs:ActionContents.query	K	borrowed bounded text query	template-opener fold shares one query and budget	keep		shared JSON fold audit, 2026-11-02	""
 field:value/text_actions.rs:Query.inputs	K	borrowed canonical input-object index	bounded text query borrows the authoritative arena index	keep		text transfer ownership audit, 2026-11-02	""
+field:value/text_actions.rs:Query.objects	K	per-heap-version object truth memo	bounded text query	keep		validity-s1	
 field:value/text_actions.rs:TextShape.brace	D	derived text brace query	ephemeral bounded query over canonical frozen values; never retained by execution	keep		template action query ownership audit, 2026-11-01	""
 field:value/text_actions.rs:TextShape.empty	D	derived text empty query	ephemeral bounded query over canonical frozen values; never retained by execution	keep		template action query ownership audit, 2026-11-01	""
 field:value/text_actions.rs:TextShape.ends	D	derived text ends query	ephemeral bounded query over canonical frozen values; never retained by execution	keep		template action query ownership audit, 2026-11-01	""
@@ -838,12 +854,32 @@ field:value/text_actions.rs:TextShape.starts	D	derived text starts query	ephemer
 field:value/text_dag.rs:TextChunk.parts	R	rendered parts appended to one chunk while no clone holds it	private canonical value/runtime representation	keep		R3b step 7a1 persistent output, 2026-11-17	
 field:value/text_dag.rs:TextChunk.prev	R	earlier chunk of a persistent rendered-part sequence	private canonical value/runtime representation	keep		R3b step 7a1 persistent output, 2026-11-17	
 field:value/text_dag.rs:TextParts.tail	R	last chunk of a persistent rendered-part sequence shared by forks and captures	private canonical value/runtime representation	keep		R3b step 7a1 persistent output, 2026-11-17	
+field:value/tpl_memo.rs:CachedExit.active	K	relative branch path of one cached exit	memo replay	keep		validity-s4	
+field:value/tpl_memo.rs:CachedExit.consumptions	K	cached operand consumption observations	memo replay	keep		validity-s4	
+field:value/tpl_memo.rs:CachedExit.flow	K	cached exit flow	memo replay	keep		validity-s4	
+field:value/tpl_memo.rs:CachedExit.invocations	K	cached invocation observations	memo replay	keep		validity-s4	
+field:value/tpl_memo.rs:CachedExit.output	K	cached output terms	memo replay	keep		validity-s4	
+field:value/tpl_memo.rs:CachedExit.reads	K	cached read witnesses	memo replay	keep		validity-s4	
+field:value/tpl_memo.rs:CachedExit.sites	K	cached executed sites	memo replay	keep		validity-s4	
+field:value/tpl_memo.rs:CachedExit.text_sites	K	cached executed text sites	memo replay	keep		validity-s4	
+field:value/tpl_memo.rs:CachedExit.validity	K	relative validity of one cached exit	memo replay	keep		validity-s4	
+field:value/tpl_memo.rs:CachedSummary.argument	K	symbolic tpl argument for cache eligibility	memo lookup	keep		validity-s4	
+field:value/tpl_memo.rs:CachedSummary.entry_heap	K	heap version for cache eligibility	memo lookup	keep		validity-s4	
+field:value/tpl_memo.rs:CachedSummary.exits	K	relative exits of a pure tpl execution	memo replay	keep		validity-s4	
+field:value/tpl_memo.rs:MemoTable.entries	K	bounded table of pure tpl summaries	per-analysis summary cache	keep		validity-s4	
+field:value/tpl_memo.rs:ReplayCaller.caller	K	caller state reference during memoized tpl replay	memo replay	keep		validity-cpu	
+field:value/tpl_memo.rs:ReplayCaller.exported_guard	K	precomputed exported path guard for memoized tpl replay	memo replay	keep		validity-cpu	
+field:value/tpl_memo.rs:ReplayCaller.path_predicate	K	precomputed caller path predicate for memoized tpl replay	memo replay	keep		validity-cpu	
+field:value/tpl_memo.rs:ReplayCaller.reach	K	precomputed caller reach predicate for memoized tpl replay	memo replay	keep		validity-cpu	
 field:value/use_policy.rs:RelationshipUse.capture	D	borrowed decoded capture occurrence	placed graph certifies the occurrence destination before lowering	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
 field:value/use_policy.rs:RelationshipUse.condition	D	destination preimage coverage	relationship guard strengthened only by supported transfer proofs	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
 field:value/use_policy.rs:RelationshipUse.omitted_members	D	surviving member exclusions	canonical relationship exclusions lowered once to provider uses	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
 field:value/use_policy.rs:RelationshipUse.source	D	borrowed input correspondence	single relationship query supplies the source path	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
 field:value/use_policy.rs:RelationshipUse.text_preimage	D	derived completed text relation	bounded relation query lowered once to the contract artifact; source stays canonical	keep		text composition ownership audit, 2026-11-02	""
 field:value/use_policy.rs:Transfer.result	D	incremental destination transfer result	operation and text preimages compose into one relationship use	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
+field:value/validity.rs:Atom.ok	G	condition under which the effect writes nothing	validity atom	keep		validity-s1	
+field:value/validity.rs:Atom.reach	G	necessary condition of reaching an unknown effect	validity atom	keep		validity-s1	
+field:value/validity.rs:Chain.atom_ids	K	atom interning index	pure index over Chain.atoms	keep		validity-s1	
 field:value/window_exits.rs:TerminalRun.tree	V	canonical runtime value/control owner TerminalRun.tree	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/yaml.rs:Arm.condition	G	executed output selection guard	exact frozen decision projection	keep		C06a frozen-output review, 2026-10-27	
 field:value/yaml.rs:Arm.pieces	D	bounded executed text projection	temporary frozen output pieces; no syntax execution	keep		C06a frozen-output review, 2026-10-27	
@@ -860,7 +896,8 @@ field:value/yaml.rs:DocumentLayout.local_unknowns	D	document-local spans with un
 field:value/yaml.rs:DocumentLayout.node_index	K	lazy adjacency and key facts shared by every placed-owner consumer	bounded syntax ownership memo; resource and contract projection borrow the same derived facts	keep		C06b5 canonical owner index, 2026-10-30	
 field:value/yaml.rs:DocumentLayout.selections	O	local executed block guards	sealed output ownership	keep		C06b guarded placement and serialization transfer audit, 2026-10-29	
 field:value/yaml.rs:DocumentLayout.serializations	D	sealed serializer occurrences	PlacedDocument serialization owner	keep		C06b placement construction audit, 2026-10-30	
-field:value/yaml.rs:FilePlacement.abort	O	sealed universal abort observation	reject only when every feasible frozen file execution aborts	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
+field:value/yaml.rs:DocumentNodeIndex.nodes	K	sealed YAML node index of a document layout	placement and fragment projection	keep		validity-s1	
+field:value/yaml.rs:FilePlacement.failures	O	independent sealed document abort proofs, each with its own validity	reject only when every feasible frozen file execution aborts	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:FilePlacement.outputs	O	completed file output observations	frozen graph roots retain per-execution shared placement projections	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:Judged.invalid	D	proved serialization rejection per payload arm	collected into SerializationTransfer.invalid	keep		abortfa D1 placement abort export, 2026-11-19	
 field:value/yaml.rs:Judged.preserved	D	proved continuation coverage per payload arm	collected into SerializationTransfer.preserved	keep		abortfa D1 placement abort export, 2026-11-19	
@@ -1176,6 +1213,8 @@ variant:value/heap_select.rs:MemberNode::Field	D	Transient borrowed field used b
 variant:value/heap_select.rs:MemberNode::Value	D	Transient borrowed value used by the member traversal.	Bounded stored-member traversal	keep		Slice 3 R3 carrier audit	
 variant:value/input_paths.rs:Node::Branch	R	persistent original-input identity metadata	immutable shared registry; captured versions retain their historical object identities	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
 variant:value/input_paths.rs:Node::Leaf	R	persistent original-input identity metadata	immutable shared registry; captured versions retain their historical object identities	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
+variant:value/json_query.rs:HeapRef::Borrowed	K	Borrowed heap reference for shared JSON content folds.	Read-only heap borrow across json_query traversal	keep		neon merge/toYaml breakthrough, 2026-12-01	
+variant:value/json_query.rs:HeapRef::Shared	K	Reference-counted heap snapshot for frozen merge/copy layers in JSON folds.	Read-only heap borrow across json_query traversal	keep		neon merge/toYaml breakthrough, 2026-12-01	
 variant:value/kinds.rs:GoType::Bool	D	canonical type/content leaf or borrowed kind view	value owner	keep		R2 reviewed design, Go-type leaf	
 variant:value/kinds.rs:GoType::Float64	D	canonical type/content leaf or borrowed kind view	value owner	keep		R2 reviewed design, Go-type leaf	
 variant:value/kinds.rs:GoType::Int	D	canonical type/content leaf or borrowed kind view	value owner	keep		R2 reviewed design, Go-type leaf	
@@ -1196,7 +1235,6 @@ variant:value/layers.rs:Base::Select	V	Guarded map remainder. Its unknown-input 
 variant:value/layers.rs:Base::Unknown	R	layered remainder over an open or unknown key set, keeping its dependency inputs	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
 variant:value/layers.rs:MemberVisit::Layers	K	Per-member memo key for layered storage at a specific object and read version.	Lazy member memo key	keep		Slice 3 R3 carrier audit	
 variant:value/layers.rs:MemberVisit::Value	K	Per-member memo key for a value choice at a specific read version.	Lazy member memo key	keep		Slice 3 R3 carrier audit	
-variant:value/loops.rs:Uncovered::Assumption	G	validity assumption a loop pass added beyond its start	canonical correlated runtime guard DAG	keep		R3b step 6a1 rework (state coverage), 2026-11-17	""
 variant:value/mod.rs:Callee::Method	R	receiver Value and typed minimal Values method descriptor	single invocation representation; Files and Capabilities precision deferred	keep		C04a source-owner reconciliation, 2026-10-26	
 variant:value/mod.rs:CompletionInput::Executed	R	representation of CompletionInput::Executed	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 variant:value/mod.rs:CompletionInput::Invocation	R	representation of CompletionInput::Invocation	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
@@ -1244,6 +1282,10 @@ variant:value/query.rs:InputRoot::Object	K	provenance traversal seed	selects the
 variant:value/query.rs:InputRoot::Value	K	provenance traversal seed	selects the existing traversal without constructing synthetic semantic values; exact logical allowance retained	keep		heap2 ownership source audit, 2026-10-30	""
 variant:value/query.rs:RequirementKind::StrictArgument	D	catalog parameter-domain query	one recorder derives a known raw-input preimage from the consumed operand	keep		decl1 builder ownership audit; binding design review v2 item 3	
 variant:value/read_set.rs:CoverageRequest::Observe	O	frozen heap coverage observation	shared observation DAG retains the canonical frozen version	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
+variant:value/read_set.rs:ReadLog::Batch	O	shared batch of explicit reads recorded under one condition and validity	canonical explicit read observations	keep		validity-cpu	
+variant:value/read_set.rs:ReadLog::One	O	single explicit read observation appended to the shared read log	canonical explicit read observations	keep		validity-cpu	
+variant:value/read_set.rs:ReadWitnesses::Multiple	D	transient witness accumulator for multiple witnesses sharing one read key	transient read-log materialization	keep		validity-cpu	
+variant:value/read_set.rs:ReadWitnesses::Single	D	transient witness accumulator for one witness under a read key	transient read-log materialization	keep		validity-cpu	
 variant:value/relationship.rs:Preimage::Operation	D	borrowed operation preimage	canonical origin derivation remains the owner	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
 variant:value/relationship.rs:Preimage::TemplateSource	D	borrowed runtime template program preimage	query distinguishes program-source and executed-result edges in the canonical frozen text graph	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
 variant:value/relationship.rs:Preimage::Text	D	borrowed text preimage	canonical frozen text graph remains the owner	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	

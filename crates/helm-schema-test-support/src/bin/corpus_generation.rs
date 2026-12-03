@@ -21,6 +21,10 @@ use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
 use helm_schema_test_support::manifest::{self, BuildProvenance, MANIFEST_FILE};
 use helm_schema_test_support::{generate, machine, registry};
 
+#[cfg(not(target_os = "windows"))]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 const USAGE: &str = "usage: corpus_generation (--out <dir> [--jobs <n>] [--helm-ready] \
      [--only <key>]... | --verify <dir>)";
 

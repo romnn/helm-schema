@@ -279,3 +279,22 @@ fn a_read_under_an_action_free_assumption_reports_the_assumption() {
         want: vec!["AssumedActionFree".to_owned()]
     );
 }
+
+#[test]
+fn region_loss_tracking_does_not_retain_dropped_regions() {
+    use std::collections::BTreeSet;
+    use std::rc::Rc;
+
+    let ((), _) = collect(|| {
+        let region = Rc::new(BTreeSet::from([path("a")]));
+        let weak = Rc::downgrade(&region);
+        let first = lost!(flat Merge);
+        super::note_region(&region, first);
+        super::note_region(&region, lost!(flat SetUnset));
+        sim_assert_eq!(have: super::region_cause(&region).map(|l| l.site), want: Some(first.site));
+        sim_assert_eq!(have: Rc::strong_count(&region), want: 1);
+        drop(region);
+        sim_assert_eq!(have: weak.strong_count(), want: 0);
+        super::prune_regions();
+    });
+}

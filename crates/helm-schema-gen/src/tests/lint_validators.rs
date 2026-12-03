@@ -226,3 +226,59 @@ fn a_root_reference_judges_as_in_the_whole_document() {
         ],
     );
 }
+
+#[test]
+fn structural_wrappers_share_leaf_parts_and_isolate_child_instances() {
+    let pattern = json!({ "type": "string", "pattern": "^[a-z]+$" });
+    let conditions = BTreeMap::from([
+        (
+            "cond-a".to_string(),
+            json!({
+                "if": { "properties": { "flag": { "$ref": "#/definitions/t" } }, "required": ["flag"] },
+                "then": { "properties": { "left": pattern }, "required": ["left"] },
+                "else": { "properties": { "right": pattern }, "required": ["right"] },
+            }),
+        ),
+        (
+            "cond-items".to_string(),
+            json!({
+                "type": "object",
+                "properties": {
+                    "list": { "type": "array", "items": pattern },
+                    "map": { "type": "object", "additionalProperties": pattern },
+                },
+            }),
+        ),
+    ]);
+    let instances = [
+        json!({ "flag": true, "left": "ok", "right": "BAD", "list": ["a", "b"], "map": { "k": "v" } }),
+        json!({ "flag": true, "left": "BAD", "right": "ok", "list": ["a"], "map": {} }),
+        json!({ "flag": false, "left": "BAD", "right": "ok", "list": ["a"], "map": { "k": "v" } }),
+        json!({ "flag": false, "left": "ok", "right": "BAD", "list": ["a"], "map": { "k": "v" } }),
+        json!({ "flag": true, "left": "ok", "list": ["ok", "BAD"], "map": { "k": "v" } }),
+        json!({ "flag": true, "left": "ok", "list": "not-array", "map": { "k": "v" } }),
+        json!({ "flag": true, "left": "ok", "list": [], "map": { "k": "BAD" } }),
+        json!({ "flag": true, "left": "ok", "list": [], "map": 42 }),
+        json!("not-object"),
+    ];
+    let condition = json!({
+        "allOf": [
+            { "$ref": "#/definitions/cond-a" },
+            { "$ref": "#/definitions/cond-items" },
+        ]
+    });
+    let then_value = json!({
+        "properties": {
+            "left": pattern,
+            "right": pattern,
+        },
+        "required": ["left", "right"],
+    });
+    assert_parts_judge_as_the_whole_document(
+        &BTreeMap::new(),
+        &conditions,
+        &condition,
+        &then_value,
+        &instances,
+    );
+}

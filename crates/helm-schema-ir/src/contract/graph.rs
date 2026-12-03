@@ -178,11 +178,13 @@ impl ContractIr {
                     .into_iter()
                     .map(|fact| ActivatedValuesDefaultSource {
                         guards: append_guards(fact.guards),
+                        validity: fact.validity,
                         source: fact.source,
                     })
                     .chain(values_default_sources.into_iter().map(|source| {
                         ActivatedValuesDefaultSource {
                             guards: append_guards(Vec::new()),
+                            validity: None,
                             source,
                         }
                     }))
@@ -309,13 +311,16 @@ impl ContractIr {
             .map(
                 |crate::observed_facts::ObservedResource {
                      condition,
+                     validity,
                      resource,
                  }| {
+                    let mut memo = ahash::AHashMap::new();
                     let condition = project_global_failure_predicate(
                         &condition,
                         &global_sources,
                         &mut 4096,
                         true,
+                        &mut memo,
                     )
                     .unwrap_or_else(|| {
                         helm_schema_core::Predicate::approximate(
@@ -329,6 +334,7 @@ impl ContractIr {
                     });
                     crate::observed_facts::ObservedResource {
                         condition,
+                        validity,
                         resource,
                     }
                 },
@@ -357,6 +363,7 @@ impl ContractIr {
     #[must_use]
     #[tracing::instrument(skip_all)]
     pub fn finalize(self) -> FinalizedContract {
+        crate::losses::prune_regions();
         let Self {
             uses,
             mut dependency_uses,
@@ -606,10 +613,17 @@ fn project_pathless_global_failure(
     } = capture;
     let mut budget = 4096;
     let domain = global_failure_non_map_domain(&conjunction, global_sources, &mut budget)?;
+    let mut memo = ahash::AHashMap::new();
     let mut conjunction = conjunction
         .iter()
         .map(|predicate| {
-            project_global_failure_predicate(predicate, global_sources, &mut budget, false)
+            project_global_failure_predicate(
+                predicate,
+                global_sources,
+                &mut budget,
+                false,
+                &mut memo,
+            )
         })
         .collect::<Option<helm_schema_core::Conjunction>>()?;
     conjunction.extend(domain);
@@ -631,8 +645,12 @@ fn global_failure_non_map_domain(
 
     let dependency_path = ValuesPath::parse(global_sources.last()?);
     let mut paths = BTreeSet::new();
+    let mut visited = ahash::AHashSet::<&Predicate>::new();
     let mut predicates = conjunction.iter().collect::<Vec<_>>();
     while let Some(predicate) = predicates.pop() {
+        if !visited.insert(predicate) {
+            continue;
+        }
         *budget = budget.checked_sub(1)?;
         match predicate.kind() {
             PredicateKind::True | PredicateKind::False => {}
@@ -702,34 +720,42 @@ fn global_failure_non_map_domain(
 
 // A collapsed abort can test several global members with independent parent selections.
 // Pull back each atom before Boolean composition so negation preserves that partition.
-fn project_global_failure_predicate(
-    predicate: &helm_schema_core::Predicate,
+// Memoizes over shared `Predicate` DAG nodes so collapsed BDD aborts project in DAG size.
+fn project_global_failure_predicate<'a>(
+    predicate: &'a helm_schema_core::Predicate,
     global_sources: &[String],
     budget: &mut usize,
     require_exact: bool,
+    memo: &mut ahash::AHashMap<
+        (&'a helm_schema_core::Predicate, bool),
+        Option<helm_schema_core::Predicate>,
+    >,
 ) -> Option<helm_schema_core::Predicate> {
     use helm_schema_core::{Predicate, PredicateKind};
 
+    if let Some(cached) = memo.get(&(predicate, require_exact)) {
+        return cached.clone();
+    }
     *budget = budget.checked_sub(1)?;
-    match predicate.kind() {
+    let result = match predicate.kind() {
         PredicateKind::True | PredicateKind::False => Some(predicate.clone()),
         PredicateKind::Guard(guard) => {
             project_global_failure_guard(guard, global_sources, budget, require_exact)
         }
-        PredicateKind::Not(inner) => Some(Predicate::Not(Box::new(
-            project_global_failure_predicate(inner, global_sources, budget, true)?,
-        ))),
-        PredicateKind::And(parts) => Some(Predicate::And(
-            parts
-                .iter()
-                .map(|part| {
-                    project_global_failure_predicate(part, global_sources, budget, require_exact)
-                })
-                .collect::<Option<_>>()?,
-        )),
+        PredicateKind::Not(inner) => {
+            project_global_failure_predicate(inner, global_sources, budget, true, memo)
+                .map(|projected| Predicate::Not(Box::new(projected)))
+        }
+        PredicateKind::And(parts) => parts
+            .iter()
+            .map(|part| {
+                project_global_failure_predicate(part, global_sources, budget, require_exact, memo)
+            })
+            .collect::<Option<Vec<_>>>()
+            .map(Predicate::And),
         PredicateKind::Or(parts) => global_failure_disjunction(
             parts.iter().map(|part| {
-                project_global_failure_predicate(part, global_sources, budget, require_exact)
+                project_global_failure_predicate(part, global_sources, budget, require_exact, memo)
             }),
             require_exact,
         ),
@@ -738,27 +764,29 @@ fn project_global_failure_predicate(
             paths,
             role,
             sound_subset,
-        } if !require_exact => Some(Predicate::Approximate(
-            marker.to_owned(),
-            paths.clone(),
-            role,
-            match sound_subset {
-                Some(subset) => Some(Box::new(project_global_failure_predicate(
-                    subset,
-                    global_sources,
-                    budget,
-                    false,
-                )?)),
-                None => None,
-            },
-        )),
+        } if !require_exact => {
+            let subset = match sound_subset {
+                Some(subset) => {
+                    project_global_failure_predicate(subset, global_sources, budget, false, memo)
+                        .map(|projected| Some(Box::new(projected)))
+                }
+                None => Some(None),
+            };
+            subset.map(|subset| {
+                Predicate::Approximate(marker.to_owned(), paths.clone(), role, subset)
+            })
+        }
         PredicateKind::Approximate {
             marker: _,
             paths: _,
             role: _,
             sound_subset: _,
         } => None,
+    };
+    if *budget > 0 {
+        memo.insert((predicate, require_exact), result.clone());
     }
+    result
 }
 
 // An unknown positive failure alternative can be omitted; negation needs every alternative.
@@ -842,7 +870,7 @@ fn project_global_failure_guard(
         return None;
     }
     if path == &dependency_path {
-        return None;
+        return project_dependency_global_root_guard(guard, &dependency_path);
     }
     if !path.is_descendant_of(&dependency_path) {
         return Some(Predicate::from(guard.clone()));
@@ -877,6 +905,36 @@ fn project_global_failure_guard(
         alternatives.push(Predicate::And(conjunction));
     }
     Some(Predicate::Or(alternatives))
+}
+
+fn project_dependency_global_root_guard(
+    guard: &Guard,
+    dependency_path: &helm_schema_core::ValuesPath,
+) -> Option<helm_schema_core::Predicate> {
+    use helm_schema_core::Predicate;
+
+    let is_global_map = || {
+        Predicate::Or(vec![
+            Predicate::from(Guard::Absent {
+                path: dependency_path.clone(),
+            }),
+            Predicate::from(Guard::TypeIs {
+                path: dependency_path.clone(),
+                schema_type: "object".to_owned(),
+            }),
+        ])
+    };
+    match guard {
+        Guard::TypeIs {
+            path: _,
+            schema_type,
+        } if schema_type == "object" => Some(is_global_map()),
+        Guard::NotTypeIs {
+            path: _,
+            schema_type,
+        } if schema_type == "object" => Some(Predicate::Not(Box::new(is_global_map()))),
+        _ => None,
+    }
 }
 
 fn project_global_range_modes(

@@ -83,6 +83,7 @@ fn inspect_execution(
                     .iter()
                     .map(|resource| crate::observed_facts::ObservedResource {
                         condition: resource.condition.clone(),
+                        validity: document.validity.cloned(),
                         resource: resource.resource.clone(),
                     }),
             );

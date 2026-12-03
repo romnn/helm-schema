@@ -475,3 +475,153 @@ fn representative_is_independent_of_definition_insertion_order() {
         }),
     );
 }
+
+fn check_predicate_law(
+    definitions: &[(&str, Value)],
+    expected: &Value,
+    cases: &[(Value, bool)],
+) -> eyre::Result<()> {
+    let schema = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": definitions.iter().map(|(k, v)| (k.to_string(), v.clone())).collect::<Map<_,_>>(),
+        "allOf": [{"$ref": "#/definitions/result"}]
+    });
+    let mut compacted = schema.clone();
+    let mut meanings = super::equivalence::Equivalence::default();
+    for (name, _) in definitions {
+        meanings.define(
+            &mut compacted["definitions"][name],
+            &format!("#/definitions/{name}"),
+        );
+    }
+    sim_assert_eq!(have: &compacted["definitions"]["result"], want: expected);
+    let original = jsonschema::validator_for(&schema)?;
+    let compact = jsonschema::validator_for(&compacted)?;
+    for (instance, accepted) in cases {
+        sim_assert_eq!(have: original.is_valid(instance), want: *accepted, "{instance}");
+        sim_assert_eq!(have: compact.is_valid(instance), want: *accepted, "{instance}");
+    }
+    Ok(())
+}
+
+#[test]
+fn truthiness_and_its_complement_partition_every_json_kind() -> eyre::Result<()> {
+    check_predicate_law(
+        &[
+            ("truthy", json!({"not":{"enum":[null,false,0,"",[],{}]}})),
+            (
+                "result",
+                json!({"anyOf":[
+                    {"type":"number","not":{"const":0}},
+                    {"const":true},
+                    {"type":"object","minProperties":1},
+                    {"type":"array","minItems":1},
+                    {"type":"string","minLength":1}
+                ]}),
+            ),
+        ],
+        &json!({"$ref":"#/definitions/truthy"}),
+        &[
+            (Value::Null, false),
+            (json!(false), false),
+            (json!(true), true),
+            (json!(0.0), false),
+            (json!(-2), true),
+            (json!(0.25), true),
+            (json!(""), false),
+            (json!("0"), true),
+            (json!([]), false),
+            (json!([null]), true),
+            (json!({}), false),
+            (json!({"a":null}), true),
+        ],
+    )
+}
+
+#[test]
+fn the_same_property_reads_the_same_child_in_every_boolean_operand() -> eyre::Result<()> {
+    let absent = json!({"properties":{"a":false}});
+    check_predicate_law(
+        &[
+            ("absent", absent),
+            (
+                "positive",
+                json!({"properties":{"a":{"properties":{"b":{"const":4}}}}}),
+            ),
+            (
+                "negative",
+                json!({"properties":{"a":{"not":{"properties":{"b":{"const":4}}}}}}),
+            ),
+            (
+                "result",
+                json!({"allOf":[{"$ref":"#/definitions/positive"},{"$ref":"#/definitions/negative"}]}),
+            ),
+        ],
+        &json!({"$ref":"#/definitions/absent"}),
+        &[
+            (json!({"a":{"b":4}}), false),
+            (json!({"a":{"b":5}}), false),
+            (json!({"a":null}), false),
+            (json!({"b":4}), true),
+            (json!({}), true),
+            (Value::Null, true),
+            (json!([]), true),
+        ],
+    )
+}
+
+#[test]
+fn a_conjunction_can_reuse_a_decision_that_already_implies_its_other_operand() -> eyre::Result<()> {
+    let a = json!({"properties":{"left":{"const":"active"}}});
+    let b = json!({"properties":{"right":{"const":"active"}}});
+    check_predicate_law(
+        &[
+            ("left", a),
+            ("right", b),
+            (
+                "either",
+                json!({"anyOf":[{"$ref":"#/definitions/left"},{"$ref":"#/definitions/right"}]}),
+            ),
+            (
+                "result",
+                json!({"if":{"$ref":"#/definitions/left"},"then":{"$ref":"#/definitions/either"},"else":false}),
+            ),
+        ],
+        &json!({"$ref":"#/definitions/left"}),
+        &[
+            (json!({"left":"active","right":"off"}), true),
+            (json!({"left":"off","right":"active"}), false),
+            (json!({"left":false,"right":false}), false),
+            (json!({}), true),
+            (json!(4), true),
+        ],
+    )
+}
+
+#[test]
+fn predicate_aliases_resolve_through_structurally_shared_definitions() -> eyre::Result<()> {
+    let source = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {
+            "a": {"properties":{"p":{"const":"active"}}},
+            "b": {"properties":{"p":{"const":"active"}}},
+            "c": {"not":{"not":{"$ref":"#/definitions/b"}}},
+            "d": {"allOf":[{"$ref":"#/definitions/c"},{"$ref":"#/definitions/a"}]}
+        },
+        "allOf": [{"$ref":"#/definitions/d"}]
+    });
+    let mut compacted = source.clone();
+    super::compact_with_canonical_junctions(&mut compacted, &private(&["a", "b", "c", "d"]), true);
+    assert!(crate::protected_reference_targets(&compacted).is_some());
+    let before = jsonschema::validator_for(&source)?;
+    let after = jsonschema::validator_for(&compacted)?;
+    for (instance, accepted) in [
+        (json!({}), true),
+        (json!({"p":"active"}), true),
+        (json!({"p":0}), false),
+    ] {
+        sim_assert_eq!(have: before.is_valid(&instance), want: accepted);
+        sim_assert_eq!(have: after.is_valid(&instance), want: accepted);
+    }
+    Ok(())
+}

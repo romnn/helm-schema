@@ -317,8 +317,8 @@ fn validate_parameter_inner(
         return ParameterPlan::accepted(state, value);
     };
     let value = if let Some(path) = consumed.identity() {
-        let refined = refined_parameter(&value, expected);
-        if let Some(nil) = parameter_nil(expected) {
+        let refined = refined_parameter(&consumed, expected);
+        if allows_nil && let Some(nil) = parameter_nil(expected) {
             let absent = input_nil_predicate(path);
             super::Value::select(
                 state
@@ -397,10 +397,14 @@ fn validate_selected_parameter(
     let depth = state.active.len();
     let mut plans = Vec::new();
     for taken in [true, false] {
-        state.active.push_branch(super::DecisionEdge {
-            test: Rc::clone(decision),
-            taken,
-        });
+        state.active.push_with_validity(
+            super::DecisionEdge {
+                test: Rc::clone(decision),
+                taken,
+            },
+            super::path::LinkKind::Branch,
+            state.validity.clone(),
+        );
         let plan = if state.path_is_infeasible() {
             ParameterPlan::rejected(state, super::Value::unknown())
         } else {
@@ -509,7 +513,11 @@ pub(super) fn refined_parameter(value: &super::Value, expected: GoType) -> super
     }
 }
 
-pub(super) fn required_subject(state: super::State, subject: super::Value) -> Vec<super::Exit> {
+pub(super) fn required_subject(
+    state: super::State,
+    subject: super::Value,
+    local_validity: Option<&super::validity::Heads>,
+) -> Vec<super::Exit> {
     use super::scalar_value::TruthCondition;
     use super::{AbortReason, Coverage, Exit, Flow, Normal};
     use helm_schema_core::{Guard, GuardValue};
@@ -575,6 +583,16 @@ pub(super) fn required_subject(state: super::State, subject: super::Value) -> Ve
     if empty == Predicate::False || approximate {
         return super::eval::normal(state, subject);
     }
+    // `required` only aborts on `nil` or `""` (both immutable in Go), so when the subject came
+    // from a pre-bound local variable or `.`, the abort depends only on the validity active when
+    // the enclosing path links and that binding were evaluated.
+    let failure_validity = local_validity.map(|binding_validity| {
+        let path_validity = state.active.validity().cloned().unwrap_or_default();
+        state
+            .heap
+            .arena
+            .join_validity(&path_validity, binding_validity)
+    });
     let decision = state
         .heap
         .arena
@@ -588,7 +606,7 @@ pub(super) fn required_subject(state: super::State, subject: super::Value) -> Ve
         };
         if !branch.path_is_infeasible() {
             if taken {
-                branch.record_failure(&Predicate::True);
+                branch.record_failure_under(&Predicate::True, failure_validity.as_ref());
             }
             exits.push(Exit {
                 state: branch,

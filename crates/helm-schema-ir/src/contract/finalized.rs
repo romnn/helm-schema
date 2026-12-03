@@ -55,7 +55,14 @@ impl FinalizedContract {
     ) -> Self {
         let mut default_guard_sets = BTreeMap::<_, Vec<Vec<ConditionalGuard>>>::new();
         for fact in &observed_facts.activated_values_default_sources {
-            if let Some(guards) = activation_guards(&fact.guards) {
+            if let Some(mut guards) = activation_guards(&fact.guards) {
+                guards.extend(
+                    fact.validity
+                        .iter()
+                        .cloned()
+                        .map(ConditionalGuard::Validity),
+                );
+                guards.sort();
                 default_guard_sets
                     .entry(fact.source.clone())
                     .or_default()

@@ -335,6 +335,7 @@ impl AtomInventory<'_> {
                 self.path(path)?;
                 self.pattern(pattern, depth)
             }
+            Guard::Validity(_) => Some(()),
         }
     }
 

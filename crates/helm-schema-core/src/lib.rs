@@ -23,6 +23,7 @@ mod requirement_guard;
 mod schema_provider;
 mod text_preimage;
 mod types;
+mod validity;
 mod value_path;
 mod value_pattern;
 
@@ -76,6 +77,7 @@ pub use text_preimage::{
     RegularLanguage, RegularTransition, TextPreimage, pattern_end_states, regex_character_class,
 };
 pub use types::{KindBranch, PlainScalarPlacement, ResourceRef, ValueKind, YamlPath};
+pub use validity::{LoweredEffect, Validity, ValidityAtom};
 pub use value_path::{
     Segment, ValuesPath, append_each_member_value_path, append_value_path, join_encoded_value_path,
     join_value_path, split_value_path,

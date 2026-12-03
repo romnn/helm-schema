@@ -236,13 +236,18 @@ fn join_object(
         (Some(yes_object), Some(no_object)) => {
             tracing::debug_span!(target: "helm_schema_ir::counters::heap_store", "heap_join_objects")
                 .in_scope(|| {});
-            let mut data =
-                super::heap::join_data(members, &yes_object.data, &no_object.data, budget)
-                    .unwrap_or_else(|_| ObjectData::Widened {
-                        inputs: Rc::new(BTreeSet::from([ValuesPath::default()])),
-                        reachable: super::heap::data_reach(&yes_object.data)
-                            .union(&super::heap::data_reach(&no_object.data)),
-                    });
+            let mut data = super::heap::join_data(
+                members,
+                paths.get(object),
+                &yes_object.data,
+                &no_object.data,
+                budget,
+            )
+            .unwrap_or_else(|_| ObjectData::Widened {
+                inputs: Rc::new(BTreeSet::from([ValuesPath::default()])),
+                reachable: super::heap::data_reach(&yes_object.data)
+                    .union(&super::heap::data_reach(&no_object.data)),
+            });
             if budget.is_exhausted()
                 && !matches!(
                     data,

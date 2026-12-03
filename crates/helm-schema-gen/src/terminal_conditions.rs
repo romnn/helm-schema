@@ -48,7 +48,7 @@ impl TerminalContext {
         role: ProofGuardRole,
     ) -> Self {
         Self {
-            paths: GuardPaths::collect(std::iter::once(guard)),
+            paths: GuardPaths::collect(std::iter::once(guard), GuardPaths::for_validity),
             arity: match (role, guard) {
                 (ProofGuardRole::Leaf, ConditionalGuard::Absent { path }) => {
                     RowArity::Absence(path.clone())
@@ -500,21 +500,52 @@ fn partition_decision<'graph, Context: Ord>(
 }
 
 impl GuardPaths {
-    fn collect<'a>(guards: impl IntoIterator<Item = &'a ConditionalGuard>) -> Self {
+    fn collect<'a>(
+        guards: impl IntoIterator<Item = &'a ConditionalGuard>,
+        mut validity_paths: impl FnMut(&helm_schema_core::Validity) -> Self,
+    ) -> Self {
         let mut paths = Self::default();
         for guard in guards {
-            for path in guard.value_paths() {
-                let mut segments = path
-                    .segments()
-                    .map(Segment::encode_component)
-                    .collect::<Vec<_>>();
-                paths.blocks_refill |= segments.iter().any(|part| part == "*" || part == "global");
-                intersect_prefix(&mut paths.common, &segments);
-                segments.pop();
-                intersect_prefix(&mut paths.parents, &segments);
+            if let ConditionalGuard::Validity(head) = guard {
+                paths.extend(validity_paths(head));
+            } else {
+                for path in guard.value_paths() {
+                    paths.include(&path);
+                }
             }
         }
         paths
+    }
+
+    fn for_validity(head: &helm_schema_core::Validity) -> Self {
+        let mut paths = Self::default();
+        for path in head.value_paths() {
+            paths.include(&path);
+        }
+        paths
+    }
+
+    fn collect_cached<'a>(
+        guards: impl IntoIterator<Item = &'a ConditionalGuard>,
+        cache: &mut HashMap<helm_schema_core::Validity, Self>,
+    ) -> Self {
+        Self::collect(guards, |head| {
+            cache
+                .entry(head.clone())
+                .or_insert_with(|| Self::for_validity(head))
+                .clone()
+        })
+    }
+
+    fn include(&mut self, path: &ValuesPath) {
+        let mut segments = path
+            .segments()
+            .map(Segment::encode_component)
+            .collect::<Vec<_>>();
+        self.blocks_refill |= segments.iter().any(|part| part == "*" || part == "global");
+        intersect_prefix(&mut self.common, &segments);
+        segments.pop();
+        intersect_prefix(&mut self.parents, &segments);
     }
 
     fn extend(&mut self, other: Self) {
@@ -556,6 +587,7 @@ struct PrefixPaths {
 #[derive(Default)]
 pub(crate) struct TerminalPathCache {
     prefixes: BTreeMap<usize, PrefixPaths>,
+    validity_paths: HashMap<helm_schema_core::Validity, GuardPaths>,
 }
 
 impl TerminalPathCache {
@@ -563,7 +595,7 @@ impl TerminalPathCache {
         let address = prefix.as_slice().as_ptr().addr();
         let cached = self.prefixes.entry(address).or_insert_with(|| PrefixPaths {
             prefix: prefix.clone(),
-            paths: GuardPaths::collect(prefix.canonical().iter()),
+            paths: GuardPaths::collect_cached(prefix.canonical().iter(), &mut self.validity_paths),
             refill_truth: BTreeMap::new(),
         });
         debug_assert!(cached.prefix.shares_storage(prefix));
@@ -572,10 +604,10 @@ impl TerminalPathCache {
 
     fn paths(&mut self, row: &GuardConjunction) -> GuardPaths {
         let Some((prefix, extras)) = row.canonical_parts() else {
-            return GuardPaths::collect(row);
+            return GuardPaths::collect_cached(row, &mut self.validity_paths);
         };
         let mut paths = self.prefix(prefix).paths.clone();
-        paths.extend(GuardPaths::collect(extras));
+        paths.extend(GuardPaths::collect_cached(extras, &mut self.validity_paths));
         paths
     }
 

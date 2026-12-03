@@ -70,6 +70,7 @@ pub(super) fn contains_with(
         memo: &state.heap.arena.predicate_memo,
         remaining: 512,
         prefix_only: false,
+        objects: ahash::AHashMap::new(),
     };
     let frozen = state.heap.freeze(value);
     let condition = if needle == "{{" {
@@ -106,6 +107,7 @@ pub(super) fn string_emptiness(value: &Value, state: &State) -> TruthCondition {
         memo: &state.heap.arena.predicate_memo,
         remaining: 512,
         prefix_only: false,
+        objects: ahash::AHashMap::new(),
     };
     let frozen = FrozenValue::at(Rc::clone(&state.heap.version), value.clone());
     query.string(&frozen, 0).empty
@@ -136,8 +138,9 @@ pub(super) fn action_free(
     let mut query = Query {
         inputs,
         memo,
-        remaining: (*remaining).min(512),
+        remaining: (*remaining).min(2048),
         prefix_only: false,
+        objects: ahash::AHashMap::new(),
     };
     let initial = query.remaining;
     let condition = query.string(value, 0).opener;
@@ -157,6 +160,7 @@ pub(super) fn leading_prefix(
         memo: &PredicateMemo::default(),
         remaining: *remaining,
         prefix_only: true,
+        objects: ahash::AHashMap::new(),
     };
     let prefix = query.string(value, 0).prefix;
     *remaining = query.remaining;
@@ -186,6 +190,7 @@ pub(super) fn prefix(
         memo: &PredicateMemo::default(),
         remaining: *remaining,
         prefix_only: true,
+        objects: ahash::AHashMap::new(),
     };
     let mut prefix = query.string(value, 0).prefix;
     for transform in transforms {
@@ -200,6 +205,9 @@ struct Query<'a> {
     memo: &'a helm_schema_core::PredicateMemo,
     remaining: usize,
     prefix_only: bool,
+    /// Whether each object's serialized contents hold an opener, by heap version and object:
+    /// merge layers and choices reach one object along many paths.
+    objects: ahash::AHashMap<(*const super::HeapVersion, super::ObjectId), TruthCondition>,
 }
 
 impl Query<'_> {
@@ -412,6 +420,21 @@ impl Query<'_> {
         match datum {
             Datum::Text(text) => self.term(text.term(), depth + 1),
             Datum::Scalar {
+                go_type: super::ScalarType::String,
+                content: Some(ScalarContent::RangeKey(path)),
+            } => {
+                let any_opener = Predicate::from(Guard::CollectionPattern {
+                    path: path.clone(),
+                    domain: helm_schema_core::CollectionDomain::ObjectKeys,
+                    quantifier: helm_schema_core::CollectionQuantifier::Any,
+                    pattern: ACTION_OPENER_PATTERN.to_owned(),
+                });
+                TextShape {
+                    opener: self.only_false(&TruthCondition::Exact(any_opener)),
+                    ..TextShape::unknown()
+                }
+            }
+            Datum::Scalar {
                 go_type: _,
                 content:
                     Some(ScalarContent::StringDomain {
@@ -482,33 +505,11 @@ impl Query<'_> {
                 let source = self.string_input(&derivation.source, depth + 1);
                 let mut result = self.transform(source, transform);
                 if !self.prefix_only
-                    && let TextTransform::Truncate(length) = transform
+                    && let TextTransform::Truncate(length) = *transform
                     && length.unsigned_abs() >= 2
-                    && let Some(path) = derivation.source.identity()
                 {
-                    let width = length.unsigned_abs().saturating_sub(2).min(4096);
-                    let pattern = if *length > 0 {
-                        format!(r"^[\x00-\x7f]{{0,{width}}}\{{\{{")
-                    } else {
-                        format!(r"\{{\{{[\x00-\x7f]{{0,{width}}}$")
-                    };
-                    let when_true = Predicate::from(Guard::MatchesPattern {
-                        path: path.clone(),
-                        pattern,
-                        templated: false,
-                    });
-                    // An ASCII prefix/suffix gives an exact byte bound; other strings retain
-                    // the independently proved false subset instead of a guessed complement.
-                    result.opener = if width == 0 {
-                        TruthCondition::Exact(when_true)
-                    } else {
-                        TruthCondition::from_subsets_with_memo(
-                            when_true,
-                            result.opener.when_false_with_memo(self.memo),
-                            false,
-                            self.memo,
-                        )
-                    };
+                    result.opener =
+                        self.truncated_opener(&derivation.source, length, result.opener, depth + 1);
                 }
                 return Some(result);
             }
@@ -534,9 +535,63 @@ impl Query<'_> {
             | ValueOperation::SplitSegment(_)
             | ValueOperation::Member(_)
             | ValueOperation::Pick(_)
-            | ValueOperation::Merge { overwrite: _ } => {}
+            | ValueOperation::Merge { overwrite: _ }
+            | ValueOperation::SequenceParts => {}
         }
         None
+    }
+
+    fn truncated_opener(
+        &mut self,
+        source: &FrozenValue,
+        length: i64,
+        fallback: TruthCondition,
+        depth: usize,
+    ) -> TruthCondition {
+        if !self.charge(depth) {
+            return fallback;
+        }
+        if let ValueNode::Select { decision, yes, no } = source.value.node.as_ref() {
+            let yes_source = FrozenValue::at(Rc::clone(&source.heap), yes.clone());
+            let no_source = FrozenValue::at(Rc::clone(&source.heap), no.clone());
+            let yes_shape = self.string_input(&yes_source, depth + 1);
+            let yes_fallback = self
+                .transform(yes_shape, &TextTransform::Truncate(length))
+                .opener;
+            let no_shape = self.string_input(&no_source, depth + 1);
+            let no_fallback = self
+                .transform(no_shape, &TextTransform::Truncate(length))
+                .opener;
+            let yes_opener = self.truncated_opener(&yes_source, length, yes_fallback, depth + 1);
+            let no_opener = self.truncated_opener(&no_source, length, no_fallback, depth + 1);
+            return self.choose(decision, yes_opener, no_opener);
+        }
+        let Some(path) = source.identity() else {
+            return fallback;
+        };
+        let width = length.unsigned_abs().saturating_sub(2).min(4096);
+        let pattern = if length > 0 {
+            format!(r"^[\x00-\x7f]{{0,{width}}}\{{\{{")
+        } else {
+            format!(r"\{{\{{[\x00-\x7f]{{0,{width}}}$")
+        };
+        let when_true = Predicate::from(Guard::MatchesPattern {
+            path: path.clone(),
+            pattern,
+            templated: false,
+        });
+        // An ASCII prefix/suffix gives an exact byte bound; other strings retain
+        // the independently proved false subset instead of a guessed complement.
+        if width == 0 {
+            TruthCondition::Exact(when_true)
+        } else {
+            TruthCondition::from_subsets_with_memo(
+                when_true,
+                fallback.when_false_with_memo(self.memo),
+                false,
+                self.memo,
+            )
+        }
     }
 
     fn formatted(&mut self, source: &FrozenValue, depth: usize) -> TextShape {
@@ -784,10 +839,7 @@ impl Query<'_> {
                 }
                 shape
             }
-            TextTerm::Yaml {
-                value: _,
-                pretty: _,
-            } => TextShape::unknown(),
+            TextTerm::Yaml { value, pretty } => self.yaml_text(value, *pretty, depth),
         }
     }
 
@@ -818,6 +870,25 @@ impl Query<'_> {
         let unchanged = query.original_unchanged(path, &frozen.heap);
         self.remaining = self.remaining.saturating_sub(query.work());
         unchanged
+    }
+
+    fn yaml_text(&mut self, value: &FrozenValue, pretty: bool, depth: usize) -> TextShape {
+        if self.prefix_only {
+            return TextShape::unknown();
+        }
+        let mut opener = self.json(value, depth + 1, &mut BTreeSet::new());
+        let inputs = self.inputs;
+        let mut encoding = super::relationship::RelationshipQuery::new(inputs, self.remaining);
+        let encodable = encoding.serializable_value(&value.value, &value.heap);
+        self.remaining = self.remaining.saturating_sub(encoding.work());
+        // The pretty encoder writes invalid UTF-8 as binary, which can hide an opener.
+        if !encodable || pretty {
+            opener = self.only_false(&opener);
+        }
+        TextShape {
+            opener,
+            ..TextShape::unknown()
+        }
     }
 
     fn json_text(&mut self, value: &FrozenValue, depth: usize) -> TextShape {
@@ -906,13 +977,10 @@ impl Query<'_> {
     ) -> TruthCondition {
         super::json_query::value(
             &frozen.value,
-            &frozen.heap,
+            &super::json_query::HeapRef::Shared(&frozen.heap),
             depth,
             active,
-            &mut ActionContents {
-                query: self,
-                heap: &frozen.heap,
-            },
+            &mut ActionContents { query: self },
         )
     }
 
@@ -950,13 +1018,58 @@ impl Query<'_> {
     }
 }
 
-struct ActionContents<'query, 'inputs, 'heap> {
+struct ActionContents<'query, 'inputs> {
     query: &'query mut Query<'inputs>,
-    heap: &'heap Rc<super::HeapVersion>,
 }
 
-impl super::json_query::Fact for ActionContents<'_, '_, '_> {
+impl super::json_query::Fact for ActionContents<'_, '_> {
     type Output = TruthCondition;
+    fn covered(
+        &mut self,
+        source: &FrozenValue,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> TruthCondition {
+        let contents = self.query.json(source, depth + 1, active);
+        self.query.only_false(&contents)
+    }
+    fn remembered(
+        &self,
+        heap: &super::HeapVersion,
+        object: &super::ObjectId,
+    ) -> Option<TruthCondition> {
+        self.query
+            .objects
+            .get(&(std::ptr::from_ref(heap), object.clone()))
+            .cloned()
+    }
+    fn remember(
+        &mut self,
+        heap: &super::HeapVersion,
+        object: &super::ObjectId,
+        output: &TruthCondition,
+    ) {
+        self.query
+            .objects
+            .insert((std::ptr::from_ref(heap), object.clone()), output.clone());
+    }
+    fn covered_input(
+        &mut self,
+        path: &helm_schema_core::ValuesPath,
+        _decoded: bool,
+    ) -> TruthCondition {
+        let contents = TruthCondition::Exact(
+            Predicate::Or(vec![
+                Predicate::from(Guard::Absent { path: path.clone() }),
+                Predicate::from(Guard::MatchesValue {
+                    path: path.clone(),
+                    pattern: ValuePattern::TemplateActionFree,
+                }),
+            ])
+            .negated(),
+        );
+        self.query.only_false(&contents)
+    }
     fn charge(&mut self, depth: usize) -> bool {
         self.query.charge(depth)
     }
@@ -983,13 +1096,14 @@ impl super::json_query::Fact for ActionContents<'_, '_, '_> {
     fn examine(
         &mut self,
         value: &Value,
-        _heap: &super::HeapVersion,
+        heap: &super::json_query::HeapRef<'_>,
         depth: usize,
     ) -> Option<TruthCondition> {
-        let ValueNode::Leaf(Leaf { datum, origin: _ }) = value.node.as_ref() else {
+        let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
             return None;
         };
-        let frozen = FrozenValue::at(Rc::clone(self.heap), value.clone());
+        let heap = heap.shared()?;
+        let frozen = FrozenValue::at(Rc::clone(heap), value.clone());
         if self.query.original_input(&frozen)
             && let Some(path) = value.identity()
         {
@@ -1030,7 +1144,30 @@ impl super::json_query::Fact for ActionContents<'_, '_, '_> {
                 backing: _,
                 index: _,
             }
-            | Datum::Unknown(_) => Some(self.query.structural_json(&frozen)),
+            | Datum::Unknown(_) => {
+                if let Some(derivation) = &origin.derivation
+                    && derivation.operation == ValueOperation::SequenceParts
+                {
+                    let contents =
+                        self.query
+                            .json(&derivation.source, depth + 1, &mut BTreeSet::new());
+                    return Some(self.query.only_false(&contents));
+                }
+                let structural = self.query.structural_json(&frozen);
+                if structural != TruthCondition::Unknown {
+                    return Some(structural);
+                }
+                if let Some(derivation) = &origin.derivation
+                    && let ValueOperation::Pick(keys) = &derivation.operation
+                    && !keys.iter().any(|key| key.contains("{{"))
+                {
+                    let contents =
+                        self.query
+                            .json(&derivation.source, depth + 1, &mut BTreeSet::new());
+                    return Some(self.query.only_false(&contents));
+                }
+                Some(structural)
+            }
             Datum::Map {
                 view: _,
                 target: Some(_),

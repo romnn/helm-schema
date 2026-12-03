@@ -389,6 +389,9 @@ pub enum Guard {
         /// Member whose truthiness selects the sentinel state.
         member: String,
     },
+    /// The analysis validity a fact was recorded under (ADR 0072 §2): an opaque atom that only
+    /// facts conjoin, never a decision or a feasibility query. It reads no values path itself.
+    Validity(crate::Validity),
 }
 
 impl Guard {
@@ -446,7 +449,8 @@ impl Guard {
             | Self::NotHasKey { .. }
             | Self::ContainsEquals { .. }
             | Self::ContainsMemberEquals { .. }
-            | Self::ContainsTruthyMember { .. } => {}
+            | Self::ContainsTruthyMember { .. }
+            | Self::Validity(_) => {}
         }
     }
 
@@ -492,6 +496,7 @@ impl Guard {
                 .iter()
                 .flat_map(|alternative| alternative.iter().flat_map(Guard::value_paths))
                 .collect(),
+            Guard::Validity(_) => Vec::new(),
         }
     }
 
@@ -629,6 +634,7 @@ impl Guard {
                 path: map_values_path(&path, map),
                 member,
             },
+            Guard::Validity(validity) => Guard::Validity(validity.map_value_paths(map)),
         }
     }
 }

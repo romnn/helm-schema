@@ -11,6 +11,7 @@ pub(crate) type TypeHints = BTreeMap<ValuesPath, BTreeSet<String>>;
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct ObservedResource {
     pub(crate) condition: helm_schema_core::Predicate,
+    pub(crate) validity: Option<helm_schema_core::Validity>,
     pub(crate) resource: helm_schema_core::ResourceRef,
 }
 
@@ -18,8 +19,12 @@ impl ObservedResource {
     fn map_value_paths(&mut self, map: &mut impl FnMut(ValuesPath) -> ValuesPath, shared: bool) {
         let Self {
             condition,
+            validity,
             resource,
         } = self;
+        if let Some(head) = validity {
+            *head = head.map_value_paths(map);
+        }
         *condition = if shared {
             condition.clone().map_value_paths_shared(map)
         } else {
@@ -51,6 +56,7 @@ impl ObservedResource {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct ActivatedValuesDefaultSource {
     pub(crate) guards: Vec<crate::Guard>,
+    pub(crate) validity: Option<helm_schema_core::Validity>,
     pub(crate) source: crate::ValuesDefaultSource,
 }
 
@@ -156,6 +162,7 @@ impl ObservedFacts {
                     .into_iter()
                     .map(|guard| guard.map_value_paths(map))
                     .collect(),
+                validity: fact.validity.map(|head| head.map_value_paths(map)),
                 source: crate::ValuesDefaultSource {
                     target_path: map(fact.source.target_path),
                     source_path: map(fact.source.source_path),

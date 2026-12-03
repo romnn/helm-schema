@@ -47,7 +47,9 @@ mod text;
 mod text_actions;
 mod text_dag;
 mod text_prefix;
+mod tpl_memo;
 pub(crate) mod use_policy;
+mod validity;
 mod window_exits;
 mod work;
 #[cfg(test)]
@@ -414,9 +416,8 @@ struct Arena {
     /// Objects that existed when the executing chart instance's run of files began; the
     /// allocation bound counts only that instance's own allocations (ADR 0072 §10).
     instance_object_base: Cell<usize>,
-    /// How many analysis assumptions the render has made; a chart instance whose file made one
-    /// holds them until its run of files ends.
-    assumptions_made: Cell<u64>,
+    /// The analysis-validity chain of the render's unknown effects (ADR 0072 §2, §5).
+    validity: RefCell<validity::Chain>,
     input_objects: RefCell<BTreeMap<ValuesPath, InputBacking>>,
     input_paths: RefCell<Rc<input_paths::InputPaths>>,
     /// The analysis's Boolean normalization cache; results equal uncached normalization.
@@ -441,6 +442,13 @@ struct Arena {
     read_only_objects: RefCell<BTreeSet<ObjectId>>,
     /// The input regions of observed heap versions, by input generation and version ordinals.
     region_paths: RefCell<AHashMap<RegionKey, Rc<BTreeSet<ValuesPath>>>>,
+    /// Memoized `tpl` namespace overlays by `(base_namespace, parsed_program)`.
+    namespace_overlays: RefCell<
+        AHashMap<
+            (namespace::NamespaceId, crate::analysis_db::ParsedProgramId),
+            namespace::NamespaceBuild,
+        >,
+    >,
 }
 
 /// An observed region's input generation and heap version ordinals.
@@ -570,6 +578,8 @@ pub(crate) struct State {
     heap: Heap,
     frames: Vec<Rc<Frame>>,
     active: path::Path,
+    /// The analysis validity of facts recorded from here on (ADR 0072 §2).
+    validity: validity::Heads,
     output: TextBuffer,
     output_widened: bool,
     observation_count: output::BranchCounts,
@@ -586,7 +596,7 @@ pub(crate) struct State {
     loops: Vec<LoopId>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct CallKey {
     namespace: namespace::NamespaceId,
     program: Option<crate::analysis_db::ParsedProgramId>,
@@ -596,7 +606,13 @@ struct CallKey {
 struct Frame {
     continuation: u64,
     bindings: BTreeMap<String, Value>,
+    /// Non-empty analysis validity active when each local binding was last bound or assigned.
+    binding_validity: BTreeMap<String, validity::Heads>,
     dot: Option<Value>,
+    /// Non-empty analysis validity active when `dot` was bound.
+    dot_validity: Option<validity::Heads>,
+    /// Validity of the immutable program or helper name that selected this call frame.
+    target_validity: Option<validity::Heads>,
     boundary: FrameBoundary,
 }
 
@@ -694,6 +710,9 @@ struct Operand {
     value: Value,
     site: u64,
     form: ArgumentForm,
+    /// When this operand was read directly from a local variable or `.` without dereferencing the
+    /// heap, the analysis validity active when that binding was created.
+    local_validity: Option<validity::Heads>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -814,6 +833,7 @@ struct RuntimeRead {
     coverage: ReadCoverage,
     path: ValuesPath,
     condition: Predicate,
+    validity: Option<helm_schema_core::Validity>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -903,7 +923,7 @@ pub(crate) struct ValueAlternative {
     coverage_exact: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 enum ReadCoverage {
     ExactPath,
     UnknownRegion,
@@ -942,16 +962,10 @@ struct Execution {
 struct CallOutcome {
     execution: Execution,
 }
-struct HelperReturn {
-    program: u64,
-    namespace: Rc<namespace::Namespace>,
-    output: TextBuffer,
-    loops: Vec<LoopId>,
-}
 struct CompletedExecution {
     invocation: Invocation,
     execution: Execution,
-    helper_return: Option<HelperReturn>,
+    reconverge_helper: bool,
     values_fallback_source: Option<crate::ValuesDefaultSource>,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]

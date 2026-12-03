@@ -281,12 +281,10 @@ pub(super) fn paths(
     paths
 }
 
-pub(super) fn project(
-    condition: &helm_schema_core::Predicate,
+pub(super) fn projected_paths(
     inputs: &super::input_paths::InputPaths,
     roots: &[&HeapVersion],
-    reads: &mut super::read_set::ReadSet,
-) {
+) -> Rc<BTreeSet<ValuesPath>> {
     // Every continuation of a file observes the same joined heaps; their regions are found once.
     let key = (
         inputs.id(),
@@ -296,7 +294,7 @@ pub(super) fn project(
     let cached = arena
         .as_ref()
         .and_then(|arena| arena.region_paths.borrow().get(&key).cloned());
-    let found = cached.unwrap_or_else(|| {
+    cached.unwrap_or_else(|| {
         let found = Rc::new(paths(inputs, roots));
         if let Some(arena) = &arena {
             arena
@@ -305,6 +303,5 @@ pub(super) fn project(
                 .insert(key, Rc::clone(&found));
         }
         found
-    });
-    reads.insert_regions(&found, condition);
+    })
 }

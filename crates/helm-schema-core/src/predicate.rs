@@ -271,7 +271,9 @@ impl Predicate {
         Self(PredicateStorage::Shared(Arc::new(PredicateNode::new(kind))))
     }
 
-    pub(crate) fn node_id(&self) -> usize {
+    /// Identifies this shared node while a copy of the predicate is alive.
+    #[must_use]
+    pub fn node_id(&self) -> usize {
         match &self.0 {
             PredicateStorage::True => 0,
             PredicateStorage::False => 1,
@@ -949,7 +951,8 @@ impl Predicate {
                     domain: _,
                     quantifier: _,
                     pattern: _,
-                },
+                }
+                | Guard::Validity(_),
             ) => vec![self.clone()],
             PredicateKind::And(predicates) => predicates
                 .iter()
@@ -1295,7 +1298,8 @@ fn negated_guard(guard: &Guard) -> Option<Guard> {
             domain: _,
             quantifier: _,
             pattern: _,
-        } => None,
+        }
+        | Guard::Validity(_) => None,
     }
 }
 

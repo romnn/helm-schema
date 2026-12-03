@@ -290,6 +290,7 @@ fn helper_defaulted_root_service_account_name_allows_null() {
 #[test]
 fn parent_values_seed_does_not_override_exact_defaulted_child_path() {
     let mut contract = ContractIr::from_contract_uses(vec![ContractUse {
+        validity: None,
         strip_marker: false,
         source_expr: helm_schema_core::ValuesPath::parse("signoz-otel-gateway.serviceAccount.name"),
         path: YamlPath(vec!["metadata".to_string(), "name".to_string()]),
@@ -366,6 +367,7 @@ fn parent_values_seed_does_not_override_exact_defaulted_child_path() {
 #[test]
 fn guarded_fragment_parent_seed_stays_open_after_guard_child_insert() {
     let mut contract = ContractIr::from_contract_uses(vec![ContractUse {
+        validity: None,
         strip_marker: false,
         source_expr: helm_schema_core::ValuesPath::parse("clickhouse.securityContext"),
         path: YamlPath(vec![
@@ -424,58 +426,26 @@ fn guarded_fragment_parent_seed_stays_open_after_guard_child_insert() {
 
 #[test]
 fn referenced_empty_string_child_survives_parent_pruning() {
+    let guarded = |source, yaml_path: &[&str]| {
+        ContractUse::new(
+            helm_schema_core::ValuesPath::parse(source),
+            YamlPath(yaml_path.iter().map(|part| (*part).to_owned()).collect()),
+            ValueKind::Scalar,
+            vec![Guard::Truthy {
+                path: helm_schema_core::ValuesPath::parse("signoz.smtpVars.enabled"),
+            }],
+            None,
+        )
+    };
     let mut contract = ContractIr::from_contract_uses(vec![
-        ContractUse {
-            strip_marker: false,
-            source_expr: helm_schema_core::ValuesPath::parse(
-                "signoz.smtpVars.existingSecret.fromKey",
-            ),
-            path: YamlPath(vec!["env[*]".to_string(), "valueFrom".to_string()]),
-            kind: ValueKind::Scalar,
-            condition: helm_schema_core::GuardDnf::from_guards(vec![Guard::Truthy {
-                path: helm_schema_core::ValuesPath::parse("signoz.smtpVars.enabled"),
-            }]),
-            resource: None,
-            provenance: Vec::new(),
-            stringified: false,
-            plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
-            text_preimage: None,
-            template_supplied_member_keys: std::collections::BTreeSet::default(),
-            split_segment: None,
-            merge_layers: None,
-            range_key: false,
-            nil_omitting: false,
-            omitted_members: std::collections::BTreeMap::default(),
-            digest: false,
-            merge_operand: false,
-        },
-        ContractUse {
-            strip_marker: false,
-            source_expr: helm_schema_core::ValuesPath::parse("signoz.smtpVars.existingSecret.name"),
-            path: YamlPath(vec![
-                "env[*]".to_string(),
-                "valueFrom".to_string(),
-                "secretKeyRef".to_string(),
-                "name".to_string(),
-            ]),
-            kind: ValueKind::Scalar,
-            condition: helm_schema_core::GuardDnf::from_guards(vec![Guard::Truthy {
-                path: helm_schema_core::ValuesPath::parse("signoz.smtpVars.enabled"),
-            }]),
-            resource: None,
-            provenance: Vec::new(),
-            stringified: false,
-            plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
-            text_preimage: None,
-            template_supplied_member_keys: std::collections::BTreeSet::default(),
-            split_segment: None,
-            merge_layers: None,
-            range_key: false,
-            nil_omitting: false,
-            omitted_members: std::collections::BTreeMap::default(),
-            digest: false,
-            merge_operand: false,
-        },
+        guarded(
+            "signoz.smtpVars.existingSecret.fromKey",
+            &["env[*]", "valueFrom"],
+        ),
+        guarded(
+            "signoz.smtpVars.existingSecret.name",
+            &["env[*]", "valueFrom", "secretKeyRef", "name"],
+        ),
     ]);
     contract.push_pathless_scalar(helm_schema_core::ValuesPath::parse("signoz"));
     contract.add_type_hint("signoz.smtpVars.enabled", "boolean");
@@ -530,6 +500,7 @@ fn referenced_empty_string_child_survives_parent_pruning() {
 #[test]
 fn guarded_array_fragment_parent_seed_stays_array_shaped() {
     let mut contract = ContractIr::from_contract_uses(vec![ContractUse {
+        validity: None,
         strip_marker: false,
         source_expr: helm_schema_core::ValuesPath::parse("alertmanager.tolerations"),
         path: YamlPath(vec![
@@ -585,6 +556,7 @@ fn guarded_array_fragment_parent_seed_stays_array_shaped() {
 #[test]
 fn guarded_null_object_fragment_parent_seed_preserves_null_default() {
     let mut contract = ContractIr::from_contract_uses(vec![ContractUse {
+        validity: None,
         strip_marker: false,
         source_expr: helm_schema_core::ValuesPath::parse(
             "clickhouse.clickhouseOperator.configs.confdFiles",
@@ -690,6 +662,7 @@ fn self_default_guarded_branch_lowers_without_losing_else_branch_precision() {
     let contract = with_type_hints(
         ContractIr::from_contract_uses(vec![
             ContractUse {
+                validity: None,
                 strip_marker: false,
                 source_expr: helm_schema_core::ValuesPath::parse("serviceAccount.name"),
                 path: YamlPath(vec!["metadata".to_string(), "name".to_string()]),
@@ -717,6 +690,7 @@ fn self_default_guarded_branch_lowers_without_losing_else_branch_precision() {
                 merge_operand: false,
             },
             ContractUse {
+                validity: None,
                 strip_marker: false,
                 source_expr: helm_schema_core::ValuesPath::parse("serviceAccount.name"),
                 path: YamlPath(vec![

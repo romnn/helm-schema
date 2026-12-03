@@ -1,9 +1,11 @@
 //! Contract claims lowered directly from the sealed executed YAML owner.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use helm_schema_core::{
-    DYNAMIC_MAPPING_KEY_SEGMENT, GuardDnf, Predicate, PredicateKind, ResourceRef, ValuesPath,
+    DYNAMIC_MAPPING_KEY_SEGMENT, GuardDnf, Predicate, PredicateKind, ValuesPath,
     dynamic_mapping_value_path, sequence_item_path,
 };
 use helm_schema_syntax::{ScalarStyle, YamlNodeKind};
@@ -23,6 +25,7 @@ pub(crate) struct ValueRead {
     pub(crate) values_path: ValuesPath,
     pub(crate) kind: ValueKind,
     pub(crate) condition: GuardDnf,
+    pub(crate) validity: Option<helm_schema_core::Validity>,
     pub(crate) resource: Option<crate::ResourceRef>,
     pub(crate) provenance: Vec<ContractProvenance>,
     pub(crate) dependency: bool,
@@ -38,14 +41,19 @@ pub(crate) fn project_execution_at_offset(
 ) -> ContractIr {
     let mut contract = ContractIr::default();
     let mut observed = execution.observed_facts().clone();
-    let mut resource_outcomes = BTreeMap::<(ResourceRef, Predicate, Predicate), [bool; 2]>::new();
+    let mut resource_outcomes = BTreeMap::new();
     for document in execution.placed_documents() {
         let resources = crate::resource_identity::placed_resources(&document, execution);
         for resource in &resources {
             if let Some((choice, background, taken)) = opaque_resource_outcome(&resource.condition)
             {
-                let [when_false, when_true] = resource_outcomes
-                    .entry((resource.resource.clone(), choice, background))
+                let [when_false, when_true]: &mut [bool; 2] = resource_outcomes
+                    .entry((
+                        resource.resource.clone(),
+                        choice,
+                        background,
+                        document.validity.cloned(),
+                    ))
                     .or_default();
                 let seen = if taken { when_true } else { when_false };
                 *seen = true;
@@ -54,6 +62,7 @@ pub(crate) fn project_execution_at_offset(
                 .resources
                 .insert(crate::observed_facts::ObservedResource {
                     condition: resource.condition.clone(),
+                    validity: document.validity.cloned(),
                     resource: resource.resource.clone(),
                 });
         }
@@ -61,11 +70,13 @@ pub(crate) fn project_execution_at_offset(
         execution.with_relationship_query(PLACEMENT_ALLOWANCE, |query| {
             let projection = Projection {
                 document,
-                query: std::cell::RefCell::new(query),
+                query: RefCell::new(query),
                 execution,
                 source_path,
                 source_offset,
                 db,
+                resource_owners: RefCell::default(),
+                guarded_rows: RefCell::default(),
                 resources,
                 depth: 0,
             };
@@ -82,7 +93,7 @@ pub(crate) fn project_execution_at_offset(
         if read.condition.is_never() {
             continue;
         }
-        let row = ContractUse::with_condition_and_provenances(
+        let mut row = ContractUse::with_condition_and_provenances(
             read.values_path,
             YamlPath(Vec::new()),
             read.kind,
@@ -90,18 +101,20 @@ pub(crate) fn project_execution_at_offset(
             read.resource,
             read.provenance,
         );
+        row.validity = read.validity;
         if read.dependency {
             contract.push_dependency_use(row);
         } else {
             contract.push(row);
         }
     }
-    for ((resource, _, condition), outcomes) in resource_outcomes {
+    for ((resource, _, condition, validity), outcomes) in resource_outcomes {
         if outcomes == [true, true] {
             observed
                 .resources
                 .insert(crate::observed_facts::ObservedResource {
                     condition,
+                    validity,
                     resource,
                 });
         }
@@ -152,12 +165,14 @@ fn opaque_resource_outcome(condition: &Predicate) -> Option<(Predicate, Predicat
 
 struct Projection<'a, 'inputs> {
     document: PlacedDocument<'a>,
-    query: std::cell::RefCell<crate::value::relationship::RelationshipQuery<'a, 'inputs>>,
+    query: RefCell<crate::value::relationship::RelationshipQuery<'a, 'inputs>>,
     execution: &'a DocumentExecution,
     source_path: Option<&'a str>,
     source_offset: usize,
     db: &'a IrAnalysisDb,
     resources: Vec<PlacedResource>,
+    resource_owners: RefCell<ahash::AHashMap<NodeIx, Rc<[usize]>>>,
+    guarded_rows: RefCell<ahash::AHashMap<(GuardDnf, Predicate), GuardDnf>>,
     depth: usize,
 }
 
@@ -599,11 +614,13 @@ impl<'a> Projection<'a, '_> {
                 .with_relationship_query(PLACEMENT_ALLOWANCE, |query| {
                     let projection = Projection {
                         document,
-                        query: std::cell::RefCell::new(query),
+                        query: RefCell::new(query),
                         execution: self.execution,
                         source_path: self.source_path,
                         source_offset: self.source_offset,
                         db: self.db,
+                        resource_owners: RefCell::default(),
+                        guarded_rows: RefCell::default(),
                         resources,
                         depth: self.depth + 1,
                     };
@@ -707,6 +724,9 @@ impl<'a> Projection<'a, '_> {
                 }
                 let condition =
                     Predicate::all(vec![ambient.clone(), guard.clone(), site.condition()]);
+                let stamp = |row| {
+                    self.stamp_scalar(row, term, node, id, whole && !mapping_key, site.validity())
+                };
                 let scalar = std::cell::OnceCell::new();
                 for policy in self.payload(site.value()) {
                     let known_key_text = !policy.digest
@@ -748,7 +768,7 @@ impl<'a> Projection<'a, '_> {
                     row.stringified = true;
                     row.digest = policy.digest;
                     row.nil_omitting = policy.nil_omitting;
-                    contract.extend(self.stamp_scalar(row, term, node, id, whole && !mapping_key));
+                    contract.extend(stamp(row));
                 }
                 if whole && !mapping_key {
                     for RenderedContainerUse {
@@ -769,7 +789,7 @@ impl<'a> Projection<'a, '_> {
                             None,
                             std::iter::empty(),
                         );
-                        contract.extend(self.stamp_scalar(row, term, node, id, whole));
+                        contract.extend(stamp(row));
                     }
                 }
             }
@@ -830,19 +850,49 @@ impl<'a> Projection<'a, '_> {
         node: NodeIx,
         id: ObservationId,
         whole: bool,
+        validity: Option<&helm_schema_core::Validity>,
     ) -> Vec<ContractUse> {
         if whole {
             row.plain_scalar_placement = helm_schema_core::PlainScalarPlacement::BlockValue;
         }
+        row.validity = self
+            .execution
+            .joined_validity(self.document.validity, validity);
         self.stamp(row, term, node, Some(id))
     }
 
     fn guard(&self, condition: &GuardDnf, guard: &Predicate) -> GuardDnf {
-        self.db
-            .guard_condition(self.db.predicate_memo().normalize(Predicate::all(vec![
-                condition_predicate(condition),
-                guard.clone(),
-            ])))
+        self.guarded_rows
+            .borrow_mut()
+            .entry((condition.clone(), guard.clone()))
+            .or_insert_with(|| {
+                self.db
+                    .guard_condition(self.db.predicate_memo().normalize(Predicate::all(vec![
+                        condition_predicate(condition),
+                        guard.clone(),
+                    ])))
+            })
+            .clone()
+    }
+
+    fn resource_owners(&self, node: NodeIx) -> Rc<[usize]> {
+        self.resource_owners
+            .borrow_mut()
+            .entry(node)
+            .or_insert_with(|| {
+                let candidates = self
+                    .resources
+                    .iter()
+                    .map(|resource| resource.node)
+                    .collect::<Vec<_>>();
+                let enclosing = self.document.innermost(node, &candidates);
+                candidates
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, candidate)| enclosing.contains(candidate).then_some(index))
+                    .collect()
+            })
+            .clone()
     }
 
     #[tracing::instrument(
@@ -857,6 +907,9 @@ impl<'a> Projection<'a, '_> {
         node: NodeIx,
         occurrence: Option<ObservationId>,
     ) -> Vec<ContractUse> {
+        if row.validity.is_none() {
+            row.validity = self.document.validity.cloned();
+        }
         let provenance = term
             .context()
             .chain(occurrence)
@@ -885,20 +938,16 @@ impl<'a> Projection<'a, '_> {
         row.provenance.extend(provenance);
         row.provenance.sort();
         row.provenance.dedup();
-        let innermost = self.document.innermost(
-            node,
-            &self
-                .resources
-                .iter()
-                .map(|resource| resource.node)
-                .collect::<Vec<_>>(),
-        );
-        if innermost.is_empty() {
+        if self.resources.is_empty() {
             return vec![row];
         }
-        self.resources
+        let owners = self.resource_owners(node);
+        if owners.is_empty() {
+            return vec![row];
+        }
+        owners
             .iter()
-            .filter(|resource| innermost.contains(&resource.node))
+            .filter_map(|index| self.resources.get(*index))
             .map(|resource| {
                 let mut row = row.clone();
                 row.condition = self.guard(&row.condition, &resource.condition);

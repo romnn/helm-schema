@@ -154,7 +154,7 @@ impl Store {
         self.identities.keys().cloned().collect()
     }
 
-    fn shares_epoch(&self, other: &Self) -> bool {
+    pub(super) fn shares_epoch(&self, other: &Self) -> bool {
         match (&self.epoch, &other.epoch) {
             (None, None) => true,
             (Some(yes), Some(no)) => Rc::ptr_eq(yes, no),

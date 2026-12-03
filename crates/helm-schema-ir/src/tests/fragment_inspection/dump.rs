@@ -139,7 +139,8 @@ fn value_language_atom(guard: &Guard, path: &ValuesPath) -> bool {
             member: _,
             value: _,
         }
-        | Guard::ContainsTruthyMember { path: _, member: _ } => false,
+        | Guard::ContainsTruthyMember { path: _, member: _ }
+        | Guard::Validity(_) => false,
     }
 }
 
@@ -638,6 +639,7 @@ fn fmt_guard(guard: &Guard) -> String {
         Guard::ContainsTruthyMember { path, member } => {
             format!("containsTruthyMember({}.*.{member})", path.encode())
         }
+        Guard::Validity(validity) => format!("valid({validity:?})"),
         Guard::Or { paths } => format!(
             "or({})",
             paths

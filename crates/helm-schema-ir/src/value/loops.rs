@@ -3,7 +3,7 @@
 //!
 //! Coverage compares the states the next iteration would start from, not the operations that
 //! produced them: every carried object's storage (fields, slots, remainder, installs) by
-//! identity, every outer binding the body can still see, and the validity assumptions. The
+//! identity, every outer binding the body can still see, and the analysis validity. The
 //! persistent stores' diff only finds the objects whose storage may differ; no body text is
 //! inspected. A join only raises carried locations: it records no read and no other fact.
 
@@ -12,11 +12,9 @@ use std::rc::Rc;
 
 use helm_schema_core::ValuesPath;
 
-use super::path::LinkKind;
 use super::work::WorkBudget;
 use super::{
-    DecisionEdge, Field, FrozenTest, FrozenValue, ObjectData, ObjectId, ObjectVersion, Reach,
-    State, Value, ValueNode,
+    Field, FrozenValue, ObjectData, ObjectId, ObjectVersion, Reach, State, Value, ValueNode,
 };
 use crate::losses::lost;
 
@@ -54,30 +52,30 @@ pub(super) struct CarriedScope<'a> {
 /// A start state of the Rest passes, raised by the joins of the passes run from it.
 pub(super) struct Carried {
     pub(super) state: State,
-    assumptions_top: bool,
+    validity_top: bool,
 }
 
 impl Carried {
     pub(super) fn new(state: State) -> Self {
         Self {
             state,
-            assumptions_top: false,
+            validity_top: false,
         }
     }
 
     /// Whether `end`, reached by one pass from this start, stays inside it.
     pub(super) fn covers(&self, end: &State, scope: CarriedScope<'_>) -> bool {
-        uncovered(&self.state, end, scope, true, self.assumptions_top).is_empty()
+        uncovered(&self.state, end, scope, true, self.validity_top).is_empty()
     }
 
     /// Joins `end` into this start: every location `end` leaves uncovered rises to a summary of
     /// both states (ADR 0072 §6), retaining observations independently of that join.
     pub(super) fn widen(&mut self, end: &State, scope: CarriedScope<'_>, widening: Widening) {
-        let uncovered = uncovered(&self.state, end, scope, false, self.assumptions_top);
+        let uncovered = uncovered(&self.state, end, scope, false, self.validity_top);
         self.state.retain_loop_facts(end);
         let state = &mut self.state;
         let top = widening == Widening::Top;
-        let mut assumptions_top = self.assumptions_top;
+        let mut validity_top = self.validity_top;
         for location in uncovered {
             match location {
                 Uncovered::Fields { object, keys } if widening == Widening::Fields => {
@@ -105,25 +103,26 @@ impl Carried {
                         Rc::make_mut(target).bindings.insert(name, summary);
                     }
                 }
-                Uncovered::Assumption(test) => {
-                    // Each assumption a pass states is carried as itself. At Top the set stops
-                    // being compared, so fresh assumptions cannot extend the ladder; every later
-                    // pass still states its own on its exits. Facts after the loop keep exactly
-                    // the assumptions their passes made (ADR 0072 §10).
-                    if top && !assumptions_top {
+                Uncovered::Validity => {
+                    // The atoms a pass states join the start, each scoped by its own reach. At
+                    // Top the chains stop being compared, so fresh atoms cannot extend the
+                    // ladder; every later pass still states its own on its exits. Facts after the
+                    // loop keep exactly the atoms their passes stated (ADR 0072 §10).
+                    if top && !validity_top {
                         let _bound = tracing::debug_span!(
                             target: "helm_schema_ir::counters", "loop_assumption_top"
                         )
                         .entered();
-                        assumptions_top = true;
+                        validity_top = true;
                     }
-                    state
-                        .active
-                        .push(DecisionEdge { test, taken: true }, LinkKind::Assume);
+                    state.validity = state
+                        .heap
+                        .arena
+                        .join_validity(&state.validity, &end.validity);
                 }
             }
         }
-        self.assumptions_top = assumptions_top;
+        self.validity_top = validity_top;
     }
 }
 
@@ -146,7 +145,8 @@ enum Uncovered {
         frame: usize,
         name: String,
     },
-    Assumption(Rc<FrozenTest>),
+    /// The pass stated validity atoms the start does not hold.
+    Validity,
 }
 
 /// The locations `end` leaves uncovered; with `first`, stops at the first one.
@@ -155,25 +155,18 @@ fn uncovered(
     end: &State,
     scope: CarriedScope<'_>,
     first: bool,
-    assumptions_top: bool,
+    validity_top: bool,
 ) -> Vec<Uncovered> {
     let mut found = Vec::new();
-    let known = start
-        .active
-        .links()
-        .into_iter()
-        .filter(|link| link.kind() == LinkKind::Assume)
-        .map(|link| Rc::as_ptr(&link.edge().test))
-        .collect::<BTreeSet<_>>();
-    for link in end.active.links() {
-        if !assumptions_top
-            && link.kind() == LinkKind::Assume
-            && !known.contains(&Rc::as_ptr(&link.edge().test))
-        {
-            found.push(Uncovered::Assumption(Rc::clone(&link.edge().test)));
-            if first {
-                return found;
-            }
+    if !validity_top
+        && !start
+            .heap
+            .arena
+            .validity_holds(&start.validity, &end.validity)
+    {
+        found.push(Uncovered::Validity);
+        if first {
+            return found;
         }
     }
     // Innermost frame first: a name is visible in the outermost frame not shadowed by a fresh

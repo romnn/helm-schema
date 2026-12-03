@@ -1,4 +1,6 @@
-use helm_schema_core::{PredicateKind, RequirementPattern};
+use helm_schema_core::{PredicateKind, RequirementPattern, Validity};
+
+use super::contract_rows::{MemberAccessKey, ScopedMemberAccess};
 
 use super::conditional_overlays::RowGuardQueries;
 use super::{
@@ -160,17 +162,18 @@ pub(super) fn record_fail_conjunction(
     let conjunction = &conjunction;
     // A document failure is already a complete positive formula; keep every conjunct intact.
     if capture.ranged.iter().next().is_none()
-        && conjunction.iter().all(is_document_terminal_predicate)
+        && conjunction
+            .iter()
+            .all(|predicate| row_guards.is_document_predicate(predicate))
         && let Some(mut clause) = conjunction
             .iter()
             .map(|predicate| row_guards.terminal(predicate))
             .collect::<Option<Vec<_>>>()
     {
         record_required_patterns(paths, &Predicate::all(conjunction.clone()));
-        ConditionalGuard::canonicalize_conjunction(&mut clause);
-        if !terminal_clauses.contains(&clause) {
-            terminal_clauses.push(clause);
-        }
+        clause.sort();
+        clause.dedup();
+        terminal_clauses.push(clause);
         return;
     }
     let execution_range_paths = conjunction
@@ -353,9 +356,7 @@ pub(super) fn record_fail_conjunction(
         // an approximate enclosing condition would make the clause fire
         // too widely.
         if ranged.is_none() && conjunction.is_empty() {
-            if !terminal_clauses.iter().any(Vec::is_empty) {
-                terminal_clauses.push(Vec::new());
-            }
+            terminal_clauses.push(Vec::new());
         } else if ranged.is_none()
             && !conjunction.iter().any(|predicate| {
                 matches!(
@@ -369,8 +370,9 @@ pub(super) fn record_fail_conjunction(
                 .map(|predicate| row_guards.terminal(predicate))
                 .collect::<Option<Vec<_>>>();
             if let Some(mut clause) = clause {
-                ConditionalGuard::canonicalize_conjunction(&mut clause);
-                if !clause.is_empty() && !terminal_clauses.contains(&clause) {
+                clause.sort();
+                clause.dedup();
+                if !clause.is_empty() {
                     terminal_clauses.push(clause);
                 }
             }
@@ -465,24 +467,37 @@ fn record_required_patterns(
 }
 
 fn entailed_patterns(predicate: &Predicate, holds: bool) -> BTreeSet<&Predicate> {
-    match (predicate.kind(), holds) {
-        (PredicateKind::Not(inner), _) => entailed_patterns(inner, !holds),
+    let mut memo = ahash::AHashMap::new();
+    entailed_patterns_memo(predicate, holds, &mut memo)
+}
+
+fn entailed_patterns_memo<'a>(
+    predicate: &'a Predicate,
+    holds: bool,
+    memo: &mut ahash::AHashMap<(usize, bool), BTreeSet<&'a Predicate>>,
+) -> BTreeSet<&'a Predicate> {
+    let key = (predicate.node_id(), holds);
+    if let Some(cached) = memo.get(&key) {
+        return cached.clone();
+    }
+    let result = match (predicate.kind(), holds) {
+        (PredicateKind::Not(inner), _) => entailed_patterns_memo(inner, !holds, memo),
         // Every operand must have this outcome.
         (PredicateKind::And(items), true) | (PredicateKind::Or(items), false) => items
             .iter()
-            .flat_map(|item| entailed_patterns(item, holds))
+            .flat_map(|item| entailed_patterns_memo(item, holds, memo))
             .collect(),
         // Any operand with this outcome suffices, so every alternative must prove the pattern.
         (PredicateKind::And(items), false) | (PredicateKind::Or(items), true) => {
             let mut alternatives = items.iter();
-            let mut common = alternatives
-                .next()
-                .map_or_else(BTreeSet::new, |first| entailed_patterns(first, holds));
+            let mut common = alternatives.next().map_or_else(BTreeSet::new, |first| {
+                entailed_patterns_memo(first, holds, memo)
+            });
             for alternative in alternatives {
                 if common.is_empty() {
                     break;
                 }
-                let patterns = entailed_patterns(alternative, holds);
+                let patterns = entailed_patterns_memo(alternative, holds, memo);
                 common.retain(|pattern| patterns.contains(pattern));
             }
             common
@@ -507,36 +522,9 @@ fn entailed_patterns(predicate: &Predicate, holds: bool) -> BTreeSet<&Predicate>
             | PredicateKind::Guard(_),
             _,
         ) => BTreeSet::new(),
-    }
-}
-
-fn is_document_terminal_predicate(predicate: &Predicate) -> bool {
-    match predicate.kind() {
-        helm_schema_core::PredicateKind::True | helm_schema_core::PredicateKind::False => true,
-        helm_schema_core::PredicateKind::Approximate {
-            marker: _,
-            paths: _,
-            role: _,
-            sound_subset: _,
-        } => false,
-        helm_schema_core::PredicateKind::Guard(guard) => {
-            !matches!(
-                guard,
-                Guard::Range { path: _ }
-                    | Guard::RangeKeyPrefix { path: _, prefix: _ }
-                    | Guard::RangeKeyEquals { path: _, key: _ }
-                    | Guard::RangeKeyMatches {
-                        path: _,
-                        pattern: _
-                    }
-            ) && !predicate.value_paths().iter().any(values_path_has_wildcard)
-        }
-        helm_schema_core::PredicateKind::Not(inner) => is_document_terminal_predicate(inner),
-        helm_schema_core::PredicateKind::And(items)
-        | helm_schema_core::PredicateKind::Or(items) => {
-            items.iter().all(is_document_terminal_predicate)
-        }
-    }
+    };
+    memo.insert(key, result.clone());
+    result
 }
 
 pub(super) fn record_range_key_prefix_requirement(
@@ -1251,10 +1239,9 @@ pub(super) fn record_absence_abort_clause(
     clause.push(ConditionalGuard::Absent {
         path: helm_schema_core::ValuesPath::parse(path),
     });
-    ConditionalGuard::canonicalize_conjunction(&mut clause);
-    if !terminal_clauses.contains(&clause) {
-        terminal_clauses.push(clause);
-    }
+    clause.sort();
+    clause.dedup();
+    terminal_clauses.push(clause);
 }
 
 fn predicate_holds_when_path_is_absent(predicate: &Predicate, path: &str) -> bool {
@@ -1689,9 +1676,14 @@ pub(super) fn record_member_access_capture(
         return;
     }
     let mut outer = Vec::new();
+    let mut validity = None;
     let mut condition_lowerable = true;
     for predicate in &capture.conjunction {
         match predicate.kind() {
+            PredicateKind::Guard(Guard::Validity(head)) => {
+                validity = Some(head.clone());
+                continue;
+            }
             helm_schema_core::PredicateKind::Not(inner)
                 if matches!(
                     inner.kind(),
@@ -1738,7 +1730,10 @@ pub(super) fn record_member_access_capture(
     let access_conditions = &mut path_accumulator(paths, &target).member_access_conditions;
     if condition_lowerable {
         access_conditions.record(
-            handled_kinds.iter().cloned().collect(),
+            MemberAccessKey {
+                kinds: handled_kinds.iter().cloned().collect(),
+                validity,
+            },
             GuardDnf::from_conjunction(outer),
             !incomplete,
         );
@@ -1750,8 +1745,9 @@ pub(super) fn record_member_access_capture(
 /// Project normalized member-access predicates into schema-lowerable guards.
 type MemberAccessGuardSets = BTreeMap<Vec<String>, BTreeSet<Vec<ConditionalGuard>>>;
 
-pub(super) fn lower_member_access_condition(
+fn lower_member_access_condition(
     condition: &GuardDnf,
+    absent: Option<&ValuesPath>,
 ) -> Option<BTreeSet<Vec<ConditionalGuard>>> {
     let mut guard_sets = BTreeSet::new();
     for conjunction in condition.disjuncts() {
@@ -1767,10 +1763,46 @@ pub(super) fn lower_member_access_condition(
             }
             guards.push(guard);
         }
+        if absent.is_some_and(|path| {
+            guards
+                .iter()
+                .any(|guard| guard_implies_present_at(guard, path))
+        }) {
+            continue;
+        }
         ConditionalGuard::canonicalize_conjunction(&mut guards);
         guard_sets.insert(guards);
     }
     Some(factor_guard_sets(guard_sets))
+}
+
+fn scope_member_access(
+    arms: BTreeSet<Vec<ConditionalGuard>>,
+    validity: Option<&Validity>,
+) -> BTreeSet<Vec<ConditionalGuard>> {
+    let Some(validity) = validity.filter(|_| !arms.is_empty()) else {
+        return arms;
+    };
+    let mut guards = fold_member_access_arms(arms);
+    guards.push(ConditionalGuard::Validity(validity.clone()));
+    ConditionalGuard::canonicalize_conjunction(&mut guards);
+    BTreeSet::from([guards])
+}
+
+fn lower_member_access_kind_sets(scoped: &ScopedMemberAccess) -> (MemberAccessGuardSets, bool) {
+    let mut by_kind = MemberAccessGuardSets::new();
+    let mut complete = true;
+    for (MemberAccessKey { kinds, validity }, condition) in scoped {
+        if let Some(guards) = lower_member_access_condition(condition, None) {
+            by_kind
+                .entry(kinds.clone())
+                .or_default()
+                .extend(scope_member_access(guards, validity.as_ref()));
+        } else {
+            complete = false;
+        }
+    }
+    (by_kind, complete)
 }
 
 /// Spell an arm set as the outer guards of one implication: no guards at all
@@ -1922,29 +1954,38 @@ pub(super) fn record_member_access_implications(
         .filter(|(_, acc)| acc.facts.facts.accepted_dependency_values_root_fragment)
         .map(|(path, _)| path.clone())
         .collect();
-    let pending: Vec<(ValuesPath, MemberAccessConditions)> = paths
-        .iter()
+    let pending = paths
+        .iter_mut()
         .filter(|(path, acc)| {
             !acc.member_access_conditions.is_empty() && !values_path_has_wildcard(path)
         })
-        .map(|(path, acc)| (path.clone(), acc.member_access_conditions.clone()))
-        .collect();
-    for (path, conditions) in pending {
-        let mut exact_guard_sets = MemberAccessGuardSets::new();
-        for (kinds, condition) in &conditions.exact_by_handled_kinds {
-            if let Some(guard_sets) = lower_member_access_condition(condition) {
-                exact_guard_sets.insert(kinds.clone(), guard_sets);
-            }
-        }
-        let mut partial_guard_sets = MemberAccessGuardSets::new();
-        for (kinds, condition) in &conditions.partial_by_handled_kinds {
-            if let Some(guard_sets) = lower_member_access_condition(condition) {
-                partial_guard_sets.insert(kinds.clone(), guard_sets);
-            }
-        }
-
-        let exact_domain_is_complete = !conditions.saw_incomplete_access
-            && exact_guard_sets.len() == conditions.exact_by_handled_kinds.len();
+        .map(|(path, acc)| {
+            (
+                path.clone(),
+                std::mem::take(&mut acc.member_access_conditions),
+            )
+        })
+        .collect::<Vec<_>>();
+    let union_guards = |scoped: BTreeMap<_, Vec<GuardDnf>>| -> ScopedMemberAccess {
+        scoped
+            .into_iter()
+            .map(|(key, guards)| (key, GuardDnf::union_all(&guards)))
+            .collect()
+    };
+    for (
+        path,
+        MemberAccessConditions {
+            exact_by_handled_kinds,
+            partial_by_handled_kinds,
+            saw_incomplete_access,
+        },
+    ) in pending
+    {
+        let exact = union_guards(exact_by_handled_kinds);
+        let partial = union_guards(partial_by_handled_kinds);
+        let (exact_guard_sets, all_exact_lower) = lower_member_access_kind_sets(&exact);
+        let (partial_guard_sets, _) = lower_member_access_kind_sets(&partial);
+        let exact_domain_is_complete = !saw_incomplete_access && all_exact_lower;
         for (guard_sets_by_kind, complete_domain) in [
             (&exact_guard_sets, exact_domain_is_complete),
             (&partial_guard_sets, false),
@@ -1969,26 +2010,19 @@ pub(super) fn record_member_access_implications(
         if dependency_roots.contains(&path) {
             continue;
         }
-        let mut combined_condition = GuardDnf::never();
-        for condition in conditions
-            .exact_by_handled_kinds
-            .into_values()
-            .chain(conditions.partial_by_handled_kinds.into_values())
+        let mut by_validity = BTreeMap::<Option<Validity>, Vec<GuardDnf>>::new();
+        for (MemberAccessKey { kinds: _, validity }, condition) in exact.into_iter().chain(partial)
         {
-            combined_condition.union_absorbing(condition);
+            by_validity.entry(validity).or_default().push(condition);
         }
-        let absent_abort_sets = lower_member_access_condition(&combined_condition)
-            .unwrap_or_default()
+        let absent_abort_sets = by_validity
             .into_iter()
-            // A set scoping the read by the host's own presence contributes
-            // no absent-abort state: the nil-safe grouped form
-            // (`(.Values.x).member`) and `with` chains render at an absent
-            // or null-deleted receiver.
-            .filter(|guards| {
-                !guards
-                    .iter()
-                    .any(|guard| guard_implies_present(guard, &path.encode()))
+            .filter_map(|(validity, conditions)| {
+                let condition = GuardDnf::union_all(&conditions);
+                let arms = lower_member_access_condition(&condition, Some(&path))?;
+                Some(scope_member_access(arms, validity.as_ref()))
             })
+            .flatten()
             .collect::<BTreeSet<_>>();
         if absent_abort_sets.is_empty() {
             continue;

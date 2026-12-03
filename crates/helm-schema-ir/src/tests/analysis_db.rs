@@ -311,28 +311,65 @@ const PARSED_MAP_MERGE_DEFINES: &str = indoc! {r#"
 "#};
 
 #[test]
-fn recursive_pair_merge_body_executes_without_a_shape_shortcut() {
+fn recursive_pair_merge_body_executes_without_a_shape_shortcut() -> eyre::Result<()> {
+    use serde_json::json;
     let invocation = r#"{{ include "workersMergeValues" (list .Values.input .Values.overwrite "section" (list)) }}"#;
-    let outputs = helper_outputs(WORKERS_MERGE_DEFINE, invocation);
+    let db = helper_db(WORKERS_MERGE_DEFINE);
+    let execution = crate::value::tests::execute_document(invocation, None, &db);
+    // Helm 4.2.3 aborts in the second loop's `hasKey $inputMap $key` when `overwrite` is a
+    // non-empty sequence (integer key) or `input` is a non-map scalar/sequence while `overwrite`
+    // iterates; empty/map inputs and nil `input` render.
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &execution.abort_predicate(),
+        &[
+            (json!({"input": {}, "overwrite": {}}), false),
+            (json!({"input": {"a": 1}, "overwrite": {"b": 2}}), false),
+            (json!({"input": null, "overwrite": {"a": 1}}), false),
+            (json!({"input": {}, "overwrite": [1]}), true),
+            (json!({"input": "str", "overwrite": {"a": 1}}), true),
+        ],
+    )?;
+    let outputs: Vec<_> = execution
+        .text()
+        .map(|(_, output)| output.exact_text())
+        .collect();
     assert!(
         outputs.iter().any(Option::is_none),
         "unknown iterations must retain unknown output: {outputs:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn pair_merge_near_miss_executes_the_authored_body() {
+fn pair_merge_near_miss_executes_the_authored_body() -> eyre::Result<()> {
+    use serde_json::json;
     let source = WORKERS_MERGE_DEFINE.replace(
         "set $outputMap $key $val",
         "set $outputMap $key .Values.injected",
     );
     assert!(source.contains(".Values.injected"));
     let invocation = r#"{{ include "workersMergeValues" (list .Values.input .Values.overwrite "section" (list)) }}"#;
-    let outputs = helper_outputs(&source, invocation);
+    let db = helper_db(&source);
+    let execution = crate::value::tests::execute_document(invocation, None, &db);
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &execution.abort_predicate(),
+        &[
+            (json!({"input": {}, "overwrite": {}}), false),
+            (json!({"input": {"a": 1}, "overwrite": {"b": 2}}), false),
+            (json!({"input": null, "overwrite": {"a": 1}}), false),
+            (json!({"input": {}, "overwrite": [1]}), true),
+            (json!({"input": "str", "overwrite": {"a": 1}}), true),
+        ],
+    )?;
+    let outputs: Vec<_> = execution
+        .text()
+        .map(|(_, output)| output.exact_text())
+        .collect();
     assert!(
         outputs.iter().any(Option::is_none),
         "unknown body execution must retain unknown output: {outputs:?}"
     );
+    Ok(())
 }
 
 #[test]

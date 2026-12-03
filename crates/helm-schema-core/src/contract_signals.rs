@@ -161,6 +161,9 @@ pub enum ConditionalGuard {
     AnyOf(Arc<Vec<ConditionalGuard>>),
     /// A shared projected condition exported from executed requirements.
     Requirement(crate::RequirementCondition),
+    /// The analysis validity a fact was recorded under (ADR 0072 §2): encoded as one reference
+    /// to the definition of its chain node, which implies the real validity.
+    Validity(crate::Validity),
 }
 
 impl ConditionalGuard {
@@ -196,16 +199,16 @@ impl ConditionalGuard {
     ) -> Option<usize> {
         let depth = depth.checked_sub(1)?;
         let (path, payload) = match self {
-            // A statable `tpl` validity atom (ADR 0072 §2, §5) and a `regexMatch` test encode
-            // exactly; projecting them away would drop every failure claimed under them.
             Self::Truthy { path } | Self::With { path } => (path, 0),
-            Self::MatchesValue { path, pattern }
-                if matches!(pattern.as_ref(), ValuePattern::TemplateActionFree) =>
+            Self::AtMostOneMember { path }
+                if member.is_some_and(|member| member.item_parent().as_ref() == Some(path)) =>
             {
                 (path, 0)
             }
-            Self::AtMostOneMember { path }
-                if member.is_some_and(|member| member.item_parent().as_ref() == Some(path)) =>
+            // Template execution safety enters the fold through Validity.
+            Self::MatchesValue { path, pattern }
+                if matches!(pattern.as_ref(), ValuePattern::TemplateActionFree)
+                    && member.is_some_and(|member| member.item_parent().as_ref() == Some(path)) =>
             {
                 (path, 0)
             }
@@ -276,7 +279,16 @@ impl ConditionalGuard {
             | Self::AtMostOneMember { .. }
             | Self::ContainsEquals { .. }
             | Self::MinMembers { .. } => return None,
+            Self::Validity(_) => return Some(256),
         };
+        Self::requirement_path_encoding_cost(path, member, payload)
+    }
+
+    fn requirement_path_encoding_cost(
+        path: &ValuesPath,
+        member: Option<&ValuesPath>,
+        payload: usize,
+    ) -> Option<usize> {
         let mut cost = 256_usize.checked_add(payload.checked_mul(8)?)?;
         let member_index = member
             .filter(|member| path == *member || path.is_descendant_of(member))
@@ -401,7 +413,8 @@ impl ConditionalGuard {
             | Self::ContainsTruthyMember { .. }
             | Self::ContainsEquals { .. }
             | Self::AtMostOneMember { .. }
-            | Self::MinMembers { .. } => false,
+            | Self::MinMembers { .. }
+            | Self::Validity(_) => false,
         }
     }
 
@@ -495,6 +508,7 @@ impl ConditionalGuard {
             }),
             Self::Decision(graph) => graph.predicate(),
             Self::Requirement(graph) => graph.predicate(),
+            Self::Validity(validity) => Predicate::from(Guard::Validity(validity.clone())),
             Self::Not(inner) => inner.shared_predicate(projected).negated(),
             Self::AllOf(guards) => Predicate::all(
                 guards
@@ -706,6 +720,7 @@ impl TryFrom<&Guard> for ConditionalGuard {
             | Guard::RangeKeyMatches { .. }
             | Guard::Range { .. }
             | Guard::Default { .. } => return Err(()),
+            Guard::Validity(validity) => Self::Validity(validity.clone()),
         })
     }
 }
@@ -800,6 +815,7 @@ impl ConditionalGuard {
                 Self::Decision(Arc::new(Arc::unwrap_or_clone(graph).map_value_paths(map)))
             }
             Self::Requirement(graph) => Self::Requirement(graph.map_value_paths(map)),
+            Self::Validity(validity) => Self::Validity(validity.map_value_paths(map)),
             Self::Not(inner) => Self::Not(Arc::new(inner.as_ref().clone().map_value_paths(map))),
             Self::AllOf(guards) => Self::AllOf(
                 guards
@@ -856,6 +872,7 @@ impl ConditionalGuard {
             }
             Self::Decision(graph) => paths.extend(graph.value_paths()),
             Self::Requirement(graph) => paths.extend(graph.value_paths()),
+            Self::Validity(_) => {}
             Self::Not(inner) => inner.collect_value_paths(paths, visited),
             Self::AllOf(guards) | Self::AnyOf(guards) => {
                 for guard in guards.iter() {

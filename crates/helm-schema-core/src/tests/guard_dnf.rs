@@ -714,6 +714,7 @@ fn ranked_resolution_keeps_mask_boundaries_and_full_scan_callback_order() {
         vec![0, 127],
         vec![126, 127],
     ];
+    input.extend((500..520).map(|literal| vec![literal]));
     for rows in [input.clone(), {
         input.reverse();
         input

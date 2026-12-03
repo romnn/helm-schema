@@ -3,10 +3,21 @@ use crate::value::DocumentExecution;
 use crate::value::tests::execute_document;
 use helm_schema_ast::DefineIndex;
 use helm_schema_core::{Guard, GuardValue, Predicate, ValuesPath};
+use indoc::indoc;
 use test_util::prelude::sim_assert_eq;
 
 fn execute(source: &str) -> DocumentExecution {
     execute_document(source, None, &IrAnalysisDb::new(&DefineIndex::new()))
+}
+
+#[test]
+fn dig_with_unknown_member_preserves_the_next_branch() {
+    let execution = execute(indoc! {r#"
+        {{- $decoded := fromYaml (toString .Values.raw) -}}
+        {{- $_ := dig "key" "fallback" $decoded -}}
+        {{- if .Values.reject -}}{{ fail "rejected" }}{{- end -}}
+    "#});
+    sim_assert_eq!(have: execution.abort_predicate(), want: Predicate::truthy_path("reject"));
 }
 
 #[test]

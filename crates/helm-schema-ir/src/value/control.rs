@@ -198,29 +198,18 @@ impl LoopPass {
         member: &helm_schema_core::ValuesPath,
     ) -> bool {
         self.repeats(|exit| {
-            let mut covered = entry.clone();
-            let super::path::Divergence {
-                common: _,
-                left: _,
-                right,
-            } = entry.active.diverge(&exit.state.active);
-            for link in right {
-                if link.kind() != super::path::LinkKind::Assume {
-                    continue;
-                }
-                let edge = link.edge();
-                if !edge.taken
-                    || !super::text_actions::is_action_free_member_input(
-                        &edge.test.when_true,
-                        member,
-                    )
-                {
-                    return false;
-                }
-                covered
-                    .active
-                    .push(edge.clone(), super::path::LinkKind::Assume);
+            // The atoms the pass stated beyond the entry's must each be write-free exactly where
+            // the member holds no template action; under that restriction they hold already.
+            let arena = &entry.heap.arena;
+            let stated = arena.validity_atoms_since(&exit.state.validity, &entry.validity);
+            if !stated.iter().all(|ok| {
+                ok.as_ref()
+                    .is_some_and(|ok| super::text_actions::is_action_free_member_input(ok, member))
+            }) {
+                return false;
             }
+            let mut covered = entry.clone();
+            covered.validity = arena.join_validity(&entry.validity, &exit.state.validity);
             super::loops::covers(&covered, &exit.state, scope)
         })
     }
@@ -314,25 +303,14 @@ fn input_member_pass(
         return None;
     }
     let key = if bindings.key.is_some() {
-        let array = Predicate::from(Guard::TypeIs {
-            path: collection.clone(),
-            schema_type: "array".to_owned(),
-        });
-        Value::select(
+        input_range_key(
+            entry,
+            &collection,
+            // An enclosing range can bind a different key of the same collection.
             entry
-                .heap
-                .arena
-                .decision(array.clone(), array.negated(), Coverage::Exact),
-            Value::scalar(super::ScalarType::Int, None),
-            Value::scalar(
-                super::ScalarType::String,
-                // A key predicate names its binder by collection path.
-                // An enclosing range can bind a different key of that collection.
-                entry
-                    .loops
-                    .is_empty()
-                    .then(|| super::scalar_value::ScalarContent::RangeKey(collection.clone())),
-            ),
+                .loops
+                .is_empty()
+                .then(|| super::scalar_value::ScalarContent::RangeKey(collection.clone())),
         )
     } else {
         Value::unknown()
@@ -401,6 +379,40 @@ fn input_member_pass(
         entry.consumptions.push(fact);
     }
     None
+}
+
+fn input_range_key(
+    state: &State,
+    collection: &ValuesPath,
+    map_key: Option<super::scalar_value::ScalarContent>,
+) -> Value {
+    let array = Predicate::from(Guard::TypeIs {
+        path: collection.clone(),
+        schema_type: "array".to_owned(),
+    });
+    Value::select(
+        state
+            .heap
+            .arena
+            .decision(array.clone(), array.negated(), Coverage::Exact),
+        Value::scalar(super::ScalarType::Int, None),
+        Value::scalar(super::ScalarType::String, map_key),
+    )
+}
+
+fn input_range_enter(state: &State, path: &ValuesPath) -> Rc<super::FrozenTest> {
+    let nonempty = Predicate::from(Guard::Range { path: path.clone() });
+    state
+        .heap
+        .arena
+        .decision(nonempty.clone(), nonempty.negated(), Coverage::Exact)
+}
+
+fn summarized_range_key(state: &State, input: Option<&ValuesPath>, source: &Value) -> Value {
+    input.map_or_else(
+        || super::heap::unknown_member(&[], source.inputs(), lost!(flat Range)),
+        |path| input_range_key(state, path, None),
+    )
 }
 
 impl Executor<'_> {
@@ -885,12 +897,17 @@ impl Executor<'_> {
     ) -> Vec<Exit> {
         let RangeSummary { first, member } = summary;
         let id = state.loop_id(bindings.body.start as u64);
+        let input = if first.is_none() && id.is_some() && !bindings.assignment {
+            member_collection(state, value)
+        } else {
+            None
+        };
         let iteration = |mut state: State, entry_value: &Value, entry: Option<&RangeEntry>| {
             state.enter_scope(Some(entry_value.clone()));
             if let Some(name) = &bindings.key {
                 // An index or a map key carries no heap reference.
                 let key = entry.map_or_else(
-                    || super::heap::unknown_member(&[], value.inputs(), lost!(flat Range)),
+                    || summarized_range_key(&state, input.as_ref(), value),
                     |entry| entry.key.clone(),
                 );
                 bind_range(&mut state, name, key, bindings.assignment);
@@ -903,40 +920,35 @@ impl Executor<'_> {
             }
             state
         };
-        let input = if first.is_none() && id.is_some() && !bindings.assignment {
-            member_collection(state, value)
-        } else {
-            None
-        };
         let mut exits = Vec::new();
         let mut entry_state = state.clone();
-        let members = input.and_then(|collection| {
-            let nonempty = Predicate::from(helm_schema_core::Guard::Range {
-                path: collection.clone(),
+        let enter = input.as_ref().map(|path| input_range_enter(state, path));
+        let members = input
+            .as_ref()
+            .zip(enter.as_ref())
+            .and_then(|(collection, enter)| {
+                let pass = input_member_pass(
+                    &mut entry_state,
+                    collection.clone(),
+                    value,
+                    bindings,
+                    enter,
+                    |start, entry| {
+                        self.loop_pass(
+                            program,
+                            bindings.body,
+                            iteration(start, &entry.value, Some(entry)),
+                            id,
+                        )
+                    },
+                )?;
+                exits.extend(self.range_else(
+                    program,
+                    boundaries,
+                    state.fork(Rc::clone(enter), false),
+                ));
+                Some(pass)
             });
-            let enter =
-                state
-                    .heap
-                    .arena
-                    .decision(nonempty.clone(), nonempty.negated(), Coverage::Exact);
-            let pass = input_member_pass(
-                &mut entry_state,
-                collection,
-                value,
-                bindings,
-                &enter,
-                |start, entry| {
-                    self.loop_pass(
-                        program,
-                        bindings.body,
-                        iteration(start, &entry.value, Some(entry)),
-                        id,
-                    )
-                },
-            )?;
-            exits.extend(self.range_else(program, boundaries, state.fork(enter, false)));
-            Some(pass)
-        });
         let range = if let Some(pass) = members {
             let continuation = pass.output_continuation(state, value);
             let LoopPass {
@@ -955,11 +967,12 @@ impl Executor<'_> {
             }
         } else {
             if first.is_none() {
-                let test = state.heap.arena.decision(
-                    Predicate::False,
-                    Predicate::False,
-                    Coverage::Partial,
-                );
+                let test = enter.filter(|_| bindings.key.is_some()).unwrap_or_else(|| {
+                    state
+                        .heap
+                        .arena
+                        .decision(Predicate::False, Predicate::False, Coverage::Partial)
+                });
                 exits.extend(self.range_else(
                     program,
                     boundaries,
@@ -1521,7 +1534,7 @@ fn group_dependencies(group: &[Exit]) -> GroupDependencies {
     let mut snapshots = std::collections::BTreeSet::new();
     let mut reads = super::read_set::ReadSet::default();
     for exit in group {
-        for read in &exit.state.reads {
+        for read in exit.state.reads.iter_recorded() {
             if read.coverage.is_requirement() {
                 continue;
             }
@@ -1530,6 +1543,7 @@ fn group_dependencies(group: &[Exit]) -> GroupDependencies {
                 path: read.path.clone(),
                 coverage: read.coverage,
                 condition: Predicate::True,
+                validity: None,
             });
         }
         if snapshots.insert(exit.state.heap.version.id.ordinal) {
@@ -1546,6 +1560,11 @@ fn group_dependencies(group: &[Exit]) -> GroupDependencies {
             referenced.push(normal.value.clone());
         }
     }
+    let mut regions = std::collections::BTreeSet::new();
+    super::read_set::ReadSet::regions(group.iter().map(|exit| &exit.state.reads))
+        .visit(|_, paths| regions.extend(paths.iter().cloned()));
+    inputs.extend(regions.iter().cloned());
+    reads.insert_regions(&regions, &Predicate::True);
     GroupDependencies {
         inputs,
         referenced,
@@ -1580,7 +1599,7 @@ pub(super) fn summarize_exits(exits: Vec<Exit>) -> Vec<Exit> {
             for exit in &group {
                 representative.state.retain_loop_facts(&exit.state);
             }
-            let history = representative.state.reads.clone();
+            let history = std::mem::take(&mut representative.state.reads);
             if group
                 .iter()
                 .any(|exit| exit.state.namespace.id() != representative.state.namespace.id())
@@ -1588,7 +1607,6 @@ pub(super) fn summarize_exits(exits: Vec<Exit>) -> Vec<Exit> {
                 representative.state.namespace =
                     super::namespace::Namespace::unknown(&representative.state.heap.arena);
             }
-            representative.state.reads = reads;
             representative.state.invocation_records_complete = false;
             super::operations::invalidate(&mut representative.state, lost!(flat LoopSummary));
             let widened: super::read_set::ReadSet = representative
@@ -1600,9 +1618,10 @@ pub(super) fn summarize_exits(exits: Vec<Exit>) -> Vec<Exit> {
                     path: read.path.clone(),
                     coverage: read.coverage,
                     condition: Predicate::True,
+                    validity: None,
                 })
                 .collect();
-            representative.state.reads = widened.union(&history);
+            representative.state.reads = reads.union(&widened).union(&history);
             // Each summary references only what some member's values referenced.
             let summary =
                 super::heap::unknown_member(&referenced, inputs.clone(), lost!(flat LoopSummary));
@@ -1677,6 +1696,7 @@ impl super::ExitBuffer {
             self.exits = summarize_exits(std::mem::take(&mut self.exits));
         } else if self.exits.len() > 4096 {
             self.summarized = true;
+            super::tpl_memo::note_truncation();
             self.exits = bound_exits(std::mem::take(&mut self.exits));
         }
     }
@@ -1859,10 +1879,13 @@ impl Reconvergent for Exit {
             &no.state.heap,
             &mut widened,
         );
+        let condition = state.path_predicate();
         for path in widened {
+            let validity = state.validity_reading_path(&condition, &path);
             state.reads.insert(super::RuntimeRead {
                 path,
-                condition: state.path_predicate(),
+                condition: condition.clone(),
+                validity,
                 coverage: super::ReadCoverage::UnknownRegion,
             });
         }

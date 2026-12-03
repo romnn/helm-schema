@@ -5,7 +5,7 @@ use super::{
     AbortReason, ArgumentForm, Callee, Coverage, Datum, Exit, Flow, Invocation, Leaf, Normal,
     Operand, State, Value, ValueNode,
 };
-use super::{CallOutcome, CompletedExecution, Execution, HelperReturn};
+use super::{CallOutcome, CompletedExecution, Execution};
 use crate::function_semantics::{SuccessType, function_semantics};
 use crate::losses::lost;
 use helm_schema_ast::TemplateExpr;
@@ -134,6 +134,7 @@ impl Executor<'_> {
     ) -> Vec<Exit> {
         let count = arguments.len() + usize::from(pipe.is_some());
         let semantics = callee.semantics();
+        super::tpl_memo::note_call(&callee);
         let function = callee.function_name();
         if (semantics.accepts_arity(count) == Some(false)
             && !(function == Some("template") && count == 1))
@@ -153,7 +154,7 @@ impl Executor<'_> {
                     site: site as u64,
                 },
                 Execution { exits },
-                None,
+                false,
             )
             .into_exits();
         }
@@ -199,6 +200,7 @@ impl Executor<'_> {
                                 value: normal.value,
                                 site: site as u64,
                                 form: ArgumentForm::Evaluated,
+                                local_validity: None,
                             });
                         }
                         for operand in &mut operands {
@@ -233,6 +235,7 @@ impl Executor<'_> {
         site: usize,
         buffers: &mut ArgumentAssembly<'_>,
     ) {
+        let local_validity = expression_local_validity(expression, &assembled.state);
         for exit in self.expression(expression, assembled.state, site) {
             match exit.flow {
                 Flow::Normal(normal) => {
@@ -260,6 +263,7 @@ impl Executor<'_> {
                                     value: normal.value,
                                     site: site as u64,
                                     form: argument_form(expression),
+                                    local_validity: local_validity.clone(),
                                 });
                                 buffers.next.push(Assembled {
                                     state: validated.state,
@@ -375,7 +379,7 @@ impl Executor<'_> {
         CompletedExecution {
             invocation,
             execution: Execution { exits },
-            helper_return: None,
+            reconverge_helper: false,
             values_fallback_source,
         }
         .finish()
@@ -385,12 +389,12 @@ impl Executor<'_> {
     pub(super) fn complete_executed(
         invocation: Invocation,
         execution: Execution,
-        helper_return: Option<HelperReturn>,
+        reconverge_helper: bool,
     ) -> CallOutcome {
         CompletedExecution {
             invocation,
             execution,
-            helper_return,
+            reconverge_helper,
             values_fallback_source: None,
         }
         .finish()
@@ -554,6 +558,10 @@ impl Executor<'_> {
             "required" => super::kinds::required_subject(
                 state,
                 arguments.get(1).cloned().unwrap_or_else(Value::unknown),
+                invocation
+                    .operands
+                    .get(1)
+                    .and_then(|operand| operand.local_validity.as_ref()),
             ),
             "eq" | "ne" => comparison_invocation(state, &arguments, function == "ne"),
             "has" | "mustHas" => membership_invocation(state, function, &arguments),
@@ -730,13 +738,15 @@ fn transfer_values(
         .into_iter()
         .chain(invocation.operands.iter().map(|operand| &operand.value))
     {
-        let value = state.consumed(value);
         if let ValueNode::Select {
             decision,
             yes: _,
             no: _,
         } = value.node.as_ref()
         {
+            if super::operations::preserves_selected_text(invocation, state) {
+                break;
+            }
             return lift_value_choice(invocation, state, remaining, queries, decision);
         }
     }
@@ -782,6 +792,8 @@ fn lift_value_choice(
     queries: &mut std::collections::BTreeMap<usize, Option<Rc<super::FrozenTest>>>,
     decision: &Rc<super::FrozenTest>,
 ) -> ValuePlan {
+    let _lift =
+        tracing::debug_span!(target: "helm_schema_ir::counters", "lift_value_choice").entered();
     let depth = state.active.len();
     let [yes, no] = [true, false].map(|taken| {
         state.active.push_branch(super::DecisionEdge {
@@ -1171,7 +1183,7 @@ fn comparison_success_explored(
     for exit in exits {
         if super::output::flow_may_continue(&exit.flow, &exit.active) {
             state.active = exit.active;
-            success.push(state.whole_path_predicate());
+            success.push(state.feasible_path_predicate());
         }
     }
     Some(Predicate::Or(success).normalize_boolean())
@@ -1879,6 +1891,21 @@ fn text_equality(state: &State, left: &Value, right: &Value, negated: bool) -> O
     ))
 }
 
+fn expression_local_validity(
+    expression: &TemplateExpr,
+    state: &State,
+) -> Option<super::validity::Heads> {
+    match expression {
+        TemplateExpr::Parenthesized(inner) => expression_local_validity(inner, state),
+        TemplateExpr::Variable(name) => {
+            let name = if name.is_empty() { "$" } else { name.as_str() };
+            state.read_local_validity(name)
+        }
+        TemplateExpr::Field(path) if path.is_empty() => state.dot_validity(),
+        _ => None,
+    }
+}
+
 fn argument_form(expression: &TemplateExpr) -> ArgumentForm {
     match expression {
         TemplateExpr::Literal(_) => ArgumentForm::DirectLiteral,
@@ -2048,6 +2075,7 @@ fn summarize_assembled(assembled: Vec<Assembled>) -> Vec<Assembled> {
                              value,
                              site: _,
                              form: _,
+                             local_validity: _,
                          }| value,
                     )
                     .chain(assembled.pipe)
@@ -2073,7 +2101,8 @@ fn summarize_assembled(assembled: Vec<Assembled>) -> Vec<Assembled> {
                 Operand {
                     value: value.clone(),
                     site: 0,
-                    form: ArgumentForm::Evaluated
+                    form: ArgumentForm::Evaluated,
+                    local_validity: None,
                 };
                 count
             ],
@@ -2175,6 +2204,7 @@ impl super::control::Reconvergent for Assembled {
                          value: _,
                          site,
                          form,
+                         local_validity: _,
                      }| OperandKey {
                         site: *site,
                         form: *form,
@@ -2213,11 +2243,21 @@ impl super::control::Reconvergent for Assembled {
             .iter()
             .zip(&no.values)
             .map(|(yes, no)| {
-                let Operand { value, site, form } = yes;
+                let Operand {
+                    value,
+                    site,
+                    form,
+                    local_validity,
+                } = yes;
+                let joined_validity = match (local_validity, &no.local_validity) {
+                    (Some(left), Some(right)) => Some(state.heap.arena.join_validity(left, right)),
+                    _ => None,
+                };
                 Operand {
                     value: join_value(value, &no.value),
                     site: *site,
                     form: *form,
+                    local_validity: joined_validity,
                 }
             })
             .collect();
@@ -2226,10 +2266,13 @@ impl super::control::Reconvergent for Assembled {
             (None, None) => None,
             (Some(_), None) | (None, Some(_)) => return self,
         };
+        let condition = state.path_predicate();
         for path in widened {
+            let validity = state.validity_reading_path(&condition, &path);
             state.reads.insert(super::RuntimeRead {
                 path,
-                condition: state.path_predicate(),
+                condition: condition.clone(),
+                validity,
                 coverage: super::ReadCoverage::UnknownRegion,
             });
         }
@@ -2316,34 +2359,6 @@ impl CompletedExecution {
         first.state.heap.arena.next_invocation.set(invocation + 1);
         let function = self.invocation.callee.name();
         for exit in &mut self.execution.exits {
-            if let Some(helper) = &self.helper_return {
-                exit.state.program = helper.program;
-                exit.state.namespace = Rc::clone(&helper.namespace);
-                exit.state.leave_call();
-                exit.state.calls.pop();
-                exit.state.loops = helper.loops.clone();
-                let returned = if function == "tpl" {
-                    let result = exit.state.output.stripped_value();
-                    self.invocation.operands.first().map_or_else(
-                        || result.clone(),
-                        |operand| {
-                            Value::frozen_text(
-                                super::text::TextTerm::Tpl {
-                                    source: exit.state.heap.freeze(&operand.value),
-                                    result: exit.state.heap.freeze(&result),
-                                },
-                                result.inputs(),
-                            )
-                        },
-                    )
-                } else {
-                    super::text::capture(&exit.state.output, false)
-                };
-                exit.state.output = helper.output.clone();
-                if let Flow::Normal(normal) = &mut exit.flow {
-                    normal.value = returned;
-                }
-            }
             for slot in exit.state.reserve_invocation() {
                 exit.state
                     .invocations
@@ -2369,7 +2384,7 @@ impl CompletedExecution {
                     });
             }
         }
-        if self.helper_return.is_some() {
+        if self.reconverge_helper {
             self.execution.exits = super::control::reconverge(self.execution.exits);
         }
         CallOutcome {

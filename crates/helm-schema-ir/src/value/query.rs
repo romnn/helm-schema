@@ -437,31 +437,42 @@ impl Value {
 
 impl State {
     pub(super) fn record_value_read(&mut self, value: &Value, coverage: super::ReadCoverage) {
-        let condition = self.path_predicate();
-        self.record_value_read_under(value, coverage, &condition);
+        let inputs = self.heap.freeze(value).inputs();
+        if inputs.is_empty() {
+            return;
+        }
+        let (condition, validity) = self.read_condition(|| inputs.clone());
+        self.record_inputs_under(inputs, coverage, &condition, validity.as_ref());
+    }
+
+    fn read_condition(
+        &self,
+        subjects: impl FnOnce() -> BTreeSet<ValuesPath>,
+    ) -> (Predicate, Option<helm_schema_core::Validity>) {
+        let reached = self.path_predicate();
+        let validity = self.validity_reading(&reached, subjects);
+        (reached, validity)
     }
 
     #[tracing::instrument(skip_all, level = "debug", target = "helm_schema_ir::value::read_work")]
-    fn record_value_read_under(
+    fn record_inputs_under(
         &mut self,
-        value: &Value,
+        inputs: BTreeSet<ValuesPath>,
         coverage: super::ReadCoverage,
         condition: &Predicate,
+        validity: Option<&helm_schema_core::Validity>,
     ) {
-        for path in self.heap.freeze(value).inputs() {
-            // A summarized member read does not prove a visit or a non-null collection.
-            // The collection read owns authoring openness; member obligations own narrowing.
-            if coverage == super::ReadCoverage::ExactPath
-                && path.segments().any(|segment| segment.literal().is_none())
-            {
-                continue;
-            }
-            self.reads.insert(super::RuntimeRead {
-                path,
-                condition: condition.clone(),
-                coverage,
-            });
-        }
+        let paths: Vec<ValuesPath> = inputs
+            .into_iter()
+            .filter(|path| {
+                // A summarized member read does not prove a visit or a non-null collection.
+                // The collection read owns authoring openness; member obligations own narrowing.
+                !(coverage == super::ReadCoverage::ExactPath
+                    && path.segments().any(|segment| segment.literal().is_none()))
+            })
+            .collect();
+        self.reads
+            .insert_batch(paths, coverage, condition, validity);
     }
 
     pub(super) fn record_field_read(&mut self, value: &Value, key: &str) {
@@ -506,19 +517,19 @@ impl State {
                 descriptor: _,
             } => Some(receiver),
         };
-        let condition =
-            (receiver.is_some() || !invocation.operands.is_empty()).then(|| self.path_predicate());
-        if let Some(condition) = &condition {
-            if let Some(receiver) = receiver {
-                self.record_value_read_under(receiver, super::ReadCoverage::ExactPath, condition);
-            }
-            for operand in &invocation.operands {
-                self.record_value_read_under(
-                    &operand.value,
-                    super::ReadCoverage::ExactPath,
-                    condition,
-                );
-            }
+        let inputs: BTreeSet<_> = receiver
+            .into_iter()
+            .chain(invocation.operands.iter().map(|operand| &operand.value))
+            .flat_map(|value| self.heap.freeze(value).inputs())
+            .collect();
+        let condition = (!inputs.is_empty()).then(|| self.read_condition(|| inputs.clone()));
+        if let Some((condition, validity)) = &condition {
+            self.record_inputs_under(
+                inputs,
+                super::ReadCoverage::ExactPath,
+                condition,
+                validity.as_ref(),
+            );
         }
         self.record_root_fallback_read(invocation);
         if semantics.heap_effect != crate::function_semantics::HeapEffect::ReadOnly
@@ -530,8 +541,8 @@ impl State {
                 record.values_fallback = None;
             }
         }
-        if let Some(condition) = &condition {
-            self.record_default_fallback_reads(invocation, condition);
+        if let Some((condition, validity)) = &condition {
+            self.record_default_fallback_reads(invocation, condition, validity.as_ref());
         }
         match semantics.input_read {
             InputRead::Value => {}
@@ -608,10 +619,12 @@ impl State {
             });
         if opaque_unknown || opaque_map {
             for path in self.heap.freeze(&installed.value).inputs() {
+                let (condition, validity) = self.read_condition(|| BTreeSet::from([path.clone()]));
                 self.reads.insert(super::RuntimeRead {
                     coverage: super::ReadCoverage::OpaqueValuesRoot,
                     path,
-                    condition: self.path_predicate(),
+                    condition,
+                    validity,
                 });
             }
         }
@@ -640,10 +653,12 @@ impl State {
             .map(|fallback| fallback.source.source_path.clone())
             .collect::<BTreeSet<_>>();
         for path in sources {
+            let (condition, validity) = self.read_condition(|| BTreeSet::from([path.clone()]));
             self.reads.insert(super::RuntimeRead {
                 coverage: super::ReadCoverage::RootMergeFallback,
                 path,
-                condition: self.path_predicate(),
+                condition,
+                validity,
             });
         }
     }
@@ -675,6 +690,7 @@ impl State {
         &mut self,
         invocation: &super::Invocation,
         condition: &Predicate,
+        validity: Option<&helm_schema_core::Validity>,
     ) {
         let fallback_operands = match invocation.callee.function_name() {
             Some("default") => invocation.operands.get(1..2).unwrap_or(&[]),
@@ -690,6 +706,7 @@ impl State {
                     coverage: super::ReadCoverage::DefaultFallback,
                     path: path.clone(),
                     condition: condition.clone(),
+                    validity: validity.cloned(),
                 });
             }
         }
@@ -714,12 +731,88 @@ impl State {
         self.active.exported_predicate()
     }
 
-    /// Where the analysis claims this point is reached: every branch, survival and assumption.
-    pub(super) fn whole_path_predicate(&self) -> Predicate {
+    /// The analysis validity a fact recorded here is claimed under (ADR 0072 §2): the heads of
+    /// the chart instances whose objects an earlier unknown effect may have written.
+    pub(super) fn fact_validity(&self) -> Option<helm_schema_core::Validity> {
+        if self.validity.is_empty() {
+            return None;
+        }
+        self.heap.arena.validity_of(&self.validity, |_| true)
+    }
+
+    /// The analysis validity of the executing chart instance and its enclosing ancestors.
+    pub(super) fn instance_validity(&self) -> Option<helm_schema_core::Validity> {
+        if self.validity.is_empty() {
+            return None;
+        }
+        if !self.validity.has_instance_scopes() {
+            return self.heap.arena.validity_of(&self.validity, |_| true);
+        }
+        let instance = super::operations::executing_values_path(self);
+        self.heap
+            .arena
+            .validity_for_instance(&self.validity, instance.as_ref())
+    }
+
+    /// The analysis validity of a fact claimed under `condition` whose subject reads `path`.
+    pub(super) fn validity_reading_path(
+        &self,
+        condition: &Predicate,
+        path: &ValuesPath,
+    ) -> Option<helm_schema_core::Validity> {
+        self.validity_reading(condition, || BTreeSet::from([path.clone()]))
+    }
+
+    /// The analysis validity of a fact claimed under `condition` whose subject reads the
+    /// paths `subjects` returns, resolved against `heads`.
+    pub(super) fn validity_reading_heads(
+        &self,
+        heads: &super::validity::Heads,
+        condition: &Predicate,
+        subjects: impl FnOnce() -> BTreeSet<ValuesPath>,
+    ) -> Option<helm_schema_core::Validity> {
+        if heads.is_empty() {
+            return None;
+        }
+        if !heads.has_instance_scopes() {
+            return self.heap.arena.validity_of(heads, |_| true);
+        }
+        let mut paths = condition.value_paths();
+        paths.extend(subjects());
+        // A fact that reads no values path still reads what every instance's program reaches:
+        // the shared `.Release` and `.Capabilities` objects.
+        if paths.is_empty() {
+            return self.heap.arena.validity_of(heads, |_| true);
+        }
+        let instance = super::operations::executing_values_path(self);
+        self.heap
+            .arena
+            .validity_reading(heads, &paths, instance.as_ref())
+    }
+
+    /// The analysis validity of a fact claimed under `condition` whose subject reads the
+    /// paths `subjects` returns.
+    pub(super) fn validity_reading(
+        &self,
+        condition: &Predicate,
+        subjects: impl FnOnce() -> BTreeSet<ValuesPath>,
+    ) -> Option<helm_schema_core::Validity> {
+        self.validity_reading_heads(&self.validity, condition, subjects)
+    }
+
+    /// [`Self::path_predicate`] conjoined with [`Self::validity_reading_path`] for `path`.
+    pub(super) fn fact_predicate_for(&self, path: &ValuesPath) -> Predicate {
+        let condition = self.path_predicate();
+        let validity = self.validity_reading_path(&condition, path);
+        super::validity::conjoin(condition, validity.as_ref())
+    }
+
+    /// Where this point is reached: every branch and survival.
+    pub(super) fn feasible_path_predicate(&self) -> Predicate {
         if self.heap.arena.path_guard(&self.active).is_impossible() {
             return Predicate::False;
         }
-        self.active.whole_predicate()
+        self.active.feasible_predicate()
     }
     pub(super) fn consumed(&self, value: &Value) -> Value {
         self.consumed_view(value, |_| false)
@@ -757,8 +850,12 @@ impl State {
         let value = self.heap.version.consume(value);
         let guard = self.heap.arena.path_guard(&self.active);
         let value = value.under_runtime(&guard);
-        let value = self.input_backing_view(&value, may_be_written);
-        value.under_runtime(&guard)
+        let backed = self.input_backing_view(&value, may_be_written);
+        if Rc::ptr_eq(&value.node, &backed.node) {
+            value
+        } else {
+            backed.under_runtime(&guard)
+        }
     }
 
     fn input_backing_view(
@@ -767,11 +864,15 @@ impl State {
         may_be_written: impl Fn(&ValuesPath) -> bool + Copy,
     ) -> Value {
         match value.node.as_ref() {
-            ValueNode::Select { decision, yes, no } => Value::select(
-                Rc::clone(decision),
-                self.input_backing_view(yes, may_be_written),
-                self.input_backing_view(no, may_be_written),
-            ),
+            ValueNode::Select { decision, yes, no } => {
+                let backed_yes = self.input_backing_view(yes, may_be_written);
+                let backed_no = self.input_backing_view(no, may_be_written);
+                if Rc::ptr_eq(&yes.node, &backed_yes.node) && Rc::ptr_eq(&no.node, &backed_no.node)
+                {
+                    return value.clone();
+                }
+                Value::select(Rc::clone(decision), backed_yes, backed_no)
+            }
             ValueNode::Leaf(Leaf {
                 datum: Datum::Map { view, target },
                 origin,
@@ -1142,10 +1243,21 @@ impl State {
             return;
         }
         // Retain the existing coalescing and host-ownership projection until its replacement passes parity.
+        self.record_input_read(path.clone(), condition, coverage);
+    }
+
+    fn record_input_read(
+        &mut self,
+        path: ValuesPath,
+        condition: Predicate,
+        coverage: super::ReadCoverage,
+    ) {
+        let validity = self.validity_reading_path(&condition, &path);
         self.reads.insert(super::RuntimeRead {
             coverage,
-            path: path.clone(),
+            path,
             condition,
+            validity,
         });
     }
 
@@ -1293,8 +1405,13 @@ impl State {
                 },
             origin: _,
         }) = value.node.as_ref()
-            && let Some(path) = self.heap.arena.input_paths.borrow().get(id)
-            && path.segments().next().is_none()
+            && self
+                .heap
+                .arena
+                .input_paths
+                .borrow()
+                .get(id)
+                .is_some_and(|path| path.segments().next().is_none())
         {
             let mut members = Vec::new();
             if let Some(field) = self.lookup_field(value, key)
@@ -1319,13 +1436,9 @@ impl State {
                 })
             };
             if erased {
-                self.reads.insert(super::RuntimeRead {
-                    path: ValuesPath::from_segments([helm_schema_core::Segment::Literal(
-                        key.to_owned(),
-                    )]),
-                    condition: self.path_predicate(),
-                    coverage: super::ReadCoverage::ExactPath,
-                });
+                let path =
+                    ValuesPath::from_segments([helm_schema_core::Segment::Literal(key.to_owned())]);
+                self.record_input_read(path, self.path_predicate(), super::ReadCoverage::ExactPath);
             }
         }
         if let ValueNode::Leaf(Leaf {
@@ -1337,42 +1450,51 @@ impl State {
             origin: _,
         }) = value.node.as_ref()
         {
-            let influences = self.heap.freeze(value).inputs();
-            let datum = match key {
-                "YAML" => Datum::Scalar {
-                    go_type: ScalarType::String,
-                    content: None,
-                },
-                "AsMap" => match self.truth(value) {
-                    Some(false) => return self.heap.map(super::Remainder::Closed),
-                    Some(true) => Datum::Map {
-                        view: super::MapType::Interface,
-                        target: target.clone(),
-                    },
-                    None => Datum::Unknown(super::UnknownValue {
-                        types: super::TypeCoverage::Map(super::MapType::Interface),
-                        aliases: super::Reach::Top,
-                    }),
-                },
-                "Table" | "Encode" => {
-                    return Value::influenced(influences, lost!(flat FieldAccess));
-                }
-                _ => return self.field(value, key),
-            };
-            return Value {
-                node: Rc::new(ValueNode::Leaf(Leaf {
-                    datum,
-                    origin: super::Origin {
-                        lost: Some(lost!(flat FieldAccess)),
-                        read: None,
-                        derivation: None,
-                        identity: None,
-                        influences,
-                    },
-                })),
-            };
+            return self.values_method(value, key, target.as_ref());
         }
         self.field(value, key)
+    }
+
+    fn values_method(
+        &mut self,
+        value: &Value,
+        key: &str,
+        target: Option<&super::ObjectId>,
+    ) -> Value {
+        let influences = self.heap.freeze(value).inputs();
+        let datum = match key {
+            "YAML" => Datum::Scalar {
+                go_type: ScalarType::String,
+                content: None,
+            },
+            "AsMap" => match self.truth(value) {
+                Some(false) => return self.heap.map(super::Remainder::Closed),
+                Some(true) => Datum::Map {
+                    view: super::MapType::Interface,
+                    target: target.cloned(),
+                },
+                None => Datum::Unknown(super::UnknownValue {
+                    types: super::TypeCoverage::Map(super::MapType::Interface),
+                    aliases: super::Reach::Top,
+                }),
+            },
+            "Table" | "Encode" => {
+                return Value::influenced(influences, lost!(flat FieldAccess));
+            }
+            _ => return self.field(value, key),
+        };
+        Value {
+            node: Rc::new(ValueNode::Leaf(Leaf {
+                datum,
+                origin: super::Origin {
+                    lost: Some(lost!(flat FieldAccess)),
+                    read: None,
+                    derivation: None,
+                    identity: None,
+                    influences,
+                },
+            })),
+        }
     }
 
     pub(super) fn field(&mut self, value: &Value, key: &str) -> Value {
@@ -1389,7 +1511,10 @@ impl State {
             return member;
         };
         let member = named_read(member, &read, leaf_loss(value));
-        if self.active.assumed() {
+        if self
+            .validity_reading_path(&Predicate::True, &read)
+            .is_some()
+        {
             crate::losses::record(lost!(AssumedActionFree, Opaque), [&read]);
         }
         member
@@ -2373,6 +2498,7 @@ impl FrozenValue {
                     include_unknown_aliases,
                     &mut values,
                     &mut objects,
+                    &mut inputs,
                     &mut expanded_render_graph,
                 );
             }
@@ -2392,7 +2518,13 @@ impl FrozenValue {
                     continue;
                 };
                 if let ObjectData::Opaque { reachable } = &object.data {
-                    extend_aliases(reachable, heap, &mut objects, &mut expanded_render_graph);
+                    extend_aliases(
+                        reachable,
+                        heap,
+                        &mut objects,
+                        &mut inputs,
+                        &mut expanded_render_graph,
+                    );
                     continue;
                 }
                 let complete = collect_object_inputs(
@@ -3073,12 +3205,14 @@ fn extend_aliases(
     aliases: &super::Reach,
     heap: &super::HeapVersion,
     objects: &mut Vec<super::ObjectId>,
+    inputs: &mut BTreeSet<ValuesPath>,
     expanded_render_graph: &mut bool,
 ) {
     match aliases {
         super::Reach::Bounded(reach) => {
             objects.extend(reach.objects.iter().cloned());
             if !reach.inputs.is_empty() {
+                inputs.extend(reach.inputs.iter().cloned());
                 heap.input_paths.visit(|id, path| {
                     if reach
                         .inputs
@@ -3269,6 +3403,7 @@ fn collect_value_children(
     include_unknown_aliases: bool,
     values: &mut Vec<Value>,
     objects: &mut Vec<super::ObjectId>,
+    inputs: &mut BTreeSet<ValuesPath>,
     expanded_render_graph: &mut bool,
 ) {
     match value.node.as_ref() {
@@ -3308,7 +3443,7 @@ fn collect_value_children(
             Datum::Unknown(super::UnknownValue { types: _, aliases }) => {
                 // Mutation reachability does not describe the value's input provenance.
                 if include_unknown_aliases {
-                    extend_aliases(aliases, heap, objects, expanded_render_graph);
+                    extend_aliases(aliases, heap, objects, inputs, expanded_render_graph);
                 }
             }
             Datum::Text(_)

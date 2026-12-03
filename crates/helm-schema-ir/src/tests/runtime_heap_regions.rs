@@ -65,19 +65,17 @@ fn widened_coverage_keeps_both_inputs_and_later_known_write_provenance() -> eyre
             .arena
             .decision(predicate.clone(), predicate.negated(), Coverage::Exact);
     state.heap.join(&decision, &yes, &no)?;
-    let mut reads = crate::value::read_set::ReadSet::default();
     let root = &state.heap.version;
-    super::project(&Predicate::True, &root.input_paths, &[root], &mut reads);
-    sim_assert_eq!(have: reads.iter().map(|read| read.path.clone()).collect::<BTreeSet<_>>(), want: BTreeSet::from([
+    let paths = super::projected_paths(&root.input_paths, &[root]);
+    sim_assert_eq!(have: paths.as_ref(), want: &BTreeSet::from([
         ValuesPath::parse("source"), ValuesPath::parse("left"), ValuesPath::parse("right"),
     ]));
     state
         .heap
         .register_input(object.clone(), ValuesPath::parse("retargeted"));
     let root = &state.heap.version;
-    let mut reads = crate::value::read_set::ReadSet::default();
-    super::project(&Predicate::True, &root.input_paths, &[root], &mut reads);
-    sim_assert_eq!(have: reads.iter().map(|read| read.path.clone()).collect::<BTreeSet<_>>(), want: BTreeSet::from([
+    let paths = super::projected_paths(&root.input_paths, &[root]);
+    sim_assert_eq!(have: paths.as_ref(), want: &BTreeSet::from([
         ValuesPath::parse("source"), ValuesPath::parse("retargeted"), ValuesPath::parse("left"), ValuesPath::parse("right"),
     ]));
     assert!(yes.write(
@@ -87,9 +85,8 @@ fn widened_coverage_keeps_both_inputs_and_later_known_write_provenance() -> eyre
     ));
     state.heap.join(&decision, &yes, &no)?;
     let root = &state.heap.version;
-    let mut reads = crate::value::read_set::ReadSet::default();
-    super::project(&Predicate::True, &root.input_paths, &[root], &mut reads);
-    sim_assert_eq!(have: reads.iter().map(|read| read.path.clone()).collect::<BTreeSet<_>>(), want: BTreeSet::from([
+    let paths = super::projected_paths(&root.input_paths, &[root]);
+    sim_assert_eq!(have: paths.as_ref(), want: &BTreeSet::from([
         ValuesPath::parse("retargeted"), ValuesPath::parse("left"), ValuesPath::parse("right"),
     ]));
     let member = Field::select(

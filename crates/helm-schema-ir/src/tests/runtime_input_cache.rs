@@ -260,7 +260,7 @@ fn unknown_data(
     Ok(match shape {
         0 => ObjectData::Widened {
             inputs,
-            reachable: crate::value::Reach::Bounded(std::rc::Rc::default()),
+            reachable: crate::value::Reach::empty(),
         },
         1 => ObjectData::Map {
             fields: Rc::default(),

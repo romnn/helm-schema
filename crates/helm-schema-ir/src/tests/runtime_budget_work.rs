@@ -1652,7 +1652,7 @@ fn not_invocation_dispatch_keeps_one_unknown_atom_for_its_selected_operand() -> 
         ),
     );
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    let exits = crate::value::eval::Executor { db: &db }
+    let exits = crate::value::eval::Executor::new(&db)
         .complete(
             Invocation {
                 callee: Callee::Function("not".to_owned()),
@@ -1660,6 +1660,7 @@ fn not_invocation_dispatch_keeps_one_unknown_atom_for_its_selected_operand() -> 
                     value: operand,
                     site: 0,
                     form: ArgumentForm::Evaluated,
+                    local_validity: None,
                 }],
                 site: 0,
             },

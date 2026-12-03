@@ -33,10 +33,6 @@ use serde_yaml::Value as YamlValue;
 
 use crate::provider_resolution::ProviderSchemaResolutions;
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the direct and conditional projections share one provider-nullability cache and source-default invariant"
-)]
 #[tracing::instrument(skip_all)]
 pub(crate) fn synthesized_required_source_implications(
     contract_schema_signals: &ContractSchemaSignals,

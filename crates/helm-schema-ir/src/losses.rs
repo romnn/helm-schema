@@ -13,7 +13,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use ahash::AHashMap;
 use helm_schema_core::ValuesPath;
@@ -314,9 +314,14 @@ pub(crate) fn record_parts(parts: &[LostPart<'_>], whole: impl FnOnce() -> BTree
     }
 }
 
-/// The unknown input regions writes produced, by allocation, with the loss that wrote them; the
-/// held reference keeps each allocation, and so its address, alive while collecting.
-type Regions = AHashMap<*const BTreeSet<ValuesPath>, (Rc<BTreeSet<ValuesPath>>, &'static Lost)>;
+/// The unknown input regions writes produced, by allocation, with the loss that wrote them.
+///
+/// Storing a [`Weak`] reference lets each region's `BTreeSet` drop as soon as the analysis drops
+/// its last strong `Rc`, while keeping the `RcBox` address unrecycled until dead entries are
+/// pruned.
+type Regions = AHashMap<*const BTreeSet<ValuesPath>, (Weak<BTreeSet<ValuesPath>>, &'static Lost)>;
+
+const REGION_PRUNE_FLOOR: usize = 1024;
 
 /// Records a new widened region and attributes later reads through it to `lost`.
 pub(crate) fn record_region(region: &Rc<BTreeSet<ValuesPath>>, lost: &'static Lost) {
@@ -328,9 +333,12 @@ pub(crate) fn record_region(region: &Rc<BTreeSet<ValuesPath>>, lost: &'static Lo
 pub(crate) fn note_region(region: &Rc<BTreeSet<ValuesPath>>, lost: &'static Lost) {
     LOG.with(|log| {
         if let Some(log) = log.borrow_mut().as_mut() {
+            if log.regions.len() >= log.next_region_prune {
+                log.prune_dead_regions();
+            }
             log.regions
                 .entry(Rc::as_ptr(region))
-                .or_insert_with(|| (Rc::clone(region), lost));
+                .or_insert_with(|| (Rc::downgrade(region), lost));
         }
     });
 }
@@ -338,10 +346,25 @@ pub(crate) fn note_region(region: &Rc<BTreeSet<ValuesPath>>, lost: &'static Lost
 /// The loss that wrote `region` unknown, while collecting.
 pub(crate) fn region_cause(region: &Rc<BTreeSet<ValuesPath>>) -> Option<&'static Lost> {
     LOG.with(|log| {
-        log.borrow()
-            .as_ref()
-            .and_then(|log| log.regions.get(&Rc::as_ptr(region)).map(|(_, lost)| *lost))
+        log.borrow().as_ref().and_then(|log| {
+            log.regions
+                .get(&Rc::as_ptr(region))
+                .filter(|(weak, _)| weak.strong_count() > 0)
+                .map(|(_, lost)| *lost)
+        })
     })
+}
+
+/// Drops dead region entries after an analysis phase releases its values.
+pub(crate) fn prune_regions() {
+    LOG.with(|log| {
+        if let Some(log) = log.borrow_mut().as_mut() {
+            log.prune_dead_regions();
+            if log.regions.is_empty() {
+                log.regions.shrink_to_fit();
+            }
+        }
+    });
 }
 
 thread_local! {
@@ -390,12 +413,25 @@ pub(crate) fn record_with(lost: &'static Lost, paths: impl FnOnce() -> BTreeSet<
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct LossLog {
     events: u64,
     paths: AHashMap<ValuesPath, Vec<PathLoss>>,
     sites: BTreeMap<(LossSite, LossReason), SiteTotal>,
     regions: Regions,
+    next_region_prune: usize,
+}
+
+impl Default for LossLog {
+    fn default() -> Self {
+        Self {
+            events: 0,
+            paths: AHashMap::new(),
+            sites: BTreeMap::new(),
+            regions: AHashMap::new(),
+            next_region_prune: REGION_PRUNE_FLOOR,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -447,12 +483,18 @@ impl LossLog {
         }
     }
 
+    fn prune_dead_regions(&mut self) {
+        self.regions.retain(|_, (weak, _)| weak.strong_count() > 0);
+        self.next_region_prune = self.regions.len().saturating_mul(2).max(REGION_PRUNE_FLOOR);
+    }
+
     fn report(self) -> LossReport {
         let Self {
             events,
             paths,
             sites,
             regions: _,
+            next_region_prune: _,
         } = self;
         let paths = paths
             .into_iter()

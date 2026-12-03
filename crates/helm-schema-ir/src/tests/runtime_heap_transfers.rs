@@ -240,7 +240,7 @@ fn unresolved_writer_preserves_transitive_input_influences() -> eyre::Result<()>
 /// membership and its read keeps its input; the observation is claimed only where `program`
 /// is action-free.
 #[test]
-fn unknown_tpl_writer_is_an_assumption() -> eyre::Result<()> {
+fn unknown_tpl_writer_attaches_one_validity_atom() -> eyre::Result<()> {
     let db = IrAnalysisDb::new(&writer_defines());
     let execution = execute_document(
         r#"{{ $d := dict "x" .Values.seed }}{{ $_ := tpl (toString .Values.program) $d }}{{ $d.x }}"#,
@@ -252,13 +252,21 @@ fn unknown_tpl_writer_is_an_assumption() -> eyre::Result<()> {
         have: site.value().identity(),
         want: Some(&helm_schema_core::ValuesPath::from_segments(["seed"])),
     );
-    assert!(
-        site.condition()
-            .value_paths()
-            .contains(&helm_schema_core::ValuesPath::from_segments(["program"])),
-        "the observation is not claimed under the program assumption: {:?}",
-        site.condition()
-    );
+    sim_assert_eq!(have: site.condition(), want: helm_schema_core::Predicate::True);
+    let validity = site.validity().ok_or_eyre("missing observation validity")?;
+    let atoms = validity
+        .ancestry()
+        .flat_map(helm_schema_core::Validity::atoms);
+    sim_assert_eq!(have: atoms.count(), want: 1);
+    let guard = helm_schema_core::Guard::Validity(validity.clone());
+    assert!(crate::tests::guard_oracle::guard_holds(
+        &guard,
+        &serde_json::json!({"program": "plain"}),
+    )?);
+    assert!(!crate::tests::guard_oracle::guard_holds(
+        &guard,
+        &serde_json::json!({"program": r#"{{ $_ := set . "x" 2 }}"#}),
+    )?);
     Ok(())
 }
 
@@ -867,12 +875,12 @@ fn sequence_edge_and_trim_functions_require_a_slice_operand() {
             .observed_facts()
             .consumptions
             .iter()
-            .filter(|operand| operand.domain == array)
-            .map(|operand| (operand.path.clone(), operand.is_raw_unconditional()))
+            .filter(|operand| operand.domain == array && operand.is_raw_unconditional())
+            .map(|operand| operand.path.clone())
             .collect::<BTreeSet<_>>();
         sim_assert_eq!(
             have: demanded,
-            want: BTreeSet::from([(ValuesPath::parse("teams"), true)]),
+            want: BTreeSet::from([ValuesPath::parse("teams")]),
             "{source}"
         );
     }
@@ -925,4 +933,355 @@ fn dynamic_key_set_on_nil_map_aborts_while_unset_is_a_noop() {
         have: texts(r#"{{- $m := fromJson "null" }}{{- $_ := unset $m (toString .Values.key) }}ok"#),
         want: vec![Some("ok".to_owned())]
     );
+}
+
+/// Merging into a range member mutates only the ranged collection, never sibling inputs.
+/// Helm 4.2.3 receipts: `other: "bad"` aborts for both non-empty and empty `items`;
+/// `other: "ok"` renders. Control: `items` itself is mutated, so Helm-valid `{items: [{k: "keep"}]}`
+/// and `{items: []}` must not be rejected.
+#[test]
+fn merge_on_range_member_widens_only_its_collection() -> eyre::Result<()> {
+    use serde_json::json;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &abort_predicate(
+            r#"{{- range .Values.items }}{{ $_ := dict "k" "v" | merge . }}{{ end }}{{ if eq .Values.other "bad" }}{{ fail "bad" }}{{ end }}"#,
+        ),
+        &[
+            (json!({"items": [{"a": 1}], "other": "bad"}), true),
+            (json!({"items": [], "other": "bad"}), true),
+            (json!({"items": [{"a": 1}], "other": "ok"}), false),
+        ],
+    )?;
+    let mutated = abort_predicate(
+        r#"{{- range .Values.items }}{{ $_ := dict "k" "v" | merge . }}{{ end }}{{ if .Values.items }}{{ if eq (toString (index .Values.items 0).k) "v" }}{{ fail "mutated" }}{{ end }}{{ end }}"#,
+    );
+    for document in [json!({"items": [{"k": "keep"}]}), json!({"items": []})] {
+        assert!(
+            !crate::tests::guard_oracle::predicate_holds(&mutated, &document)?,
+            "Helm renders {document}: {mutated:?}"
+        );
+    }
+    Ok(())
+}
+
+/// Merging into a deep-copied or direct input map keeps sibling inputs intact and rejects
+/// non-map destinations as Helm 4.2.3 does.
+#[test]
+fn merge_into_copied_or_direct_input_keeps_sibling_inputs() -> eyre::Result<()> {
+    use serde_json::json;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &abort_predicate(
+            r#"{{- with (mergeOverwrite (deepCopy .Values.a) .Values.b) }}{{ toYaml . }}{{ end }}{{ if eq .Values.other "bad" }}{{ fail "bad" }}{{ end }}"#,
+        ),
+        &[
+            (json!({"a": {"x": 1}, "b": {"y": 2}, "other": "bad"}), true),
+            (json!({"a": {"x": 1}, "b": {"y": 2}, "other": "ok"}), false),
+        ],
+    )?;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &abort_predicate(
+            r#"{{- $_ := mustMerge .Values.a .Values.b }}{{ if eq .Values.other "bad" }}{{ fail "bad" }}{{ end }}"#,
+        ),
+        &[
+            (json!({"a": {}, "b": {}, "other": "bad"}), true),
+            (json!({"a": "not-a-map", "b": {}, "other": "ok"}), true),
+            (json!({"a": {}, "b": {}, "other": "ok"}), false),
+        ],
+    )?;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &abort_predicate(
+            r#"{{- $m := merge .Values.data (dict "K" "V") }}{{ $_ := merge $m (dict "K2" "V2") }}{{ if eq .Values.other "bad" }}{{ fail "bad" }}{{ end }}"#,
+        ),
+        &[
+            (json!({"data": {"K": "x"}, "other": "bad"}), true),
+            (json!({"data": {}, "other": "ok"}), false),
+        ],
+    )
+}
+
+/// Merging into a branch-selected destination (`default dict .Values.cfg`) preserves sibling
+/// inputs across both arms.
+#[test]
+fn merge_with_selected_destination_keeps_sibling_inputs() -> eyre::Result<()> {
+    use serde_json::json;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &abort_predicate(
+            r#"{{- $m := default dict .Values.cfg }}{{ $m = merge $m (dict "k" "v") }}{{ if eq .Values.other "bad" }}{{ fail "bad" }}{{ end }}"#,
+        ),
+        &[
+            (json!({"cfg": {"a": 1}, "other": "bad"}), true),
+            (json!({"cfg": {}, "other": "bad"}), true),
+            (json!({"cfg": {"a": 1}, "other": "ok"}), false),
+        ],
+    )
+}
+
+/// `tpl (toYaml .Values.extra) $` is assumed action-free where `extra` contains no template
+/// opener, preserving later checks while keeping Helm-valid documents that rewrite `.Values`
+/// through `tpl`.
+#[test]
+fn tpl_over_to_yaml_preserves_siblings_for_action_free_inputs() -> eyre::Result<()> {
+    use serde_json::json;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &abort_predicate(
+            r#"{{- with .Values.extra }}{{ $_ := tpl (toYaml .) $ }}{{ end }}{{ if eq .Values.other "bad" }}{{ fail "bad" }}{{ end }}"#,
+        ),
+        &[
+            (json!({"extra": {"k": "plain"}, "other": "bad"}), true),
+            (json!({"extra": null, "other": "bad"}), true),
+            (json!({"extra": {"k": "plain"}, "other": "ok"}), false),
+            (
+                json!({"extra": {"k": r#"{{ $_ := set .Values "other" "ok" }}"#}, "other": "bad"}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Rendering `toYaml` of a `merge` over an input map stays action-free through `Remainder::Layered`
+/// while remaining sound for live template actions and for raw `fromYaml` strings that decode
+/// `\u007b\u007b` into a template action (verified against Helm 4.2.3).
+#[test]
+fn nested_render_over_merged_from_yaml_stays_action_free_for_maps_and_sound_for_escaped_strings()
+-> eyre::Result<()> {
+    use indoc::indoc;
+    use serde_json::json;
+    let merged = indoc! {r#"
+        {{- $dst := merge (dict "base" "v") .Values.labels -}}
+        {{- $_ := tpl (toYaml $dst) $ -}}
+        {{- if eq .Values.other "bad" }}{{ fail "bad" }}{{ end -}}
+    "#};
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &abort_predicate(merged),
+        &[
+            (json!({"labels": {"app": "demo"}, "other": "bad"}), true),
+            (json!({"labels": {}, "other": "bad"}), true),
+            (json!({"labels": {"app": "demo"}, "other": "ok"}), false),
+            (json!({"labels": "not-a-map", "other": "ok"}), true),
+            (
+                json!({
+                    "labels": {"app": r#"{{ $_ := set .Values "other" "ok" }}"#},
+                    "other": "bad"
+                }),
+                false,
+            ),
+        ],
+    )?;
+    let raw_yaml = indoc! {r#"
+        {{- $dst := dict -}}
+        {{- $dst = fromYaml .Values.raw | merge $dst -}}
+        {{- $_ := tpl (toYaml $dst) $ -}}
+        {{- if eq .Values.other "bad" }}{{ fail "bad" }}{{ end -}}
+    "#};
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &abort_predicate(raw_yaml),
+        &[(
+            json!({
+                "raw": r#"k: "\u007b\u007b $_ := set .Values \"other\" \"ok\" \u007d\u007d""#,
+                "other": "bad"
+            }),
+            false,
+        )],
+    )
+}
+
+/// Calling `tpl` inside the `contains "{{"` true-branch must not assume the action-free
+/// predicate contradicted by that branch or leak an assumption onto subsequent checks.
+#[test]
+fn guarded_tpl_over_to_yaml_does_not_leak_contradictory_assumption() -> eyre::Result<()> {
+    use indoc::indoc;
+    use serde_json::json;
+    let helpers = indoc! {r#"
+        {{- define "render" -}}
+        {{- $v := typeIs "string" .value | ternary .value (.value | toYaml) -}}
+        {{- if contains "{{" (toJson .value) -}}
+          {{- tpl $v .context -}}
+        {{- else -}}
+          {{- $v -}}
+        {{- end -}}
+        {{- end -}}
+    "#};
+    let source = indoc! {r#"
+        {{- if .Values.flag -}}
+        {{- $_ := include "render" (dict "value" .Values.labels "context" .) -}}
+        {{- end -}}
+        {{- if .Values.other.bad -}}{{ fail "bad" }}{{- end -}}
+    "#};
+    let mut defines = DefineIndex::new();
+    defines.add_file_source("templates/_helpers.tpl", helpers);
+    let db = IrAnalysisDb::new(&defines);
+    let predicate = execute_document(source, Some("templates/test.yaml"), &db).abort_predicate();
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &predicate,
+        &[
+            (
+                json!({"flag": false, "labels": {"k": "{{ .Values.x }}"}, "other": {"bad": true}}),
+                true,
+            ),
+            (
+                json!({"flag": true, "labels": {"k": "plain"}, "other": {"bad": true}}),
+                true,
+            ),
+            (
+                json!({
+                    "flag": true,
+                    "labels": {"k": r#"{{ $_ := set .Values "other" (dict "bad" false) }}"#},
+                    "other": {"bad": true}
+                }),
+                false,
+            ),
+            (
+                json!({"flag": false, "labels": {}, "other": {"bad": false}}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// A subchart failure whose guard references `.Values.global` as a map (`TypeIs("object")`)
+/// projects cleanly onto root and subchart global paths per Helm 4.2.3's coalescing semantics.
+#[test]
+fn dependency_global_failure_projects_through_global_map_guard() -> eyre::Result<()> {
+    use helm_schema_core::{Guard, Predicate, ValuesPath};
+    use indoc::indoc;
+    use serde_json::json;
+
+    let helpers = indoc! {r#"
+        {{- define "sub.domain" -}}
+        {{- if regexMatch ".*=.*" .Values.global.ldapDomain -}}
+          {{- $_ := .Values.global.adminUser -}}
+        {{- else -}}
+          {{- $_ := .Values.global.ldapPort -}}
+        {{- end -}}ok
+        {{- end -}}
+    "#};
+    let configmap = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: x
+        data:
+          x: "{{ include "sub.domain" . }}"
+    "#};
+    let mut defines = DefineIndex::new();
+    defines.add_file_source("root/templates/_helpers.tpl", helpers);
+    let context = crate::SymbolicIrContext::new(&defines);
+    let charts = [
+        crate::SymbolicChart {
+            namespace: "root".to_owned(),
+            values_path: ValuesPath::default(),
+            enabled: Predicate::True,
+            static_root_strings: std::collections::BTreeMap::new(),
+        },
+        crate::SymbolicChart {
+            namespace: "root/charts/sub".to_owned(),
+            values_path: ValuesPath::parse("sub"),
+            enabled: Predicate::from(Guard::Truthy {
+                path: ValuesPath::parse("sub.enabled"),
+            }),
+            static_root_strings: std::collections::BTreeMap::new(),
+        },
+    ];
+    let sources = [crate::SymbolicTemplate {
+        source: configmap,
+        source_path: "root/charts/sub/templates/configmap.yaml",
+    }];
+    let mut graph = context.generate_contract_irs_for_render_graph(&sources, &charts);
+    let ir = graph
+        .files
+        .first_mut()
+        .ok_or_else(|| eyre::eyre!("missing subchart contract IR"))?;
+    ir.project_dependency_global_contracts(&["sub".to_owned()]);
+    let signals = std::mem::take(ir).finalize().into_schema_signals();
+    let predicate = Predicate::Or(
+        signals
+            .terminal_clauses()
+            .iter()
+            .map(|clause| {
+                Predicate::all(
+                    clause
+                        .iter()
+                        .map(helm_schema_core::ConditionalGuard::predicate)
+                        .collect(),
+                )
+            })
+            .collect(),
+    );
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &predicate,
+        &[
+            (
+                json!({"sub": {"enabled": true, "global": {"ldapDomain": 1.5}}, "global": {"ldapDomain": 1.5}}),
+                true,
+            ),
+            (
+                json!({"sub": {"enabled": true}, "global": {"ldapDomain": 1.5}}),
+                true,
+            ),
+            (
+                json!({"sub": {"enabled": true, "global": {"ldapDomain": "example.org"}}, "global": {"ldapDomain": "example.org"}}),
+                false,
+            ),
+            (
+                json!({"sub": {"enabled": false, "global": {"ldapDomain": 1.5}}, "global": {"ldapDomain": 1.5}}),
+                false,
+            ),
+            (
+                json!({"sub": {"enabled": true, "global": {"ldapDomain": "example.org"}}, "global": "not-a-map"}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Projecting a pathless dependency-global failure memoizes over shared `Predicate` DAG nodes so
+/// a compact BDD with large tree expansion does not exhaust the projection budget.
+#[test]
+fn dependency_global_failure_projection_memoizes_shared_predicate_dag() -> eyre::Result<()> {
+    use helm_schema_core::{Guard, Predicate, ValuesPath};
+    use serde_json::json;
+
+    let mut dag = Predicate::from(Guard::TypeIs {
+        path: ValuesPath::parse("sub.global.ldapDomain"),
+        schema_type: "string".to_owned(),
+    })
+    .negated();
+    for step in 0..16 {
+        let gate = Predicate::from(Guard::Truthy {
+            path: ValuesPath::parse(&format!("sub.flag{step}")),
+        });
+        dag = Predicate::Or(vec![
+            Predicate::all(vec![gate.clone(), dag.clone()]),
+            Predicate::all(vec![gate.negated(), dag]),
+        ]);
+    }
+    let mut contract = crate::ContractIr::default();
+    contract.add_terminal_fail_condition(dag);
+    contract.project_dependency_global_contracts(&["sub".to_owned()]);
+    let signals = contract.finalize().into_schema_signals();
+    assert!(
+        !signals.terminal_clauses().is_empty(),
+        "shared DAG fail capture must survive global projection"
+    );
+    let predicate = Predicate::Or(
+        signals
+            .terminal_clauses()
+            .iter()
+            .map(|clause| {
+                Predicate::all(
+                    clause
+                        .iter()
+                        .map(helm_schema_core::ConditionalGuard::predicate)
+                        .collect(),
+                )
+            })
+            .collect(),
+    );
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &predicate,
+        &[
+            (json!({"global": {"ldapDomain": 1.5}}), true),
+            (json!({"global": {"ldapDomain": "example.org"}}), false),
+        ],
+    )
 }

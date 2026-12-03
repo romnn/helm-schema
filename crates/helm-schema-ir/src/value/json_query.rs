@@ -1,25 +1,65 @@
 //! One bounded walk over the contents visible to JSON serialization.
 
 use std::collections::BTreeSet;
+use std::rc::Rc;
+
+use helm_schema_core::ValuesPath;
 
 use super::{
-    Datum, Field, FrozenTest, HeapVersion, Leaf, ObjectData, ObjectId, Remainder, Value, ValueNode,
+    Datum, Field, FrozenTest, FrozenValue, HeapVersion, Leaf, ObjectData, ObjectId, Remainder,
+    Value, ValueNode,
 };
+
+pub(super) enum HeapRef<'a> {
+    Borrowed(&'a HeapVersion),
+    Shared(&'a Rc<HeapVersion>),
+}
+
+impl HeapRef<'_> {
+    pub(super) fn as_ref(&self) -> &HeapVersion {
+        match self {
+            Self::Borrowed(heap) => heap,
+            Self::Shared(heap) => heap,
+        }
+    }
+
+    pub(super) fn shared(&self) -> Option<&Rc<HeapVersion>> {
+        match self {
+            Self::Borrowed(_) => None,
+            Self::Shared(heap) => Some(heap),
+        }
+    }
+}
 
 pub(super) trait Fact {
     type Output;
     fn charge(&mut self, depth: usize) -> bool;
     fn unknown(&self) -> Self::Output;
-    fn examine(&mut self, value: &Value, heap: &HeapVersion, depth: usize) -> Option<Self::Output>;
+    fn examine(&mut self, value: &Value, heap: &HeapRef<'_>, depth: usize) -> Option<Self::Output>;
     fn key(&self, key: &str) -> Self::Output;
     fn join(&self, values: Vec<Self::Output>) -> Self::Output;
     fn select(&self, decision: &FrozenTest, yes: Self::Output, no: Self::Output) -> Self::Output;
     fn decisive(&self, value: &Self::Output) -> bool;
+    /// The fact over members an unwritten key reads from `source`, frozen where a merge or copy
+    /// read it. A later layer or written field may shadow some of them, so a fact claims only
+    /// what holds of every member the source can contribute.
+    fn covered(
+        &mut self,
+        source: &FrozenValue,
+        depth: usize,
+        active: &mut BTreeSet<ObjectId>,
+    ) -> Self::Output;
+    /// [`Fact::covered`] for members read from the original input at `path`.
+    fn covered_input(&mut self, path: &ValuesPath, decoded: bool) -> Self::Output;
+    /// The answer an earlier step of this walk computed for `object` at `heap`, if kept.
+    fn remembered(&self, heap: &HeapVersion, object: &ObjectId) -> Option<Self::Output>;
+    /// Keeps a complete answer for `object` at `heap` for later steps of this walk.
+    fn remember(&mut self, heap: &HeapVersion, object: &ObjectId, output: &Self::Output);
 }
 
 pub(super) fn value<F: Fact>(
     source: &Value,
-    heap: &HeapVersion,
+    heap: &HeapRef<'_>,
     depth: usize,
     active: &mut BTreeSet<ObjectId>,
     fact: &mut F,
@@ -38,34 +78,12 @@ pub(super) fn value<F: Fact>(
         }
         ValueNode::Leaf(Leaf { datum, origin: _ }) => datum,
     };
+    let version = heap.as_ref();
     match datum {
         Datum::Map {
             target: Some(target),
             view: _,
-        } => {
-            let object = heap.object(target);
-            let Some(ObjectData::Map { fields, remainder }) =
-                object.as_deref().map(|object| &object.data)
-            else {
-                return fact.unknown();
-            };
-            let mut results = Vec::new();
-            if *remainder != Remainder::Closed {
-                let unknown = fact.unknown();
-                if fact.decisive(&unknown) {
-                    return unknown;
-                }
-                results.push(unknown);
-            }
-            if !active.insert(target.clone()) {
-                return fact.unknown();
-            }
-            for (key, child) in fields.iter() {
-                results.push(field(child, key, heap, depth + 1, active, fact));
-            }
-            active.remove(target);
-            fact.join(results)
-        }
+        } => object(target, heap, depth, active, fact),
         Datum::Sequence(sequence) => {
             let Some(children) = sequence.items() else {
                 return fact.unknown();
@@ -77,7 +95,7 @@ pub(super) fn value<F: Fact>(
             fact.join(results)
         }
         Datum::Strings(slice) => {
-            let object = heap.object(&slice.backing);
+            let object = version.object(&slice.backing);
             let children = match object.as_deref().map(|object| &object.data) {
                 Some(ObjectData::Strings(slots)) => slice
                     .start
@@ -117,10 +135,59 @@ pub(super) fn value<F: Fact>(
     }
 }
 
+/// The fact over the serialized contents of the map `target`: its written fields, and the
+/// members its unwritten keys read.
+fn object<F: Fact>(
+    target: &ObjectId,
+    source: &HeapRef<'_>,
+    depth: usize,
+    active: &mut BTreeSet<ObjectId>,
+    fact: &mut F,
+) -> F::Output {
+    let heap = source.as_ref();
+    if let Some(known) = fact.remembered(heap, target) {
+        return known;
+    }
+    let object = heap.object(target);
+    let Some(ObjectData::Map { fields, remainder }) = object.as_deref().map(|object| &object.data)
+    else {
+        return fact.unknown();
+    };
+    if !active.insert(target.clone()) {
+        return fact.unknown();
+    }
+    let mut results = Vec::new();
+    let unwritten = match remainder {
+        Remainder::Closed => None,
+        Remainder::Input => Some(match heap.input_paths.get(target) {
+            Some(path) => fact.covered_input(path, false),
+            None => fact.unknown(),
+        }),
+        Remainder::Layered(layers) => {
+            Some(layers.contents(heap.input_paths.get(target), depth + 1, active, fact))
+        }
+        Remainder::Open | Remainder::Unknown { inputs: _ } => Some(fact.unknown()),
+    };
+    if let Some(unwritten) = unwritten {
+        if fact.decisive(&unwritten) {
+            active.remove(target);
+            return unwritten;
+        }
+        results.push(unwritten);
+    }
+    for (key, child) in fields.iter() {
+        results.push(field(child, key, source, depth + 1, active, fact));
+    }
+    active.remove(target);
+    let result = fact.join(results);
+    fact.remember(heap, target, &result);
+    result
+}
+
 pub(super) fn field<F: Fact>(
     source: &Field,
     key: &str,
-    heap: &HeapVersion,
+    heap: &HeapRef<'_>,
     depth: usize,
     active: &mut BTreeSet<ObjectId>,
     fact: &mut F,
