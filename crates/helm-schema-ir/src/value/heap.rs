@@ -1140,9 +1140,9 @@ impl super::Reach {
 /// values it holds; returns false when an unknown part may reference objects nothing records.
 pub(super) fn value_references(
     value: &Value,
-    pending: &mut Vec<Value>,
-    targets: &mut BTreeSet<ObjectId>,
-    inputs: &mut BTreeSet<ValuesPath>,
+    pending: &mut impl Extend<Value>,
+    targets: &mut impl Extend<ObjectId>,
+    inputs: &mut impl Extend<ValuesPath>,
 ) -> bool {
     match value.node.as_ref() {
         super::ValueNode::Select {
@@ -1170,10 +1170,10 @@ pub(super) fn value_references(
                 backing: id,
                 index: _,
             } => {
-                targets.insert(id.clone());
+                targets.extend([id.clone()]);
             }
             super::Datum::Strings(slice) => {
-                targets.insert(slice.backing.clone());
+                targets.extend([slice.backing.clone()]);
             }
             super::Datum::Sequence(sequence) => pending.extend(
                 sequence
@@ -1198,7 +1198,7 @@ pub(super) fn value_references(
                             if prefix.segments().next().is_none() {
                                 return false;
                             }
-                            inputs.insert(prefix);
+                            inputs.extend([prefix]);
                         } else {
                             return false;
                         }

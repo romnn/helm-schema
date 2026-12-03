@@ -490,6 +490,50 @@ impl Validity {
         F: FnMut(ValuesPath) -> ValuesPath,
     {
         let anchor = self.anchor().map(|anchor| anchor.map_value_paths(map));
+        self.map_anchored_paths(anchor, map)
+    }
+
+    /// Returns a mapper that reuses mapped chain nodes across a deterministic path rewrite.
+    pub fn path_mapper(mut map: impl FnMut(ValuesPath) -> ValuesPath) -> impl FnMut(&Self) -> Self {
+        struct MappedNode {
+            // The weak reference reserves the allocation address for the cache key.
+            _source: std::sync::Weak<ValidityNode>,
+            mapped: Validity,
+        }
+
+        let mut mapped_nodes = ahash::AHashMap::<*const ValidityNode, MappedNode>::new();
+        move |node| {
+            let mut pending = Vec::new();
+            let mut anchor = None;
+            for ancestor in node.ancestry() {
+                let key = Arc::as_ptr(&ancestor.0);
+                if let Some(entry) = mapped_nodes.get(&key) {
+                    anchor = Some(entry.mapped.clone());
+                    break;
+                }
+                pending.push(ancestor);
+            }
+            for ancestor in pending.into_iter().rev() {
+                let mapped = ancestor.map_anchored_paths(anchor, &mut map);
+                let source = Arc::downgrade(&ancestor.0);
+                mapped_nodes.insert(
+                    source.as_ptr(),
+                    MappedNode {
+                        _source: source,
+                        mapped: mapped.clone(),
+                    },
+                );
+                anchor = Some(mapped);
+            }
+            anchor.unwrap_or_else(|| node.clone())
+        }
+    }
+
+    fn map_anchored_paths(
+        &self,
+        anchor: Option<Self>,
+        map: &mut impl FnMut(ValuesPath) -> ValuesPath,
+    ) -> Self {
         let atoms = self
             .atoms()
             .iter()

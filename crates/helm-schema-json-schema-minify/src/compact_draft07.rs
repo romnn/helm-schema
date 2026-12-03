@@ -11,8 +11,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use ahash::{AHashMap, AHashSet};
 use helm_schema_json_schema_walk::{
-    DefinitionsKeyword, ReferenceSiblings, canonical_json_string, local_reference_fragment,
-    parse_definition_reference, visit_subschemas, visit_subschemas_mut,
+    DefinitionsKeyword, ReferenceSiblings, canonical_json_string, parse_definition_reference,
+    visit_subschemas, visit_subschemas_mut,
 };
 use serde_json::{Map, Value};
 
@@ -206,9 +206,6 @@ fn inspect_references(schema: &Value) -> Option<BTreeSet<String>> {
         if let Some(object) = node.as_object()
             && let Some(reference) = object.get("$ref").and_then(Value::as_str)
         {
-            if local_reference_fragment(reference).is_none() {
-                return false;
-            }
             let Some(parsed) = parse_definition_reference(reference) else {
                 return false;
             };

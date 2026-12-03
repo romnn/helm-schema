@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, hash_map::Entry};
 
 use ahash::{AHashMap, AHashSet};
 
@@ -832,11 +832,18 @@ impl<'a> PredicateBdd<'a> {
         if let Some(result) = self.tables.0.apply_cache.get(&key) {
             return Some(*result);
         }
-        let left_variable = self.variable(left);
-        let right_variable = self.variable(right);
-        let variable = left_variable.min(right_variable);
-        let (left_false, left_true) = self.cofactors(left, variable);
-        let (right_false, right_true) = self.cofactors(right, variable);
+        let left_node = self.node(left)?;
+        let right_node = self.node(right)?;
+        let variable = left_node.variable.min(right_node.variable);
+        let cofactors = |id, node: BddNode| {
+            if node.variable == variable {
+                (node.when_false, node.when_true)
+            } else {
+                (id, id)
+            }
+        };
+        let (left_false, left_true) = cofactors(left, left_node);
+        let (right_false, right_true) = cofactors(right, right_node);
         let when_false = self.apply(op, left_false, right_false)?;
         let when_true = self.apply(op, left_true, right_true)?;
         let result = self.make_node(variable, when_false, when_true)?;
@@ -887,9 +894,10 @@ impl<'a> PredicateBdd<'a> {
             when_true,
             depth,
         };
-        if let Some(existing) = self.tables.0.unique_nodes.get(&node) {
-            return Some(*existing);
-        }
+        let entry = match self.tables.0.unique_nodes.entry(node) {
+            Entry::Occupied(entry) => return Some(*entry.get()),
+            Entry::Vacant(entry) => entry,
+        };
         if let NodeBudget::Arena { charge_allocations } = self.node_budget {
             if self.tables.0.nodes.len() >= MAX_BDD_NODES {
                 return None;
@@ -900,26 +908,12 @@ impl<'a> PredicateBdd<'a> {
         }
         let id = self.tables.0.nodes.len() + 2;
         self.tables.0.nodes.push(node);
-        self.tables.0.unique_nodes.insert(node, id);
+        entry.insert(id);
         Some(id)
     }
 
     fn node(&self, id: usize) -> Option<BddNode> {
         self.tables.0.nodes.get(id.checked_sub(2)?).copied()
-    }
-
-    fn variable(&self, id: usize) -> usize {
-        self.node(id).map_or(usize::MAX, |node| node.variable)
-    }
-
-    fn cofactors(&self, id: usize, variable: usize) -> (usize, usize) {
-        self.node(id).map_or((id, id), |node| {
-            if node.variable == variable {
-                (node.when_false, node.when_true)
-            } else {
-                (id, id)
-            }
-        })
     }
 
     fn paths_to(&self, root: usize, target: usize) -> Option<Vec<Vec<Predicate>>> {

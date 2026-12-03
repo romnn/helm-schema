@@ -7,6 +7,7 @@
 //! sources as layers and resolves each key when it is read. A nested map receives its share of the layers
 //! when it is first used as an object, so an alias taken before the merge sees the merge.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
@@ -51,11 +52,49 @@ fn within_layer_bound(merges: &[MergeLayer]) -> bool {
 }
 
 /// How an object resolves a key it has not written.
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Layers {
     pub(super) base: Base,
     /// Merges applied over the base, oldest first.
-    pub(super) merges: Vec<MergeLayer>,
+    merges: Vec<MergeLayer>,
+    alias_reach: OnceCell<super::Reach>,
+}
+
+impl Layers {
+    fn new(base: Base, merges: Vec<MergeLayer>) -> Self {
+        Self {
+            base,
+            merges,
+            alias_reach: OnceCell::new(),
+        }
+    }
+}
+
+impl PartialEq for Layers {
+    fn eq(&self, other: &Self) -> bool {
+        let Self {
+            base,
+            merges,
+            alias_reach: _,
+        } = self;
+        *base == other.base && *merges == other.merges
+    }
+}
+
+impl Eq for Layers {}
+
+impl std::fmt::Debug for Layers {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            base,
+            merges,
+            alias_reach: _,
+        } = self;
+        formatter
+            .debug_struct("Layers")
+            .field("base", base)
+            .field("merges", merges)
+            .finish()
+    }
 }
 
 /// The remainder of a map whose other keys and members are unknown: they depend on `inputs`
@@ -68,22 +107,22 @@ pub(super) fn unknown_members(
         super::Reach::Top => Remainder::Unknown {
             inputs: Rc::clone(inputs),
         },
-        super::Reach::Bounded(_) => Remainder::Layered(Rc::new(Layers {
-            base: Base::Unknown(Rc::clone(inputs), aliases.clone()),
-            merges: Vec::new(),
-        })),
+        super::Reach::Bounded(_) => Remainder::Layered(Rc::new(Layers::new(
+            Base::Unknown(Rc::clone(inputs), aliases.clone()),
+            Vec::new(),
+        ))),
     }
 }
 
 /// The unwritten slots of a shallow copy read their values at the copy.
 pub(super) fn shallow_map_remainder(source: FrozenValue) -> Remainder {
-    Remainder::Layered(Rc::new(Layers {
-        base: Base::Copy {
+    Remainder::Layered(Rc::new(Layers::new(
+        Base::Copy {
             source,
             depth: CopyDepth::Shallow,
         },
-        merges: Vec::new(),
-    }))
+        Vec::new(),
+    )))
 }
 
 /// A remainder covering both remainders when their layers cannot be joined exactly: unknown
@@ -285,7 +324,11 @@ impl State {
         };
         query.visit(visit, |query| {
             let key = query.key;
-            let Layers { base, merges } = layers;
+            let Layers {
+                base,
+                merges,
+                alias_reach: _,
+            } = layers;
             let mut field = match base {
                 Base::Closed => Field::Absent,
                 Base::Unknown(_, _) => Field::Unknown,
@@ -1127,37 +1170,29 @@ impl State {
             return false;
         };
         let layers = match remainder {
-            Remainder::Closed => Layers {
-                base: Base::Closed,
-                merges: vec![layer.clone()],
-            },
-            Remainder::Input => Layers {
-                base: Base::Input,
-                merges: vec![layer.clone()],
-            },
+            Remainder::Closed => Layers::new(Base::Closed, vec![layer.clone()]),
+            Remainder::Input => Layers::new(Base::Input, vec![layer.clone()]),
             Remainder::Layered(layers) => {
-                let mut layers = layers.as_ref().clone();
-                layers.merges.push(layer.clone());
+                let mut merges = layers.merges.clone();
+                merges.push(layer.clone());
+                let layers = Layers::new(layers.base.clone(), merges);
                 if within_layer_bound(&layers.merges) {
                     layers
                 } else {
                     // Past the bound only this object's unwritten keys widen, keeping what
                     // they depend on; the rest of the heap is untouched.
                     let path = self.heap.version.input_paths.get(target).cloned();
-                    let aliases = layers.aliases().map_or(super::Reach::Top, |reach| {
-                        super::Reach::bounded(reach.objects, reach.inputs)
-                    });
-                    layers.widened(path.as_ref(), aliases)
+                    layers.widened(path.as_ref(), layers.aliases().clone())
                 }
             }
-            Remainder::Open => Layers {
-                base: Base::Unknown(Rc::default(), super::Reach::empty()),
-                merges: vec![layer.clone()],
-            },
-            Remainder::Unknown { inputs } => Layers {
-                base: Base::Unknown(Rc::clone(inputs), super::Reach::Top),
-                merges: vec![layer.clone()],
-            },
+            Remainder::Open => Layers::new(
+                Base::Unknown(Rc::default(), super::Reach::empty()),
+                vec![layer.clone()],
+            ),
+            Remainder::Unknown { inputs } => Layers::new(
+                Base::Unknown(Rc::clone(inputs), super::Reach::Top),
+                vec![layer.clone()],
+            ),
         };
         let mut storage = storage.as_ref().clone();
         storage.data = ObjectData::Map {
@@ -1265,7 +1300,11 @@ impl State {
 
     /// The share of a parent's layers that reaches its nested map at `key`.
     fn child_layers(&mut self, layers: &Layers, key: &str) -> Option<Layers> {
-        let Layers { base, merges } = layers;
+        let Layers {
+            base,
+            merges,
+            alias_reach: _,
+        } = layers;
         let base = match base {
             Base::Closed
             | Base::Copy {
@@ -1341,7 +1380,7 @@ impl State {
         if matches!(base, Base::Input) && merges.is_empty() {
             return None;
         }
-        Some(Layers { base, merges })
+        Some(Layers::new(base, merges))
     }
 
     /// Remembers the storage a derived object starts from, for joins that never allocated it.
@@ -1405,10 +1444,7 @@ impl State {
             multiplicity: Multiplicity::Singleton,
             data: ObjectData::Map {
                 fields: Rc::default(),
-                remainder: Remainder::Layered(Rc::new(Layers {
-                    base,
-                    merges: Vec::new(),
-                })),
+                remainder: Remainder::Layered(Rc::new(Layers::new(base, Vec::new()))),
             },
         };
         self.heap.arena.layered.set(true);
@@ -1745,13 +1781,13 @@ impl State {
             }
             Remainder::Input | Remainder::Layered(_) => {
                 self.heap.arena.layered.set(true);
-                Remainder::Layered(Rc::new(Layers {
-                    base: Base::Copy {
+                Remainder::Layered(Rc::new(Layers::new(
+                    Base::Copy {
                         source: source.clone(),
                         depth: CopyDepth::Deep,
                     },
-                    merges: Vec::new(),
-                }))
+                    Vec::new(),
+                )))
             }
         }
     }
@@ -1977,10 +2013,7 @@ impl Layers {
         for layer in &self.merges {
             inputs.extend(layer.source.inputs());
         }
-        Self {
-            base: Base::Unknown(Rc::new(inputs), aliases),
-            merges: Vec::new(),
-        }
+        Self::new(Base::Unknown(Rc::new(inputs), aliases), Vec::new())
     }
 
     /// What `fact` proves of every member an unwritten key can read: the base's members and
@@ -2099,7 +2132,12 @@ impl Layers {
     pub(super) fn source_values(&self) -> impl Iterator<Item = &Value> {
         let mut values = Vec::new();
         let mut pending = vec![self];
-        while let Some(Layers { base, merges }) = pending.pop() {
+        while let Some(Layers {
+            base,
+            merges,
+            alias_reach: _,
+        }) = pending.pop()
+        {
             match base {
                 Base::Closed | Base::Input | Base::Unknown(_, _) | Base::DecodedInput(_) => {}
                 Base::Copy { source, depth: _ } => values.push(&source.value),
@@ -2189,12 +2227,8 @@ pub(super) fn join_remainders(
             merges.push(layer);
         }
     }
-    within_layer_bound(&merges).then(|| {
-        Remainder::Layered(Rc::new(Layers {
-            base: yes.base.clone(),
-            merges,
-        }))
-    })
+    within_layer_bound(&merges)
+        .then(|| Remainder::Layered(Rc::new(Layers::new(yes.base.clone(), merges))))
 }
 
 fn as_layers(remainder: &Remainder) -> Rc<Layers> {
@@ -2205,10 +2239,7 @@ fn as_layers(remainder: &Remainder) -> Rc<Layers> {
         Remainder::Open => Base::Unknown(Rc::default(), super::Reach::empty()),
         Remainder::Unknown { inputs } => Base::Unknown(Rc::clone(inputs), super::Reach::Top),
     };
-    Rc::new(Layers {
-        base,
-        merges: Vec::new(),
-    })
+    Rc::new(Layers::new(base, Vec::new()))
 }
 
 fn select_layers(
@@ -2228,6 +2259,7 @@ fn select_layers(
                     unknown_inputs: _,
                 },
             merges,
+            alias_reach: _,
         } = arm.as_ref()
             && merges.is_empty()
             && Rc::ptr_eq(decision, previous)
@@ -2244,7 +2276,14 @@ fn select_layers(
     let mut pending = vec![yes.as_ref(), no.as_ref()];
     let mut visited = ahash::AHashSet::new();
     let mut alternatives = Vec::new();
-    while let Some(arm @ Layers { base, merges }) = pending.pop() {
+    while let Some(
+        arm @ Layers {
+            base,
+            merges,
+            alias_reach: _,
+        },
+    ) = pending.pop()
+    {
         if !visited.insert(std::ptr::from_ref(arm)) {
             continue;
         }
@@ -2282,15 +2321,15 @@ fn select_layers(
         (Some(yes), Some(no)) => Some(super::heap::join_input_sets(yes, no, None, budget)),
         (yes, no) => yes.or(no).cloned(),
     };
-    Some(Rc::new(Layers {
-        base: Base::Select {
+    Some(Rc::new(Layers::new(
+        Base::Select {
             decision: Rc::clone(decision),
             yes,
             no,
             unknown_inputs,
         },
-        merges: Vec::new(),
-    }))
+        Vec::new(),
+    )))
 }
 
 /// Whether a value is certainly not a map: a write into it aborts the render.
@@ -2428,7 +2467,11 @@ impl State {
         if !fields.is_empty() {
             return None;
         }
-        let Layers { base, merges } = layers.as_ref();
+        let Layers {
+            base,
+            merges,
+            alias_reach: _,
+        } = layers.as_ref();
         let base = match base {
             Base::Closed => Predicate::False,
             Base::Unknown(_, _)
@@ -2597,11 +2640,23 @@ fn take_one(remaining: &mut usize) -> bool {
 
 impl Layers {
     /// The objects and input subtrees a layered remainder's unknown keys may alias: the objects
-    /// and input prefixes its merge sources and collapsed bases reach. `None` when unbounded.
-    pub(super) fn aliases(&self) -> Option<super::ReachSet> {
+    /// and input prefixes its merge sources and collapsed bases reach.
+    pub(super) fn aliases(&self) -> &super::Reach {
+        self.alias_reach.get_or_init(|| {
+            self.collect_aliases().map_or(super::Reach::Top, |reach| {
+                super::Reach::Bounded(Rc::new(reach))
+            })
+        })
+    }
+
+    fn collect_aliases(&self) -> Option<super::ReachSet> {
         let mut objects = BTreeSet::new();
         let mut prefixes = BTreeSet::new();
-        let Layers { base, merges } = self;
+        let Layers {
+            base,
+            merges,
+            alias_reach: _,
+        } = self;
         match base {
             Base::Closed
             | Base::Input
@@ -2616,12 +2671,13 @@ impl Layers {
                 no,
                 unknown_inputs: _,
             } => {
-                let yes = yes.aliases()?;
-                let no = no.aliases()?;
-                objects.extend(yes.objects);
-                prefixes.extend(yes.inputs);
-                objects.extend(no.objects);
-                prefixes.extend(no.inputs);
+                for arm in [yes, no] {
+                    let super::Reach::Bounded(aliases) = arm.aliases() else {
+                        return None;
+                    };
+                    objects.extend(aliases.objects.iter().cloned());
+                    prefixes.extend(aliases.inputs.iter().cloned());
+                }
             }
             Base::Unknown(_, aliases) => match aliases {
                 super::Reach::Top => return None,
@@ -2724,10 +2780,15 @@ pub(super) fn equal_remainders(
             if Rc::ptr_eq(yes, no) {
                 return Some(true);
             }
-            let Layers { base, merges } = yes.as_ref();
+            let Layers {
+                base,
+                merges,
+                alias_reach: _,
+            } = yes.as_ref();
             let Layers {
                 base: other_base,
                 merges: other_merges,
+                alias_reach: _,
             } = no.as_ref();
             if merges.len() != other_merges.len() || !equal_bases(base, other_base, budget)? {
                 return Some(false);

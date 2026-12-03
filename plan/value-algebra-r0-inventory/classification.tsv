@@ -573,6 +573,7 @@ field:value/kinds.rs:InputTypeDomain.certain	D	derived runtime query/transfer/jo
 field:value/kinds.rs:InputTypeDomain.possible	D	derived runtime query/transfer/join plan InputTypeDomain.possible	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
 field:value/kinds.rs:ParameterPlan.success	D	derived runtime query/transfer/join plan ParameterPlan.success	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
 field:value/kinds.rs:ParameterPlan.value	D	derived runtime query/transfer/join plan ParameterPlan.value	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
+field:value/layers.rs:Layers.alias_reach	K	resolved aliases of a layer's immutable base and merges	derived reach memo owned by the shared layers	keep		oncall CPU lane source audit	
 field:value/layers.rs:Layers.base	R	layered remainder base: closed, the object's input path, or a frozen copy source (ADR 0072 §1)	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
 field:value/layers.rs:Layers.merges	R	merge layers applied over a layered remainder, oldest first (mergo v1.0.1 per key)	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
 field:value/layers.rs:MemberRead.active	G	Runtime reach used when resolving the requested member.	Runtime reach for the current lazy member read	keep		Slice 3 R3 carrier audit	
@@ -737,6 +738,7 @@ field:value/operations.rs:MergeCall.influences	D	Borrowed input influences for r
 field:value/operations.rs:MergeCall.sources	D	Borrowed source slice for recursive merge destination dispatch.	Operation-local parameter carrier for merge_destination.	keep		neon merge/toYaml breakthrough, 2026-12-01	
 field:value/operations.rs:ReachContext.guard	D	borrowed path guard threaded through reachability traversal	derived from the canonical active path	keep		set/unset lane inventory, 2026-12-01	
 field:value/operations.rs:ReachContext.state	D	borrowed interpreter state threaded through reachability traversal	derived from the executing interpreter state	keep		set/unset lane inventory, 2026-12-01	
+field:value/operations.rs:ReachPending.items	D	pending values and object references for a reachability walk	query-local reachability worklist	keep		oncall CPU lane source audit	
 field:value/operations.rs:Reached.inputs	D	input subtree prefixes found by the alias query	derived from the canonical reachable value and heap	keep		set/unset lane inventory, 2026-12-01	
 field:value/operations.rs:Reached.undecided	G	unresolved decisions in the reachable-alias query	frozen decisions selecting references reached by the query	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/operations.rs:TransferInput.arguments	V	canonical runtime value/control owner TransferInput.arguments	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
@@ -880,6 +882,7 @@ field:value/use_policy.rs:Transfer.result	D	incremental destination transfer res
 field:value/validity.rs:Atom.ok	G	condition under which the effect writes nothing	validity atom	keep		validity-s1	
 field:value/validity.rs:Atom.reach	G	necessary condition of reaching an unknown effect	validity atom	keep		validity-s1	
 field:value/validity.rs:Chain.atom_ids	K	atom interning index	pure index over Chain.atoms	keep		validity-s1	
+field:value/validity.rs:Chain.conditions	K	document-level lowering of a validity atom condition	per-analysis predicate projection memo	keep		oncall CPU lane source audit	
 field:value/window_exits.rs:TerminalRun.tree	V	canonical runtime value/control owner TerminalRun.tree	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/yaml.rs:Arm.condition	G	executed output selection guard	exact frozen decision projection	keep		C06a frozen-output review, 2026-10-27	
 field:value/yaml.rs:Arm.pieces	D	bounded executed text projection	temporary frozen output pieces; no syntax execution	keep		C06a frozen-output review, 2026-10-27	
@@ -1186,6 +1189,7 @@ variant:value/consumption.rs:RequirementOrder::Predicate	G	shared immutable pred
 variant:value/control.rs:RangeInput::Exact	V	executed range-entry snapshot in the canonical loop runner	single runtime range classification; no replay or source-derived value	keep		C05 first-step owner audit, 2026-10-27	
 variant:value/control.rs:RangeInput::Summary	V	bounded range outcome in the canonical loop runner	single runtime range classification; no replay or source-derived value	keep		C05 summary member owner audit, 2026-10-27	
 variant:value/guard.rs:CachedGuard::Branch	R	representation of CachedGuard::Branch	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
+variant:value/guard.rs:GoalStep::Branch	D	feasible arms of one runtime guard proof goal	query-local proof state	keep		oncall CPU lane source audit	
 variant:value/guard.rs:RuntimeGuard::Branch	R	representation of RuntimeGuard::Branch	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 variant:value/heap_cache.rs:ObjectLookup::Hit	K	completed object cache lookup	derived cache result distinguishes a stored absent object from a miss; underlying heap snapshot remains authoritative	keep		ownership query audit, 2026-10-31	""
 variant:value/heap_coverage.rs:CoverageAnswer::Known	K	bounded derived coverage projection	evictable persistent query cursors and shared provenance; HeapVersion remains the storage owner	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
@@ -1273,6 +1277,7 @@ variant:value/mod.rs:TextPart::Select	R	representation of TextPart::Select	priva
 variant:value/mod.rs:TextPart::Unknown	R	representation of TextPart::Unknown	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 variant:value/mod.rs:ValueNode::Leaf	R	representation of ValueNode::Leaf	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 variant:value/mod.rs:ValueNode::Select	R	representation of ValueNode::Select	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
+variant:value/operations.rs:ReachItem::Value	D	runtime value queued for reachability expansion	query-local reachability worklist	keep		oncall CPU lane source audit	
 variant:value/operations.rs:TransferDemand::Choice	R	content consumer requests an existing member decision	single bounded value or effect dispatch continuation	keep		R3b operand-lifting ownership audit, 2026-10-28	
 variant:value/output.rs:Admission::Restricted	G	raw count-threshold relation	joint runtime reservation proof retained through histories	keep		Slice 3 runtime proof audit, 2026-10-28	
 variant:value/output.rs:CountExpressionKind::Increment	R	representation of CountExpressionKind::Increment	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	

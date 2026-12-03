@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use ahash::AHashMap;
-use helm_schema_core::{Predicate, Validity, ValidityAtom, ValuesPath};
+use helm_schema_core::{ConditionalGuard, Predicate, Validity, ValidityAtom, ValuesPath};
 
 /// The chain nodes and atoms of one analysis, and the atoms each node holds with its anchors'.
 #[derive(Debug, Default)]
@@ -23,6 +23,7 @@ pub(super) struct Chain {
     both_cache: AHashMap<(u64, u64), Validity>,
     atom_ids: AHashMap<(Predicate, bool, Option<Predicate>), u32>,
     atoms: Vec<ValidityAtom>,
+    conditions: AHashMap<Predicate, Option<ConditionalGuard>>,
 }
 
 impl Chain {
@@ -58,12 +59,14 @@ impl Chain {
             .entry((reach.clone(), exact_reach, ok.clone()))
             .or_insert(next);
         if id == next {
-            let atom = ValidityAtom::new(
-                reach,
-                exact_reach,
-                ok,
-                &mut crate::contract_signal_builder::validity_condition,
-            );
+            let atom = ValidityAtom::new(reach, exact_reach, ok, &mut |predicate| {
+                self.conditions
+                    .entry(predicate.clone())
+                    .or_insert_with(|| {
+                        crate::contract_signal_builder::validity_condition(predicate)
+                    })
+                    .clone()
+            });
             self.atoms.push(atom);
         }
         id

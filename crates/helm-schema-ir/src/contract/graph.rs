@@ -410,6 +410,19 @@ fn project_global_uses(uses: &mut Vec<ContractUse>, global_sources: &[String]) {
         return;
     };
     let dependency_global_segments = helm_schema_core::split_value_path(dependency_global);
+    let from = &helm_schema_core::ValuesPath::parse(dependency_global);
+    let targets = global_sources
+        .iter()
+        .map(|source| helm_schema_core::ValuesPath::parse(source))
+        .collect::<Vec<_>>();
+    let mut validity_maps = targets
+        .iter()
+        .map(|to| {
+            helm_schema_core::Validity::path_mapper(move |path| {
+                replace_value_path_prefix(path, from, to)
+            })
+        })
+        .collect::<Vec<_>>();
     let mut projected = Vec::with_capacity(uses.len());
     for dependency_use in std::mem::take(uses) {
         let source_segments = dependency_use
@@ -427,16 +440,22 @@ fn project_global_uses(uses: &mut Vec<ContractUse>, global_sources: &[String]) {
             continue;
         };
 
-        for (source_index, global_source) in global_sources.iter().enumerate() {
+        for (source_index, ((global_source, to), map_validity)) in global_sources
+            .iter()
+            .zip(&targets)
+            .zip(&mut validity_maps)
+            .enumerate()
+        {
             let selection_source = helm_schema_core::join_encoded_value_path(
                 helm_schema_core::split_value_path(global_source)
                     .into_iter()
                     .chain(selection_relative.iter().cloned()),
             );
             let mut selected_use = dependency_use.clone();
-            selected_use.map_value_paths_shared(&mut |path| {
-                replace_value_path_prefix(path, dependency_global, global_source)
-            });
+            let validity = selected_use.validity.take();
+            selected_use
+                .map_value_paths_shared(&mut |path| replace_value_path_prefix(path, from, to));
+            selected_use.validity = validity.as_ref().map(map_validity);
             selected_use.condition =
                 selected_use
                     .condition
@@ -512,20 +531,16 @@ fn global_source_selection_guards(
 
 fn replace_value_path_prefix(
     path: helm_schema_core::ValuesPath,
-    from: &str,
-    to: &str,
+    from: &helm_schema_core::ValuesPath,
+    to: &helm_schema_core::ValuesPath,
 ) -> helm_schema_core::ValuesPath {
-    let from = helm_schema_core::ValuesPath::parse(from);
-    if path != from && !path.is_descendant_of(&from) {
+    if path != *from && !path.is_descendant_of(from) {
         return path;
     }
-    let relative = path
-        .segments()
-        .skip(from.segments().len())
-        .cloned()
-        .collect::<Vec<_>>();
-    let target = helm_schema_core::ValuesPath::parse(to);
-    helm_schema_core::ValuesPath::from_segments(target.segments().chain(&relative))
+    helm_schema_core::ValuesPath::from_segments(
+        to.segments()
+            .chain(path.segments().skip(from.segments().len())),
+    )
 }
 
 fn project_global_fail_captures(
@@ -572,18 +587,19 @@ fn project_global_fail_captures(
                     .into_iter()
                     .chain(selection_relative.iter().cloned()),
             );
+            let target = helm_schema_core::ValuesPath::parse(global_source);
             let mut selected_capture = dependency_capture.clone();
             selected_capture.conjunction = selected_capture
                 .conjunction
                 .into_iter()
                 .map(|predicate| {
                     predicate.map_value_paths_shared(&mut |path| {
-                        replace_value_path_prefix(path, dependency_global, global_source)
+                        replace_value_path_prefix(path, &dependency_global_path, &target)
                     })
                 })
                 .collect();
             selected_capture.kind.map_value_paths(&mut |path| {
-                replace_value_path_prefix(path, dependency_global, global_source)
+                replace_value_path_prefix(path, &dependency_global_path, &target)
             });
             selected_capture.conjunction.extend(
                 global_source_selection_guards(
@@ -899,8 +915,9 @@ fn project_global_failure_guard(
         .into_iter()
         .map(Predicate::from)
         .collect::<Vec<_>>();
+        let target = ValuesPath::parse(global_source);
         conjunction.push(Predicate::from(guard.clone().map_value_paths(
-            &mut |path| replace_value_path_prefix(path, dependency_global, global_source),
+            &mut |path| replace_value_path_prefix(path, &dependency_path, &target),
         )));
         alternatives.push(Predicate::And(conjunction));
     }

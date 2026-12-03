@@ -775,13 +775,11 @@ impl CanonicalGuards {
             return no;
         }
         let node = FormNode { decision, no, yes };
-        if let Some(form) = self.unique.get(&node) {
-            return *form;
-        }
-        let form = u32::try_from(self.nodes.len() + 2).unwrap_or(u32::MAX);
-        self.nodes.push(node);
-        self.unique.insert(node, form);
-        form
+        *self.unique.entry(node).or_insert_with(|| {
+            let form = u32::try_from(self.nodes.len() + 2).unwrap_or(u32::MAX);
+            self.nodes.push(node);
+            form
+        })
     }
 
     fn terminal_ite([test, yes, no]: [u32; 3]) -> Option<u32> {
@@ -869,22 +867,37 @@ impl CanonicalGuards {
                 } else {
                     query.root.get_or_insert(id);
                     query.visit(id)?;
+                    let nodes = operands.map(|form| self.node(form));
+                    let decision = nodes.iter().flatten().map(|node| node.decision).max()?;
+                    let cofactors = |form, node: Option<FormNode>| match node {
+                        Some(node) if node.decision == decision => (node.no, node.yes),
+                        Some(_) | None => (form, form),
+                    };
                     let [test, yes, no] = operands;
-                    let decision = operands
-                        .into_iter()
-                        .filter_map(|form| self.top(form))
-                        .max()?;
-                    let (test_no, test_yes) = self.cofactors(test, decision);
-                    let (yes_no, yes_yes) = self.cofactors(yes, decision);
-                    let (no_no, no_yes) = self.cofactors(no, decision);
-                    pending.push(IteFrame {
-                        id,
-                        decision,
-                        low: [test_no, yes_no, no_no],
-                        high: None,
-                    });
-                    operands = [test_yes, yes_yes, no_yes];
-                    continue;
+                    let [test_node, yes_node, no_node] = nodes;
+                    let (test_no, test_yes) = cofactors(test, test_node);
+                    let (yes_no, yes_yes) = cofactors(yes, yes_node);
+                    let (no_no, no_yes) = cofactors(no, no_node);
+                    let low = [test_no, yes_no, no_no];
+                    let high = [test_yes, yes_yes, no_yes];
+                    if let Some((no, yes)) = Self::terminal_ite(low).zip(Self::terminal_ite(high)) {
+                        let value = self.make(decision, no, yes);
+                        self.composed
+                            .store(id, value, [None, None], self.memo_capacity, query)?;
+                        Completed {
+                            value,
+                            id: Some(id),
+                        }
+                    } else {
+                        pending.push(IteFrame {
+                            id,
+                            decision,
+                            low,
+                            high: None,
+                        });
+                        operands = high;
+                        continue;
+                    }
                 }
             };
             loop {

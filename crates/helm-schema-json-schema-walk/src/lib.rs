@@ -2,6 +2,7 @@
 
 use fluent_uri::pct_enc::encoder::Fragment;
 use serde_json::{Map, Value};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::convert::Infallible;
 
@@ -404,7 +405,7 @@ impl DefinitionReference {
 /// document, or does not point into a definitions container.
 #[must_use]
 pub fn parse_definition_reference(reference: &str) -> Option<DefinitionReference> {
-    let fragment = local_reference_fragment(reference)?;
+    let fragment = decoded_local_reference_fragment(reference)?;
     let (container, rest) = fragment.strip_prefix('/')?.split_once('/')?;
     let keyword = DefinitionsKeyword::ALL
         .into_iter()
@@ -425,11 +426,15 @@ pub fn parse_definition_reference(reference: &str) -> Option<DefinitionReference
 /// valid URI reference.
 #[must_use]
 pub fn local_reference_fragment(reference: &str) -> Option<String> {
+    decoded_local_reference_fragment(reference).map(Cow::into_owned)
+}
+
+fn decoded_local_reference_fragment(reference: &str) -> Option<Cow<'_, str>> {
     // RFC 3986 fragment characters other than `%` decode to themselves.
     if let Some(fragment) = reference.strip_prefix('#')
         && fragment.bytes().all(is_unencoded_fragment_byte)
     {
-        return Some(fragment.to_string());
+        return Some(Cow::Borrowed(fragment));
     }
     let parsed = fluent_uri::UriRef::parse(reference).ok()?;
     if parsed.has_scheme()
@@ -439,7 +444,9 @@ pub fn local_reference_fragment(reference: &str) -> Option<String> {
     {
         return None;
     }
-    Some(parsed.fragment()?.decode().to_string().ok()?.into_owned())
+    Some(Cow::Owned(
+        parsed.fragment()?.decode().to_string().ok()?.into_owned(),
+    ))
 }
 
 /// Whether `byte` may appear unencoded in an RFC 3986 fragment: an

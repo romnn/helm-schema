@@ -30,6 +30,7 @@ pub(super) struct DecisionNode {
     no: RuntimeGuard,
     input_exact: bool,
     alias_free: bool,
+    witnesses: u64,
     queries: Rc<GuardQueries>,
     retained_work: OnceCell<Box<RetainedGuardNodes>>,
     impossible: OnceCell<bool>,
@@ -398,6 +399,16 @@ struct Goal<'a> {
     guard: &'a RuntimeGuard,
     value: bool,
 }
+
+enum GoalStep<'a> {
+    Satisfied,
+    Contradiction,
+    Branch {
+        node: &'a DecisionNode,
+        yes: bool,
+        no: bool,
+    },
+}
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct GuardProofKey {
     context: usize,
@@ -412,6 +423,47 @@ struct Search<'a> {
 }
 
 impl<'a> Search<'a> {
+    fn step(&mut self, Goal { guard, value }: Goal<'a>) -> GoalStep<'a> {
+        let RuntimeGuard::Branch(node) = guard else {
+            return if matches!(guard, RuntimeGuard::True) == value {
+                GoalStep::Satisfied
+            } else {
+                GoalStep::Contradiction
+            };
+        };
+        let context = Rc::as_ptr(&node.queries) as usize;
+        if !self.expanded.insert(GuardProofKey {
+            context,
+            id: node.id,
+            value,
+        }) {
+            return GoalStep::Satisfied;
+        }
+        let atom = GuardProofKey {
+            context,
+            id: node.test.id,
+            value: false,
+        };
+        let fixed = if node.test.runtime.is_none() {
+            self.bindings.get(&atom).copied()
+        } else {
+            None
+        };
+        let possible = |taken| {
+            let arm = if taken { &node.yes } else { &node.no };
+            fixed.is_none_or(|fixed| fixed == taken)
+                && !matches!(
+                    (arm, value),
+                    (RuntimeGuard::False, true) | (RuntimeGuard::True, false)
+                )
+        };
+        GoalStep::Branch {
+            node,
+            yes: possible(true),
+            no: possible(false),
+        }
+    }
+
     fn enter(&mut self, node: &'a DecisionNode, value: bool, taken: bool) {
         if let Some(runtime) = &node.test.runtime {
             self.pending.push(Goal {
@@ -437,6 +489,14 @@ impl<'a> Search<'a> {
 }
 
 impl RuntimeGuard {
+    fn witnesses(&self) -> u64 {
+        match self {
+            Self::False => 0,
+            Self::True => u64::MAX,
+            Self::Branch(node) => node.witnesses,
+        }
+    }
+
     fn is_alias_free(&self) -> bool {
         match self {
             Self::False | Self::True => true,
@@ -474,29 +534,56 @@ impl RuntimeGuard {
         match self {
             Self::False => true,
             Self::True => false,
-            Self::Branch(node) if node.alias_free => false,
-            Self::Branch(node) => {
-                if let Some(&impossible) = node.impossible.get() {
-                    return impossible;
-                }
-                self.compatible(true, &Self::True, true)
-                    .is_some_and(|possible| *node.impossible.get_or_init(|| !possible))
-            }
+            Self::Branch(node) if node.alias_free || node.witnesses != 0 => false,
+            Self::Branch(node) => *node.impossible.get_or_init(|| {
+                !self.has_witness()
+                    && self
+                        .compatible(true, &Self::True, true)
+                        .is_some_and(|possible| !possible)
+            }),
         }
     }
 
-    pub(super) fn implies_test(&self, test: &FrozenTest) -> Option<bool> {
-        let compatible = |outcome| match &test.runtime {
-            Some(other) => self.compatible(true, other, outcome),
-            None => self.possible_atom(test.id, outcome, true),
+    fn has_witness(&self) -> bool {
+        // Prove only the first consistent path, without copying alternate searches.
+        // A contradiction or exhaustion leaves the full proof in charge.
+        let mut search = Search {
+            pending: vec![Goal {
+                guard: self,
+                value: true,
+            }],
+            bindings: AHashMap::new(),
+            expanded: AHashSet::new(),
         };
-        if compatible(false) == Some(false) {
-            Some(true)
-        } else if compatible(true) == Some(false) {
-            Some(false)
-        } else {
-            None
+        let mut work = GuardWorkBudget::new(MAX_PROJECTION_WORK);
+        while let Some(goal) = search.pending.pop() {
+            if work.consume(1).is_err() {
+                return false;
+            }
+            match search.step(goal) {
+                GoalStep::Satisfied => {}
+                GoalStep::Contradiction
+                | GoalStep::Branch {
+                    yes: false,
+                    no: false,
+                    node: _,
+                } => {
+                    return false;
+                }
+                GoalStep::Branch { node, yes, no: _ } => search.enter(node, goal.value, yes),
+            }
         }
+        true
+    }
+
+    pub(super) fn implies_test(&self, test: &FrozenTest) -> Option<bool> {
+        implied_outcome(self.witnesses(), test.witnesses(), |outcome| {
+            let compatible = match &test.runtime {
+                Some(other) => self.compatible(true, other, outcome),
+                None => self.possible_atom(test.id, outcome, true),
+            };
+            compatible == Some(false)
+        })
     }
 
     pub(super) fn id(&self) -> u64 {
@@ -589,7 +676,8 @@ impl RuntimeGuard {
     }
 
     pub(super) fn overlaps(&self, other: &Self) -> bool {
-        self.compatible(true, other, true).unwrap_or(true)
+        self.witnesses() & other.witnesses() != 0
+            || self.compatible(true, other, true).unwrap_or(true)
     }
 
     fn compatible(&self, outcome: bool, other: &Self, other_outcome: bool) -> Option<bool> {
@@ -713,43 +801,17 @@ impl RuntimeGuard {
         let mut alternatives = vec![initial];
         while let Some(mut search) = alternatives.pop() {
             let mut consistent = true;
-            while let Some(Goal { guard, value }) = search.pending.pop() {
+            while let Some(goal) = search.pending.pop() {
                 work.consume(1).ok()?;
-                let node = match guard {
-                    Self::False | Self::True => {
-                        if matches!(guard, Self::True) != value {
-                            consistent = false;
-                            break;
-                        }
-                        continue;
+                let (node, yes, no) = match search.step(goal) {
+                    GoalStep::Satisfied => continue,
+                    GoalStep::Contradiction => {
+                        consistent = false;
+                        break;
                     }
-                    Self::Branch(node) => node,
+                    GoalStep::Branch { node, yes, no } => (node, yes, no),
                 };
-                let context = Rc::as_ptr(&node.queries) as usize;
-                if !search.expanded.insert(GuardProofKey {
-                    context,
-                    id: node.id,
-                    value,
-                }) {
-                    continue;
-                }
-                let atom = GuardProofKey {
-                    context,
-                    id: node.test.id,
-                    value: false,
-                };
-                let fixed = if node.test.runtime.is_none() {
-                    search.bindings.get(&atom).copied()
-                } else {
-                    None
-                };
-                let possible = |taken| {
-                    let arm = if taken { &node.yes } else { &node.no };
-                    fixed.is_none_or(|fixed| fixed == taken)
-                        && !matches!((arm, value), (Self::False, true) | (Self::True, false))
-                };
-                let yes = possible(true);
-                let no = possible(false);
+                let value = goal.value;
                 if yes && no {
                     work.consume(
                         search.pending.len() + search.bindings.len() + search.expanded.len() + 1,
@@ -777,6 +839,13 @@ impl RuntimeGuard {
 }
 
 impl FrozenTest {
+    fn witnesses(&self) -> u64 {
+        self.runtime.as_ref().map_or_else(
+            || ahash::RandomState::with_seeds(1, 2, 3, 4).hash_one(self.id),
+            RuntimeGuard::witnesses,
+        )
+    }
+
     pub(super) fn capability_guard(
         &self,
         taken: bool,
@@ -852,19 +921,34 @@ impl FrozenTest {
         if self.id == other.id {
             return Some(taken);
         }
-        let compatible = |outcome| match (&self.runtime, &other.runtime) {
-            (Some(left), Some(right)) => left.compatible(taken, right, outcome),
-            (Some(left), None) => left.possible_atom(other.id, outcome, taken),
-            (None, Some(right)) => right.possible_atom(self.id, taken, outcome),
-            (None, None) => Some(true),
-        };
-        if compatible(false) == Some(false) {
-            Some(true)
-        } else if compatible(true) == Some(false) {
-            Some(false)
-        } else {
-            None
+        if self.runtime.is_none() && other.runtime.is_none() {
+            return None;
         }
+        let witnesses = self.witnesses();
+        let witnesses = if taken { witnesses } else { !witnesses };
+        implied_outcome(witnesses, other.witnesses(), |outcome| {
+            let compatible = match (&self.runtime, &other.runtime) {
+                (Some(left), Some(right)) => left.compatible(taken, right, outcome),
+                (Some(left), None) => left.possible_atom(other.id, outcome, taken),
+                (None, Some(right)) => right.possible_atom(self.id, taken, outcome),
+                (None, None) => Some(true),
+            };
+            compatible == Some(false)
+        })
+    }
+}
+
+fn implied_outcome(
+    witnesses: u64,
+    test: u64,
+    mut incompatible: impl FnMut(bool) -> bool,
+) -> Option<bool> {
+    if witnesses & !test == 0 && incompatible(false) {
+        Some(true)
+    } else if witnesses & test == 0 && incompatible(true) {
+        Some(false)
+    } else {
+        None
     }
 }
 
@@ -949,6 +1033,10 @@ impl DecisionStore {
         ) && yes.is_input_exact()
             && no.is_input_exact();
         let alias_free = test.runtime.is_none() && yes.is_alias_free() && no.is_alias_free();
+        // Each bit is the result under one fixed assignment of all input decisions.
+        // A set bit proves feasibility, while zero leaves the ordinary proof in charge.
+        let test_witnesses = test.witnesses();
+        let witnesses = (test_witnesses & yes.witnesses()) | (!test_witnesses & no.witnesses());
         let node = Rc::new(DecisionNode {
             id,
             test,
@@ -956,6 +1044,7 @@ impl DecisionStore {
             no,
             input_exact,
             alias_free,
+            witnesses,
             queries: Rc::clone(&self.queries),
             retained_work: OnceCell::new(),
             impossible: OnceCell::new(),

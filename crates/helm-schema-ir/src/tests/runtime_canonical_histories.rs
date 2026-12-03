@@ -425,6 +425,9 @@ fn canonical_guard_queries_ignore_warm_shuffled_and_tiny_histories() {
             });
             if let Some(result) = cold {
                 sim_assert_eq!(have: result, want: exact);
+                if left_value && right_value {
+                    sim_assert_eq!(have: left.overlaps(right), want: result);
+                }
             }
             sim_assert_eq!(have: warm.compatible(operands, context), want: cold);
             sim_assert_eq!(have: shuffled.compatible(operands, context), want: cold);
