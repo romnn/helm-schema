@@ -913,15 +913,6 @@
     },
     {
       "condition": [
-        []
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "global"
-    },
-    {
-      "condition": [
         [
           {
             "path": "global.commonLabels",
@@ -970,11 +961,6 @@
       "condition": [
         [
           {
-            "path": "global",
-            "type": "not_eq",
-            "value": null
-          },
-          {
             "key": "hostUsers",
             "path": "global",
             "type": "has_key"
@@ -990,25 +976,11 @@
       "condition": [
         [
           {
-            "path": "global",
-            "type": "not_eq",
-            "value": null
-          },
-          {
             "key": "hostUsers",
             "path": "global",
             "type": "has_key"
           }
         ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "global.hostUsers"
-    },
-    {
-      "condition": [
-        []
       ],
       "kind": "WidenedDependency",
       "path": [],
@@ -1019,11 +991,6 @@
       "condition": [
         [
           {
-            "path": "global",
-            "type": "not_eq",
-            "value": null
-          },
-          {
             "key": "hostUsers",
             "path": "global",
             "type": "has_key"
@@ -1031,6 +998,15 @@
         ]
       ],
       "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "global.hostUsers"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
       "path": [],
       "resource": null,
       "source_expr": "global.hostUsers"
@@ -2019,10 +1995,6 @@
             "type": "truthy"
           },
           {
-            "path": "image.tag",
-            "type": "truthy"
-          },
-          {
             "alternatives": [
               [
                 {
@@ -2096,48 +2068,6 @@
         [
           {
             "path": "image",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "image.digest",
-                  "type": "not"
-                }
-              ],
-              [
-                {
-                  "path": "image",
-                  "type": "eq",
-                  "value": null
-                }
-              ],
-              [
-                {
-                  "path": "image",
-                  "type": "absent"
-                }
-              ]
-            ],
-            "type": "any_of"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "image.tag"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "image",
-            "type": "truthy"
-          },
-          {
-            "path": "image.tag",
             "type": "truthy"
           },
           {
@@ -2719,20 +2649,6 @@
           {
             "path": "nameOverride",
             "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "nameOverride",
-            "type": "truthy"
           },
           {
             "path": "serviceAccount.create",
@@ -2817,18 +2733,14 @@
       "condition": [
         [
           {
-            "path": "nameOverride",
+            "path": "serviceAccount.create",
             "type": "truthy"
-          },
-          {
-            "path": "fullnameOverride",
-            "type": "not"
           }
         ],
         [
           {
-            "path": "serviceAccount.create",
-            "type": "truthy"
+            "path": "fullnameOverride",
+            "type": "not"
           }
         ]
       ],

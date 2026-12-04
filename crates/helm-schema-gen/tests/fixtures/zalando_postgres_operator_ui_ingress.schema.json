@@ -4,7 +4,7 @@
   "allOf": [
     {
       "if": {
-        "$ref": "#/definitions/helm-condition-2"
+        "$ref": "#/definitions/helm-condition-1"
       },
       "then": {
         "additionalProperties": {},
@@ -112,7 +112,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/helm-condition-4"
+        "$ref": "#/definitions/helm-condition-3"
       },
       "then": {
         "allOf": [
@@ -207,7 +207,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/helm-condition-6"
+        "$ref": "#/definitions/helm-condition-5"
       },
       "then": {
         "additionalProperties": {},
@@ -330,7 +330,7 @@
             ]
           },
           {
-            "$ref": "#/definitions/helm-condition-13"
+            "$ref": "#/definitions/helm-condition-12"
           }
         ]
       },
@@ -365,63 +365,20 @@
       "else": false,
       "if": {
         "properties": {
-          "ingress": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
+          "fullnameOverride": {
+            "$ref": "#/definitions/t"
           }
         },
         "required": [
-          "ingress"
+          "fullnameOverride"
         ],
         "type": "object"
       },
-      "then": true
+      "then": {
+        "$ref": "#/definitions/helm-condition-0"
+      }
     },
     "helm-condition-10": {
-      "allOf": [
-        {
-          "properties": {
-            "fullnameOverride": {
-              "$ref": "#/definitions/t"
-            }
-          },
-          "required": [
-            "fullnameOverride"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "ingress": {
-              "properties": {
-                "enabled": {
-                  "$ref": "#/definitions/t"
-                }
-              },
-              "required": [
-                "enabled"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "ingress"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-9"
-        }
-      ]
-    },
-    "helm-condition-11": {
       "not": {
         "properties": {
           "fullnameOverride": {
@@ -434,7 +391,7 @@
         "type": "object"
       }
     },
-    "helm-condition-12": {
+    "helm-condition-11": {
       "allOf": [
         {
           "properties": {
@@ -467,44 +424,27 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-11"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-7"
-        }
-      ]
-    },
-    "helm-condition-13": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/helm-condition-8"
-        },
-        {
           "$ref": "#/definitions/helm-condition-10"
         },
         {
-          "$ref": "#/definitions/helm-condition-12"
+          "$ref": "#/definitions/helm-condition-6"
+        }
+      ]
+    },
+    "helm-condition-12": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/helm-condition-7"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-9"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-11"
         }
       ]
     },
     "helm-condition-2": {
-      "else": false,
-      "if": {
-        "properties": {
-          "fullnameOverride": {
-            "$ref": "#/definitions/t"
-          }
-        },
-        "required": [
-          "fullnameOverride"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "$ref": "#/definitions/helm-condition-1"
-      }
-    },
-    "helm-condition-3": {
       "else": false,
       "if": {
         "properties": {
@@ -527,7 +467,7 @@
       },
       "then": true
     },
-    "helm-condition-4": {
+    "helm-condition-3": {
       "else": false,
       "if": {
         "properties": {
@@ -549,10 +489,10 @@
         "type": "object"
       },
       "then": {
-        "$ref": "#/definitions/helm-condition-3"
+        "$ref": "#/definitions/helm-condition-2"
       }
     },
-    "helm-condition-5": {
+    "helm-condition-4": {
       "else": false,
       "if": {
         "properties": {
@@ -567,7 +507,7 @@
       },
       "then": true
     },
-    "helm-condition-6": {
+    "helm-condition-5": {
       "else": false,
       "if": {
         "properties": {
@@ -589,10 +529,10 @@
         "type": "object"
       },
       "then": {
-        "$ref": "#/definitions/helm-condition-5"
+        "$ref": "#/definitions/helm-condition-4"
       }
     },
-    "helm-condition-7": {
+    "helm-condition-6": {
       "not": {
         "properties": {
           "nameOverride": {
@@ -605,7 +545,7 @@
         "type": "object"
       }
     },
-    "helm-condition-8": {
+    "helm-condition-7": {
       "allOf": [
         {
           "properties": {
@@ -660,11 +600,11 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-7"
+          "$ref": "#/definitions/helm-condition-6"
         }
       ]
     },
-    "helm-condition-9": {
+    "helm-condition-8": {
       "not": {
         "properties": {
           "fullnameOverride": {
@@ -676,6 +616,43 @@
         ],
         "type": "object"
       }
+    },
+    "helm-condition-9": {
+      "allOf": [
+        {
+          "properties": {
+            "fullnameOverride": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "fullnameOverride"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "ingress": {
+              "properties": {
+                "enabled": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "enabled"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ingress"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-8"
+        }
+      ]
     },
     "t": {
       "anyOf": [

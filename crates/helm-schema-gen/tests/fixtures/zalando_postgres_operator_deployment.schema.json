@@ -30,14 +30,7 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/helm-condition-8"
-          },
-          {
-            "$ref": "#/definitions/helm-condition-13"
-          }
-        ]
+        "$ref": "#/definitions/helm-condition-9"
       },
       "then": false
     }
@@ -72,55 +65,6 @@
         "type": "object"
       },
       "then": true
-    },
-    "helm-condition-10": {
-      "not": {
-        "$ref": "#/definitions/helm-condition-6"
-      }
-    },
-    "helm-condition-11": {
-      "not": {
-        "properties": {
-          "fullnameOverride": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "fullnameOverride"
-        ],
-        "type": "object"
-      }
-    },
-    "helm-condition-12": {
-      "allOf": [
-        {
-          "properties": {
-            "fullnameOverride": {
-              "$ref": "#/definitions/t"
-            }
-          },
-          "required": [
-            "fullnameOverride"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-11"
-        }
-      ]
-    },
-    "helm-condition-13": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/helm-condition-9"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-10"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-12"
-        }
-      ]
     },
     "helm-condition-2": {
       "anyOf": [
@@ -195,36 +139,10 @@
     },
     "helm-condition-3": {
       "not": {
-        "properties": {
-          "fullnameOverride": {
-            "$ref": "#/definitions/t"
-          }
-        },
-        "required": [
-          "fullnameOverride"
-        ],
-        "type": "object"
+        "$ref": "#/definitions/helm-condition-2"
       }
     },
     "helm-condition-4": {
-      "anyOf": [
-        {
-          "properties": {
-            "fullnameOverride": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "fullnameOverride"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/helm-condition-3"
-        }
-      ]
-    },
-    "helm-condition-5": {
       "not": {
         "properties": {
           "nameOverride": {
@@ -237,7 +155,7 @@
         "type": "object"
       }
     },
-    "helm-condition-6": {
+    "helm-condition-5": {
       "anyOf": [
         {
           "properties": {
@@ -251,32 +169,58 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-5"
+          "$ref": "#/definitions/helm-condition-4"
         }
       ]
     },
+    "helm-condition-6": {
+      "not": {
+        "$ref": "#/definitions/helm-condition-5"
+      }
+    },
     "helm-condition-7": {
+      "not": {
+        "properties": {
+          "fullnameOverride": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fullnameOverride"
+        ],
+        "type": "object"
+      }
+    },
+    "helm-condition-8": {
       "allOf": [
         {
-          "$ref": "#/definitions/helm-condition-2"
+          "properties": {
+            "fullnameOverride": {
+              "$ref": "#/definitions/t"
+            }
+          },
+          "required": [
+            "fullnameOverride"
+          ],
+          "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-4"
+          "$ref": "#/definitions/helm-condition-7"
+        }
+      ]
+    },
+    "helm-condition-9": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/helm-condition-3"
         },
         {
           "$ref": "#/definitions/helm-condition-6"
+        },
+        {
+          "$ref": "#/definitions/helm-condition-8"
         }
       ]
-    },
-    "helm-condition-8": {
-      "not": {
-        "$ref": "#/definitions/helm-condition-7"
-      }
-    },
-    "helm-condition-9": {
-      "not": {
-        "$ref": "#/definitions/helm-condition-2"
-      }
     },
     "t": {
       "anyOf": [
