@@ -166,6 +166,7 @@ impl LintDecidingContext {
 struct FailingLintProofDocuments<'a> {
     raw: Option<&'a Value>,
     floor: Vec<&'a Value>,
+    terminal: bool,
     dependency_boundaries: Option<GuardEncoding<'a>>,
 }
 
@@ -269,8 +270,9 @@ pub(crate) struct LintRequirement {
 ///
 /// A constraint the coalesced defaults violate too is kept: the chart's own
 /// defaults are rejected either way.
-/// Terminal failures additionally require the dependency roots they read and
-/// the dependency-supplied members absent from the raw defaults to be supplied.
+/// Guarded requirements also account for the deletion of a declared dependency
+/// root. Terminal proofs additionally require the dependency-supplied members
+/// absent from the raw defaults to be supplied.
 /// An arbitrary override can delete a root or activate a dormant dependency;
 /// judging only the default documents cannot establish its render-time guard.
 pub(crate) struct UncoalescedRootGate<'a> {
@@ -641,9 +643,8 @@ impl<'a> UncoalescedRootGate<'a> {
         let Some(partitions) = partition_lint_verdicts(graph, &instances, observe) else {
             return Vec::new();
         };
-        let dependency_boundaries = (then_value == Value::Bool(false)
-            && !encoding.absence.dependency_roots.is_empty())
-        .then_some(encoding);
+        let dependency_boundaries =
+            (!encoding.absence.dependency_roots.is_empty()).then_some(encoding);
         let mut emissions = LintProofEmissions::default();
         for partition in partitions {
             let verdict = partition.context.join(&extras);
@@ -669,6 +670,7 @@ impl<'a> UncoalescedRootGate<'a> {
             let failing = FailingLintProofDocuments {
                 raw: raw_fails.then_some(raw),
                 floor: failing_floor,
+                terminal: then_value == Value::Bool(false),
                 dependency_boundaries,
             };
             self.emit_lint_proof(
@@ -809,8 +811,11 @@ impl<'a> UncoalescedRootGate<'a> {
     ) -> LintDecidingContext {
         let mut context = LintDecidingContext::default();
         if let Some(encoding) = failing.dependency_boundaries {
-            context.boundaries =
-                self.collect_dependency_boundaries(raw, anchor, std::iter::once(guard), encoding);
+            context.boundaries = if failing.terminal {
+                self.collect_dependency_boundaries(raw, anchor, std::iter::once(guard), encoding)
+            } else {
+                self.deletable_dependency_roots(raw, anchor, std::iter::once(guard), encoding)
+            };
         }
         let keep_floor_guard =
             !failing.floor.is_empty() && self.guard_holds_on_floor(guard, floor_yaml);
@@ -1052,7 +1057,7 @@ impl<'a> UncoalescedRootGate<'a> {
         let mut deciding_paths = if then_value == Value::Bool(false) {
             self.dependency_boundary_paths(&anchor, guard_row, encoding)
         } else {
-            BTreeSet::new()
+            self.deletable_dependency_roots(uncoalesced_root, &anchor, guard_row.iter(), encoding)
         };
         let mut document = (!deciding_paths.is_empty()).then_some(LintDocument::Floor);
         if self.fails_only_lint(
@@ -1242,6 +1247,50 @@ impl<'a> UncoalescedRootGate<'a> {
             })
             .paths
             .clone()
+    }
+
+    /// A null override removes a declared dependency table from raw lint. Guards
+    /// reading into it can then disagree with the reads from the refilled chart.
+    /// A null for an undeclared key survives raw lint, and a supplied dependency
+    /// keeps its own member-level checks.
+    fn deletable_dependency_roots<'guard>(
+        &self,
+        raw: &Value,
+        anchor: &ValuesPath,
+        guards: impl IntoIterator<Item = &'guard ConditionalGuard>,
+        encoding: GuardEncoding<'_>,
+    ) -> BTreeSet<ValuesPath> {
+        if encoding.absence.dependency_roots.is_empty() {
+            return BTreeSet::new();
+        }
+        let roots = encoding
+            .absence
+            .dependency_roots
+            .iter()
+            .filter_map(|keys| {
+                let root = ValuesPath::from_segments(keys.iter().cloned());
+                let declared = keys.iter().try_fold(raw, |table, key| table.get(key));
+                (declared.is_some_and(Value::is_object)
+                    && anchor != &root
+                    && !anchor.is_descendant_of(&root))
+                .then_some(root)
+            })
+            .collect::<Vec<_>>();
+        let mut deciding = BTreeSet::new();
+        for guard in guards {
+            let paths = self.tested_guard_paths(guard);
+            deciding.extend(
+                roots
+                    .iter()
+                    .filter(|root| {
+                        paths
+                            .iter()
+                            .any(|path| path == *root || path.is_descendant_of(root))
+                    })
+                    .cloned(),
+            );
+        }
+        deciding
     }
 
     fn collect_dependency_boundaries<'guard>(

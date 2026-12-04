@@ -208,6 +208,7 @@ pub struct AcceptanceInputs {
     chart: Chart,
     raw_values: Option<RawValues>,
     templates_directory: bool,
+    ignores_root_schema: bool,
 }
 
 // Raw lint reads even ignored files; its parse failures must not reject template inputs.
@@ -226,7 +227,8 @@ impl AcceptanceInputs {
     ///
     /// Returns loader or filesystem failures.
     pub fn load(chart_dir: &Path) -> Result<Self, ValuesError> {
-        let chart = chart::load_directory(chart_dir)?;
+        let rules = chart::directory_rules(chart_dir)?;
+        let chart = chart::load_directory(chart_dir, &rules)?;
         let path = chart_dir.join("values.yaml");
         let raw_values = if path.exists() {
             let bytes = std::fs::read(&path).map_err(|source| ValuesError::Io {
@@ -246,6 +248,7 @@ impl AcceptanceInputs {
             chart,
             raw_values,
             templates_directory: chart_dir.join("templates").is_dir(),
+            ignores_root_schema: rules.ignores("values.schema.json", false),
         })
     }
 
@@ -278,6 +281,11 @@ impl AcceptanceInputs {
                 if !self.templates_directory {
                     return Err(ValuesError::NotValidated(
                         "lint's template rule needs a templates directory".to_string(),
+                    ));
+                }
+                if self.ignores_root_schema {
+                    return Err(ValuesError::NotValidated(
+                        "lint's directory loader ignores the root values.schema.json".to_string(),
                     ));
                 }
                 // The values rule runs first and rewrites the overrides' nested

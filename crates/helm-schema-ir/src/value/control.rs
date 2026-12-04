@@ -1561,7 +1561,7 @@ fn group_dependencies(group: &[Exit]) -> GroupDependencies {
         }
     }
     let mut regions = std::collections::BTreeSet::new();
-    super::read_set::ReadSet::regions(group.iter().map(|exit| &exit.state.reads))
+    super::read_set::ReadSet::regions(group.iter().map(|exit| &exit.state.reads), |_| true)
         .visit(|_, paths| regions.extend(paths.iter().cloned()));
     inputs.extend(regions.iter().cloned());
     reads.insert_regions(&regions, &Predicate::True);

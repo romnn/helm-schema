@@ -109,28 +109,18 @@ fn expected_schema(case: &Case) -> eyre::Result<Value> {
         BooleanDomain::Either => {}
     }
     if case.outer_gate {
-        if let Some(kind_failure) = failing.first_mut() {
-            *kind_failure = ConditionalGuard::AllOf(
-                vec![
-                    ConditionalGuard::Truthy {
-                        path: ValuesPath::parse("choose"),
-                    },
-                    kind_failure.clone(),
-                ]
-                .into(),
-            );
-        }
         failing = failing
             .into_iter()
             .map(|failure| {
-                let mut terms = match failure {
-                    ConditionalGuard::AllOf(terms) => std::sync::Arc::unwrap_or_clone(terms),
-                    term => vec![term],
-                };
-                terms.push(ConditionalGuard::Truthy {
-                    path: ValuesPath::parse("outer"),
-                });
-                ConditionalGuard::AllOf(terms.into())
+                ConditionalGuard::AllOf(
+                    vec![
+                        failure,
+                        ConditionalGuard::Truthy {
+                            path: ValuesPath::parse("outer"),
+                        },
+                    ]
+                    .into(),
+                )
             })
             .collect();
     }
@@ -192,50 +182,58 @@ fn selected_abort_projection_matches_the_complete_terminal_schema() -> eyre::Res
 #[test]
 fn selected_abort_projection_preserves_the_full_input_type_domain() -> eyre::Result<()> {
     for case in cases() {
-        let schema = observed_schema(&case);
-        let validator = jsonschema::validator_for(&schema)?;
-        for value in [
-            Value::Null,
-            json!(false),
-            json!(true),
-            json!(0),
-            json!(1),
-            json!(1.5),
-            json!(""),
-            json!("text"),
-            json!([]),
-            json!([1]),
-            json!({}),
-            json!({"x": 1}),
-        ] {
-            let want = match case.domain {
-                BooleanDomain::True => value == json!(true),
-                BooleanDomain::False => value == json!(false),
-                BooleanDomain::Either => value.is_boolean(),
-            };
-            let instance = if case.outer_gate {
-                json!({"outer": true, "choose": value.clone()})
-            } else {
-                json!({"choose": value.clone()})
-            };
-            sim_assert_eq!(have: validator.is_valid(&instance), want: want, "{}: {instance}; schema={schema}", case.name);
-            if case.outer_gate {
-                let dormant = json!({"outer": false, "choose": value});
-                assert!(
-                    validator.is_valid(&dormant),
-                    "dormant consumer rejected {dormant}: {schema}"
-                );
-            }
-        }
-        let missing = if case.outer_gate {
-            json!({"outer": true})
-        } else {
-            json!({})
-        };
-        assert!(
-            !validator.is_valid(&missing),
-            "missing reached condition must abort: {schema}"
-        );
+        assert_input_domain(&case, &observed_schema(&case))?;
     }
+    Ok(())
+}
+
+fn assert_input_domain(case: &Case, schema: &Value) -> eyre::Result<()> {
+    let validator = jsonschema::validator_for(schema)?;
+    for (value, truthy) in [
+        (Value::Null, false),
+        (json!(false), false),
+        (json!(true), true),
+        (json!(0), false),
+        (json!(1), true),
+        (json!(1.5), true),
+        (json!(""), false),
+        (json!("text"), true),
+        (json!([]), false),
+        (json!([1]), true),
+        (json!({}), false),
+        (json!({"x": 1}), true),
+    ] {
+        let want = match case.domain {
+            BooleanDomain::True => value == json!(true),
+            BooleanDomain::False => value == json!(false),
+            BooleanDomain::Either => value.is_boolean(),
+        };
+        let instance = if case.outer_gate {
+            json!({"outer": true, "choose": value})
+        } else {
+            json!({"choose": value})
+        };
+        sim_assert_eq!(have: validator.is_valid(&instance), want: want, "{}: {instance}; schema={schema}", case.name);
+        if case.outer_gate {
+            let dormant = json!({"outer": false, "choose": value});
+            assert!(
+                validator.is_valid(&dormant),
+                "dormant consumer rejected {dormant}: {schema}"
+            );
+            let missing_subject = json!({"outer": value});
+            sim_assert_eq!(have: validator.is_valid(&missing_subject), want: !truthy, "{}: {missing_subject}; schema={schema}", case.name);
+        }
+    }
+    let missing = if case.outer_gate {
+        assert!(validator.is_valid(&json!({"choose": "text"})));
+        assert!(!validator.is_valid(&json!({"outer": "on", "choose": false})));
+        json!({"outer": true})
+    } else {
+        json!({})
+    };
+    assert!(
+        !validator.is_valid(&missing),
+        "missing reached condition must abort: {schema}"
+    );
     Ok(())
 }

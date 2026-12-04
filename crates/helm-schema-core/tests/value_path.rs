@@ -35,9 +35,19 @@ fn path_construction_and_navigation_are_structural() {
 
     let mut rebuilt = ValuesPath::from_segments(["service", "annotations"]);
     rebuilt.push("prometheus.io\\path");
-    rebuilt.push("");
     rebuilt.push_each_member();
     sim_assert_eq!(have: rebuilt, want: parsed);
+}
+
+#[test]
+fn an_empty_literal_key_round_trips_as_a_path_segment() {
+    let mut path = ValuesPath::from_segments(["a"]);
+    path.push("");
+    path.push("b");
+    sim_assert_eq!(have: path.encode().as_str(), want: r"a.\e.b");
+    sim_assert_eq!(have: ValuesPath::parse(&path.encode()), want: path);
+    assert_ne!(path, ValuesPath::parse("a.b"));
+    assert_ne!(ValuesPath::from_segments([""]), ValuesPath::default());
 }
 
 #[test]

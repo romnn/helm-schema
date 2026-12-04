@@ -111,12 +111,19 @@ pub(super) fn conditional_ancestor_segments(
 ) -> Vec<String> {
     let mut shared_prefix = target_segments.to_vec();
     for guard in guards {
-        for guard_path in guard.value_paths() {
-            let guard_path = guard_path
+        let paths = match guard {
+            ConditionalGuard::Validity(head) => Cow::Borrowed(head.value_paths_ref()),
+            _ => Cow::Owned(guard.value_paths()),
+        };
+        for path in paths.iter() {
+            let guard_path = path
                 .segments()
                 .map(helm_schema_core::Segment::encode_component)
                 .collect::<Vec<_>>();
             shared_prefix.truncate(common_prefix_len(&shared_prefix, &guard_path));
+            if shared_prefix.is_empty() {
+                return shared_prefix;
+            }
         }
     }
     shared_prefix

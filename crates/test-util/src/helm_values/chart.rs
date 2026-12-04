@@ -79,7 +79,7 @@ impl ChartFile {
 }
 
 /// `loader.LoadDir`: the chart directory filtered by its `.helmignore`.
-pub(super) fn load_directory(chart_dir: &Path) -> Result<Chart, ValuesError> {
+pub(super) fn directory_rules(chart_dir: &Path) -> Result<Rules, ValuesError> {
     let helmignore = chart_dir.join(".helmignore");
     let source = if helmignore.is_file() {
         std::fs::read_to_string(&helmignore).map_err(|source| ValuesError::Io {
@@ -89,9 +89,12 @@ pub(super) fn load_directory(chart_dir: &Path) -> Result<Chart, ValuesError> {
     } else {
         String::new()
     };
-    let rules = Rules::parse(&source)?;
+    Rules::parse(&source)
+}
+
+pub(super) fn load_directory(chart_dir: &Path, rules: &Rules) -> Result<Chart, ValuesError> {
     let mut files = Vec::new();
-    collect_files(chart_dir, "", &rules, &mut files)?;
+    collect_files(chart_dir, "", rules, &mut files)?;
     load_files(files)
 }
 

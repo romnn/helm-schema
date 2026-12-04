@@ -152,11 +152,75 @@ struct GuardQueries {
     atoms: RefCell<AHashMap<AtomQuery, Option<bool>>>,
     compatibilities: RefCell<AHashMap<CompatibilityQuery, Option<bool>>>,
     conjunctions_dirty: Cell<bool>,
+    witness: RefCell<Witness>,
     /// The canonical forms that answer queries before the bounded proof search.
     canonical: RefCell<canonical::CanonicalGuards>,
 }
 
 mod canonical;
+
+// One concrete assignment to input decisions, with its evaluations in this decision context.
+#[derive(Default)]
+struct Witness {
+    inputs: AHashSet<u64>,
+    evaluations: AHashMap<u64, bool>,
+}
+
+impl Witness {
+    fn replace(&mut self, inputs: AHashSet<u64>) {
+        self.inputs = inputs;
+        self.evaluations.clear();
+    }
+
+    fn evaluates(&mut self, root: &RuntimeGuard, context: &GuardQueries) -> Option<bool> {
+        enum WitnessFrame<'a> {
+            Test(&'a DecisionNode),
+            Cache(u64),
+        }
+
+        let mut pending = Vec::new();
+        let mut guard = root;
+        'evaluate: loop {
+            let value = match guard {
+                RuntimeGuard::False => false,
+                RuntimeGuard::True => true,
+                RuntimeGuard::Branch(node) => {
+                    if !std::ptr::eq(node.queries.as_ref(), context) {
+                        return None;
+                    }
+                    if let Some(&known) = self.evaluations.get(&node.id) {
+                        known
+                    } else if let Some(test) = &node.test.runtime {
+                        pending.push(WitnessFrame::Test(node));
+                        guard = test;
+                        continue;
+                    } else {
+                        pending.push(WitnessFrame::Cache(node.id));
+                        guard = if self.inputs.contains(&node.test.id) {
+                            &node.yes
+                        } else {
+                            &node.no
+                        };
+                        continue;
+                    }
+                }
+            };
+            while let Some(next) = pending.pop() {
+                match next {
+                    WitnessFrame::Cache(id) => {
+                        self.evaluations.insert(id, value);
+                    }
+                    WitnessFrame::Test(node) => {
+                        pending.push(WitnessFrame::Cache(node.id));
+                        guard = if value { &node.yes } else { &node.no };
+                        continue 'evaluate;
+                    }
+                }
+            }
+            return Some(value);
+        }
+    }
+}
 
 impl std::fmt::Debug for GuardQueries {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -407,6 +471,7 @@ enum GoalStep<'a> {
         node: &'a DecisionNode,
         yes: bool,
         no: bool,
+        expanded: GuardProofKey,
     },
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -415,7 +480,18 @@ struct GuardProofKey {
     id: u64,
     value: bool,
 }
-#[derive(Clone)]
+struct ProofAlternative<'a> {
+    pending: Vec<Goal<'a>>,
+    checkpoint: usize,
+    node: &'a DecisionNode,
+    value: bool,
+}
+
+enum ProofChange {
+    Expanded(GuardProofKey),
+    Bound(GuardProofKey),
+}
+
 struct Search<'a> {
     pending: Vec<Goal<'a>>,
     bindings: AHashMap<GuardProofKey, bool>,
@@ -423,6 +499,86 @@ struct Search<'a> {
 }
 
 impl<'a> Search<'a> {
+    fn solve(
+        &mut self,
+        work: &mut GuardWorkBudget,
+        fork_work: impl Fn(&Self) -> usize,
+    ) -> Option<bool> {
+        let mut alternatives = Vec::new();
+        let mut changes = Vec::new();
+        loop {
+            loop {
+                let Some(goal) = self.pending.pop() else {
+                    return Some(true);
+                };
+                work.consume(1).ok()?;
+                let (node, yes, no, expanded) = match self.step(goal) {
+                    GoalStep::Satisfied => continue,
+                    GoalStep::Contradiction => break,
+                    GoalStep::Branch {
+                        node,
+                        yes,
+                        no,
+                        expanded,
+                    } => (node, yes, no, expanded),
+                };
+                if !alternatives.is_empty() {
+                    changes.push(ProofChange::Expanded(expanded));
+                }
+                if !yes && !no {
+                    break;
+                }
+                if yes && no {
+                    work.consume(fork_work(self)).ok()?;
+                    alternatives.push(ProofAlternative {
+                        pending: self.pending.clone(),
+                        checkpoint: changes.len(),
+                        node,
+                        value: goal.value,
+                    });
+                }
+                if let Some(binding) = self.enter(node, goal.value, yes)
+                    && !alternatives.is_empty()
+                {
+                    changes.push(ProofChange::Bound(binding));
+                }
+            }
+            let Some(alternative) = alternatives.pop() else {
+                return Some(false);
+            };
+            if let Some(binding) = self.restore(alternative, &mut changes)
+                && !alternatives.is_empty()
+            {
+                changes.push(ProofChange::Bound(binding));
+            }
+        }
+    }
+
+    fn restore(
+        &mut self,
+        alternative: ProofAlternative<'a>,
+        changes: &mut Vec<ProofChange>,
+    ) -> Option<GuardProofKey> {
+        let ProofAlternative {
+            pending,
+            checkpoint,
+            node,
+            value,
+        } = alternative;
+        self.pending = pending;
+        for change in changes.drain(checkpoint..).rev() {
+            match change {
+                ProofChange::Expanded(key) => {
+                    self.expanded.remove(&key);
+                }
+                ProofChange::Bound(key) => {
+                    self.bindings.remove(&key);
+                }
+            }
+        }
+        self.enter(node, value, false)
+    }
+
     fn step(&mut self, Goal { guard, value }: Goal<'a>) -> GoalStep<'a> {
         let RuntimeGuard::Branch(node) = guard else {
             return if matches!(guard, RuntimeGuard::True) == value {
@@ -432,11 +588,12 @@ impl<'a> Search<'a> {
             };
         };
         let context = Rc::as_ptr(&node.queries) as usize;
-        if !self.expanded.insert(GuardProofKey {
+        let expanded = GuardProofKey {
             context,
             id: node.id,
             value,
-        }) {
+        };
+        if !self.expanded.insert(expanded) {
             return GoalStep::Satisfied;
         }
         let atom = GuardProofKey {
@@ -461,30 +618,31 @@ impl<'a> Search<'a> {
             node,
             yes: possible(true),
             no: possible(false),
+            expanded,
         }
     }
 
-    fn enter(&mut self, node: &'a DecisionNode, value: bool, taken: bool) {
-        if let Some(runtime) = &node.test.runtime {
+    fn enter(&mut self, node: &'a DecisionNode, value: bool, taken: bool) -> Option<GuardProofKey> {
+        let binding = if let Some(runtime) = &node.test.runtime {
             self.pending.push(Goal {
                 guard: runtime,
                 value: taken,
             });
+            None
         } else {
-            self.bindings.insert(
-                GuardProofKey {
-                    context: Rc::as_ptr(&node.queries) as usize,
-                    id: node.test.id,
-                    value: false,
-                },
-                taken,
-            );
-        }
+            let key = GuardProofKey {
+                context: Rc::as_ptr(&node.queries) as usize,
+                id: node.test.id,
+                value: false,
+            };
+            self.bindings.insert(key, taken).is_none().then_some(key)
+        };
         // A local contradiction can reject the branch before scanning ambient history.
         self.pending.push(Goal {
             guard: if taken { &node.yes } else { &node.no },
             value,
         });
+        binding
     }
 }
 
@@ -536,17 +694,29 @@ impl RuntimeGuard {
             Self::True => false,
             Self::Branch(node) if node.alias_free || node.witnesses != 0 => false,
             Self::Branch(node) => *node.impossible.get_or_init(|| {
-                !self.has_witness()
-                    && self
-                        .compatible(true, &Self::True, true)
-                        .is_some_and(|possible| !possible)
+                let queries = &node.queries;
+                if queries.witness.borrow_mut().evaluates(self, queries) == Some(true) {
+                    return false;
+                }
+                if let Some(inputs) = self.find_witness(queries) {
+                    queries.witness.borrow_mut().replace(inputs);
+                    return false;
+                }
+                let possible = self.compatible(true, &Self::True, true);
+                if possible == Some(true)
+                    && let Some(inputs) = queries.canonical.borrow().witness(self)
+                {
+                    queries.witness.borrow_mut().replace(inputs);
+                }
+                possible == Some(false)
             }),
         }
     }
 
-    fn has_witness(&self) -> bool {
-        // Prove only the first consistent path, without copying alternate searches.
-        // A contradiction or exhaustion leaves the full proof in charge.
+    fn find_witness(&self, context: &Rc<GuardQueries>) -> Option<AHashSet<u64>> {
+        // Charge only the pending goals copied at a fork.
+        // Only a concrete solution can settle the query here.
+        let context = Rc::as_ptr(context) as usize;
         let mut search = Search {
             pending: vec![Goal {
                 guard: self,
@@ -555,25 +725,19 @@ impl RuntimeGuard {
             bindings: AHashMap::new(),
             expanded: AHashSet::new(),
         };
-        let mut work = GuardWorkBudget::new(MAX_PROJECTION_WORK);
-        while let Some(goal) = search.pending.pop() {
-            if work.consume(1).is_err() {
-                return false;
-            }
-            match search.step(goal) {
-                GoalStep::Satisfied => {}
-                GoalStep::Contradiction
-                | GoalStep::Branch {
-                    yes: false,
-                    no: false,
-                    node: _,
-                } => {
-                    return false;
-                }
-                GoalStep::Branch { node, yes, no: _ } => search.enter(node, goal.value, yes),
-            }
+        if search.solve(&mut GuardWorkBudget::new(MAX_PROJECTION_WORK), |search| {
+            search.pending.len() + 1
+        }) != Some(true)
+        {
+            return None;
         }
-        true
+        Some(
+            search
+                .bindings
+                .into_iter()
+                .filter_map(|(key, taken)| (taken && key.context == context).then_some(key.id))
+                .collect(),
+        )
     }
 
     pub(super) fn implies_test(&self, test: &FrozenTest) -> Option<bool> {
@@ -770,7 +934,7 @@ impl RuntimeGuard {
         binding: Option<&DecisionEdgeKey>,
         work: &mut GuardWorkBudget,
     ) -> Option<bool> {
-        let mut initial = Search {
+        let mut search = Search {
             pending: vec![
                 Goal {
                     guard: self,
@@ -789,7 +953,7 @@ impl RuntimeGuard {
                 Self::Branch(node) => Rc::as_ptr(&node.queries) as usize,
                 Self::False | Self::True => 0,
             };
-            initial.bindings.insert(
+            search.bindings.insert(
                 GuardProofKey {
                     context,
                     id: binding.decision,
@@ -798,43 +962,10 @@ impl RuntimeGuard {
                 binding.taken,
             );
         }
-        let mut alternatives = vec![initial];
-        while let Some(mut search) = alternatives.pop() {
-            let mut consistent = true;
-            while let Some(goal) = search.pending.pop() {
-                work.consume(1).ok()?;
-                let (node, yes, no) = match search.step(goal) {
-                    GoalStep::Satisfied => continue,
-                    GoalStep::Contradiction => {
-                        consistent = false;
-                        break;
-                    }
-                    GoalStep::Branch { node, yes, no } => (node, yes, no),
-                };
-                let value = goal.value;
-                if yes && no {
-                    work.consume(
-                        search.pending.len() + search.bindings.len() + search.expanded.len() + 1,
-                    )
-                    .ok()?;
-                    let mut opposite = search.clone();
-                    opposite.enter(node, value, false);
-                    alternatives.push(opposite);
-                }
-                if yes {
-                    search.enter(node, value, true);
-                } else if no {
-                    search.enter(node, value, false);
-                } else {
-                    consistent = false;
-                    break;
-                }
-            }
-            if consistent {
-                return Some(true);
-            }
-        }
-        Some(false)
+        // Preserve the work charged for a snapshot of the current proof.
+        search.solve(work, |search| {
+            search.pending.len() + search.bindings.len() + search.expanded.len() + 1
+        })
     }
 }
 

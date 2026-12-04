@@ -59,10 +59,11 @@ fn auto_compacts_large_output_for_files_and_stdout_and_reports_json_diagnostics(
     let override_path = scratch.path().join("override.json");
     let output_path = scratch.path().join("schema.json");
     let map_path = scratch.path().join("defs-map.json");
-    // Indentation pushes this schema over the limit while compact JSON still fits.
+    // Indenting the optional enum pushes the schema over the limit without excluding chart defaults.
     let mut override_schema = named_definition();
     override_schema["$comment"] = json!("x".repeat(4_800_000));
-    override_schema["enum"] = json!((0..50_000).collect::<Vec<_>>());
+    override_schema["properties"]["layoutNumber"] =
+        json!({"enum": (0..50_000).collect::<Vec<_>>()});
     std::fs::write(&override_path, serde_json::to_vec(&override_schema)?)?;
     let stdout = run(&mut command_with_definitions(&override_path))?;
     let schema: Value = serde_json::from_slice(&stdout.stdout)?;
@@ -97,9 +98,46 @@ fn auto_compacts_large_output_for_files_and_stdout_and_reports_json_diagnostics(
     let readable: Value = serde_json::from_slice(&pretty.stdout)?;
     let names: BTreeMap<String, String> = serde_json::from_slice(&std::fs::read(map_path)?)?;
     assert!(!names.is_empty());
-    let mut restored = schema;
+    let mut restored = schema.clone();
     rename_definitions(&mut restored, &names);
     sim_assert_eq!(have: restored, want: readable);
+
+    let defaults: Value = serde_yaml::from_str(include_str!(
+        "../../../testdata/fixture-charts/full-fixture/values.yaml"
+    ))?;
+    let mut with_overrides = defaults.clone();
+    with_overrides["layoutLeft"] = json!("left");
+    with_overrides["layoutRight"] = json!("right");
+    with_overrides["layoutNumber"] = json!(0);
+    let mut invalid_host = defaults.clone();
+    invalid_host["ingress"]["hosts"] = json!([1]);
+    let mut dormant_ingress = invalid_host.clone();
+    dormant_ingress["ingress"]["enabled"] = json!(false);
+    let mut cases = vec![
+        (defaults, true),
+        (with_overrides.clone(), true),
+        (invalid_host, false),
+        (dormant_ingress, true),
+    ];
+    for (property, value) in [
+        ("layoutLeft", json!(1)),
+        ("layoutRight", json!(1)),
+        ("layoutNumber", json!(50_000)),
+    ] {
+        let mut values = with_overrides.clone();
+        values[property] = value;
+        cases.push((values, false));
+    }
+    for (layout, schema) in [
+        ("compact", &schema),
+        ("pretty", &readable),
+        ("restored", &restored),
+    ] {
+        let validator = jsonschema::validator_for(schema)?;
+        for (values, accepted) in &cases {
+            sim_assert_eq!(have: validator.is_valid(values), want: *accepted, "{layout}: {values}");
+        }
+    }
 
     let compact =
         run(command_with_definitions(&override_path).args(["--output-layout", "compact"]))?;

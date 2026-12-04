@@ -1,11 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use helm_schema_goyaml::is_authored;
 use serde_yaml::Value;
 use tracing::instrument;
 
 use super::LoadedChart;
-use super::paths::scope_values_path;
 use super::types::{ChartContext, ChartDependencyActivation};
 use crate::chart_source::RootChartSource;
 use crate::error::{CliError, EngineResult};
@@ -13,6 +11,7 @@ use crate::error::{CliError, EngineResult};
 #[derive(Debug, Clone)]
 struct DependencyMetadata {
     values_key: String,
+    version: String,
     activation: ChartDependencyActivation,
 }
 
@@ -58,7 +57,7 @@ pub(crate) fn discover_chart_contexts(
     let mut root = InstalledChart::read(source.load(include_tests)?)?;
     root.load_children()?;
     let mut out = Vec::new();
-    discover_chart_contexts_inner(&root, root.name(), &[], &[], false, &mut out);
+    discover_chart_contexts_inner(&root, root.name(), &[], &[], &mut out);
     Ok(out)
 }
 
@@ -67,7 +66,6 @@ fn discover_chart_contexts_inner(
     template_namespace: &str,
     parent_prefix: &[String],
     dependency_activation_chain: &[ChartDependencyActivation],
-    listed_dependency: bool,
     out: &mut Vec<ChartContext>,
 ) {
     let metadata = chart.files.metadata();
@@ -83,6 +81,7 @@ fn discover_chart_contexts_inner(
         format!("{template_namespace}/templates"),
     );
 
+    let dependency_metadata_by_name = dependency_metadata_map(metadata, parent_prefix);
     out.push(ChartContext {
         files: chart.files.clone(),
         values_prefix: parent_prefix.to_vec(),
@@ -90,20 +89,32 @@ fn discover_chart_contexts_inner(
         is_library,
         static_root_strings,
         dependency_activation_chain: dependency_activation_chain.to_vec(),
-        listed_dependency,
+        declared_dependency_activation: dependency_metadata_by_name
+            .values()
+            .flatten()
+            .map(|dependency| dependency.activation.clone())
+            .collect(),
     });
-
-    let dependency_metadata_by_name = dependency_metadata_map(metadata, parent_prefix);
 
     for child in &chart.children {
         let name = child.name();
-        let listed = dependency_metadata_by_name.get(name);
-        let dependency_metadata = listed.cloned().unwrap_or_else(|| {
-            vec![DependencyMetadata {
+        let mut dependency_metadata = dependency_metadata_by_name
+            .get(name)
+            .into_iter()
+            .flatten()
+            // Helm excludes empty version ranges from alias binding.
+            .filter(|dependency| {
+                dependency.values_key == name || !dependency.version.trim().is_empty()
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        if dependency_metadata.is_empty() {
+            dependency_metadata.push(DependencyMetadata {
                 values_key: name.to_owned(),
+                version: String::new(),
                 activation: ChartDependencyActivation::default(),
-            }]
-        });
+            });
+        }
 
         for dependency_metadata in dependency_metadata {
             let child_namespace = format!(
@@ -122,14 +133,7 @@ fn discover_chart_contexts_inner(
                 chain.push(activation);
             }
 
-            discover_chart_contexts_inner(
-                child,
-                &child_namespace,
-                &prefix,
-                &chain,
-                listed.is_some(),
-                out,
-            );
+            discover_chart_contexts_inner(child, &child_namespace, &prefix, &chain, out);
         }
     }
 }
@@ -201,41 +205,38 @@ fn dependency_metadata_map(
             .and_then(Value::as_sequence)
             .into_iter()
             .flatten();
-        // The legacy reader recognized only exact, directly spelled identities and controls.
-        let legacy = dependency.get("name").is_some_and(is_authored)
-            && ["alias", "condition"]
-                .into_iter()
-                .all(|field| dependency.get(field).is_none_or(authored_or_empty))
-            && tags.clone().all(authored_or_empty);
         out.entry(name.to_owned())
             .or_default()
             .push(DependencyMetadata {
                 values_key: values_key.to_owned(),
+                version: text(dependency, "version").to_owned(),
                 activation: ChartDependencyActivation {
                     condition_paths: dependency_condition_paths(
                         text(dependency, "condition"),
                         parent_prefix,
                     ),
                     tag_paths: dependency_tag_paths(tags.filter_map(Value::as_str)),
-                    legacy,
                 },
             });
     }
     out
 }
 
-fn authored_or_empty(value: &Value) -> bool {
-    value.is_null() || value.as_str() == Some("") || is_authored(value)
-}
-
 fn dependency_condition_paths(condition: &str, parent_prefix: &[String]) -> Vec<String> {
     let mut seen = BTreeSet::new();
     let mut paths = Vec::new();
     for path in condition
+        .trim()
         .split(',')
-        .map(str::trim)
         .filter(|path| !path.is_empty())
-        .map(|path| scope_chart_yaml_value_path(path, parent_prefix))
+        .map(|path| {
+            helm_schema_core::join_value_path(
+                parent_prefix
+                    .iter()
+                    .flat_map(|segment| segment.split('.'))
+                    .chain(path.split('.')),
+            )
+        })
     {
         if seen.insert(path.clone()) {
             paths.push(path);
@@ -245,20 +246,10 @@ fn dependency_condition_paths(condition: &str, parent_prefix: &[String]) -> Vec<
 }
 
 fn dependency_tag_paths<'a>(tags: impl Iterator<Item = &'a str>) -> Vec<String> {
-    tags.map(str::trim)
-        .filter(|tag| !tag.is_empty())
-        .map(|tag| format!("tags.{tag}"))
+    tags.map(|tag| helm_schema_core::join_value_path(["tags", tag]))
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect()
-}
-
-fn scope_chart_yaml_value_path(path: &str, prefix: &[String]) -> String {
-    let path = path.trim();
-    if path == "tags" || path.starts_with("tags.") {
-        return path.to_string();
-    }
-    scope_values_path(path, prefix)
 }
 
 fn reject_duplicate_dependency_values_keys(metadata: &Value, path: String) -> EngineResult<()> {

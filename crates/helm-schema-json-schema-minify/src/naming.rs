@@ -134,10 +134,9 @@ const SHORT_POINTER_THRESHOLD: usize = crate::HELM_MAX_CHART_FILE_BYTES - 512 * 
 /// Renames root definitions to short base-62 keys.
 ///
 /// The most referenced definition receives the shortest key.
-/// A Draft-07 document within half a MiB of Helm's limit or above it
-/// moves its root `definitions` map to `d` and rewrites `#/definitions/…`
-/// references to `#/d/…`, which [`rename_definitions`] inverts back to
-/// `definitions`.
+/// A Draft-07 document within half a MiB of Helm's limit or above it moves
+/// its root `definitions` map to `d` when it is the only definitions container.
+/// References become `#/d/…`, which [`rename_definitions`] inverts back to `definitions`.
 /// Nothing is renamed, and the map is empty, unless every reference is a plain
 /// resolvable `#/…` pointer: a non-local, unresolved or anchor reference, a
 /// dynamic or recursive reference, or a nested
@@ -183,6 +182,7 @@ fn shorten_definitions_container(schema: &mut Value) {
         )
     ) || schema.get("$id").is_some()
         || schema.get("id").is_some()
+        || schema.get(DefinitionsKeyword::Defs.as_str()).is_some()
         || schema.get(COMPACT_DEFINITIONS_CONTAINER).is_some()
         || !schema
             .get("definitions")

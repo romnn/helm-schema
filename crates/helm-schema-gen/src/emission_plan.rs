@@ -12,7 +12,9 @@ use crate::condition_encoding::{
 };
 use crate::emission_policy::{EmissionClass, EmissionPolicy};
 use crate::emission_report::{EmissionReport, FactRecord, InsertionAbstentionCounts};
-use crate::generation_decisions::{BaseOwnerDecision, GenerationDecisions};
+use crate::generation_decisions::{
+    BaseOwnerDecision, ChannelDisposition, DropReason, GenerationDecisions,
+};
 use crate::overlay_lowering::{
     ConditionalHostPreparation, LoweredConjunct, append_selected_constraints,
     append_terminal_clauses, collect_conditional_schemas, prepare_conditional_hosts,
@@ -413,6 +415,7 @@ impl<'signals> LoweredEmissionPlan<'signals> {
             &resolved_paths,
             &conditional_schemas,
             dependency_roots,
+            &decisions,
         );
 
         let mut provider_terminal_clauses = provider_resolutions
@@ -899,6 +902,7 @@ impl EmissionSupportPlan {
         resolved_paths: &[ResolvedPathSchema],
         conditional_schemas: &[LoweredConjunct],
         dependency_roots: BTreeSet<Vec<String>>,
+        decisions: &GenerationDecisions,
     ) -> Self {
         // Keep conditional targets in base classification even when their
         // arms are omitted. A reduced document is the full document minus
@@ -943,9 +947,21 @@ impl EmissionSupportPlan {
         // A serialized path's schema is deliberately unconstrained; the
         // declared-default filler keeps the slot without re-typing it,
         // exactly like a conditional target.
+        // The filler also honors the resolver's decision to leave control-only inputs untyped.
         let mut default_fill_skip_paths = conditional_targets.guarded_only_paths.clone();
         for resolved_path in resolved_paths {
-            if resolved_path.used_as_serialized {
+            let control_only = decisions
+                .path(&resolved_path.value_path)
+                .and_then(|path| path.base.as_ref())
+                .is_some_and(|resolution| {
+                    matches!(
+                        resolution.effective.declared_default,
+                        ChannelDisposition::Dropped {
+                            reason: DropReason::ControlOnlyWithoutContract,
+                        }
+                    )
+                });
+            if resolved_path.used_as_serialized || control_only {
                 default_fill_skip_paths.insert(resolved_path.path_segments.clone());
             }
         }

@@ -62,14 +62,14 @@ fn slice3_whole_metadata_overlay_precedes_validation() -> eyre::Result<()> {
 }
 
 #[test]
-fn slice3_resolved_controls_do_not_supply_authoring_hints() -> eyre::Result<()> {
-    for (control, path, legacy) in [
-        ("Condition: 077", "63", false),
-        (r#"condition: "077""#, "077", true),
-        ("condition: on", "true", false),
-        (r#"condition: "on""#, "on", true),
-        ("<<: {condition: flag}", "flag", false),
-        ("Condition: shadow, condition: actual", "actual", true),
+fn slice3_resolved_controls_retain_the_helm_path() -> eyre::Result<()> {
+    for (control, path) in [
+        ("Condition: 077", "63"),
+        (r#"condition: "077""#, "077"),
+        ("condition: on", "true"),
+        (r#"condition: "on""#, "on"),
+        ("<<: {condition: flag}", "flag"),
+        ("Condition: shadow, condition: actual", "actual"),
     ] {
         let root = format!("{ROOT}dependencies: [{{name: leaf, {control}}}]\n");
         let charts = snapshot(&[("Chart.yaml", &root), ("charts/leaf/Chart.yaml", CHILD)])?;
@@ -79,7 +79,6 @@ fn slice3_resolved_controls_do_not_supply_authoring_hints() -> eyre::Result<()> 
             .first()
             .ok_or_eyre("activation")?;
         sim_assert_eq!(have: edge.condition_paths.first().map_or("", String::as_str), want: path);
-        sim_assert_eq!(have: edge.legacy, want: legacy, "{control}");
     }
     Ok(())
 }
@@ -206,7 +205,7 @@ fn review_annotation_alias_keeps_dependency_control_provenance() -> eyre::Result
         .dependency_activation_chain
         .first()
         .ok_or_eyre("edge")?;
-    assert!(edge.legacy);
+    sim_assert_eq!(have: edge.condition_paths.as_slice(), want: &["gates.leaf".to_owned()][..]);
     Ok(())
 }
 
@@ -258,7 +257,7 @@ fn review_quoted_merge_spelling_does_not_hide_authored_controls() -> eyre::Resul
         .dependency_activation_chain
         .first()
         .ok_or_eyre("edge")?;
-    sim_assert_eq!(have: (edge.condition_paths.as_slice(), edge.legacy), want: (&["gates.leaf".to_owned()][..], true));
+    sim_assert_eq!(have: edge.condition_paths.as_slice(), want: &["gates.leaf".to_owned()][..]);
     Ok(())
 }
 
@@ -335,33 +334,21 @@ fn review_raw_separator_keeps_the_physical_lint_document() -> eyre::Result<()> {
     Ok(())
 }
 
-/// Folded identities bind and activate as in Helm, but the legacy reader never saw them.
+/// Field spelling does not change how Helm reads a dependency control.
 #[test]
-fn review_folded_dependency_identity_activates_without_a_legacy_hint() -> eyre::Result<()> {
-    for (dependency, values_key, gate, hinted) in [
+fn folded_dependency_identity_reads_the_same_untyped_control() -> eyre::Result<()> {
+    for (dependency, values_key, gate) in [
+        ("{name: leaf, condition: gates.leaf}", "leaf", "gates.leaf"),
+        ("{Name: leaf, condition: gates.leaf}", "leaf", "gates.leaf"),
         (
-            "{name: leaf, condition: gates.leaf}",
-            "leaf",
-            "gates.leaf",
-            true,
-        ),
-        (
-            "{Name: leaf, condition: gates.leaf}",
-            "leaf",
-            "gates.leaf",
-            false,
-        ),
-        (
-            "{name: leaf, alias: other, condition: gates.other}",
+            "{name: leaf, version: 0.1.0, alias: other, condition: gates.other}",
             "other",
             "gates.other",
-            true,
         ),
         (
-            "{name: leaf, Alias: other, condition: gates.other}",
+            "{name: leaf, version: 0.1.0, Alias: other, condition: gates.other}",
             "other",
             "gates.other",
-            false,
         ),
     ] {
         let root = format!("{ROOT}dependencies: [{dependency}]\n");
@@ -380,11 +367,25 @@ fn review_folded_dependency_identity_activates_without_a_legacy_hint() -> eyre::
             None,
         )?;
         let signals = analysis.contract.finalize().into_schema_signals();
-        let boolean = signals
+        let control = signals
             .evidence_for(&helm_schema_core::ValuesPath::parse(gate))
-            .is_some_and(|evidence| evidence.type_hints.contains("boolean"));
-        sim_assert_eq!(have: boolean, want: hinted, "{dependency}");
+            .ok_or_eyre("control")?;
+        assert!(
+            control.is_referenced_value_path && control.type_hints.is_empty(),
+            "{dependency}"
+        );
     }
+    Ok(())
+}
+
+#[test]
+fn a_dependency_without_a_version_does_not_bind_an_alias() -> eyre::Result<()> {
+    let root =
+        format!("{ROOT}dependencies: [{{name: leaf, alias: other, condition: gates.other}}]\n");
+    let charts = snapshot(&[("Chart.yaml", &root), ("charts/leaf/Chart.yaml", CHILD)])?;
+    let child = charts.get(1).ok_or_eyre("child")?;
+    sim_assert_eq!(have: child.template_namespace.as_str(), want: "root/charts/leaf");
+    assert!(child.dependency_activation_chain.is_empty());
     Ok(())
 }
 

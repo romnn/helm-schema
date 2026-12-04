@@ -314,7 +314,10 @@ impl ReadSet {
         }));
     }
 
-    pub(super) fn regions<'a>(sets: impl IntoIterator<Item = &'a Self>) -> RegionProjection<'a> {
+    pub(super) fn regions<'a>(
+        sets: impl IntoIterator<Item = &'a Self>,
+        include: impl Fn(&Predicate) -> bool,
+    ) -> RegionProjection<'a> {
         let mut groups = BTreeMap::<_, Vec<_>>::new();
         let mut distinct_guard_nodes = AHashSet::new();
         let mut pending: Vec<_> = sets
@@ -334,19 +337,23 @@ impl ReadSet {
                     heap,
                     condition,
                 } => {
+                    if let Some(parent) = parent {
+                        pending.push(parent.as_ref());
+                    }
+                    if !include(condition) {
+                        continue;
+                    }
                     match groups.entry((condition, heap.input_paths.id(), heap.arena.as_ptr())) {
                         std::collections::btree_map::Entry::Vacant(group) => {
                             group.insert(vec![heap.as_ref()]);
                         }
                         std::collections::btree_map::Entry::Occupied(mut group) => {
-                            if group.key().0.node_id() != condition.node_id() {
+                            let (representative, _, _) = group.key();
+                            if representative.node_id() != condition.node_id() {
                                 distinct_guard_nodes.insert(condition);
                             }
                             group.get_mut().push(heap.as_ref());
                         }
-                    }
-                    if let Some(parent) = parent {
-                        pending.push(parent.as_ref());
                     }
                 }
                 CoverageRequest::Union { yes, no } => {
@@ -375,14 +382,13 @@ impl ReadSet {
         })
     }
 
-    pub(super) fn project_regions(&self, include: impl FnMut(&Predicate) -> bool) -> Self {
+    pub(super) fn project_regions(&self, include: impl Fn(&Predicate) -> bool) -> Self {
         let mut reads = Self {
             log: self.log.clone(),
             ..Self::default()
         };
-        let mut regions = Self::regions([self]);
-        regions.retain(include);
-        regions.visit(|condition, paths| reads.insert_regions(paths, condition));
+        Self::regions([self], include)
+            .visit(|condition, paths| reads.insert_regions(paths, condition));
         reads
     }
 
@@ -391,6 +397,78 @@ impl ReadSet {
         sets: impl IntoIterator<Item = &'a Self>,
     ) -> Box<[Rc<RuntimeRead>]> {
         materialize_logs(sets.into_iter().filter_map(|set| set.log.as_deref()), None).witnesses
+    }
+
+    /// Retains each projection witness at its first exit, in that exit's sorted order.
+    pub(super) fn collect_projection_witnesses<'a>(
+        sets: impl IntoIterator<Item = &'a Self>,
+        include_region: impl Fn(&Predicate) -> bool,
+    ) -> Vec<Rc<RuntimeRead>> {
+        let coverages = [
+            ReadCoverage::ExactPath,
+            ReadCoverage::UnknownRegion,
+            ReadCoverage::DefaultFallback,
+            ReadCoverage::SerializedInfluence,
+        ];
+        let allowed = Some(coverage_mask(&coverages));
+        let mut indexed = AHashMap::<_, Box<[_]>>::new();
+        let mut ordinals = AHashMap::new();
+        let mut last_seen = Vec::new();
+        let mut seen_nodes = AHashSet::new();
+        let mut witnesses = Vec::new();
+        let mut ordered = Vec::new();
+        for (exit, set) in sets.into_iter().enumerate() {
+            let mut retain = |ordinal, read: &Rc<RuntimeRead>| {
+                if last_seen.len() <= ordinal {
+                    last_seen.resize(ordinal + 1, usize::MAX);
+                }
+                let Some(last_exit) = last_seen.get_mut(ordinal) else {
+                    return;
+                };
+                // The first structural match owns this exit's witness, even if an earlier exit used it.
+                let previous = std::mem::replace(last_exit, exit);
+                if previous != exit
+                    && seen_nodes.insert((
+                        read.coverage,
+                        read.path.clone(),
+                        read.condition.node_id(),
+                        read.validity.as_ref().map(Validity::key),
+                    ))
+                {
+                    ordered.push(Rc::clone(read));
+                }
+            };
+            for log in collect_log_order(set.log.as_deref(), allowed) {
+                let records = indexed.entry(std::ptr::from_ref(log)).or_insert_with(|| {
+                    let mut records = Vec::new();
+                    visit_log_reads(log, allowed, |read| {
+                        let next = ordinals.len();
+                        let ordinal = *ordinals.entry(Rc::clone(&read)).or_insert(next);
+                        records.push((ordinal, read));
+                    });
+                    records.into_boxed_slice()
+                });
+                for (ordinal, read) in records.iter() {
+                    retain(*ordinal, read);
+                }
+            }
+            Self::regions([set], &include_region).visit(|condition, paths| {
+                for path in paths {
+                    let read = Rc::new(RuntimeRead {
+                        coverage: ReadCoverage::UnknownRegion,
+                        path: path.clone(),
+                        condition: condition.clone(),
+                        validity: None,
+                    });
+                    let next = ordinals.len();
+                    let ordinal = *ordinals.entry(Rc::clone(&read)).or_insert(next);
+                    retain(ordinal, &read);
+                }
+            });
+            ordered.sort_unstable();
+            witnesses.append(&mut ordered);
+        }
+        witnesses
     }
 
     /// Collects recorded reads whose coverage is in `coverages`, visiting every shared node once.
@@ -440,10 +518,7 @@ enum ReadWitnesses {
     Multiple(Vec<Rc<RuntimeRead>>),
 }
 
-fn push_read_witness(
-    entries: &mut AHashMap<(ReadCoverage, ValuesPath, Predicate), ReadWitnesses>,
-    read: Rc<RuntimeRead>,
-) {
+fn push_read_witness(entries: &mut ReadEntries, read: Rc<RuntimeRead>) {
     let key = (read.coverage, read.path.clone(), read.condition.clone());
     match entries.entry(key) {
         std::collections::hash_map::Entry::Vacant(slot) => {
@@ -469,7 +544,7 @@ fn push_read_witness(
     }
 }
 
-/// Collects unique log nodes in chronological post-order (parents before children), pruning
+/// Collects log entries in chronological post-order (parents before children), pruning
 /// sub-DAGs whose coverage bitmask cannot match `allowed_mask`.
 fn collect_log_order<'a>(
     roots: impl IntoIterator<Item = &'a ReadLog>,
@@ -493,7 +568,6 @@ fn collect_log_order<'a>(
         {
             continue;
         }
-        stack.push((log, true));
         match log {
             ReadLog::Empty => {}
             ReadLog::One {
@@ -509,6 +583,7 @@ fn collect_log_order<'a>(
                 condition: _,
                 validity: _,
             } => {
+                stack.push((log, true));
                 if let Some(parent) = parent {
                     stack.push((parent.as_ref(), false));
                 }
@@ -526,9 +601,7 @@ fn collect_log_order<'a>(
     order
 }
 
-fn sort_materialized_entries(
-    entries: &AHashMap<(ReadCoverage, ValuesPath, Predicate), ReadWitnesses>,
-) -> MaterializedReads {
+fn sort_materialized_entries(entries: &ReadEntries) -> MaterializedReads {
     #[cfg(test)]
     let key_count = entries.len();
     if entries.is_empty() {
@@ -587,51 +660,67 @@ fn materialize_logs<'a>(
     roots: impl IntoIterator<Item = &'a ReadLog>,
     coverages: Option<&[ReadCoverage]>,
 ) -> MaterializedReads {
+    sort_materialized_entries(&collect_read_witnesses(roots, coverages))
+}
+
+type ReadEntries = AHashMap<(ReadCoverage, ValuesPath, Predicate), ReadWitnesses>;
+
+fn collect_read_witnesses<'a>(
+    roots: impl IntoIterator<Item = &'a ReadLog>,
+    coverages: Option<&[ReadCoverage]>,
+) -> ReadEntries {
     let allowed_mask = coverages.map(coverage_mask);
     let order = collect_log_order(roots, allowed_mask);
     let mut entries = AHashMap::new();
     for log in order {
-        match log {
-            ReadLog::Empty
-            | ReadLog::Union {
-                coverages: _,
-                left: _,
-                right: _,
-            } => {}
-            ReadLog::One {
-                coverages: _,
-                parent: _,
-                read,
-            } => {
-                if allowed_mask.is_none_or(|mask| mask & coverage_bit(read.coverage) != 0) {
-                    push_read_witness(&mut entries, Rc::clone(read));
-                }
+        visit_log_reads(log, allowed_mask, |read| {
+            push_read_witness(&mut entries, read);
+        });
+    }
+    entries
+}
+
+fn visit_log_reads(
+    log: &ReadLog,
+    allowed_mask: Option<u16>,
+    mut visit: impl FnMut(Rc<RuntimeRead>),
+) {
+    match log {
+        ReadLog::Empty
+        | ReadLog::Union {
+            coverages: _,
+            left: _,
+            right: _,
+        } => {}
+        ReadLog::One {
+            coverages: _,
+            parent: _,
+            read,
+        } => {
+            if allowed_mask.is_none_or(|mask| mask & coverage_bit(read.coverage) != 0) {
+                visit(Rc::clone(read));
             }
-            ReadLog::Batch {
-                coverages: _,
-                parent: _,
-                coverage,
-                paths,
-                condition,
-                validity,
-            } => {
-                if allowed_mask.is_none_or(|mask| mask & coverage_bit(*coverage) != 0) {
-                    for path in paths {
-                        push_read_witness(
-                            &mut entries,
-                            Rc::new(RuntimeRead {
-                                coverage: *coverage,
-                                path: path.clone(),
-                                condition: condition.clone(),
-                                validity: validity.clone(),
-                            }),
-                        );
-                    }
+        }
+        ReadLog::Batch {
+            coverages: _,
+            parent: _,
+            coverage,
+            paths,
+            condition,
+            validity,
+        } => {
+            if allowed_mask.is_none_or(|mask| mask & coverage_bit(*coverage) != 0) {
+                for path in paths {
+                    visit(Rc::new(RuntimeRead {
+                        coverage: *coverage,
+                        path: path.clone(),
+                        condition: condition.clone(),
+                        validity: validity.clone(),
+                    }));
                 }
             }
         }
     }
-    sort_materialized_entries(&entries)
 }
 
 type RegionGroupKey<'a> = (&'a Predicate, u64, *const super::Arena);

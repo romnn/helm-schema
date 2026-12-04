@@ -261,6 +261,16 @@ fn cilium_affinity_preserves_scheduling_guard() -> eyre::Result<()> {
         "fixtures/serialized_output/cilium-affinity.json"
     ))?;
     sim_assert_eq!(have: have, want: want);
+    let validator = jsonschema::validator_for(&have)?;
+    for (mode, renders) in [
+        (serde_json::json!(false), false),
+        (serde_json::json!(1), false),
+        (serde_json::json!("skipped"), true),
+        (serde_json::json!("anti-affinity"), true),
+    ] {
+        let values = serde_json::json!({"scheduling": {"mode": mode}});
+        sim_assert_eq!(have: validator.is_valid(&values), want: renders, "{values}");
+    }
     Ok(())
 }
 
@@ -316,6 +326,8 @@ fn redis_common_annotations_records_helm_decode_failure() -> eyre::Result<()> {
 
 #[test]
 fn argo_crd_additional_labels_requires_mapping_contribution() -> eyre::Result<()> {
+    use serde_json::json;
+
     let _guard = test_util::builder().with_tracing(false).build()?;
     let template = indoc! {r"
         {{- if .Values.crds.install }}
@@ -349,6 +361,39 @@ fn argo_crd_additional_labels_requires_mapping_contribution() -> eyre::Result<()
     // A truthy scalar spliced among sibling labels fails YAML parsing without a provider.
     let without_provider = generate(template, "crds: {}\n", false)?;
     let with_provider = generate(template, "crds: {}\n", true)?;
+    let mut cases = vec![
+        (json!({"crds": {"install": true}}), true),
+        (json!({"crds": {}}), true),
+        (json!({}), false),
+        (json!({"crds": null}), false),
+        (json!({"crds": 1}), false),
+    ];
+    for (labels, accepted_when_installed) in [
+        (Value::Null, true),
+        (json!(false), true),
+        (json!({}), true),
+        (json!([]), true),
+        (json!({"team": "ops"}), true),
+        (json!({"team": null}), true),
+        (json!({"team": true}), false),
+        (json!({"team": 7}), false),
+        (json!({"team": ["ops"]}), false),
+        (json!("ops"), false),
+        (json!("team: ops"), false),
+        (json!(["ops"]), false),
+    ] {
+        cases.push((
+            json!({"crds": {"install": true, "additionalLabels": labels}}),
+            accepted_when_installed,
+        ));
+        cases.push((
+            json!({"crds": {"install": false, "additionalLabels": labels}}),
+            true,
+        ));
+    }
+    for schema in [&without_provider, &with_provider] {
+        assert_render_controls(schema, &want, &cases)?;
+    }
     sim_assert_eq!(have: [&without_provider, &with_provider], want: [&want, &want]);
     Ok(())
 }

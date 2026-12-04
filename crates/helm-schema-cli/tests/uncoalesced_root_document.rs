@@ -131,11 +131,18 @@ fn expected_lint_root_schema() -> serde_json::Value {
                 // The arm that made a missing `grp` abort under the gate is
                 // withdrawn; only the present-`grp` typing remains.
                 "then": {
-                    "additionalProperties": {},
-                    "properties": {
-                        "kid": {
-                            "additionalProperties": {},
-                            "properties": { "grp": { "type": "object" } },
+                    "if": {
+                        "properties": { "kid": { "not": { "enum": [null] } } },
+                        "required": ["kid"],
+                        "type": "object",
+                    },
+                    "then": {
+                        "additionalProperties": {},
+                        "properties": {
+                            "kid": {
+                                "additionalProperties": {},
+                                "properties": { "grp": { "type": "object" } },
+                            },
                         },
                     },
                 },
@@ -146,7 +153,7 @@ fn expected_lint_root_schema() -> serde_json::Value {
             "kid": {
                 "additionalProperties": {},
                 "properties": {
-                    "flag": { "type": "boolean" },
+                    "flag": {},
                     "global": {},
                     "grp": {
                         "additionalProperties": {},
@@ -173,12 +180,20 @@ fn a_dependency_default_missing_from_the_root_values_stays_accepted() -> eyre::R
         GATED_GRP_TEMPLATE,
     )?;
     let (schema, withdrawals) = generate(chart_dir)?;
-    sim_assert_eq!(have: withdrawals, want: vec![LintWithdrawal {
-        anchor: ValuesPath::parse("kid"),
-        document: LintDocument::Root,
-        deciding_paths: vec![ValuesPath::parse("kid.grp")],
-        outcome: LintOutcome::Withdrawn,
-    }]);
+    sim_assert_eq!(have: withdrawals, want: vec![
+        LintWithdrawal {
+            anchor: ValuesPath::default(),
+            document: LintDocument::Floor,
+            deciding_paths: vec![ValuesPath::parse("kid")],
+            outcome: LintOutcome::Conditioned,
+        },
+        LintWithdrawal {
+            anchor: ValuesPath::parse("kid"),
+            document: LintDocument::Root,
+            deciding_paths: vec![ValuesPath::parse("kid.grp")],
+            outcome: LintOutcome::Withdrawn,
+        },
+    ]);
 
     sim_assert_eq!(have: schema, want: expected_lint_root_schema());
 
@@ -193,6 +208,9 @@ fn a_dependency_default_missing_from_the_root_values_stays_accepted() -> eyre::R
         })),
         "`helm template` renders the coalesced defaults"
     );
+    assert!(validator.is_valid(&serde_json::json!({
+        "kid": { "flag": "enabled", "global": {}, "grp": { "enabled": true } },
+    })));
     // The recorded precision cost: `--set kid.grp=null` aborts in Helm with
     // `{"kid":{"flag":true,"global":{}}}`, a document a schema cannot tell
     // apart from the lint document by the `grp` key alone.
@@ -255,12 +273,20 @@ fn an_override_that_activates_a_dependency_only_guard_still_lints() -> eyre::Res
     )?;
     let (schema, withdrawals) = generate(chart_dir)?;
     sim_assert_eq!(have: schema, want: expected_lint_root_schema());
-    sim_assert_eq!(have: withdrawals, want: vec![LintWithdrawal {
-        anchor: ValuesPath::parse("kid"),
-        document: LintDocument::Floor,
-        deciding_paths: vec![ValuesPath::parse("kid.grp")],
-        outcome: LintOutcome::Withdrawn,
-    }]);
+    sim_assert_eq!(have: withdrawals, want: vec![
+        LintWithdrawal {
+            anchor: ValuesPath::default(),
+            document: LintDocument::Floor,
+            deciding_paths: vec![ValuesPath::parse("kid")],
+            outcome: LintOutcome::Conditioned,
+        },
+        LintWithdrawal {
+            anchor: ValuesPath::parse("kid"),
+            document: LintDocument::Floor,
+            deciding_paths: vec![ValuesPath::parse("kid.grp")],
+            outcome: LintOutcome::Withdrawn,
+        },
+    ]);
 
     let validator = jsonschema::validator_for(&schema)?;
     assert!(
@@ -352,6 +378,8 @@ const MODE_TEMPLATE: &str = indoc! {r#"
 /// survive the lint gate (Helm v4.2.3).
 #[test]
 fn a_dependency_value_check_survives_the_lint_gate() -> eyre::Result<()> {
+    use serde_json::json;
+
     let chart_dir = VfsPath::new(vfs::MemoryFS::new());
     write_lint_root_chart(&chart_dir, "kid: {}\n", "mode: auto\n", MODE_TEMPLATE)?;
     let (schema, withdrawals) = generate(chart_dir)?;
@@ -365,6 +393,12 @@ fn a_dependency_value_check_survives_the_lint_gate() -> eyre::Result<()> {
         LintWithdrawal {
             anchor: ValuesPath::parse(""),
             document: LintDocument::Floor,
+            deciding_paths: vec![ValuesPath::parse("kid")],
+            outcome: LintOutcome::Withdrawn,
+        },
+        LintWithdrawal {
+            anchor: ValuesPath::parse(""),
+            document: LintDocument::Floor,
             deciding_paths: vec![ValuesPath::parse("kid.mode")],
             outcome: LintOutcome::Conditioned,
         },
@@ -372,21 +406,23 @@ fn a_dependency_value_check_survives_the_lint_gate() -> eyre::Result<()> {
 
     let validator = jsonschema::validator_for(&schema)?;
     assert!(
-        validator.is_valid(&serde_json::json!({ "kid": {} })),
+        validator.is_valid(&json!({"kid": {}})),
         "`helm lint` passes"
     );
     assert!(
-        validator.is_valid(&serde_json::json!({ "kid": { "global": {}, "mode": "auto" } })),
-        "`helm template` renders the coalesced defaults"
+        validator.is_valid(&json!({"kid": {"mode": null}})),
+        "`helm lint` also validates an explicit null mode"
     );
-    assert!(
-        validator.is_valid(&serde_json::json!({ "kid": { "global": {}, "mode": "all" } })),
-        "`helm template --set kid.mode=all` renders"
-    );
-    assert!(
-        !validator.is_valid(&serde_json::json!({ "kid": { "global": {}, "mode": "bogus" } })),
-        "`helm template --set kid.mode=bogus` aborts"
-    );
+    for (mode, accepted) in [
+        (json!("auto"), true),
+        (json!("all"), true),
+        (json!("bogus"), false),
+        (json!(""), false),
+        (json!(1), false),
+    ] {
+        let values = json!({"kid": {"global": {}, "mode": mode}});
+        sim_assert_eq!(have: validator.is_valid(&values), want: accepted, "{values}");
+    }
     Ok(())
 }
 
@@ -1021,6 +1057,46 @@ fn a_dependency_numeric_abort_guard_reads_an_absent_value_as_zero() -> eyre::Res
         ),
     ] {
         sim_assert_eq!(have: validator.is_valid(&document), want: accepted, "{reason}: {document}");
+    }
+    Ok(())
+}
+
+#[test]
+fn deleting_a_dependency_refills_the_guard_on_a_root_value() -> eyre::Result<()> {
+    let chart = VfsPath::new(vfs::MemoryFS::new());
+    write_lint_root_chart(
+        &chart,
+        indoc! {"
+            kid: {skip: true}
+            global: {payload: []}
+        "},
+        "skip: true",
+        "",
+    )?;
+    test_util::write(
+        &chart.join("templates/cm.yaml")?,
+        indoc! {"
+            {{ if not .Values.kid.skip }}{{ $_ := .Values.global.payload.key }}{{ end }}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {name: law}
+        "},
+    )?;
+    let (schema, _) = generate(chart)?;
+    let validator = jsonschema::validator_for(&schema)?;
+    // Raw lint deletes the dependency key, and rendering restores the child's skip flag.
+    for (document, expected) in [
+        (serde_json::json!({"global": {"payload": []}}), true),
+        (
+            serde_json::json!({"kid": {"skip": false}, "global": {"payload": []}}),
+            false,
+        ),
+        (
+            serde_json::json!({"kid": {"skip": false}, "global": {"payload": {"key": "ok"}}}),
+            true,
+        ),
+    ] {
+        sim_assert_eq!(have: validator.is_valid(&document), want: expected);
     }
     Ok(())
 }

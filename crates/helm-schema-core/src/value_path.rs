@@ -168,6 +168,14 @@ impl ValuesPath {
                 '.' => {
                     push_parsed_segment(&mut segments, &mut segment, &mut escaped_star);
                 }
+                '\\' if segment.is_empty()
+                    && characters.peek() == Some(&'e')
+                    && characters.clone().nth(1).is_none_or(|next| next == '.') =>
+                {
+                    segments.push(Segment::Literal(String::new()));
+                    characters.next();
+                    characters.next();
+                }
                 '\\' if characters
                     .peek()
                     .is_some_and(|next| matches!(next, '.' | '\\' | '*')) =>
@@ -193,11 +201,7 @@ impl ValuesPath {
         I: IntoIterator<Item = S>,
         S: Into<Segment>,
     {
-        let segments = segments
-            .into_iter()
-            .map(Into::into)
-            .filter(|segment| !matches!(segment, Segment::Literal(value) if value.is_empty()))
-            .collect::<Vec<_>>();
+        let segments = segments.into_iter().map(Into::into).collect();
         Self {
             data: Arc::new(PathData::new(segments)),
         }
@@ -223,13 +227,10 @@ impl ValuesPath {
         })
     }
 
-    /// Appends one literal segment. Empty segments preserve legacy no-op behavior.
+    /// Appends one literal segment.
     pub fn push(&mut self, segment: impl Into<String>) {
-        let segment = segment.into();
-        if !segment.is_empty() {
-            let data = Arc::make_mut(&mut self.data);
-            data.append(Segment::Literal(segment));
-        }
+        let data = Arc::make_mut(&mut self.data);
+        data.append(Segment::Literal(segment.into()));
     }
 
     /// Appends the structural marker for every ranged member.
@@ -282,6 +283,7 @@ fn encode_segments(segments: &[Segment]) -> String {
 fn encode_segment(segment: &Segment, encoded: &mut String) {
     match segment {
         Segment::EachMember => encoded.push('*'),
+        Segment::Literal(value) if value.is_empty() => encoded.push_str(r"\e"),
         Segment::Literal(value) if value == "*" => encoded.push_str(r"\*"),
         Segment::Literal(value)
             if !value
@@ -310,7 +312,7 @@ fn path_hash(segments: &[Segment]) -> u64 {
 
 impl PartialEq for ValuesPath {
     fn eq(&self, other: &Self) -> bool {
-        // Nonempty segments make the escaped spelling unambiguous.
+        // The escaped spelling uniquely identifies the structural segments.
         Arc::ptr_eq(&self.data, &other.data)
             || (self.data.hash == other.data.hash && self.data.encoded == other.data.encoded)
     }

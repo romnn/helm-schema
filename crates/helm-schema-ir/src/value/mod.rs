@@ -828,7 +828,7 @@ enum FileOutput {
     Text,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct RuntimeRead {
     coverage: ReadCoverage,
     path: ValuesPath,

@@ -387,6 +387,13 @@ struct InternedRequirementGuard {
 pub(crate) struct RequirementGuardInterner {
     unique: BTreeMap<RequirementOrder, usize>,
     entries: Vec<InternedRequirementGuard>,
+    ordered: ahash::AHashMap<(*const FrozenRequirementGuard, usize), OrderedGuard>,
+}
+
+struct OrderedGuard {
+    _guard: std::sync::Weak<FrozenRequirementGuard>,
+    _scope: RequirementScope,
+    root: Option<usize>,
 }
 
 impl RequirementGuardInterner {
@@ -547,12 +554,27 @@ impl FrozenConsumption {
     ) -> Option<RequirementOrderKey> {
         let mut activation = self.activation.clone();
         activation.sort();
-        let mut inventory = OrderInventory::default();
-        let root = self
-            .guard
-            .order_key(identities, &mut 65_536, &mut inventory)?;
-        // A rejected walk owns only this scratch inventory; no partial nodes enter the cone.
-        let root = interner.intern(&inventory.nodes, root, &self.scope_identity)?;
+        let pointer = std::sync::Arc::as_ptr(&self.guard);
+        let scope = &self.scope_identity;
+        let key = (pointer, scope.address());
+        let root = if let Some(known) = interner.ordered.get(&key) {
+            known.root?
+        } else {
+            let mut inventory = OrderInventory::default();
+            let root = self
+                .guard
+                .order_key(identities, &mut 65_536, &mut inventory)
+                .and_then(|root| interner.intern(&inventory.nodes, root, scope));
+            interner.ordered.insert(
+                key,
+                OrderedGuard {
+                    _guard: std::sync::Arc::downgrade(&self.guard),
+                    _scope: scope.clone(),
+                    root,
+                },
+            );
+            root?
+        };
         Some(RequirementOrderKey { activation, root })
     }
 

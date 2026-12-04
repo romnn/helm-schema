@@ -7,8 +7,9 @@
 //! `testdata/chart-corpus-schemas/{chart}.schema.json` alone, composing the
 //! witness values over the chart defaults the way Helm coalesces them. It
 //! runs no Helm; the Helm verdicts are the frozen oracle each row pins.
-//! Default CLI size obligations generate current output in a separate integration test,
-//! which combines those results with the frozen rows for the complete family report.
+//! The unit gate asserts the frozen verdicts and Helm-ready size obligations.
+//! The integration gate asserts the Default CLI size obligations and includes
+//! the frozen rows in the complete family report.
 //!
 //! A known-open row passes only while its defect persists: reaching the
 //! verdict its oracle calls for fails it as an unexpected fix, so the row
@@ -45,6 +46,10 @@ use known_false_acceptances::{
     Family, KNOWN_CONTEXT_FALSE_ACCEPTANCES, KNOWN_EXACT_FALSE_ACCEPTANCES,
     KNOWN_FALSE_ACCEPTANCES, ROSTER_BASELINE, Rejection,
 };
+
+#[cfg(not(target_os = "windows"))]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 /// Schema errors printed beside a failing row.
 const CONTEXT_ERRORS: usize = 5;
@@ -167,29 +172,100 @@ mod frozen {
         helm_schema_test_support::init_perfetto_from_env()?;
         let layout = Layout::corpus();
         let run = run_fixture_gate(FAMILY_WITNESSES, &layout)?;
-        assert_gate(&run)
+        assert_gate(&run.rows)
     }
 }
 
 /// Whole-chart generation belongs to the integration profile throughout this module.
 mod live {
+    use std::path::PathBuf;
+    use std::process::Command;
+
     use color_eyre::eyre;
 
-    use super::{FAMILY_WITNESSES, Layout, assert_gate, family_report, run_gate};
+    use super::{
+        FAMILY_WITNESSES, Layout, ShippedOutput, assert_gate, default_cli_size, family_report,
+        run_fixture_gate, size_row,
+    };
+
+    const CHART: &str = "HELM_SCHEMA_FAMILY_SIZE_CHART";
+    const SIZE_PREFIX: &str = "default-cli-size=";
+    const TRACE_OUTPUT: &str = "HELM_SCHEMA_TRACE_OUTPUT";
 
     /// Live output generation and the complete family report run in the integration profile.
     #[test]
     fn generated_output_sizes_and_family_report() -> eyre::Result<()> {
         helm_schema_test_support::init_perfetto_from_env()?;
-        let layout = Layout::corpus();
-        let run = run_gate(FAMILY_WITNESSES, &layout)?;
+        let mut live_rows = Vec::new();
+        for entry in FAMILY_WITNESSES {
+            for obligation in entry.size_obligations {
+                if obligation.output == ShippedOutput::DefaultCli {
+                    let size = generate_size(obligation.chart)?;
+                    live_rows.push(size_row(entry.family, obligation, size));
+                }
+            }
+        }
+        let mut run = run_fixture_gate(FAMILY_WITNESSES, &Layout::corpus())?;
+        let first_live_row = run.rows.len();
+        run.rows.extend(live_rows);
         println!("{}", family_report(FAMILY_WITNESSES, &run)?);
-        assert_gate(&run)
+        assert_gate(&run.rows[first_live_row..])
+    }
+
+    fn generate_size(chart: &str) -> eyre::Result<usize> {
+        let mut command = Command::new(std::env::current_exe()?);
+        command
+            .args([
+                "--exact",
+                "live::generate_default_cli_size",
+                "--ignored",
+                "--nocapture",
+            ])
+            .env(CHART, chart);
+        if let Some(trace) = std::env::var_os(TRACE_OUTPUT) {
+            command.env(
+                TRACE_OUTPUT,
+                PathBuf::from(trace).with_extension(format!("{chart}.pftrace")),
+            );
+        }
+        let output = command.output()?;
+        let stdout = String::from_utf8(output.stdout)?;
+        eyre::ensure!(
+            output.status.success(),
+            "generation of {chart} failed with {}\n{stdout}\n{}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let size = stdout
+            .lines()
+            .find_map(|line| line.split_once(SIZE_PREFIX).map(|(_, size)| size))
+            .ok_or_else(|| {
+                eyre::eyre!("generation of {chart} returned no output size\n{stdout}")
+            })?;
+        Ok(size.parse()?)
+    }
+
+    #[test]
+    #[ignore = "child process for one family size obligation"]
+    fn generate_default_cli_size() -> eyre::Result<()> {
+        helm_schema_test_support::init_perfetto_from_env()?;
+        let requested = std::env::var(CHART)?;
+        let chart = FAMILY_WITNESSES
+            .iter()
+            .flat_map(|entry| entry.size_obligations)
+            .find(|obligation| {
+                obligation.output == ShippedOutput::DefaultCli && obligation.chart == requested
+            })
+            .ok_or_else(|| eyre::eyre!("unknown Default CLI size obligation chart {requested}"))?
+            .chart;
+        let size = default_cli_size(chart, &Layout::corpus().chart_dir(chart))?;
+        println!("{SIZE_PREFIX}{size}");
+        Ok(())
     }
 }
 
-fn assert_gate(run: &GateRun) -> eyre::Result<()> {
-    let failures = report_failures(run);
+fn assert_gate(rows: &[RowResult]) -> eyre::Result<()> {
+    let failures = report_failures(rows);
     eyre::ensure!(
         failures == 0,
         "{failures} witness rows failed; each diff above shows the observed outcome \
@@ -199,9 +275,9 @@ fn assert_gate(run: &GateRun) -> eyre::Result<()> {
 }
 
 /// Prints one diff per failing row and returns how many failed.
-fn report_failures(run: &GateRun) -> usize {
+fn report_failures(rows: &[RowResult]) -> usize {
     let mut failures = 0;
-    for row in &run.rows {
+    for row in rows {
         let diff = std::panic::catch_unwind(|| {
             sim_assert_eq!(have: &row.have, want: &row.want);
         });
@@ -281,23 +357,6 @@ fn same_document_conflicts(
         });
     }
     conflicts
-}
-
-#[tracing::instrument(target = "helm_schema", skip_all)]
-fn run_gate(catalog: &[FamilyWitnesses], layout: &Layout) -> eyre::Result<GateRun> {
-    let mut run = run_fixture_gate(catalog, layout)?;
-    for entry in catalog {
-        for obligation in entry.size_obligations {
-            match obligation.output {
-                ShippedOutput::DefaultCli => {
-                    run.rows
-                        .push(evaluate_size(entry.family, obligation, layout)?);
-                }
-                ShippedOutput::HelmReady => {}
-            }
-        }
-    }
-    Ok(run)
 }
 
 /// Evaluates adopted fixtures without regenerating chart schemas.
@@ -397,7 +456,8 @@ fn run_fixture_gate(catalog: &[FamilyWitnesses], layout: &Layout) -> eyre::Resul
         for obligation in entry.size_obligations {
             match obligation.output {
                 ShippedOutput::HelmReady => {
-                    rows.push(evaluate_size(entry.family, obligation, layout)?);
+                    let size = shipped_bytes(&read_fixture(&layout.fixture(obligation.chart))?)?;
+                    rows.push(size_row(entry.family, obligation, size));
                 }
                 ShippedOutput::DefaultCli => {}
             }
@@ -507,33 +567,7 @@ fn judge(fixture: &Fixture, document: &Value) -> (Option<SchemaVerdict>, Vec<Str
     }
 }
 
-#[tracing::instrument(target = "helm_schema", skip_all, fields(chart = obligation.chart, id = obligation.id))]
-fn evaluate_size(
-    family: Family,
-    obligation: &SizeObligation,
-    layout: &Layout,
-) -> eyre::Result<RowResult> {
-    let size = match obligation.output {
-        ShippedOutput::HelmReady => {
-            shipped_bytes(&read_fixture(&layout.fixture(obligation.chart))?)?
-        }
-        ShippedOutput::DefaultCli => {
-            let recipe = registry::PolicyRecipe {
-                chart: registry::ChartRecipe::corpus(
-                    obligation.chart,
-                    helm_schema_gen::SchemaProfile::Full,
-                ),
-                reference_policy: helm_schema::output::ReferencePolicy::SelfContained,
-                override_file: None,
-            };
-            let session = helm_schema::AnalysisSession::new(generate::generate_options_at(
-                &layout.chart_dir(obligation.chart),
-                &recipe.chart,
-            ));
-            let emitted = generate::emit_policy(&session, &recipe)?;
-            serialize_default_schema_json(&emitted)?.bytes.len()
-        }
-    };
+fn size_row(family: Family, obligation: &SizeObligation, size: usize) -> RowResult {
     let observed = if size <= HELM_MAX_CHART_FILE_BYTES {
         ObligationExpectation::Met
     } else {
@@ -546,14 +580,27 @@ fn evaluate_size(
         adjudicated: None,
         state: RowState::FileSize(state),
     };
-    Ok(RowResult {
+    RowResult {
         have: outcome(observed),
         want: outcome(obligation.expectation),
         context: vec![format!(
             "Helm reads {size} bytes of {:?} output; its limit is {HELM_MAX_CHART_FILE_BYTES}",
             obligation.output
         )],
-    })
+    }
+}
+
+#[tracing::instrument(target = "helm_schema", skip(chart_dir))]
+fn default_cli_size(chart: &'static str, chart_dir: &Path) -> eyre::Result<usize> {
+    let recipe = registry::PolicyRecipe {
+        chart: registry::ChartRecipe::corpus(chart, helm_schema_gen::SchemaProfile::Full),
+        reference_policy: helm_schema::output::ReferencePolicy::SelfContained,
+        override_file: None,
+    };
+    let session =
+        helm_schema::AnalysisSession::new(generate::generate_options_at(chart_dir, &recipe.chart));
+    let emitted = generate::emit_policy(&session, &recipe)?;
+    Ok(serialize_default_schema_json(&emitted)?.bytes.len())
 }
 
 fn check_registration(catalog: &[FamilyWitnesses], layout: &Layout) -> eyre::Result<()> {
@@ -1301,7 +1348,7 @@ fn recorded_states_pass_while_they_hold() -> eyre::Result<()> {
         (ACCEPTING_STATE, "accepting"),
         (REJECTING_STATE, "rejecting"),
     ] {
-        let run = run_gate(&[catalog], &gate_layout(schemas))?;
+        let run = run_fixture_gate(&[catalog], &gate_layout(schemas))?;
         sim_assert_eq!(have: failing_ids(&run), want: Vec::<&str>::new());
     }
     Ok(())
@@ -1314,7 +1361,7 @@ fn fixed_rows_fail_on_regression_in_both_directions() -> eyre::Result<()> {
         (ACCEPTING_STATE, "rejecting"),
         (REJECTING_STATE, "accepting"),
     ] {
-        let run = run_gate(&[catalog], &gate_layout(schemas))?;
+        let run = run_fixture_gate(&[catalog], &gate_layout(schemas))?;
         for (id, have, want) in state_failures(&run) {
             if matches!(want, RowState::Schema(SchemaExpectation::Fixed(_))) {
                 regressions.push((id, have, want));
@@ -1346,7 +1393,7 @@ fn known_open_rows_fail_when_fixed_unexpectedly_in_both_directions() -> eyre::Re
         (ACCEPTING_STATE, "rejecting"),
         (REJECTING_STATE, "accepting"),
     ] {
-        let run = run_gate(&[catalog], &gate_layout(schemas))?;
+        let run = run_fixture_gate(&[catalog], &gate_layout(schemas))?;
         for row in &run.rows {
             let known_open = !matches!(
                 row.want.state,
@@ -1400,7 +1447,7 @@ fn activation_context_keeps_rows_with_one_payload_apart() -> eyre::Result<()> {
         size_obligations: &[],
         unfrozen: &[],
     };
-    let run = run_gate(&[catalog], &gate_layout("toggle"))?;
+    let run = run_fixture_gate(&[catalog], &gate_layout("toggle"))?;
     sim_assert_eq!(have: failing_ids(&run), want: Vec::<&str>::new());
     let digests: Vec<Option<String>> = run
         .rows
@@ -1543,7 +1590,7 @@ fn transports_composing_alike_with_opposite_oracles_block_closure() -> eyre::Res
         unfrozen: &[],
     };
     let catalog = [catalog];
-    let run = run_gate(&catalog, &gate_layout("accepting"))?;
+    let run = run_fixture_gate(&catalog, &gate_layout("accepting"))?;
     sim_assert_eq!(have: failing_ids(&run), want: Vec::<&str>::new());
     sim_assert_eq!(
         have: &run.conflicts,
@@ -1599,7 +1646,7 @@ fn a_family_closes_only_when_every_row_is_fixed_and_nothing_is_unfrozen() -> eyr
         (REJECTING_STATE, "accepting"),
     ] {
         let catalog = [catalog];
-        let run = run_gate(&catalog, &gate_layout(schemas))?;
+        let run = run_fixture_gate(&catalog, &gate_layout(schemas))?;
         let tallies = family_tallies(&catalog, &run);
         closed.push(tallies.get(&Family::F0).is_some_and(FamilyTally::closed));
     }
@@ -1659,9 +1706,9 @@ fn size_obligation_follows_helms_file_limit() -> eyre::Result<()> {
     };
 
     write_schema_shipping_at(&layout.fixture(GATE_CHART), HELM_MAX_CHART_FILE_BYTES)?;
-    let run = run_gate(std::slice::from_ref(&met), &layout)?;
+    let run = run_fixture_gate(std::slice::from_ref(&met), &layout)?;
     sim_assert_eq!(have: failing_ids(&run), want: Vec::<&str>::new());
-    let run = run_gate(std::slice::from_ref(&unmet), &layout)?;
+    let run = run_fixture_gate(std::slice::from_ref(&unmet), &layout)?;
     sim_assert_eq!(
         have: state_failures(&run),
         want: vec![(
@@ -1674,7 +1721,7 @@ fn size_obligation_follows_helms_file_limit() -> eyre::Result<()> {
     // One shipped byte over: Helm refuses the file, so every values document
     // fails.
     write_schema_shipping_at(&layout.fixture(GATE_CHART), HELM_MAX_CHART_FILE_BYTES + 1)?;
-    let run = run_gate(std::slice::from_ref(&met), &layout)?;
+    let run = run_fixture_gate(std::slice::from_ref(&met), &layout)?;
     sim_assert_eq!(
         have: state_failures(&run),
         want: vec![
@@ -1754,9 +1801,17 @@ fn default_output_obligation_counts_final_annotations() -> eyre::Result<()> {
         object.remove("x-helm-schema-generated");
     }
     sim_assert_eq!(have: unannotated, want: fixture);
-    for (output, expectation) in [
-        (ShippedOutput::HelmReady, ObligationExpectation::Met),
-        (ShippedOutput::DefaultCli, ObligationExpectation::KnownUnmet),
+    for (output, expectation, size) in [
+        (
+            ShippedOutput::HelmReady,
+            ObligationExpectation::Met,
+            shipped_bytes(&read_fixture(&layout.fixture(GATE_CHART))?)?,
+        ),
+        (
+            ShippedOutput::DefaultCli,
+            ObligationExpectation::KnownUnmet,
+            default_cli_size(GATE_CHART, &chart_dir)?,
+        ),
     ] {
         let obligation = SizeObligation {
             id: "gate-output-size",
@@ -1764,7 +1819,7 @@ fn default_output_obligation_counts_final_annotations() -> eyre::Result<()> {
             output,
             expectation,
         };
-        let row = evaluate_size(Family::F74, &obligation, &layout)?;
+        let row = size_row(Family::F74, &obligation, size);
         sim_assert_eq!(have: row.have, want: row.want);
     }
     Ok(())
@@ -1847,7 +1902,7 @@ fn a_template_named_like_a_manifest_is_not_parsed_as_one() -> eyre::Result<()> {
 /// `Fixed(Rejects)` row nor keep a known false rejection quietly in place.
 #[test]
 fn an_unusable_fixture_fails_every_row_on_its_chart() -> eyre::Result<()> {
-    let run = run_gate(&[REJECTING_STATE], &gate_layout("broken"))?;
+    let run = run_fixture_gate(&[REJECTING_STATE], &gate_layout("broken"))?;
     sim_assert_eq!(
         have: state_failures(&run),
         want: vec![
@@ -1896,7 +1951,7 @@ const UNRESOLVED_DEFAULTS: FamilyWitnesses = FamilyWitnesses {
 #[test]
 fn an_unresolved_policy_pins_the_verdict_and_blocks_closure() -> eyre::Result<()> {
     let catalog = [UNRESOLVED_DEFAULTS];
-    let run = run_gate(&catalog, &gate_layout("rejecting"))?;
+    let run = run_fixture_gate(&catalog, &gate_layout("rejecting"))?;
     sim_assert_eq!(have: failing_ids(&run), want: Vec::<&str>::new());
     sim_assert_eq!(
         have: family_tallies(&catalog, &run)
@@ -1905,7 +1960,7 @@ fn an_unresolved_policy_pins_the_verdict_and_blocks_closure() -> eyre::Result<()
         want: Some(false)
     );
 
-    let run = run_gate(&catalog, &gate_layout("accepting"))?;
+    let run = run_fixture_gate(&catalog, &gate_layout("accepting"))?;
     let hints: Vec<String> = run
         .rows
         .iter()
@@ -1973,7 +2028,7 @@ fn a_policy_exception_needs_both_evaluations() -> eyre::Result<()> {
         ("accepting", "accepting"),
         ("rejecting", "rejecting"),
     ] {
-        let run = run_gate(&catalog, &gate_layout_with_options(schemas, policy_schemas))?;
+        let run = run_fixture_gate(&catalog, &gate_layout_with_options(schemas, policy_schemas))?;
         let tally = family_tallies(&catalog, &run)
             .remove(&Family::F0)
             .unwrap_or_default();
@@ -2051,7 +2106,7 @@ fn a_policy_exception_needs_its_labelled_option_fixture() -> eyre::Result<()> {
                 .to_string(),
         ]
     );
-    let run = run_gate(&catalog, &gate_layout_with_options("rejecting", "missing"));
+    let run = run_fixture_gate(&catalog, &gate_layout_with_options("rejecting", "missing"));
     sim_assert_eq!(have: run.is_err(), want: true);
     Ok(())
 }
@@ -2118,7 +2173,7 @@ fn editing_a_witness_invalidates_its_adjudication() -> eyre::Result<()> {
         size_obligations: &[],
         unfrozen: &[],
     };
-    let run = run_gate(&[edited], &gate_layout("rejecting"))?;
+    let run = run_fixture_gate(&[edited], &gate_layout("rejecting"))?;
     let pins: Vec<_> = run
         .rows
         .iter()

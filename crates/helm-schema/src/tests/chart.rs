@@ -329,7 +329,7 @@ fn dependency_activation_paths_are_scoped_from_chart_yaml() -> eyre::Result<()> 
     sim_assert_eq!(have: child.dependency_activation_chain.len(), want: 1);
     sim_assert_eq!(
         have: child.dependency_activation_chain[0].condition_paths,
-        want: vec!["kid.enabled".to_string(), "global.kidEnabled".to_string()]
+        want: vec!["kid.enabled".to_string(), " global.kidEnabled".to_string()]
     );
     sim_assert_eq!(
         have: child.dependency_activation_chain[0].tag_paths,
@@ -345,7 +345,7 @@ fn dependency_activation_paths_are_scoped_from_chart_yaml() -> eyre::Result<()> 
     sim_assert_eq!(have: leaf.dependency_activation_chain.len(), want: 2);
     sim_assert_eq!(
         have: leaf.dependency_activation_chain[0].condition_paths,
-        want: vec!["kid.enabled".to_string(), "global.kidEnabled".to_string()]
+        want: vec!["kid.enabled".to_string(), " global.kidEnabled".to_string()]
     );
     sim_assert_eq!(
         have: leaf.dependency_activation_chain[1].condition_paths,

@@ -21,15 +21,12 @@ pub struct ChartContext {
     /// a doubly-nested chart like signoz's clickhouse→zookeeper is gated on
     /// `clickhouse.enabled` AND `clickhouse.zookeeper.enabled`.
     pub dependency_activation_chain: Vec<ChartDependencyActivation>,
-    /// The parent's `Chart.yaml` (or `requirements.yaml`) lists this chart as
-    /// a dependency; false for the root and for a vendored chart no entry
-    /// names.
-    pub listed_dependency: bool,
+    /// The activation of each dependency declaration owned by this chart.
+    pub declared_dependency_activation: Vec<ChartDependencyActivation>,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct ChartDependencyActivation {
     pub condition_paths: Vec<String>,
     pub tag_paths: Vec<String>,
-    pub(crate) legacy: bool,
 }

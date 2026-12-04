@@ -202,7 +202,7 @@ fn expected_minimal_umbrella_schema() -> serde_json::Value {
             "kid": {
                 "additionalProperties": {},
                 "properties": {
-                    "flag": { "type": "boolean" },
+                    "flag": {},
                     "global": {},
                     "grp": {
                         "additionalProperties": {},

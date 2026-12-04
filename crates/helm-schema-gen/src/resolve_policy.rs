@@ -543,12 +543,15 @@ impl ResolvePolicy {
         } else {
             guard_predicate_schema
         };
-        let deferred_guard_schema = if facts.contract.used_as_serialized {
-            guard_domain.defer_to_widening();
-            std::mem::replace(&mut guard_predicate_schema, empty_schema())
-        } else {
-            empty_schema()
-        };
+        // A branch can inspect a value without consuming it. Its dispatch domain
+        // can widen an independent contract, even when only a descendant is consumed.
+        let deferred_guard_schema =
+            if facts.contract.used_as_serialized || !facts.contract.has_non_control_use {
+                guard_domain.defer_to_widening();
+                std::mem::replace(&mut guard_predicate_schema, empty_schema())
+            } else {
+                empty_schema()
+            };
         let preserve_explicit_null_default_by_contract =
             facts.preserve_explicit_null_default(&type_hint_schema, &guard_predicate_schema);
         let preserve_empty_string_fallback = facts.preserve_empty_string_fallback(

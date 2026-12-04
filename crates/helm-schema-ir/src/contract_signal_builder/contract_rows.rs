@@ -797,10 +797,14 @@ pub(super) fn record_contract_use_conjunction(
             || (contract_use.kind == ValueKind::PartialScalar && !path_is_empty)
             || total_stringified
             || type_dispatched;
-        if serialized_tolerant {
+        // A direct splice beside template-supplied keys consumes mapping entries.
+        let mapping_splice = contract_use.kind == ValueKind::YamlSerialized
+            && !contract_use.template_supplied_member_keys.is_empty()
+            && !has_matching_self_guard;
+        if serialized_tolerant || mapping_splice {
             let acc = path_accumulator(paths, &source_path);
             acc.referenced = true;
-            acc.facts.facts.used_as_serialized = true;
+            acc.facts.facts.used_as_serialized |= serialized_tolerant;
             acc.facts.facts.has_non_control_use = true;
         }
     }

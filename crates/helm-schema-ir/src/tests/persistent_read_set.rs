@@ -167,3 +167,21 @@ fn one_read_key_keeps_each_recording_time_validity_witness() {
         want: expected
     );
 }
+
+#[test]
+fn projection_retains_the_first_equal_condition_in_each_exit() {
+    let first = read(0);
+    let alternate = read(0);
+    sim_assert_eq!(have: first, want: alternate);
+    assert_ne!(first.condition.node_id(), alternate.condition.node_id());
+
+    let earlier = ReadSet::from_iter([first.clone()]);
+    let later = ReadSet::from_iter([alternate.clone()]);
+    let joined = earlier.union(&later);
+    let reversed = later.union(&earlier);
+    let witnesses = ReadSet::collect_projection_witnesses([&joined, &joined, &reversed], |_| true);
+    sim_assert_eq!(
+        have: witnesses.iter().map(|read| read.condition.node_id()).collect::<Vec<_>>(),
+        want: vec![first.condition.node_id(), alternate.condition.node_id()]
+    );
+}

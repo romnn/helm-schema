@@ -2355,7 +2355,7 @@ impl DocumentExecution {
         use super::{ReadCoverage, read_set::ReadSet};
 
         let sets = || self.exits.iter().map(|exit| &exit.state.reads);
-        let mut regions = ReadSet::regions(sets());
+        let mut regions = ReadSet::regions(sets(), |_| true);
         let mut distinct = std::mem::take(&mut regions.distinct_guard_nodes);
         let mut guard_nodes = AHashMap::new();
         // Equal predicates can carry different DAGs and charge different proof work.
@@ -2381,23 +2381,9 @@ impl DocumentExecution {
             let recorded = ReadSet::collect_recorded_all(sets());
             reads.extend(Self::lower_reads(recorded.iter().map(std::rc::Rc::as_ref)));
         } else {
-            // Normalize each predicate DAG separately because its sharing determines proof work.
-            // Keep the first witness for each DAG and release the rest of each exit's projection.
-            let mut seen = AHashSet::new();
-            let mut witnesses = Vec::new();
-            for set in sets() {
-                let projected = set.project_regions(|condition| distinct.contains(condition));
-                for read in ReadSet::collect_recorded_all([&projected]) {
-                    if seen.insert((
-                        read.coverage,
-                        read.path.clone(),
-                        read.condition.node_id(),
-                        read.validity.as_ref().map(Validity::key),
-                    )) {
-                        witnesses.push(read);
-                    }
-                }
-            }
+            let witnesses = ReadSet::collect_projection_witnesses(sets(), |condition| {
+                distinct.contains(condition)
+            });
             reads.extend(Self::lower_reads(witnesses.iter().map(std::rc::Rc::as_ref)));
         }
         regions.retain(|condition| !distinct.contains(condition));
@@ -2428,7 +2414,11 @@ impl DocumentExecution {
     )]
     pub(crate) fn projection_reads(&self) -> Vec<crate::fragment_eval::ValueRead> {
         let mut reads = self.projected_dependencies();
-        for site in self.sites().filter(|site| site.rendered) {
+        let mut seen = AHashSet::new();
+        for site in self
+            .sites()
+            .filter(|site| site.rendered && seen.insert(std::ptr::from_ref(*site)))
+        {
             let condition = std::cell::LazyCell::new(|| {
                 helm_schema_core::GuardDnf::from_conjunction([site.condition()])
             });

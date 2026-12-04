@@ -38,6 +38,16 @@ pub(crate) fn derive_schema_signals_from_contract_parts(
         if root.path.segments().next().is_none() {
             continue;
         }
+        // A dependency control is read even when the child has no templates. Helm skips
+        // non-boolean controls, so the read only makes the path visible.
+        for path in root
+            .active
+            .iter()
+            .flatten()
+            .flat_map(helm_schema_core::Guard::value_paths)
+        {
+            path_accumulator(&mut paths, &path).referenced = true;
+        }
         let acc = path_accumulator(&mut paths, &root.path);
         acc.referenced = true;
         acc.facts.record_facts(ContractValuePathFacts {

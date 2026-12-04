@@ -18,7 +18,7 @@ use std::{
     rc::Rc,
 };
 
-use ahash::AHashMap;
+use ahash::{AHashMap, AHashSet};
 
 use super::RuntimeGuard;
 
@@ -1125,6 +1125,24 @@ impl CanonicalGuards {
             RuntimeGuard::True => Some(TRUE),
             RuntimeGuard::Branch(node) => self.forms.get(&node.id).copied().flatten(),
         }
+    }
+
+    /// A concrete assignment making the already composed guard true.
+    pub(super) fn witness(&self, guard: &RuntimeGuard) -> Option<AHashSet<u64>> {
+        let mut form = self.known(guard)?;
+        if form == FALSE {
+            return None;
+        }
+        let mut inputs = AHashSet::new();
+        while let Some(node) = self.node(form) {
+            form = if node.no == FALSE {
+                inputs.insert(node.decision);
+                node.yes
+            } else {
+                node.no
+            };
+        }
+        Some(inputs)
     }
 
     pub(super) fn has_forms(

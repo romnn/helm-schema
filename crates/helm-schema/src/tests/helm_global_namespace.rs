@@ -1495,6 +1495,16 @@ fn disabled_ancestor_preserves_declared_dependency_null() -> eyre::Result<()> {
         ("on: kid.gc 5 aborts", on(json!({ "gc": 5 })), false),
         ("on: kid.al 5 aborts", on(json!({ "al": 5 })), false),
         ("on: kid.und null aborts", on(json!({ "und": null })), false),
+        (
+            "non-boolean gate: kid {} renders",
+            json!({ "kidEnabled": "x", "kid": {} }),
+            true,
+        ),
+        (
+            "non-boolean gate: kid.al 5 aborts",
+            json!({ "kidEnabled": "x", "kid": { "al": 5 } }),
+            false,
+        ),
     ];
     let have = cells
         .iter()
@@ -1775,9 +1785,7 @@ fn disabled_ancestor_preserves_declared_dependency_null() -> eyre::Result<()> {
                 },
                 "type": "object"
             },
-            "kidEnabled": {
-                "type": "boolean"
-            }
+            "kidEnabled": {}
         },
         "type": "object"
     }), &["/allOf/1/if/anyOf/2"])?);
@@ -2082,9 +2090,7 @@ fn a_declared_non_table_dependency_default_aborts_while_the_dependency_is_active
                     "global": {}
                 }
             },
-            "kidEnabled": {
-                "type": "boolean"
-            }
+            "kidEnabled": {}
         },
         "type": "object"
     }), &["/allOf/2/if/anyOf/1", "/allOf/2/if"])?);
@@ -2158,8 +2164,9 @@ fn a_disabled_aliased_dependency_is_not_table_asserted() -> eyre::Result<()> {
         json!({ "kid": { "installCRDs": false, "crds": 5 } }),
         json!({ "kid": { "installCRDs": true, "crds": 5 } }),
         json!({ "kid": { "installCRDs": "x", "crds": 5 } }),
+        json!({ "tags": { "install-crds": false }, "kid": { "installCRDs": "x", "crds": 5 } }),
     ];
-    sim_assert_eq!(have: verdicts(&schema, &documents)?, want: vec![true, false, false]);
+    sim_assert_eq!(have: verdicts(&schema, &documents)?, want: vec![true, false, false, true]);
     sim_assert_eq!(have: schema, want: json!({
         "$schema": "http://json-schema.org/draft-07/schema#",
         "additionalProperties": false,
@@ -2471,18 +2478,14 @@ fn a_disabled_aliased_dependency_is_not_table_asserted() -> eyre::Result<()> {
                 "properties": {
                     "crds": {},
                     "global": {},
-                    "installCRDs": {
-                        "type": "boolean"
-                    }
+                    "installCRDs": {}
                 },
                 "type": "object"
             },
             "tags": {
                 "additionalProperties": {},
                 "properties": {
-                    "install-crds": {
-                        "type": "boolean"
-                    }
+                    "install-crds": {}
                 }
             }
         },
@@ -2514,15 +2517,18 @@ fn unlisted_dependency_tree(dependencies: &str) -> eyre::Result<VfsPath> {
 #[test]
 fn an_unlisted_dependency_with_a_null_default_renders() -> eyre::Result<()> {
     let mut schemas = Vec::new();
-    for dependencies in [
-        "",
-        "dependencies: []\n",
-        indoc! {"
+    for (dependencies, listed_sibling) in [
+        ("", false),
+        ("dependencies: []\n", false),
+        (
+            indoc! {"
             dependencies:
               - name: sib
                 version: 0.1.0
                 condition: sibEnabled
         "},
+            true,
+        ),
     ] {
         let schema = generated_schema(unlisted_dependency_tree(dependencies)?)?;
         let documents = [
@@ -2540,66 +2546,49 @@ fn an_unlisted_dependency_with_a_null_default_renders() -> eyre::Result<()> {
             have: verdicts(&schema, &documents)?,
             want: vec![true, false, true, true, false, false, false, false, true]
         );
+        if listed_sibling {
+            sim_assert_eq!(
+                have: verdicts(&schema, &[
+                    json!({ "sibEnabled": false, "kid": {} }),
+                    json!({ "sibEnabled": true, "kid": {} }),
+                    json!({ "sibEnabled": "x", "kid": {} }),
+                ])?,
+                want: vec![true, false, false]
+            );
+        }
         schemas.push(schema);
     }
-    sim_assert_eq!(have: schemas, want: vec![
-        json!({
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "additionalProperties": false,
-            "allOf": [kid_table_when_present()],
-            "properties": {
-                "global": {},
-                "kid": {},
-                "sib": {
-                    "additionalProperties": {},
-                    "properties": {
-                        "global": {}
-                    },
-                    "type": "object"
-                },
-                "sibEnabled": {}
+    let unlisted = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "allOf": [kid_table_when_present()],
+        "properties": {
+            "global": {},
+            "kid": {},
+            "sib": {
+                "additionalProperties": {},
+                "properties": { "global": {} },
+                "type": "object"
             },
-            "type": "object"
-        }),
-        json!({
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "additionalProperties": false,
-            "allOf": [kid_table_when_present()],
-            "properties": {
-                "global": {},
-                "kid": {},
-                "sib": {
-                    "additionalProperties": {},
-                    "properties": {
-                        "global": {}
-                    },
-                    "type": "object"
-                },
-                "sibEnabled": {}
-            },
-            "type": "object"
-        }),
-        json!({
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "additionalProperties": false,
-            "allOf": [kid_table_when_present()],
-            "properties": {
-                "global": {},
-                "kid": {},
-                "sib": {
-                    "additionalProperties": {},
-                    "properties": {
-                        "global": {}
-                    },
-                    "type": "object"
-                },
-                "sibEnabled": {
-                    "type": "boolean"
-                }
-            },
-            "type": "object"
-        }),
+            "sibEnabled": {}
+        },
+        "type": "object"
+    });
+    let mut listed = unlisted.clone();
+    listed["allOf"] = json!([
+        kid_table_when_present(),
+        { "if": { "$ref": "#/definitions/helm-condition-0" }, "then": false },
     ]);
+    listed["definitions"] = json!({
+        "helm-condition-0": {
+            "not": {
+                "properties": { "sibEnabled": { "enum": [false] } },
+                "required": ["sibEnabled"],
+                "type": "object"
+            }
+        }
+    });
+    sim_assert_eq!(have: schemas, want: vec![unlisted.clone(), unlisted, listed]);
     Ok(())
 }
 
@@ -2611,6 +2600,50 @@ fn boolean_enablement_tree(dependency: &str, values: &str) -> eyre::Result<VfsPa
     test_util::write(&root.join("values.yaml")?, values)?;
     chart(&root.join("charts/child")?, "child", "")?;
     Ok(root)
+}
+
+#[test]
+fn dependency_conditions_traverse_empty_keys() -> eyre::Result<()> {
+    let schema = generated_schema(boolean_enablement_tree(
+        indoc! {"
+            dependencies:
+              - name: child
+                version: 0.1.0
+                alias: kid
+                condition: a..b
+        "},
+        "kid: null\n",
+    )?)?;
+    sim_assert_eq!(
+        have: verdicts(&schema, &[
+            json!({"a": {"b": false}, "kid": {}}),
+            json!({"a": {"": {"b": false}, "b": true}, "kid": {}}),
+        ])?,
+        want: vec![false, true]
+    );
+    Ok(())
+}
+
+#[test]
+fn dependency_tags_read_the_empty_key() -> eyre::Result<()> {
+    let schema = generated_schema(boolean_enablement_tree(
+        indoc! {"
+            dependencies:
+              - name: child
+                version: 0.1.0
+                alias: kid
+                tags: ['']
+        "},
+        "kid: null\n",
+    )?)?;
+    sim_assert_eq!(
+        have: verdicts(&schema, &[
+            json!({"tags": {"": false}, "kid": {}}),
+            json!({"tags": {"": true}, "kid": {}}),
+        ])?,
+        want: vec![true, false]
+    );
+    Ok(())
 }
 
 /// Helm v4.2.3 enables a dependency by the first condition holding a
@@ -2661,6 +2694,9 @@ fn dependency_enablement_follows_helm_boolean_conditions_and_tags() -> eyre::Res
                     json!({ "first": "ignored", "second": false }),
                     json!({ "first": "ignored", "second": true }),
                     json!({ "first": false, "second": true }),
+                    json!({ "first": [], "second": false }),
+                    json!({ "first": false, "second": [] }),
+                    json!({ "first": "x", "second": [] }),
                 ],
             )?,
             verdicts(
@@ -2672,7 +2708,7 @@ fn dependency_enablement_follows_helm_boolean_conditions_and_tags() -> eyre::Res
                 ],
             )?,
         ),
-        want: (vec![true, false, true], vec![true, false, false])
+        want: (vec![true, false, true, true, true, false], vec![true, false, false])
     );
     sim_assert_eq!(have: conditions, want: share_expected_conditions(json!({
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -3157,25 +3193,14 @@ fn dependency_enablement_follows_helm_boolean_conditions_and_tags() -> eyre::Res
             }
         ],
         "properties": {
-            "first": {
-                "anyOf": [
-                    {
-                        "type": "boolean"
-                    },
-                    {
-                        "type": "string"
-                    }
-                ]
-            },
+            "first": {},
             "global": {},
             "kid": {
                 "properties": {
                     "global": {}
                 }
             },
-            "second": {
-                "type": "boolean"
-            }
+            "second": {}
         },
         "type": "object"
     }), &["/allOf/2/if/anyOf/1", "/allOf/2/if/anyOf/2", "/allOf/2/if"])?);
@@ -3461,9 +3486,7 @@ fn dependency_enablement_follows_helm_boolean_conditions_and_tags() -> eyre::Res
                     }
                 ],
                 "properties": {
-                    "extra": {
-                        "type": "boolean"
-                    }
+                    "extra": {}
                 },
                 "type": "object"
             }

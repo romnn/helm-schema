@@ -20,7 +20,7 @@ use helm_schema_test_support::registry::{ArtifactId, ChartId};
 use helm_schema_test_support::source_digest::sha256_hex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use test_util::helm_values::{AcceptanceDocument, AcceptanceInputs};
+use test_util::helm_values::{AcceptanceDocument, AcceptanceInputs, ValuesError};
 use test_util::prelude::sim_assert_eq;
 
 #[derive(Deserialize)]
@@ -171,6 +171,7 @@ impl FailureClass {
 
 #[derive(Default)]
 struct Report {
+    inapplicable: usize,
     rostered: usize,
     approved: usize,
     unrostered: usize,
@@ -260,9 +261,23 @@ fn frozen_acceptance_witness_failures_match_roster() -> eyre::Result<()> {
                 "{chart} {:?} kube={} overlay={}",
                 witness.document_kind, witness.kube_version, witness.overlay
             );
-            let composed = inputs
-                .compose(witness.overlay.clone(), witness.document_kind)
-                .wrap_err_with(|| format!("compose {label}"))?;
+            let key = (chart, witness.document_sha256.as_str());
+            let roster_entry = roster.get(&key).copied();
+            let composed = match inputs.compose(witness.overlay.clone(), witness.document_kind) {
+                Err(ValuesError::NotValidated(reason)) => {
+                    report.inapplicable += 1;
+                    eprintln!("WITNESS_NOT_VALIDATED {label}: {reason}");
+                    if roster_entry.is_some_and(|row| row.document_kind == witness.document_kind) {
+                        report.stale += 1;
+                        report.failures.push(format!(
+                            "WITNESS_STALE {label} document={} is no longer validated: {reason}",
+                            witness.document_sha256,
+                        ));
+                    }
+                    continue;
+                }
+                result => result.wrap_err_with(|| format!("compose {label}"))?,
+            };
             let digest = sha256_hex(&serde_json::to_vec(&composed.root)?);
             if let (Some(live), Some(prepared)) = (&live, &prepared)
                 && let Err(error) = live.refresh(prepared, witness, &digest)
@@ -278,8 +293,6 @@ fn frozen_acceptance_witness_failures_match_roster() -> eyre::Result<()> {
                 ));
                 continue;
             }
-            let key = (chart, witness.document_sha256.as_str());
-            let roster_entry = roster.get(&key).copied();
             if let Some(row) = roster_entry
                 && (row.document_kind != witness.document_kind || !seen_roster.insert(key))
             {
@@ -293,8 +306,9 @@ fn frozen_acceptance_witness_failures_match_roster() -> eyre::Result<()> {
         live.kubernetes.verify_bundles_unchanged()?;
     }
     eprintln!(
-        "Frozen acceptance witnesses: {} checked, {} rostered open documents ({} approved), {} unrostered observations, {} stale documents, {} failures",
-        suite.witnesses.len(),
+        "Frozen acceptance witnesses: {} checked, {} not validated, {} rostered open documents ({} approved), {} unrostered observations, {} stale documents, {} failures",
+        suite.witnesses.len() - report.inapplicable,
+        report.inapplicable,
         report.rostered,
         report.approved,
         report.unrostered,

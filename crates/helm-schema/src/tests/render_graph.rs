@@ -1092,3 +1092,71 @@ fn a_dependency_default_and_its_absence_select_the_same_missing_helper() -> eyre
         ],
     )
 }
+
+#[test]
+fn helper_lookup_uses_the_first_boolean_condition_then_the_tags() -> eyre::Result<()> {
+    let schema = law_schema(&[
+        (
+            "Chart.yaml",
+            indoc! {"
+            apiVersion: v2
+            name: graph
+            version: 0.1.0
+            dependencies:
+              - name: child
+                version: 0.1.0
+                condition: first,second
+                tags: [one, two]
+        "},
+        ),
+        ("values.yaml", "first: false\nsecond: false\ntags: {}\n"),
+        (
+            "templates/result.yaml",
+            indoc! {r#"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {name: graph}
+            data:
+              value: {{ include "value" . | quote }}
+        "#},
+        ),
+        (
+            "charts/child/Chart.yaml",
+            "apiVersion: v2\nname: child\nversion: 0.1.0\n",
+        ),
+        (
+            "charts/child/templates/_value.tpl",
+            r#"{{ define "value" }}ok{{ end }}"#,
+        ),
+    ])?;
+    assert_verdicts(
+        &schema,
+        &[
+            (
+                "first boolean",
+                json!({"first": false, "second": true}),
+                false,
+            ),
+            (
+                "next boolean",
+                json!({"first": [], "second": true, "tags": {"one": false}}),
+                true,
+            ),
+            (
+                "false tag",
+                json!({"first": "x", "second": 1, "tags": {"one": false}}),
+                false,
+            ),
+            (
+                "true tag",
+                json!({"first": {}, "second": [], "tags": {"one": false, "two": true}}),
+                true,
+            ),
+            (
+                "default enabled",
+                json!({"first": 1, "second": [], "tags": {"one": "x"}}),
+                true,
+            ),
+        ],
+    )
+}

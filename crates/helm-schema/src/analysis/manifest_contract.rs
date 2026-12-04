@@ -173,9 +173,7 @@ pub(crate) fn activation_predicate(guard_sets: Vec<Vec<Guard>>) -> helm_schema_c
 /// tag holding `true` enables, else a tag holding `false` disables, else the
 /// dependency stays enabled.
 fn helm_level_enabled_guard_sets(activation: &chart::ChartDependencyActivation) -> Vec<Vec<Guard>> {
-    let condition_paths = normalized_ordered_paths(&activation.condition_paths);
-    let tag_paths = normalized_sorted_paths(&activation.tag_paths);
-    if condition_paths.is_empty() && tag_paths.is_empty() {
+    if activation.condition_paths.is_empty() && activation.tag_paths.is_empty() {
         return Vec::new();
     }
     let equals = |path: &helm_schema_core::ValuesPath, value| Guard::Eq {
@@ -188,44 +186,27 @@ fn helm_level_enabled_guard_sets(activation: &chart::ChartDependencyActivation) 
     };
     let mut guard_sets = Vec::new();
     let mut undecided = Vec::new();
-    for path in &condition_paths {
+    for path in activation
+        .condition_paths
+        .iter()
+        .map(|path| helm_schema_core::ValuesPath::parse(path))
+    {
         let mut enabled = undecided.clone();
-        enabled.push(equals(path, true));
+        enabled.push(equals(&path, true));
         guard_sets.push(enabled);
-        undecided.push(differs(path, true));
-        undecided.push(differs(path, false));
+        undecided.push(differs(&path, true));
+        undecided.push(differs(&path, false));
     }
-    for path in &tag_paths {
+    let tag_paths = activation
+        .tag_paths
+        .iter()
+        .map(|path| helm_schema_core::ValuesPath::parse(path));
+    for path in tag_paths.clone() {
         let mut enabled = undecided.clone();
-        enabled.push(equals(path, true));
+        enabled.push(equals(&path, true));
         guard_sets.push(enabled);
     }
-    undecided.extend(tag_paths.iter().map(|path| differs(path, false)));
+    undecided.extend(tag_paths.map(|path| differs(&path, false)));
     guard_sets.push(undecided);
     guard_sets
-}
-
-fn trimmed_nonempty(paths: &[String]) -> impl Iterator<Item = helm_schema_core::ValuesPath> + '_ {
-    paths.iter().filter_map(|path| {
-        let path = path.trim();
-        (!path.is_empty()).then(|| helm_schema_core::ValuesPath::parse(path))
-    })
-}
-
-fn normalized_ordered_paths(paths: &[String]) -> Vec<helm_schema_core::ValuesPath> {
-    let mut seen = std::collections::BTreeSet::new();
-    let mut normalized = Vec::new();
-    for path in trimmed_nonempty(paths) {
-        if seen.insert(path.clone()) {
-            normalized.push(path);
-        }
-    }
-    normalized
-}
-
-fn normalized_sorted_paths(paths: &[String]) -> Vec<helm_schema_core::ValuesPath> {
-    let mut normalized = trimmed_nonempty(paths).collect::<Vec<_>>();
-    normalized.sort();
-    normalized.dedup();
-    normalized
 }

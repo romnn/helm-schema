@@ -1686,12 +1686,13 @@ fn decoded_null_map(decoder: Decoder, state: &mut State) -> Value {
 }
 
 fn decoded_error_map(state: &mut State) -> Value {
+    decoded_map_with_error(state, Value::scalar(super::ScalarType::String, None))
+}
+
+fn decoded_map_with_error(state: &mut State, error: Value) -> Value {
     fresh_map(
         MapFields {
-            fields: BTreeMap::from([(
-                "Error".to_owned(),
-                Field::Present(Value::scalar(super::ScalarType::String, None)),
-            )]),
+            fields: BTreeMap::from([("Error".to_owned(), Field::Present(error))]),
             remainder: Remainder::Closed,
         },
         BTreeSet::new(),
@@ -1732,7 +1733,24 @@ impl DecodeSnapshot<'_> {
                 .decision(nil.clone(), nil.negated(), super::Coverage::Exact);
             let missing = decoded_null_map(self.decoder, state)
                 .with_influences(BTreeSet::from([path.clone()]), lost!(flat Decode));
-            let error = decoded_error_map(state)
+            // The input kind fills one word of Go's type error. The input text
+            // itself never enters the diagnostic, including when it contains a template.
+            let mut diagnostic = super::TextBuffer::default();
+            if self.decoder == Decoder::YamlMap {
+                diagnostic.bytes("error unmarshaling JSON: while decoding JSON: ");
+            }
+            diagnostic.bytes("json: cannot unmarshal ");
+            let kind = Value::scalar(
+                super::ScalarType::String,
+                Some(super::scalar_value::ScalarContent::StringDomain {
+                    pattern: "array|bool|number|string",
+                    min_bytes: 4,
+                    max_bytes: 6,
+                }),
+            );
+            diagnostic.emit(state.heap.freeze(&kind));
+            diagnostic.bytes(" into Go value of type map[string]interface {}");
+            let error = decoded_map_with_error(state, super::text::capture(&diagnostic, false))
                 .with_influences(BTreeSet::from([path]), lost!(flat Decode));
             return Some(Value::select(
                 object,

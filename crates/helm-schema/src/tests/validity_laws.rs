@@ -1707,3 +1707,47 @@ fn prebound_local_required_inside_conditional_tpl_branch_stays_rejected() -> eyr
         ],
     )
 }
+
+#[test]
+fn inspecting_a_member_under_a_guard_only_requires_its_host_when_reached() -> eyre::Result<()> {
+    assert_cases(
+        &json!({"enabled": false, "probe": {"port": 80}}),
+        indoc::indoc! {r#"
+            {{- if .Values.enabled }}
+            {{- if kindIs "map" .Values.probe }}{{ $_ := .Values.probe.port }}{{ end }}
+            {{- $_ := .Values.probe.port }}
+            {{- end }}
+        "#},
+        &[
+            ("skipped", json!({"probe": true}), true),
+            ("reached", json!({"enabled": true, "probe": true}), false),
+            ("valid", json!({"enabled": true}), true),
+        ],
+    )
+}
+
+#[test]
+fn a_serialized_type_error_cannot_execute_an_action_in_a_later_tpl() -> eyre::Result<()> {
+    assert_cases(
+        &json!({"source": false, "items": []}),
+        indoc::indoc! {"
+            {{- $decoded := fromYaml (toYaml .Values.source) }}
+            {{- $_ := tpl (toYaml $decoded) . }}
+            {{- range .Values.items }}{{ end }}
+        "},
+        &[
+            ("inert error", json!({"items": false}), false),
+            (
+                "inert error with a valid range",
+                json!({"source": false, "items": []}),
+                true,
+            ),
+            ("inert map", json!({"source": {}, "items": false}), false),
+            (
+                "map repairs the range",
+                json!({"source": {"run": "{{ $_ := set .Values \"items\" (list) }}"}, "items": false}),
+                true,
+            ),
+        ],
+    )
+}

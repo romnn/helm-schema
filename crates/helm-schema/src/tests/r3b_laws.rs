@@ -2860,6 +2860,50 @@ fn provider_law_schema(files: &[(&str, &str)]) -> eyre::Result<Value> {
     })?)
 }
 
+#[test]
+fn guarded_placement_reads_its_prior_effects_at_their_shared_ancestor() -> eyre::Result<()> {
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                run: false
+                program: ''
+                serviceAccount: {create: true, name: account}
+            "},
+        ),
+        (
+            "templates/account.yaml",
+            indoc! {"
+                {{- if .Values.run }}
+                {{- $_ := tpl .Values.program $ }}
+                {{- end }}
+                {{- if .Values.serviceAccount.create }}
+                apiVersion: v1
+                kind: ServiceAccount
+                metadata:
+                  name: {{ .Values.serviceAccount.name }}
+                {{- end }}
+            "},
+        ),
+    ])?;
+    let validator = jsonschema::validator_for(&schema)?;
+    for (run, program, name, accepted) in [
+        (false, "", json!(true), false),
+        (false, "", json!("account"), true),
+        (
+            true,
+            r#"{{ $_ := set .Values.serviceAccount "name" "repaired" }}"#,
+            json!(true),
+            true,
+        ),
+    ] {
+        let values = json!({"run": run, "program": program, "serviceAccount": {"create": true, "name": name}});
+        sim_assert_eq!(have: validator.is_valid(&values), want: accepted);
+    }
+    Ok(())
+}
+
 const POD_WITH_ALTERNATIVE_CONTEXT: &str = indoc! {"
     apiVersion: v1
     kind: Pod

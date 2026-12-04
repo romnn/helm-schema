@@ -340,6 +340,32 @@ fn later_values_documents_win() -> eyre::Result<()> {
 /// The chart loader honours `.helmignore`; lint's values rule reads
 /// `values.yaml` from disk regardless.
 #[test]
+fn lint_reads_an_ignored_schema_only_in_the_raw_values_rule() -> eyre::Result<()> {
+    let dir = chart("{x: 1}", &Child::None)?;
+    fs::write(
+        dir.path().join("values.schema.json"),
+        r#"{"type":"object"}"#,
+    )?;
+    fs::write(dir.path().join(".helmignore"), "*.schema.json\n")?;
+    let inputs = test_util::helm_values::AcceptanceInputs::load(dir.path())?;
+    sim_assert_eq!(
+        have: inputs.compose(json!({}), AcceptanceDocument::LintRaw)?.root,
+        want: json!({"x": 1})
+    );
+    assert!(matches!(
+        inputs.compose(json!({}), AcceptanceDocument::LintCoalescedTwice),
+        Err(ValuesError::NotValidated(_))
+    ));
+    fs::remove_file(dir.path().join(".helmignore"))?;
+    let inputs = test_util::helm_values::AcceptanceInputs::load(dir.path())?;
+    sim_assert_eq!(
+        have: inputs.compose(json!({}), AcceptanceDocument::LintCoalescedTwice)?.root,
+        want: json!({"x": 1})
+    );
+    Ok(())
+}
+
+#[test]
 fn an_ignored_values_file_is_no_default_except_to_lint_raw() -> eyre::Result<()> {
     let ignored = chart("{x: 1}", &Child::None)?;
     fs::write(ignored.path().join(".helmignore"), "values.yaml\n")?;
