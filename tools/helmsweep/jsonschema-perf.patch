@@ -1,0 +1,532 @@
+--- a/root.go
++++ b/root.go
+@@ -6,11 +6,39 @@
+ 	"strings"
+ )
+ 
++type anchorUndo struct {
++	res *resource
++	a   anchor
++}
++
++type rootUndo struct {
++	processed []jsonPointer
++	resources []jsonPointer
++	anchors   []anchorUndo
++	dynCounts map[*resource]int
++}
++
++func (u *rootUndo) rollback(r *root) {
++	for _, k := range u.processed {
++		delete(r.subschemasProcessed, k)
++	}
++	for _, k := range u.resources {
++		delete(r.resources, k)
++	}
++	for _, ea := range u.anchors {
++		delete(ea.res.anchors, ea.a)
++	}
++	for res, n := range u.dynCounts {
++		res.dynamicAnchors = res.dynamicAnchors[:n]
++	}
++}
++
+ type root struct {
+ 	url                 url
+ 	doc                 any
+ 	resources           map[jsonPointer]*resource
+ 	subschemasProcessed map[jsonPointer]struct{}
++	undo                *rootUndo
+ }
+ 
+ func (r *root) rootResource() *resource {
+@@ -92,6 +120,9 @@
+ 				string(anchor), r.url.String(), string(ptr1), string(schPtr),
+ 			}
+ 		}
++		if r.undo != nil {
++			r.undo.anchors = append(r.undo.anchors, anchorUndo{res, anchor})
++		}
+ 		res.anchors[anchor] = schPtr
+ 		return nil
+ 	}
+@@ -127,6 +158,14 @@
+ 			if err := addAnchor(anchor(s)); err != nil {
+ 				return err
+ 			}
++			if r.undo != nil {
++				if r.undo.dynCounts == nil {
++					r.undo.dynCounts = map[*resource]int{}
++				}
++				if _, seen := r.undo.dynCounts[res]; !seen {
++					r.undo.dynCounts[res] = len(res.dynamicAnchors)
++				}
++			}
+ 			res.dynamicAnchors = append(res.dynamicAnchors, anchor(s))
+ 		}
+ 	}
+--- a/roots.go
++++ b/roots.go
+@@ -74,6 +74,9 @@
+ 	if err := rr._collectResources(r, sch, base, schPtr, fallback); err != nil {
+ 		return err
+ 	}
++	if r.undo != nil {
++		r.undo.processed = append(r.undo.processed, schPtr)
++	}
+ 	r.subschemasProcessed[schPtr] = struct{}{}
+ 	return nil
+ }
+@@ -85,6 +88,9 @@
+ 			// root resource
+ 			res := newResource(schPtr, base)
+ 			res.dialect = fallback
++			if r.undo != nil {
++				r.undo.resources = append(r.undo.resources, schPtr)
++			}
+ 			r.resources[schPtr] = res
+ 		}
+ 		return nil
+@@ -143,6 +149,9 @@
+ 			} else {
+ 				res.dialect = fallback
+ 			}
++			if r.undo != nil {
++				r.undo.resources = append(r.undo.resources, schPtr)
++			}
+ 			r.resources[schPtr] = res
+ 		}
+ 	}
+@@ -202,14 +211,18 @@
+ 	if err != nil {
+ 		return err
+ 	}
+-	rClone := r.clone()
+-	if err := rr.addSubschema(rClone, up.ptr); err != nil {
++	undo := &rootUndo{}
++	r.undo = undo
++	err = rr.addSubschema(r, up.ptr)
++	r.undo = nil
++	if err != nil {
++		undo.rollback(r)
+ 		return err
+ 	}
+-	if err := rr.validate(rClone, v, up.ptr); err != nil {
++	if err := rr.validate(r, v, up.ptr); err != nil {
++		undo.rollback(r)
+ 		return err
+ 	}
+-	rr.roots[r.url] = rClone
+ 	return nil
+ }
+ 
+--- a/validator.go
++++ b/validator.go
+@@ -16,16 +16,76 @@
+ 	return sch.validate(v, nil, nil, nil, false, nil)
+ }
+ 
++var (
++	errBoolFailed  = &ValidationError{}
++	errCycleFailed = &ValidationError{}
++	emptyUneval    = &uneval{}
++)
++
++type locNode struct {
++	children map[string]*locNode
++}
++
++func (n *locNode) child(tok string) *locNode {
++	if n == nil {
++		return nil
++	}
++	if n.children == nil {
++		n.children = make(map[string]*locNode, 4)
++	}
++	c := n.children[tok]
++	if c == nil {
++		c = &locNode{}
++		n.children[tok] = c
++	}
++	return c
++}
++
++func locChildPath(loc *locNode, path []string) *locNode {
++	if loc == nil {
++		return nil
++	}
++	for _, tok := range path {
++		loc = loc.child(tok)
++	}
++	return loc
++}
++
++type memoKey struct {
++	sch *Schema
++	loc *locNode
++}
++
++// 1 = valid (nil err), 2 = invalid (non-nil, cycle-free & dynamic-free)
++type valMemo struct {
++	entries map[memoKey]uint8
++}
++
++func unevalFromOpt(v any, sch *Schema, inherit bool) *uneval {
++	if sch.DraftVersion < 2019 && !inherit {
++		return emptyUneval
++	}
++	return unevalFrom(v, sch, inherit)
++}
++
+ func (sch *Schema) validate(v any, regexpEngine RegexpEngine, meta *Schema, resources map[jsonPointer]*resource, assertVocabs bool, vocabularies map[string]*Vocabulary) error {
++	var loc *locNode
++	var memo *valMemo
++	if meta == nil {
++		loc = &locNode{}
++		memo = &valMemo{entries: make(map[memoKey]uint8, 64)}
++	}
+ 	vd := validator{
+ 		v:            v,
+ 		vloc:         make([]string, 0, 8),
+ 		sch:          sch,
+ 		scp:          &scope{sch, "", 0, nil},
+-		uneval:       unevalFrom(v, sch, false),
++		uneval:       unevalFromOpt(v, sch, false),
+ 		errors:       nil,
+ 		boolResult:   false,
+ 		regexpEngine: regexpEngine,
++		loc:          loc,
++		memo:         memo,
+ 		meta:         meta,
+ 		resources:    resources,
+ 		assertVocabs: assertVocabs,
+@@ -59,6 +119,10 @@
+ 	errors       []*ValidationError
+ 	boolResult   bool // is interested to know valid or not (but not actuall error)
+ 	regexpEngine RegexpEngine
++	loc          *locNode
++	memo         *valMemo
++	sawCycle     bool
++	sawDynamic   bool
+ 
+ 	// meta validation
+ 	meta         *Schema                   // set only when validating with metaschema
+@@ -82,12 +146,19 @@
+ 
+ 	// check cycle --
+ 	if scp := vd.scp.checkCycle(); scp != nil {
++		vd.sawCycle = true
++		if vd.boolResult {
++			return nil, errCycleFailed
++		}
+ 		return nil, vd.error(&kind.RefCycle{
+ 			URL:              s.Location,
+ 			KeywordLocation1: vd.scp.kwLoc(),
+ 			KeywordLocation2: scp.kwLoc(),
+ 		})
+ 	}
++	if s.DraftVersion >= 2019 || len(s.Extensions) > 0 {
++		vd.sawDynamic = true
++	}
+ 
+ 	t := typeOf(v)
+ 	if t == invalidType {
+@@ -189,6 +260,14 @@
+ 	case 1:
+ 		return nil, vd.errors[0]
+ 	default:
++		if vd.boolResult {
++			for _, e := range vd.errors {
++				if e == errCycleFailed {
++					return nil, errCycleFailed
++				}
++			}
++			return nil, errBoolFailed
++		}
+ 		verr := vd.error(&kind.Group{})
+ 		verr.Causes = vd.errors
+ 		return nil, verr
+@@ -238,42 +317,67 @@
+ 	}
+ 
+ 	var additionalPros []string
+-	for pname, pvalue := range obj {
+-		if vd.boolResult && len(vd.errors) > 0 {
+-			return
++	if len(s.PatternProperties) == 0 && s.AdditionalProperties == nil && vd.uneval.isEmpty() {
++		if len(s.Properties) < len(obj) {
++			for pname, psch := range s.Properties {
++				if vd.boolResult && len(vd.errors) > 0 {
++					break
++				}
++				if pvalue, ok := obj[pname]; ok {
++					vd.addErr(vd.validateVal(psch, pvalue, pname))
++				}
++			}
++		} else {
++			for pname, pvalue := range obj {
++				if vd.boolResult && len(vd.errors) > 0 {
++					break
++				}
++				if psch, ok := s.Properties[pname]; ok {
++					vd.addErr(vd.validateVal(psch, pvalue, pname))
++				}
++			}
+ 		}
+-		evaluated := false
++	} else {
++		for pname, pvalue := range obj {
++			if vd.boolResult && len(vd.errors) > 0 {
++				return
++			}
++			evaluated := false
+ 
+-		// properties --
+-		if sch, ok := s.Properties[pname]; ok {
+-			evaluated = true
+-			vd.addErr(vd.validateVal(sch, pvalue, pname))
+-		}
+-
+-		// patternProperties --
+-		for regex, sch := range s.PatternProperties {
+-			if regex.MatchString(pname) {
++			// properties --
++			if sch, ok := s.Properties[pname]; ok {
+ 				evaluated = true
+ 				vd.addErr(vd.validateVal(sch, pvalue, pname))
+ 			}
+-		}
+ 
+-		if !evaluated && s.AdditionalProperties != nil {
+-			evaluated = true
+-			switch additional := s.AdditionalProperties.(type) {
+-			case bool:
+-				if !additional {
+-					additionalPros = append(additionalPros, pname)
++			// patternProperties --
++			for regex, sch := range s.PatternProperties {
++				if regex.MatchString(pname) {
++					evaluated = true
++					vd.addErr(vd.validateVal(sch, pvalue, pname))
+ 				}
+-			case *Schema:
+-				vd.addErr(vd.validateVal(additional, pvalue, pname))
+ 			}
+-		}
+ 
+-		if evaluated {
+-			delete(vd.uneval.props, pname)
++			if !evaluated && s.AdditionalProperties != nil {
++				evaluated = true
++				switch additional := s.AdditionalProperties.(type) {
++				case bool:
++					if !additional {
++						additionalPros = append(additionalPros, pname)
++					}
++				case *Schema:
++					vd.addErr(vd.validateVal(additional, pvalue, pname))
++				}
++			}
++
++			if evaluated {
++				delete(vd.uneval.props, pname)
++			}
+ 		}
+ 	}
++	if vd.boolResult && len(vd.errors) > 0 {
++		return
++	}
+ 	if len(additionalPros) > 0 {
+ 		vd.addError(&kind.AdditionalProperties{Properties: additionalPros})
+ 	}
+@@ -375,7 +479,7 @@
+ 				}
+ 			case *Schema:
+ 				for i, item := range arr[evaluated:] {
+-					vd.addErr(vd.validateVal(additional, item, strconv.Itoa(i)))
++					vd.addErr(vd.validateValAt(additional, item, strconv.Itoa(i), strconv.Itoa(evaluated+i)))
+ 				}
+ 			}
+ 		}
+@@ -390,7 +494,7 @@
+ 		// items2020 --
+ 		if s.Items2020 != nil {
+ 			for i, item := range arr[evaluated:] {
+-				vd.addErr(vd.validateVal(s.Items2020, item, strconv.Itoa(i)))
++				vd.addErr(vd.validateValAt(s.Items2020, item, strconv.Itoa(i), strconv.Itoa(evaluated+i)))
+ 			}
+ 		}
+ 	}
+@@ -655,8 +759,22 @@
+ // validation helpers --
+ 
+ func (vd *validator) validateSelf(sch *Schema, refKw string, boolResult bool) error {
++	br := vd.boolResult || boolResult
++	canMemo := vd.memo != nil && vd.meta == nil && sch.DraftVersion < 2019 && vd.uneval.isEmpty() && len(sch.Extensions) == 0
++	var mkey memoKey
++	if canMemo && !vd.scp.hasCycle(sch, vd.scp.vid) {
++		mkey = memoKey{sch: sch, loc: vd.loc}
++		if st := vd.memo.entries[mkey]; st != 0 {
++			if st == 1 {
++				return nil
++			}
++			if br {
++				return errBoolFailed
++			}
++		}
++	}
+ 	scp := vd.scp.child(sch, refKw, vd.scp.vid)
+-	uneval := unevalFrom(vd.v, sch, !vd.uneval.isEmpty())
++	uneval := unevalFromOpt(vd.v, sch, !vd.uneval.isEmpty())
+ 	subvd := validator{
+ 		v:            vd.v,
+ 		vloc:         vd.vloc,
+@@ -664,8 +782,10 @@
+ 		scp:          scp,
+ 		uneval:       uneval,
+ 		errors:       nil,
+-		boolResult:   vd.boolResult || boolResult,
++		boolResult:   br,
+ 		regexpEngine: vd.regexpEngine,
++		loc:          vd.loc,
++		memo:         vd.memo,
+ 		meta:         vd.meta,
+ 		resources:    vd.resources,
+ 		assertVocabs: vd.assertVocabs,
+@@ -673,16 +793,31 @@
+ 	}
+ 	subvd.handleMeta()
+ 	uneval, err := subvd.validate()
++	if subvd.sawCycle {
++		vd.sawCycle = true
++	}
++	if subvd.sawDynamic {
++		vd.sawDynamic = true
++	}
+ 	if err == nil {
++		if canMemo && !subvd.sawCycle && !subvd.sawDynamic {
++			vd.memo.entries[mkey] = 1
++		}
+ 		vd.uneval.merge(uneval)
++	} else if canMemo && !subvd.sawCycle && !subvd.sawDynamic {
++		vd.memo.entries[mkey] = 2
+ 	}
+ 	return err
+ }
+ 
+ func (vd *validator) validateVal(sch *Schema, v any, vtok string) error {
++	return vd.validateValAt(sch, v, vtok, vtok)
++}
++
++func (vd *validator) validateValAt(sch *Schema, v any, vtok, locTok string) error {
+ 	vloc := append(vd.vloc, vtok)
+ 	scp := vd.scp.child(sch, "", vd.scp.vid+1)
+-	uneval := unevalFrom(v, sch, false)
++	uneval := unevalFromOpt(v, sch, false)
+ 	subvd := validator{
+ 		v:            v,
+ 		vloc:         vloc,
+@@ -692,6 +827,8 @@
+ 		errors:       nil,
+ 		boolResult:   vd.boolResult,
+ 		regexpEngine: vd.regexpEngine,
++		loc:          vd.loc.child(locTok),
++		memo:         vd.memo,
+ 		meta:         vd.meta,
+ 		resources:    vd.resources,
+ 		assertVocabs: vd.assertVocabs,
+@@ -699,13 +836,19 @@
+ 	}
+ 	subvd.handleMeta()
+ 	_, err := subvd.validate()
++	if subvd.sawCycle {
++		vd.sawCycle = true
++	}
++	if subvd.sawDynamic {
++		vd.sawDynamic = true
++	}
+ 	return err
+ }
+ 
+ func (vd *validator) validateValue(sch *Schema, v any, vpath []string) error {
+ 	vloc := append(vd.vloc, vpath...)
+ 	scp := vd.scp.child(sch, "", vd.scp.vid+1)
+-	uneval := unevalFrom(v, sch, false)
++	uneval := unevalFromOpt(v, sch, false)
+ 	subvd := validator{
+ 		v:            v,
+ 		vloc:         vloc,
+@@ -715,6 +858,8 @@
+ 		errors:       nil,
+ 		boolResult:   vd.boolResult,
+ 		regexpEngine: vd.regexpEngine,
++		loc:          locChildPath(vd.loc, vpath),
++		memo:         vd.memo,
+ 		meta:         vd.meta,
+ 		resources:    vd.resources,
+ 		assertVocabs: vd.assertVocabs,
+@@ -722,6 +867,12 @@
+ 	}
+ 	subvd.handleMeta()
+ 	_, err := subvd.validate()
++	if subvd.sawCycle {
++		vd.sawCycle = true
++	}
++	if subvd.sawDynamic {
++		vd.sawDynamic = true
++	}
+ 	return err
+ }
+ 
+@@ -752,6 +903,9 @@
+ func (vd *validator) validateRef(sch *Schema, kw string) error {
+ 	err := vd.validateSelf(sch, kw, false)
+ 	if err != nil {
++		if vd.boolResult {
++			return err
++		}
+ 		refErr := vd.error(&kind.Reference{Keyword: kw, URL: sch.Location})
+ 		verr := err.(*ValidationError)
+ 		if _, ok := verr.ErrorKind.(*kind.Group); ok {
+@@ -819,7 +973,7 @@
+ 
+ func (vd *validator) error(kind ErrorKind) *ValidationError {
+ 	if vd.boolResult {
+-		return &ValidationError{}
++		return errBoolFailed
+ 	}
+ 	return &ValidationError{
+ 		SchemaURL:        vd.sch.Location,
+@@ -840,6 +994,16 @@
+ }
+ 
+ func (vd *validator) addErrors(errors []*ValidationError, kind ErrorKind) {
++	if vd.boolResult {
++		for _, e := range errors {
++			if e == errCycleFailed {
++				vd.errors = append(vd.errors, errCycleFailed)
++				return
++			}
++		}
++		vd.errors = append(vd.errors, errBoolFailed)
++		return
++	}
+ 	err := vd.error(kind)
+ 	err.Causes = errors
+ 	vd.errors = append(vd.errors, err)
+@@ -893,6 +1057,15 @@
+ 	return nil
+ }
+ 
++func (sc *scope) hasCycle(sch *Schema, vid int) bool {
++	for scp := sc; scp != nil && scp.vid == vid; scp = scp.parent {
++		if scp.sch == sch {
++			return true
++		}
++	}
++	return false
++}
++
+ func (sc *scope) kwLoc() string {
+ 	var loc string
+ 	for sc.parent != nil {

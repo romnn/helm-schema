@@ -169,8 +169,8 @@ func TestVendoredHelmIsUpstreamPlusOnePatch(t *testing.T) {
 		root      = "third_party/helm-v4.2.3"
 		patched   = "pkg/chart/common/util/jsonschema.go"
 		upstream  = "273e9869fc19585e7d008927724102a3ae1e40b0c22f8dae449a77d11e423735" // 1982 unpatched files
-		patchedTo = "80104edd35b11dbf0b04d5f45aac50450f71f6fd5902d1256ed0c42632cb9f07"
-		patchFile = "5749c37a135125fa9c057f56168d4712647d7b4a08df1981deaa4be1222e6d77"
+		patchedTo = "98d7b0cfcaba4953e4716c8cbaa26c1bac1b5c2d4c8a3acbeb6f35bbf69da4b8"
+		patchFile = "6f87f4cc1c25316fffd450894b0b6c322e69b517e87f69f81cd30a6a80072f08"
 	)
 	if sum, err := fileSHA256("helm-memo.patch"); err != nil || sum != patchFile {
 		t.Fatalf("helm-memo.patch has sha256 %s (%v), want %s", sum, err, patchFile)
@@ -212,6 +212,60 @@ func TestVendoredHelmIsUpstreamPlusOnePatch(t *testing.T) {
 	}
 }
 
+// The staged jsonschema/v6 module is the pinned romnn/jsonschema/v6 tree,
+// every file byte-identical except the three files jsonschema-perf.patch
+// changes (PATCH.md).
+func TestVendoredJSONSchemaIsUpstreamPlusOnePatch(t *testing.T) {
+	const (
+		root      = "third_party/jsonschema-v6"
+		upstream  = "e0121b0c8b7a1d7c7db112e20522623588a5cff2a59cf1f6d83ebc96e4607f7b" // 82 unpatched files
+		patchFile = "4c1c3e4250426324bb3fe81fad714952a9ed02f3742df1ed126cf954a323e50d"
+	)
+	patchedTo := map[string]string{
+		"root.go":      "c14414d2eb6893e642bf95e2ccb153ff601421edc6af26c5c7e7f22b395610ea",
+		"roots.go":     "dff8d370dedd7b6dc424d6a4ace565994dee10982ce27b6d9c00b2780514cf39",
+		"validator.go": "b2232a86fbab4fdbc0545a2577ea62a9369a0de563fed2566b1b0cffdb543373",
+	}
+	if sum, err := fileSHA256("jsonschema-perf.patch"); err != nil || sum != patchFile {
+		t.Fatalf("jsonschema-perf.patch has sha256 %s (%v), want %s", sum, err, patchFile)
+	}
+	var lines []string
+	seenPatched := 0
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		sum, err := fileSHA256(path)
+		if err != nil {
+			return err
+		}
+		if want, ok := patchedTo[rel]; ok {
+			seenPatched++
+			if sum != want {
+				t.Errorf("%s has sha256 %s, want %s", rel, sum, want)
+			}
+			return nil
+		}
+		lines = append(lines, sum+"  "+rel+"\n")
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seenPatched != len(patchedTo) {
+		t.Fatalf("saw %d patched files, want %d", seenPatched, len(patchedTo))
+	}
+	sort.Slice(lines, func(i, j int) bool { return lines[i][66:] < lines[j][66:] })
+	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(lines, "")))); len(lines) != 82 || got != upstream {
+		t.Fatalf("%d unpatched files hash to %s, want 82 hashing to %s", len(lines), got, upstream)
+	}
+}
+
 func TestBuildIdentityPinsHelmJSONSchemaAndPatch(t *testing.T) {
 	id, err := buildIdentity()
 	if err != nil {
@@ -221,8 +275,12 @@ func TestBuildIdentityPinsHelmJSONSchemaAndPatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id.Helm != "v4.2.3 => ./third_party/helm-v4.2.3" || id.JSONSchema != "v6.0.2 => github.com/romnn/jsonschema/v6 v6.0.3-0.20261018154229-cb4d114ec4c7" || id.Patch != patch || len(id.Executable) != 64 {
-		t.Fatalf("identity %+v (patch file %s)", id, patch)
+	jsPatch, err := fileSHA256("jsonschema-perf.patch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id.Helm != "v4.2.3 => ./third_party/helm-v4.2.3" || id.JSONSchema != "v6.0.2 => ./third_party/jsonschema-v6" || id.Patch != patch || id.JSONSchemaPatch != jsPatch || len(id.Executable) != 64 {
+		t.Fatalf("identity %+v (patch %s, jsPatch %s)", id, patch, jsPatch)
 	}
 }
 
@@ -305,5 +363,34 @@ func TestMemoConcurrentEvictionPreservesFreshVerdicts(t *testing.T) {
 		if verdict != want[index%len(schemas)] {
 			t.Fatalf("caller %d: shared %q, fresh %q", index, verdict, want[index%len(schemas)])
 		}
+	}
+}
+
+// Tuple items and additionalItems must not share memo slots across distinct
+// array elements, and cyclic $ref results under not/allOf must never poison
+// later acyclic evaluations of the same subschema.
+func TestValidatorMemoRespectsCyclesAndTupleAdditionalItems(t *testing.T) {
+	tupleSchema := schemaFor(t, `"definitions":{"num":{"type":"integer"}},
+		"type":"object","properties":{"arr":{
+			"type":"array",
+			"items":[{"$ref":"#/definitions/num"}],
+			"additionalItems":{"$ref":"#/definitions/num"}
+		}}`)
+	if got := validate(tupleSchema, map[string]any{"arr": []any{1, "bad"}}); got == "" {
+		t.Fatalf("tuple additionalItems accepted non-integer second element")
+	}
+	if got := validate(tupleSchema, map[string]any{"arr": []any{1, 2}}); got != "" {
+		t.Fatalf("tuple additionalItems rejected valid integers: %q", got)
+	}
+
+	cycleSchema := schemaFor(t, `"definitions":{
+		"A":{"anyOf":[{"$ref":"#/definitions/B"},{"type":"object"}]},
+		"B":{"not":{"$ref":"#/definitions/A"}}
+	},"allOf":[{"$ref":"#/definitions/A"},{"$ref":"#/definitions/B"}]`)
+	// A succeeds via B (under A, B's nested A hits RefCycle so not(A) succeeds).
+	// A subsequent top-level evaluation of B must NOT hit a memoized valid result:
+	// outside A, A succeeds on {}, so B = not(A) must FAIL.
+	if got := validate(cycleSchema, map[string]any{}); got == "" {
+		t.Fatalf("cycle-contaminated B was wrongly memoized as valid")
 	}
 }

@@ -412,7 +412,7 @@ func (s *sweeper) execute(t task) {
 	}
 	key := cacheKey{
 		Format: cacheFormat, Executable: s.id.Executable, Go: s.id.Go, Helm: s.id.Helm, HelmBuild: s.id.HelmBuild, JSONSchema: s.id.JSONSchema,
-		Patch: s.id.Patch, Environment: cacheEnv, Mode: mode, KubeVersion: row.KubeVersion, Chart: c.digest,
+		Patch: s.id.Patch, JSONSchemaPatch: s.id.JSONSchemaPatch, Environment: cacheEnv, Mode: mode, KubeVersion: row.KubeVersion, Chart: c.digest,
 		Schema: schemaSHA, Override: row.OverrideSHA,
 	}
 

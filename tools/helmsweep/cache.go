@@ -15,19 +15,20 @@ import (
 // part of it: a stored log names the path it ran at and a hit rewrites that
 // path to the current one before it is reclassified.
 type cacheKey struct {
-	Format      string `json:"format"`
-	Executable  string `json:"executable_sha256"`
-	Go          string `json:"go"`
-	Helm        string `json:"helm"`
-	HelmBuild   string `json:"helm_build"`
-	JSONSchema  string `json:"jsonschema"`
-	Patch       string `json:"patch_sha256"`
-	Environment string `json:"environment"`
-	Mode        string `json:"mode"`
-	KubeVersion string `json:"kube_version"`
-	Chart       string `json:"chart_copy_digest"`
-	Schema      string `json:"schema_sha256"`
-	Override    string `json:"override_sha256"`
+	Format          string `json:"format"`
+	Executable      string `json:"executable_sha256"`
+	Go              string `json:"go"`
+	Helm            string `json:"helm"`
+	HelmBuild       string `json:"helm_build"`
+	JSONSchema      string `json:"jsonschema"`
+	Patch           string `json:"patch_sha256"`
+	JSONSchemaPatch string `json:"jsonschema_patch_sha256"`
+	Environment     string `json:"environment"`
+	Mode            string `json:"mode"`
+	KubeVersion     string `json:"kube_version"`
+	Chart           string `json:"chart_copy_digest"`
+	Schema          string `json:"schema_sha256"`
+	Override        string `json:"override_sha256"`
 }
 
 type cacheResult struct {

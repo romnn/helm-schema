@@ -6,7 +6,7 @@ The landing sweep's Helm oracle, in-process: `helm lint` and
 It deviates from the Helm CLI only in performance:
 
 - a schema compile memo, the one Helm patch (`PATCH.md`);
-- an indexed compiler queue from our jsonschema/v6 fork (`PATCH.md`);
+- an indexed compiler queue plus staged rollback-journal and Draft < 2019 DAG validation memo patches for `jsonschema/v6` (`PATCH.md`);
 - a bounded worker pool with serialized initial schema warm-up retained until chart completion;
 - a fail-closed on-disk verdict cache.
 
@@ -16,15 +16,14 @@ It deviates from the Helm CLI only in performance:
 task build:helmsweep
 ```
 
-stages the patched Helm module and this module's sources in
+stages the patched Helm and jsonschema/v6 modules and this module's sources in
 `$CARGO_TARGET_DIR/helmsweep-build` (`stage/main.go`, `PATCH.md`) and builds
 `$CARGO_TARGET_DIR/helmsweep` (else `./target/…`) there with
 `mise exec go@1.26.5`, `GOTOOLCHAIN=local`, `-trimpath` and `-buildvcs=false`
 (so its sha256, the cache's build id, depends only on sources and toolchain), then checks
 `helmsweep version`: Go 1.26.5, `helm.sh/helm/v4 v4.2.3 => ./third_party/helm-v4.2.3`,
-`github.com/santhosh-tekuri/jsonschema/v6 v6.0.2 => github.com/romnn/jsonschema/v6 v6.0.3-0.20261018154229-cb4d114ec4c7`
-and the sha256 of
-`helm-memo.patch`.
+`github.com/santhosh-tekuri/jsonschema/v6 v6.0.2 => ./third_party/jsonschema-v6`,
+the sha256 of `helm-memo.patch`, and the sha256 of `jsonschema-perf.patch`.
 
 The versioned validator replacement is fetched by Go and verified against
 `go.sum`; a landing clone needs no local fork checkout.

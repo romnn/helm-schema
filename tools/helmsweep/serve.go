@@ -21,6 +21,7 @@ type serveRequest struct {
 	ID                   *uint64  `json:"id"`
 	Op                   string   `json:"op"`
 	Release              string   `json:"release"`
+	Namespace            string   `json:"namespace,omitempty"`
 	Chart                string   `json:"chart"`
 	KubeVersion          string   `json:"kube_version"`
 	Values               []string `json:"values"`
@@ -84,8 +85,8 @@ func cmdServe(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 				response = serveResponse{ID: req.ID, Error: fmt.Sprintf("protocol: malformed request: %v", decodeErr)}
 			} else {
 				evidence := &installation{}
-				response = serve(sink, req, func(release, chart, kube string, values []string, skip bool) (int, []byte, []byte) {
-					return templateWithEvidence(release, chart, kube, values, skip, evidence)
+				response = serve(sink, req, func(release, chart, kube string, values []string, skip bool, namespace string) (int, []byte, []byte) {
+					return templateWithEvidence(release, chart, kube, values, skip, namespace, evidence)
 				})
 				if req.CRDsPath != "" && response.Error == "" {
 					data, err := json.Marshal(evidence)
@@ -113,8 +114,8 @@ func cmdServe(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 }
 
-// renderFunc is templateRun's signature.
-type renderFunc func(release, chartPath, kubeVersion string, valuesFiles []string, skipSchema bool) (int, []byte, []byte)
+// renderFunc is templateRun's signature with optional per-request namespace.
+type renderFunc func(release, chartPath, kubeVersion string, valuesFiles []string, skipSchema bool, namespace string) (int, []byte, []byte)
 
 // serve dispatches one command and captures its log records into stderr.
 func serve(sink *logSink, req serveRequest, render renderFunc) serveResponse {
@@ -224,7 +225,7 @@ func guarded(req serveRequest, render renderFunc) (rc int, stdout, stderr []byte
 		}
 	}()
 	if req.Op == "lint" {
-		return lintRun(req.Chart, req.KubeVersion, req.Values)
+		return lintRun(req.Chart, req.KubeVersion, req.Values, req.Namespace)
 	}
-	return render(req.Release, req.Chart, req.KubeVersion, req.Values, req.SkipSchemaValidation)
+	return render(req.Release, req.Chart, req.KubeVersion, req.Values, req.SkipSchemaValidation, req.Namespace)
 }

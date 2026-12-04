@@ -1,9 +1,10 @@
 // Command stage stages a build-local copy of the helmsweep module with Helm v4.2.3 patched by
-// helm-memo.patch (PATCH.md): it downloads the tagged module (Go verifies it against go.sum),
-// copies it writable to <out>/third_party/helm-v4.2.3, refuses unless its content digest is the
-// pinned one, applies the patch strictly (git apply --check, then git apply: no fuzz, no
-// rejects), writes a go.mod that replaces helm.sh/helm/v4 with the copy, and records the
-// patch's sha256 in <out>/helm-memo.patch.sha256. The source tree is never written.
+// helm-memo.patch and jsonschema/v6 patched by jsonschema-perf.patch (PATCH.md): it downloads
+// both tagged modules (Go verifies them against go.sum), copies them writable under
+// <out>/third_party/, refuses unless their content digests are the pinned ones, applies each
+// patch strictly (git apply --check, then git apply: no fuzz, no rejects), writes a go.mod
+// replacing helm.sh/helm/v4 and github.com/santhosh-tekuri/jsonschema/v6 with those copies,
+// and records each patch's sha256. The source tree is never written.
 //
 // Run it from tools/helmsweep: go run ./stage <build directory>. It uses only the standard
 // library, so it builds with the pinned Go toolchain on every platform, Windows included.
@@ -22,9 +23,15 @@ import (
 	"strings"
 )
 
-// The content digest of the tagged module: the sha256 of `shasum -a 256` output lines
+// The content digests of the tagged modules: the sha256 of `shasum -a 256` output lines
 // ("<hex>  ./<path>") over every regular file, sorted bytewise by path.
-const pinned = "ad77014f810d103768b7dc7aa3999b076249a315c4b5e436bc1531439867305f"
+const (
+	pinnedHelm       = "ad77014f810d103768b7dc7aa3999b076249a315c4b5e436bc1531439867305f"
+	pinnedJSONSchema = "f38954182788eb326c5653839658eaf33fdd850abbb3024aab3b2148fe94dfdd"
+
+	jsonschemaReplaceFrom = "replace github.com/santhosh-tekuri/jsonschema/v6 => github.com/romnn/jsonschema/v6 v6.0.3-0.20261018154229-cb4d114ec4c7"
+	jsonschemaReplaceTo   = "replace github.com/santhosh-tekuri/jsonschema/v6 => ./third_party/jsonschema-v6"
+)
 
 func main() {
 	if len(os.Args) != 2 {
@@ -47,10 +54,14 @@ func stage(out string) error {
 		return err
 	}
 	modMod := []string{"GOFLAGS=-mod=mod"}
-	if err := run(src, modMod, "go", "mod", "download", "helm.sh/helm/v4@v4.2.3"); err != nil {
+	if err := run(src, modMod, "go", "mod", "download", "helm.sh/helm/v4@v4.2.3", "github.com/romnn/jsonschema/v6@v6.0.3-0.20261018154229-cb4d114ec4c7"); err != nil {
 		return err
 	}
-	module, err := output(src, modMod, "go", "list", "-m", "-f", "{{.Dir}}", "helm.sh/helm/v4")
+	helmModule, err := output(src, modMod, "go", "list", "-m", "-f", "{{.Dir}}", "helm.sh/helm/v4")
+	if err != nil {
+		return err
+	}
+	jsonschemaModule, err := output(src, modMod, "go", "list", "-m", "-f", "{{.Dir}}", "github.com/santhosh-tekuri/jsonschema/v6")
 	if err != nil {
 		return err
 	}
@@ -65,7 +76,12 @@ func stage(out string) error {
 	if err != nil {
 		return err
 	}
-	sources = append(sources, filepath.Join(src, "go.mod"), filepath.Join(src, "go.sum"), filepath.Join(src, "helm-memo.patch"))
+	sources = append(sources,
+		filepath.Join(src, "go.mod"),
+		filepath.Join(src, "go.sum"),
+		filepath.Join(src, "helm-memo.patch"),
+		filepath.Join(src, "jsonschema-perf.patch"),
+	)
 	for _, file := range sources {
 		if err := copyFile(file, filepath.Join(out, filepath.Base(file)), 0o644); err != nil {
 			return err
@@ -74,34 +90,42 @@ func stage(out string) error {
 	if err := copyTree(filepath.Join(src, "testdata"), filepath.Join(out, "testdata")); err != nil {
 		return err
 	}
-	helm := filepath.Join(thirdParty, "helm-v4.2.3")
-	if err := copyTree(module, helm); err != nil {
+	if err := stagePatchedModule(helmModule, filepath.Join(thirdParty, "helm-v4.2.3"), pinnedHelm, filepath.Join(out, "helm-memo.patch"), thirdParty); err != nil {
 		return err
 	}
-	digest, err := treeDigest(helm)
+	if err := stagePatchedModule(jsonschemaModule, filepath.Join(thirdParty, "jsonschema-v6"), pinnedJSONSchema, filepath.Join(out, "jsonschema-perf.patch"), thirdParty); err != nil {
+		return err
+	}
+	goModPath := filepath.Join(out, "go.mod")
+	goModBytes, err := os.ReadFile(goModPath)
 	if err != nil {
 		return err
 	}
-	if digest != pinned {
-		return fmt.Errorf("helm v4.2.3 module copy has digest %s, not the pinned %s", digest, pinned)
+	goModText := string(goModBytes)
+	if !strings.Contains(goModText, jsonschemaReplaceFrom) {
+		return fmt.Errorf("staged go.mod lacks expected %q", jsonschemaReplaceFrom)
 	}
-	patch := filepath.Join(out, "helm-memo.patch")
-	ceiling := []string{"GIT_CEILING_DIRECTORIES=" + thirdParty}
-	if err := run(helm, ceiling, "git", "apply", "--check", patch); err != nil {
+	goModText = strings.Replace(goModText, jsonschemaReplaceFrom, jsonschemaReplaceTo, 1)
+	goModText += "\nreplace helm.sh/helm/v4 => ./third_party/helm-v4.2.3\n"
+	return os.WriteFile(goModPath, []byte(goModText), 0o644)
+}
+
+func stagePatchedModule(moduleDir, dst, pinnedDigest, patch, ceilingDir string) error {
+	if err := copyTree(moduleDir, dst); err != nil {
 		return err
 	}
-	if err := run(helm, ceiling, "git", "apply", patch); err != nil {
-		return err
-	}
-	goMod, err := os.OpenFile(filepath.Join(out, "go.mod"), os.O_APPEND|os.O_WRONLY, 0)
+	digest, err := treeDigest(dst)
 	if err != nil {
 		return err
 	}
-	if _, err := goMod.WriteString("\nreplace helm.sh/helm/v4 => ./third_party/helm-v4.2.3\n"); err != nil {
-		goMod.Close()
+	if digest != pinnedDigest {
+		return fmt.Errorf("%s module copy has digest %s, not the pinned %s", filepath.Base(dst), digest, pinnedDigest)
+	}
+	ceiling := []string{"GIT_CEILING_DIRECTORIES=" + ceilingDir}
+	if err := run(dst, ceiling, "git", "apply", "--check", patch); err != nil {
 		return err
 	}
-	if err := goMod.Close(); err != nil {
+	if err := run(dst, ceiling, "git", "apply", patch); err != nil {
 		return err
 	}
 	patchSum, err := fileSHA256(patch)

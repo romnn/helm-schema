@@ -149,15 +149,18 @@ func cliError(out *bytes.Buffer, err error) (int, []byte) {
 
 // lintCell retains the sweep's combined-log interface.
 func lintCell(chartPath, kubeVersion, valuesFile string) (int, []byte) {
-	rc, stdout, stderr := lintRun(chartPath, kubeVersion, []string{valuesFile})
+	rc, stdout, stderr := lintRun(chartPath, kubeVersion, []string{valuesFile}, "")
 	return rc, append(stdout, stderr...)
 }
 
 // lintRun is the CLI's one-chart lint command with its default flags.
 // The command body writes stdout; cobra's final error belongs to stderr.
-func lintRun(chartPath, kubeVersion string, valuesFiles []string) (int, []byte, []byte) {
+func lintRun(chartPath, kubeVersion string, valuesFiles []string, namespace string) (int, []byte, []byte) {
 	var out, stderr bytes.Buffer
 	settings := cli.New()
+	if namespace != "" {
+		settings.SetNamespace(namespace)
+	}
 	if _, ok := initRootConfig(settings); !ok {
 		return 1, out.Bytes(), stderr.Bytes()
 	}
@@ -215,12 +218,15 @@ func templateCell(chartPath, kubeVersion, valuesFile string) (int, []byte) {
 // flags at their defaults (pkg/cmd/install.go addInstallFlags), then
 // runInstall. It returns the CLI's exit code, stdout and stderr.
 func templateRun(release, chartPath, kubeVersion string, valuesFiles []string, skipSchema bool) (int, []byte, []byte) {
-	return templateWithEvidence(release, chartPath, kubeVersion, valuesFiles, skipSchema, nil)
+	return templateWithEvidence(release, chartPath, kubeVersion, valuesFiles, skipSchema, "", nil)
 }
 
-func templateWithEvidence(release, chartPath, kubeVersion string, valuesFiles []string, skipSchema bool, evidence *installation) (int, []byte, []byte) {
+func templateWithEvidence(release, chartPath, kubeVersion string, valuesFiles []string, skipSchema bool, namespace string, evidence *installation) (int, []byte, []byte) {
 	var stderr bytes.Buffer
 	settings := cli.New()
+	if namespace != "" {
+		settings.SetNamespace(namespace)
+	}
 	cfg, ok := initRootConfig(settings)
 	if !ok {
 		return 1, nil, stderr.Bytes()

@@ -179,12 +179,72 @@ func TestServeReportsAnAbnormalEndAsAnError(t *testing.T) {
 	sink := installLogSink(&bytes.Buffer{})
 	req := serveRequest{ID: new(uint64), Op: "template", Release: "adjudication", Chart: dir, KubeVersion: "1.29.0",
 		Values: []string{filepath.Join(dir, "values.json")}, StdoutPath: filepath.Join(dir, "out"), StderrPath: filepath.Join(dir, "err")}
-	panics := func(string, string, string, []string, bool) (int, []byte, []byte) { panic("boom") }
+	panics := func(string, string, string, []string, bool, string) (int, []byte, []byte) { panic("boom") }
 	answer := serve(sink, req, panics)
 	if answer.ExitCode != nil || !strings.HasPrefix(answer.Error, "abnormal: helm template would exit 2: panic: boom") {
 		t.Fatalf("answer %+v", answer)
 	}
 	if _, err := os.Stat(req.StdoutPath); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("outputs written for an abnormal end (%v)", err)
+	}
+}
+
+// Per-request namespace changes .Release.Namespace for both template and lint
+// without restarting the resident server or bleeding into subsequent requests.
+func TestServePerRequestNamespaceMatchesEnv(t *testing.T) {
+	isolateEnv(t)
+	dir := t.TempDir()
+	nsChart := map[string]string{
+		"Chart.yaml":         "apiVersion: v2\nname: nsdemo\nversion: 0.1.0\n",
+		"values.yaml":        "{}\n",
+		"templates/cm.yaml":  "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\n  namespace: {{ .Release.Namespace }}\n",
+		"values.schema.json": `{"type":"object"}`,
+	}
+	writeFiles(t, filepath.Join(dir, "nsdemo"), nsChart)
+	writeFiles(t, dir, map[string]string{"v.json": "{}\n"})
+	reqLine := func(id int, op, ns string) string {
+		m := map[string]any{
+			"id": id, "op": op, "chart": filepath.Join(dir, "nsdemo"),
+			"kube_version": "1.29.0", "values": []string{filepath.Join(dir, "v.json")},
+			"stdout_path": filepath.Join(dir, fmt.Sprintf("%d.stdout", id)),
+			"stderr_path": filepath.Join(dir, fmt.Sprintf("%d.stderr", id)),
+		}
+		if op == "template" {
+			m["release"] = "adjudication"
+			m["skip_schema_validation"] = true
+		}
+		if ns != "" {
+			m["namespace"] = ns
+		}
+		data, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	answers := serveAll(t, []string{
+		reqLine(0, "template", "alpha"),
+		reqLine(1, "template", ""),
+		reqLine(2, "lint", "beta"),
+	})
+	for id := range int64(3) {
+		a := answers[id]
+		if a.Error != "" || a.ExitCode == nil || *a.ExitCode != 0 {
+			t.Fatalf("request %d: %+v", id, a)
+		}
+	}
+	alphaOut, err := os.ReadFile(filepath.Join(dir, "0.stdout"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultOut, err := os.ReadFile(filepath.Join(dir, "1.stdout"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(alphaOut), "namespace: alpha\n") {
+		t.Fatalf("alpha namespace missing from template output: %q", alphaOut)
+	}
+	if !strings.Contains(string(defaultOut), "namespace: default\n") {
+		t.Fatalf("default namespace bled after alpha request: %q", defaultOut)
 	}
 }

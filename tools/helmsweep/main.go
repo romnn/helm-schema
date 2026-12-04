@@ -25,14 +25,16 @@ import (
 //go:embed helm-memo.patch
 var helmPatch []byte
 
+//go:embed jsonschema-perf.patch
+var jsonschemaPatch []byte
+
 const (
-	helmModule               = "helm.sh/helm/v4"
-	helmVersion              = "v4.2.3"
-	helmReplacement          = "./third_party/helm-v4.2.3"
-	jsonschemaModule         = "github.com/santhosh-tekuri/jsonschema/v6"
-	jsonschemaVer            = "v6.0.2"
-	jsonschemaReplacement    = "github.com/romnn/jsonschema/v6"
-	jsonschemaReplacementVer = "v6.0.3-0.20261018154229-cb4d114ec4c7"
+	helmModule            = "helm.sh/helm/v4"
+	helmVersion           = "v4.2.3"
+	helmReplacement       = "./third_party/helm-v4.2.3"
+	jsonschemaModule      = "github.com/santhosh-tekuri/jsonschema/v6"
+	jsonschemaVer         = "v6.0.2"
+	jsonschemaReplacement = "./third_party/jsonschema-v6"
 	// helmReleaseBuild is `helm version` of the pinned v4.2.3 release binary
 	// (version, Git commit, tree state, Go), linked in by build:helmsweep.
 	helmReleaseBuild = "v4.2.3 43e8b7feece8beb0fcba47059ec9b522fd929a64 clean go1.26.5"
@@ -82,9 +84,10 @@ type identity struct {
 	Helm       string
 	// HelmBuild is the build information templates read as
 	// .Capabilities.HelmVersion.
-	HelmBuild  string
-	JSONSchema string
-	Patch      string
+	HelmBuild       string
+	JSONSchema      string
+	Patch           string
+	JSONSchemaPatch string
 }
 
 func buildIdentity() (identity, error) {
@@ -94,9 +97,10 @@ func buildIdentity() (identity, error) {
 	}
 	helm := common.DefaultCapabilities.HelmVersion
 	id := identity{
-		Go:        info.GoVersion,
-		HelmBuild: fmt.Sprintf("%s %s %s %s", helm.Version, helm.GitCommit, helm.GitTreeState, helm.GoVersion),
-		Patch:     fmt.Sprintf("%x", sha256.Sum256(helmPatch)),
+		Go:              info.GoVersion,
+		HelmBuild:       fmt.Sprintf("%s %s %s %s", helm.Version, helm.GitCommit, helm.GitTreeState, helm.GoVersion),
+		Patch:           fmt.Sprintf("%x", sha256.Sum256(helmPatch)),
+		JSONSchemaPatch: fmt.Sprintf("%x", sha256.Sum256(jsonschemaPatch)),
 	}
 	for _, dep := range info.Deps {
 		switch dep.Path {
@@ -105,13 +109,13 @@ func buildIdentity() (identity, error) {
 				id.Helm = dep.Version + " => " + dep.Replace.Path
 			}
 		case jsonschemaModule:
-			if dep.Version == jsonschemaVer && dep.Replace != nil && dep.Replace.Path == jsonschemaReplacement && dep.Replace.Version == jsonschemaReplacementVer {
-				id.JSONSchema = dep.Version + " => " + dep.Replace.Path + " " + dep.Replace.Version
+			if dep.Version == jsonschemaVer && dep.Replace != nil && dep.Replace.Path == jsonschemaReplacement {
+				id.JSONSchema = dep.Version + " => " + dep.Replace.Path
 			}
 		}
 	}
 	if id.Helm == "" || id.JSONSchema == "" {
-		return identity{}, fmt.Errorf("binary is not built from %s %s => %s and %s %s => %s %s", helmModule, helmVersion, helmReplacement, jsonschemaModule, jsonschemaVer, jsonschemaReplacement, jsonschemaReplacementVer)
+		return identity{}, fmt.Errorf("binary is not built from %s %s => %s and %s %s => %s", helmModule, helmVersion, helmReplacement, jsonschemaModule, jsonschemaVer, jsonschemaReplacement)
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -131,8 +135,8 @@ func cmdVersion(stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "helmsweep:", err)
 		return exitHarness
 	}
-	fmt.Fprintf(stdout, "build %s\ngo %s\n%s %s\nhelm-build %s\n%s %s\npatch %s\n",
-		id.Executable, id.Go, helmModule, id.Helm, id.HelmBuild, jsonschemaModule, id.JSONSchema, id.Patch)
+	fmt.Fprintf(stdout, "build %s\ngo %s\n%s %s\nhelm-build %s\n%s %s\npatch %s\njsonschema-patch %s\n",
+		id.Executable, id.Go, helmModule, id.Helm, id.HelmBuild, jsonschemaModule, id.JSONSchema, id.Patch, id.JSONSchemaPatch)
 	fmt.Fprintln(stdout, "schema-probe 1")
 	return 0
 }

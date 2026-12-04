@@ -19,20 +19,21 @@ copy under the target directory, never the source tree:
    copy's `go.mod`, where `go build -trimpath -buildvcs=false` and the tests run.
 
 The patch changes `pkg/chart/common/util/jsonschema.go` (patched SHA-256
-`80104edd35b11dbf0b04d5f45aac50450f71f6fd5902d1256ed0c42632cb9f07`)
+`98d7b0cfcaba4953e4716c8cbaa26c1bac1b5c2d4c8a3acbeb6f35bbf69da4b8`)
 and exposes the existing private install metadata visitor from
 `pkg/action/validate.go` for sidecar evidence.
 The bridge delegates directly and changes no install behavior.
-Patch SHA-256: `5749c37a135125fa9c057f56168d4712647d7b4a08df1981deaa4be1222e6d77`.
+Patch SHA-256: `6f87f4cc1c25316fffd450894b0b6c322e69b517e87f69f81cd30a6a80072f08`.
 `TestVendoredHelmIsUpstreamPlusOnePatch` pins both changed files and all 1,982
 unchanged files; `helmsweep version` prints the patch identity.
 
 ## The change
 
-`ValidateAgainstSingleSchema` keeps upstream's panic recovery, its
-`jsonschema.UnmarshalJSON` of the schema bytes, its logging, `Validate` and
-the `JSONSchemaValidationError` wrapping on every call. Only the compile moves
-into `compileMemoized`:
+`ValidateAgainstSingleSchema` keeps upstream's panic recovery, its logging,
+`Validate` and the `JSONSchemaValidationError` wrapping on every call. Both
+`jsonschema.UnmarshalJSON` and compilation move into `compileMemoized`, so a
+memo hit skips re-unmarshaling the schema JSON bytes while invalid JSON or
+failed compiles always run upstream's unmarshal and compile path:
 
 - The memo is keyed by SHA-256 of exact schema bytes. Sweep retains warmed
   schemas until their chart completes, so overlapping charts do not evict each
@@ -78,18 +79,40 @@ replacement at the fork's repository path without changing Helm's imports.
 
 The OnCall profile attributed 27.40% of compile/validation CPU samples to
 the queue's `slices.IndexFunc` scan, alongside a separate definition-discovery
-cost that this override does not address.
-The index avoids quadratic lookup work on broad guarded schema graphs.
-`helmsweep version` and verdict-cache keys include both the required upstream
-version and the effective replacement path/version, and the build refuses an
-absent or different replacement.
-Go downloads the immutable pseudo-version and verifies `go.sum`; landing
-clones do not need a fork checkout.
+cost and exponential DAG re-evaluation during validation.
 
-To drop the override, remove the jsonschema `replace` directive, run
-`go mod tidy`, and update `main.go`, `TestBuildIdentityPinsHelmJSONSchemaAndPatch`,
-the `build:helmsweep` version check in `taskfile.yaml`, and the README's
-identity to the chosen upstream validator.
+## Staged validator performance patch (`jsonschema-perf.patch`)
+
+`go.mod` and `go.sum` remain pinned to Helm v4.2.3's requirement set and
+`github.com/romnn/jsonschema/v6 v6.0.3-0.20261018154229-cb4d114ec4c7` without a
+module bump. At build time, `stage/main.go` copies that verified module into
+`<build>/third_party/jsonschema-v6`, checks its pinned content digest
+(`f3895418…fe94dfdd`), applies `jsonschema-perf.patch` strictly (SHA-256
+`4c1c3e4250426324bb3fe81fad714952a9ed02f3742df1ed126cf954a323e50d`), and rewrites
+the staged `go.mod` replacement to `./third_party/jsonschema-v6`.
+`TestVendoredJSONSchemaIsUpstreamPlusOnePatch` pins the three patched files
+(`root.go`, `roots.go`, `validator.go`) and all 82 unpatched files;
+`helmsweep version` and verdict-cache keys bind both patches.
+
+`jsonschema-perf.patch` makes two semantics-preserving algorithmic fixes:
+
+- **In-place subschema rollback (`root.go`, `roots.go`):** replaces
+  `r.clone()` in `ensureSubschema` (which copied the entire `subschemasProcessed`
+  and `resources` maps for every `#/d/<k>` definition) with a `rootUndo` journal
+  recording newly inserted keys and reversing them on error.
+- **Per-`Validate` Draft < 2019 DAG memo (`validator.go`):** memoizes pure
+  `(schema, instance-location)` results within a single `Validate` call when
+  `DraftVersion < 2019`, `meta == nil`, `uneval.isEmpty()`, no extensions, no
+  active cycle, and no descendant cycle or Draft >= 2019 dynamic scope was
+  observed (`sawCycle` / `sawDynamic`), using non-mutating `errBoolFailed` /
+  `errCycleFailed` sentinels for boolean-only checks while still constructing
+  full `ValidationError` trees on top-level rejections, plus an `objValidate`
+  property-iteration fast path when `PatternProperties`, `AdditionalProperties`,
+  and `uneval` are empty.
+
+To drop the staged validator patch, remove the `jsonschema-v6` staging block
+from `stage/main.go` and `jsonschema-perf.patch`, and update `main.go`,
+`memo_test.go`, `taskfile.yaml`, and `README.md`.
 Re-run the stock-versus-replacement corpus compile/verdict comparison and
 `task build:helmsweep` / `task test:helmsweep` before landing.
 

@@ -47,7 +47,7 @@ func TestInstallationUsesSelectedDirectoryAndPackagedDependencies(t *testing.T) 
 				t.Fatal(err)
 			}
 			evidence := &installation{}
-			rc, _, stderr := templateWithEvidence("adjudication", chart, "1.29.0", []string{values}, true, evidence)
+			rc, _, stderr := templateWithEvidence("adjudication", chart, "1.29.0", []string{values}, true, "", evidence)
 			want := 0
 			if enabled {
 				want = 1

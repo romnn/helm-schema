@@ -16,11 +16,11 @@
  	"time"
  
  	"github.com/santhosh-tekuri/jsonschema/v6"
-@@ -136,32 +138,169 @@
- 	}
- 	slog.Debug("unmarshalled JSON schema", "schema", schemaJSON)
+@@ -128,40 +130,177 @@
+ 		}
+ 	}()
  
-+	validator, err := compileMemoized(schemaJSON, schema)
++	validator, err := compileMemoized(schemaJSON)
 +	if err != nil {
 +		return err
 +	}
@@ -92,7 +92,7 @@
 +// Eviction drops only the cache's reference; running validators and waiting
 +// callers retain their own immutable entry.
 +// An evicted compile is never reinserted.
-+func compileMemoized(schemaJSON []byte, schema any) (*jsonschema.Schema, error) {
++func compileMemoized(schemaJSON []byte) (*jsonschema.Schema, error) {
 +	sum := sha256.Sum256(schemaJSON)
 +	compiledSchemasMu.Lock()
 +	var entry *compiledSchema
@@ -118,10 +118,11 @@
 +	if found {
 +		<-entry.done
 +		if entry.validator != nil {
++			slog.Debug("unmarshalled JSON schema", "schema", schemaJSON)
 +			schemaMemoHits.Add(1)
 +			return entry.validator, nil
 +		}
-+		validator, _, err := compileSchema(schema)
++		validator, _, err := compileSchema(schemaJSON)
 +		return validator, err
 +	}
 +
@@ -140,7 +141,7 @@
 +		}
 +		close(entry.done)
 +	}()
-+	validator, loadedExternal, err := compileSchema(schema)
++	validator, loadedExternal, err := compileSchema(schemaJSON)
 +	if err != nil {
 +		return nil, err
 +	}
@@ -150,11 +151,19 @@
 +	return validator, nil
 +}
 +
-+// compileSchema is upstream's compile sequence; it also reports whether the
-+// compile loaded any resource through the loaders.
-+func compileSchema(schema any) (*jsonschema.Schema, bool, error) {
++// compileSchema is upstream's unmarshal and compile sequence; it also reports
++// whether the compile loaded any resource through the loaders.
++func compileSchema(schemaJSON []byte) (*jsonschema.Schema, bool, error) {
+ 	// This unmarshal function leverages UseNumber() for number precision. The parser
+ 	// used for values does this as well.
+ 	schema, err := jsonschema.UnmarshalJSON(bytes.NewReader(schemaJSON))
+ 	if err != nil {
+-		return err
++		return nil, false, err
+ 	}
+ 	slog.Debug("unmarshalled JSON schema", "schema", schemaJSON)
 +	schemaCompiles.Add(1)
-+
+ 
  	// Configure compiler with loaders for different URL schemes
 -	loader := jsonschema.SchemeURLLoader{
 +	loader := &recordingLoader{loader: jsonschema.SchemeURLLoader{
@@ -167,11 +176,9 @@
  
  	compiler := jsonschema.NewCompiler()
  	compiler.UseLoader(loader)
--	err = compiler.AddResource("file:///values.schema.json", schema)
--	if err != nil {
+ 	err = compiler.AddResource("file:///values.schema.json", schema)
+ 	if err != nil {
 -		return err
-+	err := compiler.AddResource("file:///values.schema.json", schema)
-+	if err != nil {
 +		return nil, loader.loaded, err
  	}
  
@@ -179,22 +186,20 @@
 -	if err != nil {
 -		return err
 -	}
--
++	return validator, loader.loaded, err
++}
+ 
 -	err = validator.Validate(values.AsMap())
 -	if err != nil {
 -		return JSONSchemaValidationError{err}
 -	}
--
--	return nil
-+	return validator, loader.loaded, err
-+}
-+
 +// recordingLoader delegates to upstream's loaders and records that one ran.
 +type recordingLoader struct {
 +	loader jsonschema.URLLoader
 +	loaded bool
 +}
-+
+ 
+-	return nil
 +func (l *recordingLoader) Load(url string) (any, error) {
 +	l.loaded = true
 +	return l.loader.Load(url)

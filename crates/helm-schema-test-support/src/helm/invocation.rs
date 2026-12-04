@@ -945,7 +945,7 @@ impl HelmRunner {
 
     fn namespace_environment(&self, namespace: &str) -> eyre::Result<Vec<(String, String)>> {
         let mut environment = self.environment()?;
-        // cli.New reads this at each command; resident processes keep one namespace for life.
+        // Used for the per-namespace invocation cache key; resident servers apply namespace per request.
         if namespace != super::adjudication::RENDER_NAMESPACE {
             environment.push(("HELM_NAMESPACE".to_string(), namespace.to_string()));
             environment.sort();
@@ -1054,7 +1054,6 @@ struct ResidentPool {
 struct Resident {
     child: Child,
     stdin: ChildStdin,
-    namespace: String,
     answers: mpsc::Receiver<std::io::Result<String>>,
     next_id: u64,
     held_bytes: u64,
@@ -1078,15 +1077,10 @@ impl ResidentPool {
         stage: &str,
         timeout: Duration,
     ) -> eyre::Result<(StoredResult, Vec<u8>, Vec<u8>, u64)> {
-        let idle = {
-            let mut idle = lock(&self.idle);
-            idle.iter()
-                .rposition(|server| server.namespace == call.namespace)
-                .map(|index| idle.remove(index))
-        };
+        let idle = lock(&self.idle).pop();
         let mut resident = match idle {
             Some(resident) => resident,
-            None => Resident::start(runner, &call.namespace)?,
+            None => Resident::start(runner)?,
         };
         let stdout_path = case.join(format!("{stage}.yaml"));
         let stderr_path = case.join(format!("{stage}.stderr"));
@@ -1141,10 +1135,10 @@ impl ResidentPool {
 
 impl Resident {
     #[tracing::instrument(skip_all, fields(command = "serve"))]
-    fn start(runner: &HelmRunner, namespace: &str) -> eyre::Result<Self> {
+    fn start(runner: &HelmRunner) -> eyre::Result<Self> {
         let mut child = Command::new(&runner.program)
             .env_clear()
-            .envs(runner.namespace_environment(namespace)?)
+            .envs(runner.environment()?)
             .current_dir(&runner.root)
             .arg("serve")
             .stdin(Stdio::piped())
@@ -1170,7 +1164,6 @@ impl Resident {
         Ok(Self {
             child,
             stdin,
-            namespace: namespace.to_string(),
             answers,
             next_id: 0,
             held_bytes: 0,
@@ -1190,7 +1183,7 @@ impl Resident {
             HelmOperation::Template => ("template", RELEASE_NAME, true),
             HelmOperation::Lint => ("lint", "", false),
         };
-        let request = serde_json::json!({
+        let mut request = serde_json::json!({
             "id": id,
             "op": operation,
             "release": release,
@@ -1202,6 +1195,14 @@ impl Resident {
             "stderr_path": utf8(stderr)?,
             "crds_path": utf8(&stdout.with_extension("crds.json"))?,
         });
+        if call.namespace != super::adjudication::RENDER_NAMESPACE
+            && let Some(object) = request.as_object_mut()
+        {
+            object.insert(
+                "namespace".to_string(),
+                serde_json::Value::String(call.namespace.clone()),
+            );
+        }
         let mut line = serde_json::to_vec(&request)?;
         line.push(b'\n');
         self.stdin.write_all(&line)?;
