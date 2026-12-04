@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 pub(crate) struct RelationshipUse<'a> {
+    pub(crate) member_selection: Option<helm_schema_core::ConditionalGuard>,
     pub(crate) condition: Predicate,
     pub(crate) source: Cow<'a, ValuesPath>,
     pub(crate) output_path: Vec<String>,
@@ -59,6 +60,7 @@ impl<'a> Relationship<'a> {
         );
         let mut transfer = Transfer {
             result: RelationshipUse {
+                member_selection: None,
                 condition,
                 source,
                 output_path,
@@ -90,6 +92,16 @@ impl<'a> Relationship<'a> {
                 return Err(lost!(pullback Split));
             }
             match step {
+                Preimage::SelectedMember(guard) => {
+                    if !transfer.serialized
+                        || transfer.decoder.is_some()
+                        || transfer.result.stringified
+                    {
+                        return Err(lost!(LayeredMap));
+                    }
+                    transfer.result.member_selection =
+                        Some(member_guard(&guard).ok_or(lost!(LayeredMap))?);
+                }
                 Preimage::TemplateSource(_) => {
                     transfer.result.kind = crate::ValueKind::TemplatedYamlSerialized;
                 }
@@ -114,12 +126,45 @@ impl<'a> Relationship<'a> {
         if capture.is_some() && result.capture.is_none() && !capture_bound {
             return Err(lost!(pullback TextCapture));
         }
+        if result.member_selection.is_some()
+            && (result.kind != crate::ValueKind::YamlSerialized
+                || result.text_preimage.is_some()
+                || result.capture.is_some()
+                || result.digest)
+        {
+            return Err(lost!(LayeredMap));
+        }
         if result.strip_marker {
             for key in &mut result.output_path {
                 *key = key.replace("<no value>", "");
             }
         }
         Ok(result)
+    }
+}
+
+fn member_guard(predicate: &Predicate) -> Option<helm_schema_core::ConditionalGuard> {
+    use helm_schema_core::{ConditionalGuard, PredicateKind};
+    match predicate.kind() {
+        PredicateKind::True => Some(ConditionalGuard::AllOf(Vec::new().into())),
+        PredicateKind::False => Some(ConditionalGuard::AnyOf(Vec::new().into())),
+        PredicateKind::Approximate { .. } => None,
+        PredicateKind::Guard(guard) => ConditionalGuard::try_from(guard).ok(),
+        PredicateKind::Not(inner) => Some(ConditionalGuard::Not(member_guard(inner)?.into())),
+        PredicateKind::And(terms) => Some(ConditionalGuard::AllOf(
+            terms
+                .iter()
+                .map(member_guard)
+                .collect::<Option<Vec<_>>>()?
+                .into(),
+        )),
+        PredicateKind::Or(terms) => Some(ConditionalGuard::AnyOf(
+            terms
+                .iter()
+                .map(member_guard)
+                .collect::<Option<Vec<_>>>()?
+                .into(),
+        )),
     }
 }
 

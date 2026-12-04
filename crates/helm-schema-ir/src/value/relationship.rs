@@ -241,6 +241,7 @@ pub(super) enum Preimage<'a> {
     Operation(&'a Derivation),
     Text(&'a super::text::FrozenText),
     TemplateSource(&'a FrozenValue),
+    SelectedMember(Predicate),
 }
 
 /// A surviving input region at a relative output path.
@@ -597,7 +598,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
     pub(super) fn node_value(
         &mut self,
         value: &'a Value,
-        heap: &'a HeapVersion,
+        heap: &'a Rc<HeapVersion>,
         members: &[String],
     ) -> Relationships<'a> {
         self.node(value, heap, members, 0)
@@ -677,7 +678,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
     fn node(
         &mut self,
         value: &'a Value,
-        heap: &'a HeapVersion,
+        heap: &'a Rc<HeapVersion>,
         members: &[String],
         depth: usize,
     ) -> Relationships<'a> {
@@ -729,7 +730,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
     fn node_inner(
         &mut self,
         value: &'a Value,
-        heap: &'a HeapVersion,
+        heap: &'a Rc<HeapVersion>,
         members: &[String],
         depth: usize,
     ) -> Relationships<'a> {
@@ -757,7 +758,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         &mut self,
         datum: &'a Datum,
         origin: &'a super::Origin,
-        heap: &'a HeapVersion,
+        heap: &'a Rc<HeapVersion>,
         members: &[String],
         depth: usize,
     ) -> Relationships<'a> {
@@ -814,7 +815,18 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     } else if layers.decoded_input().is_none()
                         || !heap.decoded_copy_unchanged(id, || self.charge(1))
                     {
-                        return Relationships::lost(lost!(LayeredMap));
+                        let mut view = Relationships::lost(lost!(LayeredMap));
+                        if let Some((key, rest)) = members.split_first() {
+                            if let Some(field) = fields.get(key) {
+                                return self.field(field, heap, rest, depth + 1);
+                            }
+                        } else {
+                            if layers.has_merges() && fields.is_empty() {
+                                self.selected_members(heap, id, &mut view);
+                            }
+                            self.overlay(&mut view, fields, heap, depth + 1);
+                        }
+                        return view;
                     }
                 }
                 _ => return Relationships::lost(lost!(UnknownObject)),
@@ -823,11 +835,62 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         self.leaf_body(datum, origin, heap, members, depth)
     }
 
+    fn selected_members(
+        &mut self,
+        heap: &Rc<HeapVersion>,
+        id: &super::ObjectId,
+        view: &mut Relationships<'a>,
+    ) {
+        let Some(member) = super::State::selected_payload_member(heap, id) else {
+            return;
+        };
+        let mut pending = vec![(Predicate::True, &member)];
+        let mut sources = BTreeMap::<ValuesPath, Vec<Predicate>>::new();
+        while let Some((guard, value)) = pending.pop() {
+            if !self.charge(1) {
+                break;
+            }
+            match value.node.as_ref() {
+                ValueNode::Select { decision, yes, no } => {
+                    if let Some([on, off]) = decision.certified_guards() {
+                        for (arm, outcome) in [(yes, on), (no, off)] {
+                            let condition = self
+                                .predicates
+                                .normalize(Predicate::all(vec![guard.clone(), outcome.clone()]));
+                            if condition != Predicate::False {
+                                pending.push((condition, arm));
+                            }
+                        }
+                    }
+                }
+                ValueNode::Leaf(_) => {
+                    if let Some(source) = value.identity().and_then(ValuesPath::item_parent) {
+                        sources.entry(source).or_default().push(guard);
+                    }
+                }
+            }
+        }
+        for (source, conditions) in sources {
+            if heap.input_children_pristine(&source, || self.charge(1)) {
+                view.known.push(Relationship {
+                    source: Cow::Owned(source),
+                    condition: Predicate::True,
+                    output_path: Vec::new(),
+                    omitted_members: BTreeSet::new(),
+                    capture: None,
+                    preimage: vec![Preimage::SelectedMember(
+                        self.predicates.normalize(Predicate::Or(conditions)),
+                    )],
+                });
+            }
+        }
+    }
+
     fn leaf_body(
         &mut self,
         datum: &'a Datum,
         origin: &'a super::Origin,
-        heap: &'a HeapVersion,
+        heap: &'a Rc<HeapVersion>,
         members: &[String],
         depth: usize,
     ) -> Relationships<'a> {
@@ -994,7 +1057,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         &mut self,
         source: &'a FrozenValue,
         fields: &'a super::ObjectFields,
-        heap: &'a HeapVersion,
+        heap: &'a Rc<HeapVersion>,
         members: &[String],
         depth: usize,
     ) -> Relationships<'a> {
@@ -1022,7 +1085,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         id: &super::ObjectId,
         source: &'a FrozenValue,
         fields: &'a super::ObjectFields,
-        heap: &'a HeapVersion,
+        heap: &'a Rc<HeapVersion>,
         members: &[String],
         depth: usize,
     ) -> Relationships<'a> {
@@ -1053,7 +1116,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         &mut self,
         derivation: &'a Derivation,
         datum: &'a Datum,
-        heap: &'a HeapVersion,
+        heap: &'a Rc<HeapVersion>,
         members: &[String],
         depth: usize,
     ) -> Relationships<'a> {
@@ -1182,7 +1245,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
     fn pick(
         &mut self,
         datum: &'a Datum,
-        heap: &'a HeapVersion,
+        heap: &'a Rc<HeapVersion>,
         members: &[String],
         depth: usize,
     ) -> Relationships<'a> {
@@ -1257,7 +1320,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         &mut self,
         datum: &'a Datum,
         origin: &'a super::Origin,
-        heap: &'a HeapVersion,
+        heap: &'a Rc<HeapVersion>,
         members: &[String],
         depth: usize,
     ) -> Relationships<'a> {
@@ -1364,7 +1427,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         &mut self,
         view: &mut Relationships<'a>,
         fields: &'a super::ObjectFields,
-        heap: &'a HeapVersion,
+        heap: &'a Rc<HeapVersion>,
         depth: usize,
     ) -> bool {
         for (key, field) in fields {
@@ -1397,7 +1460,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
     fn field(
         &mut self,
         field: &'a Field,
-        heap: &'a HeapVersion,
+        heap: &'a Rc<HeapVersion>,
         members: &[String],
         depth: usize,
     ) -> Relationships<'a> {
@@ -2085,6 +2148,35 @@ fn push_unique_guard(guards: &mut Vec<Predicate>, guard: Predicate) {
     }
 }
 
+impl HeapVersion {
+    /// Whether every materialized child still has its original input contents at this read.
+    pub(super) fn input_children_pristine(
+        &self,
+        parent: &ValuesPath,
+        mut charge: impl FnMut() -> bool,
+    ) -> bool {
+        let Some(arena) = self.arena.upgrade() else {
+            return false;
+        };
+        if arena.aggregate_summary.get().is_some() {
+            return false;
+        }
+        let mut first = parent.clone();
+        first.push("\0");
+        arena
+            .input_objects
+            .borrow()
+            .range(first..)
+            .take_while(|(path, _)| path.is_descendant_of(parent))
+            .all(|(_, backing)| {
+                charge()
+                    && self.borrowed_object(&backing.object).is_none_or(|object| {
+                        pristine_input_backing_guard(object) == Some(Predicate::True)
+                    })
+            })
+    }
+}
+
 fn pristine_input_backing_guard(object: &super::ObjectVersion) -> Option<Predicate> {
     let super::ObjectVersion {
         revision: _,
@@ -2105,7 +2197,7 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
     let mut decode = None;
     for step in preimage {
         match step {
-            Preimage::TemplateSource(_) => return false,
+            Preimage::TemplateSource(_) | Preimage::SelectedMember(_) => return false,
             Preimage::Operation(derivation) => match &derivation.operation {
                 ValueOperation::Decode(format) if decode.is_none() => decode = Some(*format),
                 ValueOperation::Copy => {}

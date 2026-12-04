@@ -266,8 +266,18 @@ pub(super) fn append_merge_shadow_arms(
 ) {
     for (value_path, evidence) in contract_schema_signals.schema_evidence_by_value_path() {
         for provider_use in &evidence.provider_schema_uses {
-            let Some(merge) = provider_use.merge_layers.as_ref() else {
-                continue;
+            let merge = match &provider_use.merge_layers {
+                Some(helm_schema_core::MergeProjection::Selected { member }) => {
+                    append_selected_members(
+                        conditionals,
+                        provider_resolutions,
+                        provider_use,
+                        member,
+                    );
+                    continue;
+                }
+                Some(helm_schema_core::MergeProjection::Ordered(merge)) => merge,
+                None => continue,
             };
             let fragment = provider_resolutions.fragment_for_use(provider_use);
             let payload = fragment.map(ProviderSchemaFragment::schema);
@@ -418,6 +428,66 @@ pub(super) fn append_merge_shadow_arms(
                 ));
             }
         }
+    }
+}
+
+fn append_selected_members(
+    conditionals: &mut Vec<LoweredConjunct>,
+    provider_resolutions: &ProviderSchemaResolutions,
+    provider_use: &helm_schema_core::ProviderSchemaUse,
+    selection: &ConditionalGuard,
+) {
+    if provider_use
+        .resource
+        .kind_candidates
+        .iter()
+        .any(|kind| !kind.is_empty() && *kind != provider_use.resource.kind)
+    {
+        return;
+    }
+    let Some(payload) = provider_resolutions
+        .fragment_for_use(provider_use)
+        .map(ProviderSchemaFragment::schema)
+    else {
+        return;
+    };
+    let Some(properties) = payload.get("properties").and_then(Value::as_object) else {
+        return;
+    };
+    let path = &provider_use.value_path;
+    for (key, schema) in properties {
+        if provider_use.omitted_members.contains_key(key) {
+            continue;
+        }
+        let Some(schema) = dereferenced_payload_subschema(schema, payload, 8) else {
+            continue;
+        };
+        let mut guards = provider_use.outer_guards.clone();
+        guards.push(selection.clone().map_value_paths(&mut |path| {
+            helm_schema_core::ValuesPath::from_segments(path.segments().map(
+                |segment| match segment {
+                    helm_schema_core::Segment::EachMember => {
+                        helm_schema_core::Segment::Literal(key.clone())
+                    }
+                    helm_schema_core::Segment::Literal(_) => segment.clone(),
+                },
+            ))
+        }));
+        conditionals.push(LoweredConjunct::schema(
+            EmissionOrigin::MergeShadow,
+            ConditionalFlavor::Ordinary,
+            path.clone(),
+            Vec::new(),
+            path.segments()
+                .map(helm_schema_core::Segment::encode_component)
+                .collect(),
+            guards,
+            Vec::new(),
+            SchemaNode::from_value(serde_json::json!({"properties":{ key: schema }})),
+            None,
+            ConditionalBaseEffect::None,
+            false,
+        ));
     }
 }
 

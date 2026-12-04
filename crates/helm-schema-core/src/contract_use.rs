@@ -41,6 +41,30 @@ pub struct MergeLayer {
     pub transform: MergeLayerTransform,
 }
 
+/// How a merged map's input contributes members at a rendered destination.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum MergeProjection {
+    /// An ordered layer recorded in an existing contract.
+    Ordered(MergeLayersUse),
+    /// A frozen selection predicate whose member wildcard binds the destination key.
+    Selected {
+        /// The condition under which this input supplies the key unchanged.
+        member: crate::ConditionalGuard,
+    },
+}
+
+impl MergeProjection {
+    /// Accesses the layer list for an ordered-layer contract.
+    #[must_use]
+    pub fn ordered(&self) -> Option<&MergeLayersUse> {
+        match self {
+            Self::Ordered(layers) => Some(layers),
+            Self::Selected { .. } => None,
+        }
+    }
+}
+
 /// The value is one layer of an ordered Sprig `merge`: a key of an earlier
 /// layer shadows the same key of every later layer at the rendered sink, so
 /// a later layer's member reaches the sink only where every earlier layer
@@ -228,7 +252,7 @@ pub struct ContractUse {
     pub split_segment: Option<SplitSegmentUse>,
     /// Set when the value renders as one layer of an ordered `merge`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub merge_layers: Option<MergeLayersUse>,
+    pub merge_layers: Option<MergeProjection>,
     /// Set when the rendered text is the collection's RANGE KEY rather than
     /// its value: the sink constrains the key domain only.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -389,10 +413,16 @@ impl ContractUse {
         if let Some(head) = validity {
             *head = head.map_value_paths(map);
         }
-        if let Some(merge) = merge_layers {
-            for layer in &mut merge.layers {
-                layer.path = map(layer.path.clone());
+        match merge_layers {
+            Some(MergeProjection::Ordered(merge)) => {
+                for layer in &mut merge.layers {
+                    layer.path = map(layer.path.clone());
+                }
             }
+            Some(MergeProjection::Selected { member }) => {
+                *member = member.clone().map_value_paths(map);
+            }
+            None => {}
         }
         for retain_guards in omitted_members.values_mut() {
             for guard in retain_guards {

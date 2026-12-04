@@ -11,7 +11,7 @@ use crate::{
 
 /// Values-decidable guard expression that can be lowered into JSON Schema
 /// conditionals.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConditionalGuard {
     /// The value at `path` is Helm-truthy.
@@ -152,6 +152,7 @@ pub enum ConditionalGuard {
         bound: i64,
     },
     /// A shared values-decidable decision graph exported from executed requirements.
+    #[serde(skip_deserializing)]
     Decision(Arc<crate::RequirementGuard>),
     /// Logical negation of a guard.
     Not(Arc<ConditionalGuard>),
@@ -160,6 +161,7 @@ pub enum ConditionalGuard {
     /// Disjunction of the enclosed guards.
     AnyOf(Arc<Vec<ConditionalGuard>>),
     /// A shared projected condition exported from executed requirements.
+    #[serde(skip_deserializing)]
     Requirement(crate::RequirementCondition),
     /// The analysis validity a fact was recorded under (ADR 0072 §2): encoded as one reference
     /// to the definition of its chain node, which implies the real validity.

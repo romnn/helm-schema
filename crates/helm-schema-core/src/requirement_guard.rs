@@ -345,6 +345,7 @@ impl AtomInventory<'_> {
         let depth = depth.checked_sub(1)?;
         match pattern {
             ValuePattern::Any
+            | ValuePattern::Null
             | ValuePattern::Scalar
             | ValuePattern::TemplateFree
             | ValuePattern::TemplateActionFree

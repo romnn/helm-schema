@@ -215,7 +215,7 @@ enum MemberVisit {
 }
 
 struct MemberRead<'key> {
-    key: &'key str,
+    key: Option<&'key str>,
     work: super::work::WorkBudget,
     answers: AHashMap<(MemberVisit, InputSlot), Field>,
     slot: InputSlot,
@@ -223,7 +223,7 @@ struct MemberRead<'key> {
 }
 
 impl<'key> MemberRead<'key> {
-    fn new(key: &'key str) -> Self {
+    fn new(key: Option<&'key str>) -> Self {
         Self {
             key,
             work: super::work::WorkBudget::new(64),
@@ -231,6 +231,19 @@ impl<'key> MemberRead<'key> {
             slot: InputSlot::SymbolicValue,
             active: None,
         }
+    }
+
+    fn accepts_decision(&self, decision: &FrozenTest) -> bool {
+        self.key.is_some()
+            || [&decision.when_true, &decision.when_false]
+                .into_iter()
+                .all(|guard| {
+                    guard.value_paths().iter().all(|path| {
+                        !path
+                            .segments()
+                            .any(helm_schema_core::Segment::is_each_member)
+                    })
+                })
     }
 
     fn visit(&mut self, visit: MemberVisit, resolve: impl FnOnce(&mut Self) -> Field) -> Field {
@@ -287,6 +300,22 @@ impl State {
         })
     }
 
+    /// Reads an unwritten key symbolically, with a member wildcard bound to that key.
+    pub(super) fn selected_payload_member(
+        heap: &Rc<super::HeapVersion>,
+        object: &ObjectId,
+    ) -> Option<Value> {
+        let arena = heap.arena.upgrade()?;
+        let mut state = Self::with_heap(
+            Value::invalid(),
+            super::Heap {
+                arena,
+                version: Rc::clone(heap),
+            },
+        );
+        field_as_value(state.object_member_at(heap, object, &mut MemberRead::new(None), 0))
+    }
+
     fn resolve_layers(
         &mut self,
         object: &ObjectId,
@@ -294,13 +323,13 @@ impl State {
         layers: &Layers,
         key: &str,
     ) -> Field {
-        let read_version = self.heap.version.id;
+        let heap = Rc::clone(&self.heap.version);
         self.resolve_layers_at(
             object,
-            read_version,
+            &heap,
             path,
             layers,
-            &mut MemberRead::new(key),
+            &mut MemberRead::new(Some(key)),
             0,
         )
     }
@@ -308,7 +337,7 @@ impl State {
     fn resolve_layers_at(
         &mut self,
         object: &ObjectId,
-        read_version: super::SnapshotId,
+        heap: &Rc<super::HeapVersion>,
         path: Option<&ValuesPath>,
         layers: &Layers,
         query: &mut MemberRead<'_>,
@@ -319,7 +348,7 @@ impl State {
         }
         let visit = MemberVisit::Layers {
             object: object.ordinal,
-            read_version: read_version.ordinal,
+            read_version: heap.id.ordinal,
             choice: std::ptr::from_ref(layers),
         };
         query.visit(visit, |query| {
@@ -332,14 +361,19 @@ impl State {
             let mut field = match base {
                 Base::Closed => Field::Absent,
                 Base::Unknown(_, _) => Field::Unknown,
-                Base::Input => path.map_or(Field::Unknown, |path| {
-                    self.input_slot(path, key, query.slot)
-                }),
+                Base::Input => {
+                    path.map_or(Field::Unknown, |path| self.input_slot(heap, path, query))
+                }
                 Base::Copy {
                     source,
                     depth: copy_depth,
                 } => self.copied_slot(object, source, *copy_depth, query, depth + 1),
-                Base::DecodedInput(path) => self.decoded_input_field(object, path, key),
+                Base::DecodedInput(path) => key.map_or(Field::Unknown, |key| {
+                    self.decoded_input_field(object, path, key)
+                }),
+                Base::Select { decision, .. } if !query.accepts_decision(decision) => {
+                    Field::Unknown
+                }
                 Base::Select {
                     decision,
                     yes,
@@ -352,7 +386,7 @@ impl State {
                 {
                     Some(taken) => self.resolve_layers_at(
                         object,
-                        read_version,
+                        heap,
                         path,
                         if taken { yes } else { no },
                         query,
@@ -360,8 +394,8 @@ impl State {
                     ),
                     None => Field::select(
                         Rc::clone(decision),
-                        self.resolve_layers_at(object, read_version, path, yes, query, depth + 1),
-                        self.resolve_layers_at(object, read_version, path, no, query, depth + 1),
+                        self.resolve_layers_at(object, heap, path, yes, query, depth + 1),
+                        self.resolve_layers_at(object, heap, path, no, query, depth + 1),
                     ),
                 },
             };
@@ -372,14 +406,22 @@ impl State {
                 guard,
             } in merges
             {
-                if explicit.contains(key) {
+                if key.is_none()
+                    && (!explicit.is_empty()
+                        || guard
+                            .iter()
+                            .any(|(decision, _)| !query.accepts_decision(decision)))
+                {
+                    return Field::Unknown;
+                }
+                if key.is_some_and(|key| explicit.contains(key)) {
                     continue;
                 }
                 if !query.work.charge(1) {
                     return Field::Unknown;
                 }
                 let member = self.member_of(&source.heap, &source.value, query, depth + 1);
-                let merged = self.merge_field(field.clone(), member, *overwrite);
+                let merged = self.merge_field(field.clone(), member, *overwrite, key.is_none());
                 field = bounded_member(guarded(guard, merged, &field));
             }
             field
@@ -388,7 +430,12 @@ impl State {
 
     /// A member of a frozen map, read at the heap version it was frozen at.
     fn member_at(&mut self, frozen: &FrozenValue, key: &str) -> Field {
-        self.member_of(&frozen.heap, &frozen.value, &mut MemberRead::new(key), 0)
+        self.member_of(
+            &frozen.heap,
+            &frozen.value,
+            &mut MemberRead::new(Some(key)),
+            0,
+        )
     }
 
     fn copied_slot(
@@ -407,14 +454,40 @@ impl State {
         query.slot = slot;
         match copy_depth {
             CopyDepth::Shallow => member,
-            CopyDepth::Deep => self.copy_member(copy, query.key, source, member),
+            CopyDepth::Deep => match query.key {
+                Some(key) => self.copy_member(copy, key, source, member),
+                None if self
+                    .heap
+                    .version
+                    .deep_copy_children_unchanged(copy, || query.work.charge(1)) =>
+                {
+                    member
+                }
+                None => Field::Unknown,
+            },
         }
     }
 
-    fn input_slot(&self, path: &ValuesPath, key: &str, slot: InputSlot) -> Field {
+    fn input_slot(
+        &self,
+        heap: &super::HeapVersion,
+        path: &ValuesPath,
+        query: &mut MemberRead<'_>,
+    ) -> Field {
         let mut child = path.clone();
+        let Some(key) = query.key else {
+            if path
+                .segments()
+                .any(helm_schema_core::Segment::is_each_member)
+                || !heap.input_children_pristine(path, || query.work.charge(1))
+            {
+                return Field::Unknown;
+            }
+            child.push_each_member();
+            return Field::Present(Value::input(child));
+        };
         child.push(key);
-        match slot {
+        match query.slot {
             InputSlot::SymbolicValue => Field::Present(Value::input(child)),
             InputSlot::PreservePresence => {
                 let present = self.input_decision(Guard::HasKey {
@@ -442,6 +515,9 @@ impl State {
             return Field::Unknown;
         }
         match value.node.as_ref() {
+            ValueNode::Select { decision, .. } if !query.accepts_decision(decision) => {
+                Field::Unknown
+            }
             ValueNode::Select { decision, yes, no } => query.visit(
                 MemberVisit::Value {
                     read_version: heap.id.ordinal,
@@ -481,7 +557,7 @@ impl State {
                         | TypeCoverage::Scalar(_)
                         | TypeCoverage::Sequence => Field::Absent,
                         TypeCoverage::Unresolved | TypeCoverage::Map(_) => {
-                            self.input_slot(path, query.key, query.slot)
+                            self.input_slot(heap, path, query)
                         }
                     }
                 }
@@ -528,17 +604,21 @@ impl State {
         let ObjectData::Map { fields, remainder } = &storage.data else {
             return Field::Unknown;
         };
-        if let Some(field) = fields.get(query.key) {
+        if query.key.is_none() && !fields.is_empty() {
+            return Field::Unknown;
+        }
+        if let Some(field) = query.key.and_then(|key| fields.get(key)) {
             return field.clone();
         }
         match remainder {
             Remainder::Closed => Field::Absent,
-            Remainder::Input => heap.input_paths.get(id).map_or(Field::Unknown, |path| {
-                self.input_slot(path, query.key, query.slot)
-            }),
+            Remainder::Input => heap
+                .input_paths
+                .get(id)
+                .map_or(Field::Unknown, |path| self.input_slot(heap, path, query)),
             Remainder::Open | Remainder::Unknown { inputs: _ } => Field::Unknown,
             Remainder::Layered(layers) => {
-                self.resolve_layers_at(id, heap.id, heap.input_paths.get(id), layers, query, depth)
+                self.resolve_layers_at(id, heap, heap.input_paths.get(id), layers, query, depth)
             }
         }
     }
@@ -549,9 +629,15 @@ impl State {
     /// in place; an absent or empty destination member takes the source's; otherwise the
     /// destination keeps its own. With overwrite, an absent source member leaves the destination,
     /// a nil one is written, two maps merge in place and anything else is replaced.
-    fn merge_field(&self, destination: Field, source: Field, overwrite: bool) -> Field {
+    fn merge_field(
+        &self,
+        destination: Field,
+        source: Field,
+        overwrite: bool,
+        payload: bool,
+    ) -> Field {
         let mut budget = MAX_MERGE_WORK;
-        let field = self.merge_within(destination, source, overwrite, &mut budget);
+        let field = self.merge_within(destination, source, overwrite, payload, &mut budget);
         if budget == 0 {
             let _bound =
                 tracing::debug_span!(target: "helm_schema_ir::counters", "merge_field_bound")
@@ -565,6 +651,7 @@ impl State {
         destination: Field,
         source: Field,
         overwrite: bool,
+        payload: bool,
         budget: &mut usize,
     ) -> Field {
         let Some(remaining) = budget.checked_sub(1) else {
@@ -575,13 +662,25 @@ impl State {
             (destination, Field::Absent) => destination,
             (destination, Field::Select { decision, yes, no }) => Field::select(
                 decision,
-                self.merge_within(destination.clone(), yes.as_ref().clone(), overwrite, budget),
-                self.merge_within(destination, no.as_ref().clone(), overwrite, budget),
+                self.merge_within(
+                    destination.clone(),
+                    yes.as_ref().clone(),
+                    overwrite,
+                    payload,
+                    budget,
+                ),
+                self.merge_within(destination, no.as_ref().clone(), overwrite, payload, budget),
             ),
             (Field::Select { decision, yes, no }, source) => Field::select(
                 decision,
-                self.merge_within(yes.as_ref().clone(), source.clone(), overwrite, budget),
-                self.merge_within(no.as_ref().clone(), source, overwrite, budget),
+                self.merge_within(
+                    yes.as_ref().clone(),
+                    source.clone(),
+                    overwrite,
+                    payload,
+                    budget,
+                ),
+                self.merge_within(no.as_ref().clone(), source, overwrite, payload, budget),
             ),
             (Field::Unknown, Field::Unknown | Field::Present(_))
             | (Field::Absent | Field::Present(_), Field::Unknown) => Field::Unknown,
@@ -593,12 +692,14 @@ impl State {
                             destination.clone(),
                             Field::Present(yes.clone()),
                             overwrite,
+                            payload,
                             budget,
                         ),
                         self.merge_within(
                             destination,
                             Field::Present(no.clone()),
                             overwrite,
+                            payload,
                             budget,
                         ),
                     );
@@ -612,17 +713,19 @@ impl State {
                             Field::Present(yes.clone()),
                             Field::Present(source.clone()),
                             overwrite,
+                            payload,
                             budget,
                         ),
                         self.merge_within(
                             Field::Present(no.clone()),
                             Field::Present(source),
                             overwrite,
+                            payload,
                             budget,
                         ),
                     );
                 }
-                self.merge_leaf(destination, &source, overwrite)
+                self.merge_leaf(destination, &source, overwrite, payload)
             }
         }
     }
@@ -631,7 +734,13 @@ impl State {
     /// destination stays where the source lacks the key or both are maps (merged in place), and
     /// takes the source member, nil included, elsewhere; without overwrite the source member is
     /// assigned where it is not nil, the destination is empty and not both are maps.
-    fn merge_leaf(&self, destination: Field, source: &Value, overwrite: bool) -> Field {
+    fn merge_leaf(
+        &self,
+        destination: Field,
+        source: &Value,
+        overwrite: bool,
+        payload: bool,
+    ) -> Field {
         let destination_value = match &destination {
             Field::Present(value) => Some(value.clone()),
             Field::Absent => None,
@@ -642,25 +751,50 @@ impl State {
                 no: _,
             } => return Field::Unknown,
         };
-        let kept = self.split_field(destination);
-        let assigned = Field::Present(self.split_leaf(source).unwrap_or_else(|| source.clone()));
-        // Two maps merge in place: the destination stays.
-        let merged = match &destination_value {
-            Some(value) => Field::select(
-                self.map_test(value),
-                Field::select(self.map_test(source), kept.clone(), assigned.clone()),
-                assigned,
-            ),
-            None => assigned,
+        let kept = if payload {
+            destination
+        } else {
+            self.split_field(destination)
         };
-        if overwrite {
-            return Field::select(self.absent_test(source), kept, merged);
-        }
-        let merged = match &destination_value {
-            Some(value) => Field::select(self.test(value), kept.clone(), merged),
-            None => merged,
+        let assigned = Field::Present(if payload {
+            source.clone()
+        } else {
+            self.split_leaf(source).unwrap_or_else(|| source.clone())
+        });
+        let Some(value) = destination_value else {
+            return if overwrite {
+                Field::select(self.absent_test(source), kept, assigned)
+            } else {
+                Field::select(self.nil_test(source), kept, assigned)
+            };
         };
-        Field::select(self.nil_test(source), kept, merged)
+        let replacement = if overwrite {
+            assigned
+        } else {
+            let nonempty = if payload && let Some(path) = value.identity() {
+                self.input_decision(Guard::Truthy { path: path.clone() })
+            } else {
+                self.test(&value)
+            };
+            Field::select(nonempty, kept.clone(), assigned)
+        };
+        // A recursive merge retains the destination object's identity but changes its contents.
+        let recursive = if payload {
+            Field::Unknown
+        } else {
+            kept.clone()
+        };
+        let merged = Field::select(
+            self.map_test(&value),
+            Field::select(self.map_test(source), recursive, replacement.clone()),
+            replacement,
+        );
+        let skipped = if overwrite {
+            self.absent_test(source)
+        } else {
+            self.nil_test(source)
+        };
+        Field::select(skipped, kept, merged)
     }
 
     /// A destination field with its unresolved input leaf split by whether it is a map.
@@ -993,7 +1127,7 @@ impl State {
             if !self.merge_nested(&destination, &member, overwrite, depth, guard, &mut nested) {
                 return false;
             }
-            let merged = self.merge_field(destination.clone(), member, overwrite);
+            let merged = self.merge_field(destination.clone(), member, overwrite, false);
             writes.push((key.clone(), guarded(guard, merged, &destination)));
         }
         for (key, field) in writes {
@@ -1896,6 +2030,10 @@ impl super::HeapVersion {
 }
 
 impl Layers {
+    pub(super) fn has_merges(&self) -> bool {
+        !self.merges.is_empty()
+    }
+
     pub(super) fn shallow_source(&self) -> Option<&FrozenValue> {
         if let Base::Copy {
             source,
@@ -2445,8 +2583,7 @@ impl State {
 impl State {
     /// The truthiness of a map whose unwritten keys read through layers: it is non-empty when
     /// its base or an applied layer is. A merge never removes a key, so a non-empty destination
-    /// stays non-empty; without overwrite a source of only nil members adds nothing, so those
-    /// layers prove only emptiness.
+    /// stays non-empty. A source contributes a key unless empty or, for ordinary merge, all nil.
     pub(super) fn layered_truth(&self, object: &ObjectId) -> Option<Rc<FrozenTest>> {
         let storage = self.heap.version.object(object)?;
         let ObjectData::Map {
@@ -2484,19 +2621,20 @@ impl State {
             Base::Input => Predicate::from(Guard::Truthy {
                 path: self.heap.version.input_paths.get(object)?.clone(),
             }),
-            Base::Copy { source, depth: _ } => map_truth(&source.value)?,
+            Base::Copy { source, depth: _ } => map_truth(source, true)?,
             Base::DecodedInput(path) => Predicate::from(Guard::Truthy { path: path.clone() }),
         };
-        let mut proven = vec![base.clone()];
-        let mut possible = vec![base];
-        let mut certain = true;
+        let mut contributions = vec![base];
         for MergeLayer {
             source,
             overwrite,
-            explicit: _,
+            explicit,
             guard,
         } in merges
         {
+            if !explicit.is_empty() {
+                return None;
+            }
             let mut applies = Vec::new();
             for (decision, taken) in guard.iter() {
                 if decision.coverage != Coverage::Exact {
@@ -2508,50 +2646,54 @@ impl State {
                     decision.when_false.clone()
                 });
             }
-            applies.push(map_truth(&source.value)?);
-            let contribution = Predicate::all(applies);
-            if *overwrite {
-                proven.push(contribution.clone());
-            } else {
-                certain = false;
-            }
-            possible.push(contribution);
+            applies.push(map_truth(source, *overwrite)?);
+            contributions.push(Predicate::all(applies));
         }
-        let memo = &self.heap.arena.predicate_memo;
-        let possible = memo.normalize(Predicate::Or(possible));
-        let exact = |predicate: Predicate| {
-            let negated = predicate.negated();
+        let nonempty = self
+            .heap
+            .arena
+            .predicate_memo
+            .normalize(Predicate::Or(contributions));
+        Some(
             self.heap
                 .arena
-                .decision(predicate, negated, Coverage::Exact)
-        };
-        if certain {
-            return Some(exact(possible));
-        }
-        // A non-overwrite source whose members are all nil adds no key (mergo skips nil
-        // members), and no guard states "has a non-nil member". The result is decided only when
-        // a contribution that always adds a key holds on every path, or when none is possible.
-        let proven = memo.normalize(Predicate::Or(proven));
-        if proven == Predicate::True {
-            return Some(self.constant_test(true));
-        }
-        if possible == Predicate::False {
-            return Some(self.constant_test(false));
-        }
-        None
+                .decision(nonempty.clone(), nonempty.negated(), Coverage::Exact),
+        )
     }
 }
 
 /// The truthiness of a merge source or copied map, when it is a plain input or a nil map.
-fn map_truth(value: &Value) -> Option<Predicate> {
-    match value.node.as_ref() {
+fn map_truth(source: &FrozenValue, include_nil: bool) -> Option<Predicate> {
+    let input_map = |id| {
+        let storage = source.heap.borrowed_object(id)?;
+        let ObjectData::Map { fields, remainder } = &storage.data else {
+            return None;
+        };
+        if !fields.is_empty() {
+            return None;
+        }
+        match remainder {
+            Remainder::Closed => Some(None),
+            Remainder::Input => Some(Some(source.heap.input_paths.get(id)?.clone())),
+            _ => None,
+        }
+    };
+    let path = match source.value.node.as_ref() {
         ValueNode::Leaf(Leaf {
             datum: Datum::Map {
-                view: _,
                 target: None,
+                view: _,
             },
             origin: _,
-        }) => Some(Predicate::False),
+        }) => return Some(Predicate::False),
+        ValueNode::Leaf(Leaf {
+            datum:
+                Datum::Map {
+                    target: Some(id),
+                    view: _,
+                },
+            origin: _,
+        }) => input_map(id)?,
         ValueNode::Leaf(Leaf {
             datum:
                 Datum::Unknown(UnknownValue {
@@ -2559,19 +2701,34 @@ fn map_truth(value: &Value) -> Option<Predicate> {
                     aliases: _,
                 }),
             origin,
-        }) => Some(Predicate::from(Guard::Truthy {
-            path: origin.identity.clone()?,
-        })),
-        ValueNode::Leaf(Leaf {
-            datum: _,
-            origin: _,
-        })
-        | ValueNode::Select {
-            decision: _,
-            yes: _,
-            no: _,
-        } => None,
+        }) => {
+            let path = origin.identity.as_ref()?;
+            let arena = source.heap.arena.upgrade()?;
+            let inputs = arena.input_objects.borrow();
+            match inputs.get(path) {
+                Some(backing) if source.heap.has_allocated_object(&backing.object) => {
+                    input_map(&backing.object)?
+                }
+                _ => Some(path.clone()),
+            }
+        }
+        _ => return None,
+    };
+    let Some(path) = path else {
+        return Some(Predicate::False);
+    };
+    let nonempty = Predicate::from(Guard::Truthy { path: path.clone() });
+    if include_nil {
+        return Some(nonempty);
     }
+    let all_nil = Predicate::from(Guard::MatchesValue {
+        path,
+        pattern: helm_schema_core::ValuePattern::Object {
+            keys: Box::new(helm_schema_core::ValuePattern::Any),
+            values: Box::new(helm_schema_core::ValuePattern::Null),
+        },
+    });
+    Some(Predicate::all(vec![nonempty, all_nil.negated()]))
 }
 
 /// A member as a value: absent is no member, an unknown member reads unknown at every key, and

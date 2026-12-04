@@ -412,7 +412,8 @@ impl<'a> Projection<'a, '_> {
             });
             for (guard, value) in alternatives {
                 for arm in self.payload(value) {
-                    if arm.capture.is_some()
+                    if arm.member_selection.is_some()
+                        || arm.capture.is_some()
                         || !arm.output_path.is_empty()
                         || arm.flow_node
                         || !matches!(
@@ -504,6 +505,12 @@ impl<'a> Projection<'a, '_> {
                         .or_insert((graph, condition));
                     continue;
                 }
+                if arm.member_selection.is_some()
+                    && (placement.shape == PayloadShape::Scalar
+                        || (self.document.flow_context(node) && !arm.flow_node))
+                {
+                    continue;
+                }
                 let member = !arm.output_path.is_empty();
                 let mut conditions = vec![
                     ambient.clone(),
@@ -512,6 +519,12 @@ impl<'a> Projection<'a, '_> {
                     arm.condition.clone(),
                     destination.clone(),
                 ];
+                if arm.member_selection.is_some() && arm.strip_marker {
+                    conditions.push(Predicate::from(helm_schema_core::Guard::MatchesValue {
+                        path: helm_schema_core::ValuesPath::default(),
+                        pattern: helm_schema_core::ValuePattern::MarkerFree,
+                    }));
+                }
                 if !member && self.document.flow_context(node) && !arm.flow_node {
                     if !arm.omitted_members.is_empty() {
                         continue;
@@ -952,7 +965,11 @@ impl<'a> Projection<'a, '_> {
                 let mut row = row.clone();
                 row.condition = self.guard(&row.condition, &resource.condition);
                 row.resource = Some(resource.resource.clone());
-                if !row.stringified && row.omitted_members.is_empty() && !row.path.0.is_empty() {
+                if row.merge_layers.is_none()
+                    && !row.stringified
+                    && row.omitted_members.is_empty()
+                    && !row.path.0.is_empty()
+                {
                     row.condition = source_selection_guards(&row.condition, &row.source_expr);
                 }
 
@@ -978,6 +995,9 @@ fn serialized_row(
         None,
         std::iter::empty(),
     );
+    row.merge_layers = arm
+        .member_selection
+        .map(|member| helm_schema_core::MergeProjection::Selected { member });
     row.strip_marker = arm.strip_marker;
     row.stringified = arm.stringified;
     row.nil_omitting = arm.nil_omitting;

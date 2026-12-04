@@ -11,6 +11,8 @@ use crate::CollectionQuantifier;
 pub enum ValuePattern {
     /// Every JSON value.
     Any,
+    /// The JSON null value.
+    Null,
     /// A null, Boolean, or number.
     Scalar,
     /// No string or mapping key contains a template action opener or Helm's removed marker.
@@ -63,6 +65,7 @@ impl ValuePattern {
     pub fn matches(&self, value: &Value) -> Option<bool> {
         match self {
             Self::Any => Some(true),
+            Self::Null => Some(value.is_null()),
             Self::Scalar => Some(matches!(
                 value,
                 Value::Null | Value::Bool(_) | Value::Number(_)

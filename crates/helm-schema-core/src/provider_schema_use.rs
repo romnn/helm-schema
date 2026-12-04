@@ -1,5 +1,5 @@
 use crate::{
-    MergeLayersUse, PlainScalarPlacement, ResourceRef, SplitSegmentUse, ValueKind, ValuesPath,
+    MergeProjection, PlainScalarPlacement, ResourceRef, SplitSegmentUse, ValueKind, ValuesPath,
     YamlPath,
 };
 
@@ -40,7 +40,7 @@ pub struct ProviderSchemaUse {
     /// Set when the value renders as one layer of an ordered `merge`: a
     /// shadowed layer's members reach the slot only where every earlier
     /// layer lacks them.
-    pub merge_layers: Option<MergeLayersUse>,
+    pub merge_layers: Option<MergeProjection>,
     /// Set when the rendered text is the collection's RANGE KEY rather than
     /// its value: a string-only slot then excludes the integer keys of a
     /// non-empty list lane.

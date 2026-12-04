@@ -168,7 +168,7 @@ fn contract_ir_maps_value_paths_without_touching_rendered_yaml_path() -> eyre::R
         ],
         None,
     );
-    contract_use.merge_layers = Some(
+    contract_use.merge_layers = Some(helm_schema_core::MergeProjection::Ordered(
         MergeLayersUse::new(
             vec![
                 MergeLayer {
@@ -184,7 +184,7 @@ fn contract_ir_maps_value_paths_without_touching_rendered_yaml_path() -> eyre::R
             true,
         )
         .ok_or_eyre("valid merge-layer position")?,
-    );
+    ));
     contract_use.omitted_members.insert(
         "automountServiceAccountToken".to_string(),
         vec![Guard::Truthy {
@@ -250,6 +250,7 @@ fn contract_ir_maps_value_paths_without_touching_rendered_yaml_path() -> eyre::R
         have: value_use
             .merge_layers
             .as_ref()
+            .and_then(helm_schema_core::MergeProjection::ordered)
             .map(|merge| {
                 merge
                     .layers()

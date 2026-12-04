@@ -43,9 +43,9 @@ fn hpa_merge_layer_use(
         source_null_tolerant: false,
         template_supplied_member_keys: BTreeSet::new(),
         split_segment: None,
-        merge_layers: Some(
+        merge_layers: Some(helm_schema_core::MergeProjection::Ordered(
             MergeLayersUse::new(merge_layers, 0, false).ok_or_eyre("valid merge-layer position")?,
-        ),
+        )),
         range_key: false,
         nil_omitting: false,
         omitted_members: BTreeMap::new(),

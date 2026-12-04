@@ -37,7 +37,7 @@ pub use contract_signals::{
     RangeDomain, RequirementPattern, ResourceObservation, ValuesDefaultSource,
 };
 pub use contract_use::{
-    ContractUse, MergeLayer, MergeLayerTransform, MergeLayersUse, SplitSegmentUse,
+    ContractUse, MergeLayer, MergeLayerTransform, MergeLayersUse, MergeProjection, SplitSegmentUse,
 };
 pub use guard::{CollectionDomain, CollectionQuantifier, Guard, GuardValue};
 pub use guard_conjunction::{CanonicalGuardComponents, GuardConjunction, GuardIter, GuardPrefix};

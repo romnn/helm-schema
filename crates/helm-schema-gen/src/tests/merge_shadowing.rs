@@ -58,7 +58,20 @@ fn shadowed_merge_layer_binds_members_only_where_unshadowed() {
             }),
             true,
         ),
-        // The preferred layer's own members always win and always type.
+        (
+            serde_json::json!({
+                "podSecurityContext": { "runAsUser": 0 },
+                "securityContext": { "runAsUser": { "bad": true } }
+            }),
+            false,
+        ),
+        (
+            serde_json::json!({
+                "podSecurityContext": { "runAsNonRoot": true },
+                "securityContext": { "runAsUser": { "bad": true } }
+            }),
+            false,
+        ),
         (
             serde_json::json!({ "podSecurityContext": { "runAsUser": { "bad": true } } }),
             false,
@@ -194,6 +207,14 @@ fn merge_overwrite_reverses_layer_precedence() {
             serde_json::json!({ "preferred": { "runAsUser": { "bad": true } } }),
             false,
         ),
+        (
+            serde_json::json!({
+                "preferred": { "runAsUser": 0 },
+                "legacy": { "runAsUser": { "bad": true } }
+            }),
+            true,
+        ),
+        (serde_json::json!({}), true),
     ] {
         assert!(
             schema_accepts_instance(&schema, &instance) == want,

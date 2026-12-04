@@ -2314,6 +2314,7 @@ fn value_pattern_schema(
 ) -> Option<Value> {
     Some(match pattern {
         ValuePattern::Any => Value::Bool(true),
+        ValuePattern::Null => serde_json::json!({"type": "null"}),
         ValuePattern::Scalar => serde_json::json!({"type": ["null", "boolean", "number"]}),
         ValuePattern::TemplateFree => serde_json::json!({
             "$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(

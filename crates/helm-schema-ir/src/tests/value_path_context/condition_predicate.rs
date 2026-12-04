@@ -308,7 +308,7 @@ fn absent_custom_root_field_is_false_until_set() {
 
 #[test]
 fn composite_truthiness_is_faithful_only_when_its_exact_decoder_succeeds() {
-    let undecodable_merge = "(merge .Values.base .Values.__unknown_fixture)".to_owned();
+    let undecodable_merge = "(merge .Values.base (fromYaml (tpl .Values.program .)))";
     // A selection over a runtime program's output; a selection over plain inputs decodes
     // exactly once no earlier merge havocs the heap (step 4a).
     let undecodable_selection = "(coalesce .Values.primary (tpl .Values.program .))".to_owned();
@@ -331,7 +331,14 @@ fn composite_truthiness_is_faithful_only_when_its_exact_decoder_succeeds() {
 
     assert!(!context.condition_lowering_is_faithful(&merged));
     assert!(!context.condition_lowering_is_faithful(&selected));
-    assert!(context.condition_lowering_is_usable_for_control(&merged));
+    let mut merge_control = context.source.clone();
+    merge_control.push_str("{{ if $context.merged }}merge-nonempty{{ else }}merge-empty{{ end }}");
+    let db = IrAnalysisDb::new(&context.defines);
+    let execution = crate::value::tests::execute_document(&merge_control, None, &db);
+    sim_assert_eq!(
+        have: execution.executed_outputs().into_iter().map(|output| output.text).collect::<BTreeSet<_>>(),
+        want: BTreeSet::from([Some("merge-empty".to_owned()), Some("merge-nonempty".to_owned())]),
+    );
     assert!(context.condition_lowering_is_usable_for_control(&selected));
 }
 

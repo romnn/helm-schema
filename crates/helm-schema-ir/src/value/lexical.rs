@@ -438,7 +438,8 @@ fn shifted(output: &ValuePattern, shift: &Shift<'_>) -> Option<ValuePattern> {
                 .map(|pattern| shifted(pattern, shift))
                 .collect::<Option<_>>()?,
         ),
-        ValuePattern::Scalar
+        ValuePattern::Null
+        | ValuePattern::Scalar
         | ValuePattern::TemplateFree
         | ValuePattern::TemplateActionFree
         | ValuePattern::MarkerFree
@@ -458,7 +459,8 @@ fn on_text(pattern: &ValuePattern) -> Option<ValuePattern> {
     Some(match pattern {
         ValuePattern::Any => ValuePattern::Any,
         ValuePattern::String { pattern } => searched(pattern.clone()),
-        ValuePattern::Scalar
+        ValuePattern::Null
+        | ValuePattern::Scalar
         | ValuePattern::StringMap
         | ValuePattern::Array {
             prefix: _,

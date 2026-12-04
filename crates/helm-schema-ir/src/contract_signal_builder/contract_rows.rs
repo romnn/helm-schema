@@ -241,6 +241,48 @@ impl PathSchemaFactsAccumulator {
     }
 }
 
+fn record_selected_member_use(
+    paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
+    contract_use: &ContractUse,
+    row_guards: &mut RowGuardQueries,
+) {
+    let Some(provider) = provider_schema_use(contract_use, false, false) else {
+        return;
+    };
+    for conjunction in contract_use.condition.disjuncts() {
+        if conjunction.iter().any(Predicate::contains_approximation) {
+            continue;
+        }
+        let Some(mut guards) = conjunction
+            .iter()
+            .filter(|predicate| **predicate != Predicate::True)
+            .map(|predicate| row_guards.terminal(predicate))
+            .collect::<Option<Vec<_>>>()
+        else {
+            continue;
+        };
+        if guards
+            .iter()
+            .flat_map(ConditionalGuard::value_paths)
+            .any(|p| p.segments().any(helm_schema_core::Segment::is_each_member))
+        {
+            continue;
+        }
+        guards.extend(
+            contract_use
+                .validity
+                .iter()
+                .cloned()
+                .map(ConditionalGuard::Validity),
+        );
+        let mut provider = provider.clone();
+        provider.outer_guards = guards;
+        path_accumulator(paths, &contract_use.source_expr)
+            .facts
+            .record_provider_schema_use(provider);
+    }
+}
+
 pub(super) fn record_contract_use(
     paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
     contract_use: &ContractUse,
@@ -249,6 +291,13 @@ pub(super) fn record_contract_use(
     row_guards: &mut RowGuardQueries,
 ) {
     let source_path = contract_use.source_expr.clone();
+    if matches!(
+        contract_use.merge_layers,
+        Some(helm_schema_core::MergeProjection::Selected { .. })
+    ) {
+        record_selected_member_use(paths, contract_use, row_guards);
+        return;
+    }
     if contract_use.range_key {
         record_range_key_slot_use(paths, contract_use, row_guards);
         return;
@@ -290,7 +339,11 @@ pub(super) fn record_contract_use(
         // layer's typing under the wrong path's truthiness (the velero
         // securityContext guard inversion), so those markers are dropped
         // before lowering.
-        let predicates: Vec<Predicate> = if let Some(merge) = &contract_use.merge_layers {
+        let predicates: Vec<Predicate> = if let Some(merge) = contract_use
+            .merge_layers
+            .as_ref()
+            .and_then(helm_schema_core::MergeProjection::ordered)
+        {
             predicates
                 .into_iter()
                 .filter(|predicate| {
@@ -624,6 +677,7 @@ pub(super) fn record_contract_use_conjunction(
     let merge_layered = contract_use
         .merge_layers
         .as_ref()
+        .and_then(helm_schema_core::MergeProjection::ordered)
         .filter(|merge| merge.own_path_is(&contract_use.source_expr))
         // Binding-carried layer facts reroute only when the merge involves
         // a structural transform: there the member typing must scope to the
@@ -955,6 +1009,7 @@ pub(super) fn record_contract_use_conjunction(
                 let keeps_layer_arms = provider_use
                     .merge_layers
                     .as_ref()
+                    .and_then(helm_schema_core::MergeProjection::ordered)
                     .is_some_and(|merge| !merge.via_binding() || merge.has_transformed_layer());
                 if !keeps_layer_arms {
                     provider_use.merge_layers = None;

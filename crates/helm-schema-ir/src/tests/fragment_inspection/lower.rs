@@ -149,7 +149,11 @@ pub(crate) fn lower_serialized_payload(
         text_preimage: _,
         split_segment: _,
         omitted_members,
+        member_selection,
     } = payload;
+    if member_selection.is_some() {
+        return Guarded { arms: Vec::new() };
+    }
     Guarded {
         arms: vec![(
             condition.clone(),
