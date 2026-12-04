@@ -8,132 +8,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+57more@4"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global+injector.enabled+injector.enabled!=-+injector.enabled!=true"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1injector.agentDefaults+injector.agentDefaults.templateConfig+injector.agentImage+4more"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+injector.enabled+5more"
-                              },
-                              {
-                                "not": {
-                                  "allOf": [
-                                    {
-                                      "not": {
-                                        "allOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1global+injector.enabled+injector.enabled!=-+injector.enabled!=true"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride@2"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+injector.enabled+5more"
-                                          }
-                                        ]
-                                      }
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.externalVaultAddr+37more"
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1global+global.namespace+global.namespace:t@5"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1global+global.namespace+global.namespace:t+injector+injector.enabled+4more"
-                              },
-                              {
-                                "not": {
-                                  "allOf": [
-                                    {
-                                      "not": {
-                                        "allOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1global+injector+injector.enabled!=-+injector.leaderElector.enabled+2more"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1global+global.namespace+global.namespace:t"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1global+global.namespace+global.namespace:t+injector+injector.enabled+4more"
-                                          }
-                                        ]
-                                      }
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.externalVaultAddr+37more"
-                                    }
-                                  ]
-                                }
-                              },
-                              {
-                                "properties": {
-                                  "global": {
-                                    "not": {
-                                      "properties": {
-                                        "namespace": {
-                                          "$ref": "#/definitions/constrains~1annotations:helm-marker-free+annotations:t~1not~1:t"
-                                        }
-                                      }
-                                    }
-                                  }
-                                },
-                                "required": [
-                                  "global"
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t@4"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1csi+csi.serviceAccount"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+global"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1server+server.statefulSet"
               },
               {
@@ -218,6 +92,59 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1server.ha.raft+server.ha.raft.redundancyZones"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1csi+csi.agent+csi.agent.securityContext.container:t+csi.daemonSet+csi.pod+62more@4"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+8more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+26more@7"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+27more@8"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1server.ha.raft.enabled+server.ha.raft.enabled!=true"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+6more"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+27more@4"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+26more@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+server+server.enabled!=-+server.ha+1more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1server.dev.enabled+server.dev.enabled!=true"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1global+global.psp"
               },
               {
@@ -242,154 +169,6 @@
                       },
                       {
                         "$ref": "#/definitions/constrains~1global+global.externalVaultAddr+injector.externalVaultAddr:t+server+server.dev+5more"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+injector.enabled+injector.enabled!=-+injector.enabled!=true"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+57more@5"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+57more@6"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1injector+injector.securityContext"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.psp"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+48more@7"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "properties": {
-                                "injector": {
-                                  "properties": {
-                                    "image": {}
-                                  },
-                                  "required": [
-                                    "image"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "injector"
-                              ]
-                            }
-                          },
-                          {
-                            "properties": {
-                              "injector": {
-                                "properties": {
-                                  "image": {
-                                    "type": "null"
-                                  }
-                                },
-                                "required": [
-                                  "image"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "injector"
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+57more@5"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+57more@4"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1injector+injector.leaderElector"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1injector+injector.certs"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1injector.agentDefaults+injector.agentDefaults.templateConfig+injector.agentImage+4more"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+50more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1injector+injector.certs"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+48more@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1injector+injector.leaderElector"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+50more@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1injector+injector.webhook"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1injector+injector.webhook"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+47more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1injector+injector.service"
                       }
                     ]
                   }
@@ -752,108 +531,6 @@
                             }
                           ]
                         }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+48more@3"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+injector+injector.enabled+10more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+injector+10more"
-                      },
-                      {
-                        "not": {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.externalVaultAddr+36more"
-                            },
-                            {
-                              "not": {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+injector+injector.enabled+10more"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+injector+10more"
-                                  }
-                                ]
-                              }
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@5"
-                      },
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1global+injector.enabled+injector.enabled!=-+injector.enabled!=true+2more"
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1global+injector+injector.enabled!=-+injector.leaderElector.enabled+2more"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@2"
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more"
-                      },
-                      {
-                        "not": {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.externalVaultAddr+36more"
-                            },
-                            {
-                              "not": {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1global+injector+injector.enabled!=-+injector.leaderElector.enabled+2more"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+injector+8more"
-                                  }
-                                ]
-                              }
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+injector+8more"
                       }
                     ]
                   }
@@ -1775,10 +1452,101 @@
           {
             "allOf": [
               {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+57more@4"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1csi+csi.daemonSet+global+global.enabled+global.enabled!=true+58more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.pod+csi.pod.affinity+global+global.enabled+59more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.pod+csi.pod.affinity+global+global.enabled+59more@5"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1csi+csi.agent+csi.agent.securityContext.container:t+csi.daemonSet+csi.pod+62more@7"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.pod+global+global.enabled+global.enabled!=true+58more"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1csi"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.pod+csi.pod.affinity+global+global.enabled+59more@5"
               },
               {
                 "$ref": "#/definitions/constrains~1csi.daemonSet+csi.daemonSet.securityContext"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1server.ha+server.ha!=null"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1csi+csi.agent+csi.agent.securityContext.container:t+csi.daemonSet+csi.pod+62more@5"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+4more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+27more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+41more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+8more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+5more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+26more@4"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+46more@8"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+9more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+6more@4"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1server.includeConfigAnnotation:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+server+server.enabled!=-+server.ha+1more"
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1server.ha.enabled+server.ha.enabled!=true"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
               }
             ]
           },
@@ -2078,6 +1846,154 @@
           {
             "allOf": [
               {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+57more@5"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+57more@6"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1injector+injector.securityContext"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global+global.psp"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+48more@7"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "properties": {
+                                "injector": {
+                                  "properties": {
+                                    "image": {}
+                                  },
+                                  "required": [
+                                    "image"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "injector"
+                              ]
+                            }
+                          },
+                          {
+                            "properties": {
+                              "injector": {
+                                "properties": {
+                                  "image": {
+                                    "type": "null"
+                                  }
+                                },
+                                "required": [
+                                  "image"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "injector"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+57more@5"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+57more@4"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1injector+injector.leaderElector"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1injector+injector.certs"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1injector.agentDefaults+injector.agentDefaults.templateConfig+injector.agentImage+4more"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+50more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1injector+injector.certs"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+48more@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1injector+injector.leaderElector"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+50more@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1injector+injector.webhook"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1injector+injector.webhook"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+47more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1injector+injector.service"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+injector.enabled+injector.enabled!=-+injector.enabled!=true"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1injector+injector.certs"
               },
               {
@@ -2292,59 +2208,6 @@
           {
             "allOf": [
               {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1csi+csi.agent+csi.agent.securityContext.container:t+csi.daemonSet+csi.pod+62more@4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+8more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+26more@7"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+27more@8"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1server.ha.raft.enabled+server.ha.raft.enabled!=true"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+6more"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+27more@4"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+26more@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+server+server.enabled!=-+server.ha+1more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1server.dev.enabled+server.dev.enabled!=true"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.ha.raft+server.ha.raft.redundancyZones"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1server.statefulSet+server.statefulSet.securityContext"
               },
               {
@@ -2354,537 +2217,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+24more@3"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+46more@6"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+5more"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1server.serviceAccount+server.serviceAccount.serviceDiscovery"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1server.ha+server.ha.disruptionBudget"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1server.ha.disruptionBudget.enabled+server.ha.disruptionBudget.enabled!=true"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@5"
-                              },
-                              {
-                                "not": {
-                                  "anyOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+3more"
-                                    },
-                                    {
-                                      "allOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+3more@2"
-                                        },
-                                        {
-                                          "anyOf": [
-                                            {
-                                              "not": {
-                                                "allOf": [
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1server.ha.disruptionBudget.enabled+server.ha.disruptionBudget.enabled!=true"
-                                                  },
-                                                  {
-                                                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+5more"
-                                                  }
-                                                ]
-                                              }
-                                            },
-                                            {
-                                              "allOf": [
-                                                {
-                                                  "$ref": "#/definitions/constrains~1server.ha.disruptionBudget.enabled+server.ha.disruptionBudget.enabled!=true"
-                                                },
-                                                {
-                                                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@2"
-                                                },
-                                                {
-                                                  "$ref": "#/definitions/constrains~1server+server.dev.enabled+server.dev.enabled!=true+server.ha"
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "properties": {
-                                "server": {
-                                  "properties": {
-                                    "ha": {
-                                      "not": {
-                                        "properties": {
-                                          "config": false
-                                        }
-                                      }
-                                    }
-                                  },
-                                  "required": [
-                                    "ha"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "server"
-                              ]
-                            }
-                          },
-                          {
-                            "properties": {
-                              "server": {
-                                "properties": {
-                                  "ha": {
-                                    "not": {
-                                      "$ref": "#/definitions/constrains~1config!=null"
-                                    }
-                                  }
-                                },
-                                "required": [
-                                  "ha"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "server"
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+9more@4"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1global+global.externalVaultAddr+injector.externalVaultAddr:t+server+server.dev+5more@2"
-                                },
-                                {
-                                  "anyOf": [
-                                    {
-                                      "allOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                                        },
-                                        {
-                                          "not": {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more@4"
-                                              },
-                                              {
-                                                "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more@2"
-                                              }
-                                            ]
-                                          }
-                                        }
-                                      ]
-                                    },
-                                    {
-                                      "allOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                                        },
-                                        {
-                                          "not": {
-                                            "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more@3"
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+server+server.enabled!=-@2"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+6more"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+5more@2"
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.externalVaultAddr+injector.externalVaultAddr:t+server+server.dev+5more@2"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more@3"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more@4"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more@2"
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+4more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1server.standalone+server.standalone!=null"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "properties": {
-                                "server": {
-                                  "properties": {
-                                    "standalone": {
-                                      "not": {
-                                        "properties": {
-                                          "config": false
-                                        }
-                                      }
-                                    }
-                                  },
-                                  "required": [
-                                    "standalone"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "server"
-                              ]
-                            }
-                          },
-                          {
-                            "properties": {
-                              "server": {
-                                "properties": {
-                                  "standalone": {
-                                    "not": {
-                                      "$ref": "#/definitions/constrains~1config!=null"
-                                    }
-                                  }
-                                },
-                                "required": [
-                                  "standalone"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "server"
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+10more@4"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1server.ha+server.ha.raft"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+9more@3"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "else": {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1server.service.type:t"
-                                    },
-                                    {
-                                      "else": {
-                                        "allOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1server.dev.enabled+server.dev.enabled!=true"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/when~1server.enabled!=true~1then~1server+server.ha+server.service+server.service.active+2more~1else~1server@4"
-                                          }
-                                        ]
-                                      },
-                                      "if": {
-                                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true"
-                                      },
-                                      "then": {
-                                        "allOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1server.dev.enabled+server.dev.enabled!=true"
-                                          },
-                                          {
-                                            "else": {
-                                              "$ref": "#/definitions/when~1server.enabled!=true~1then~1server+server.ha+server.service+server.service.active+2more~1else~1server@4"
-                                            },
-                                            "if": {
-                                              "$ref": "#/definitions/constrains~1server.enabled!=-"
-                                            },
-                                            "then": {
-                                              "$ref": "#/definitions/when~1server.ha.enabled!=true~1then~1server+server.service+server.service.active+server.service.enabled!=true+1more~1else~1server.ha@2"
-                                            }
-                                          }
-                                        ]
-                                      }
-                                    }
-                                  ]
-                                },
-                                "if": {
-                                  "not": {
-                                    "$ref": "#/definitions/constrains~1server.service.serviceType:t"
-                                  }
-                                },
-                                "then": {
-                                  "else": {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1server.dev.enabled+server.dev.enabled!=true"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/when~1server.enabled!=true~1then~1server+server.ha+server.service+server.service.active+2more~1else~1server@3"
-                                      }
-                                    ]
-                                  },
-                                  "if": {
-                                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true"
-                                  },
-                                  "then": {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1server.dev.enabled+server.dev.enabled!=true"
-                                      },
-                                      {
-                                        "else": {
-                                          "$ref": "#/definitions/when~1server.enabled!=true~1then~1server+server.ha+server.service+server.service.active+2more~1else~1server@3"
-                                        },
-                                        "if": {
-                                          "$ref": "#/definitions/constrains~1server.enabled!=-"
-                                        },
-                                        "then": {
-                                          "$ref": "#/definitions/when~1server.ha.enabled!=true~1then~1server+server.service+server.service.active+server.service.enabled!=true+1more~1else~1server.ha"
-                                        }
-                                      }
-                                    ]
-                                  }
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1server.service.externalTrafficPolicy:t"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+server+server.enabled!=-"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+server+server.dev+server.enabled!=-"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1server.ha.config:t+server.standalone.config"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t@4"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1server.ha.enabled+server.ha.enabled!=true"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "$ref": "#/definitions/constrains~1server.serviceAccount+server.serviceAccount.serviceDiscovery"
-                                          },
-                                          {
-                                            "$ref": "#/definitions/constrains~1server.ha+server.ha.disruptionBudget"
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.externalVaultAddr+injector.externalVaultAddr:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+7more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1server.service+server.service.instanceSelector"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1server.ha.raft.config+server.ha.raft.config!=null"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+10more@3"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "allOf": [
-                            {
-                              "not": {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1global+global.externalVaultAddr+global.namespace+global.namespace:t+8more"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr+7more"
-                                  }
-                                ]
-                              }
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr+global.openshift+28more"
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.externalVaultAddr+global.namespace+global.namespace:t+8more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr+7more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr+global.namespace+27more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.enabled+global.enabled!=true+27more@2"
-                      },
-                      {
-                        "not": {
-                          "allOf": [
-                            {
-                              "not": {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr+global.namespace+27more"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.enabled+global.enabled!=true+27more@2"
-                                  }
-                                ]
-                              }
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr+global.openshift+28more"
-                            }
-                          ]
-                        }
-                      }
-                    ]
                   }
                 ]
               }
@@ -2923,14 +2255,128 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+48more@4"
+              },
+              {
                 "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t+global+global.psp.annotations+global.psp.enable+4more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t+global+global.psp.annotations+global.psp.enable+4more"
+                  },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr:t+global.namespace+injector+12more@2"
+                        "$ref": "#/definitions/constrains~1global+global.psp.enable+global.psp.enable!=true+injector.enabled+2more"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr:t+global.namespace+injector+12more"
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1global.psp.annotations+global.psp.annotations:t"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@5"
+                              },
+                              {
+                                "not": {
+                                  "anyOf": [
+                                    {
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1global+global.psp.enable+global.psp.enable!=true+injector.enabled+2more"
+                                        },
+                                        {
+                                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@2"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1global+global.psp.enable+global.psp.enable!=true+injector.enabled+2more@2"
+                                    },
+                                    {
+                                      "not": {
+                                        "$ref": "#/definitions/constrains~1global+injector.enabled+injector.enabled!=-+injector.enabled!=true"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.psp+global.psp.annotations+8more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.psp+global.psp.annotations+9more"
+                      },
+                      {
+                        "not": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.externalVaultAddr+36more"
+                            },
+                            {
+                              "not": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.psp+global.psp.annotations+8more"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.psp+global.psp.annotations+9more"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+41more@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1server.httproute.parentRefs:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+global.openshift+4more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+53more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+injector.podDisruptionBudget:t+nameOverride"
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+injector+injector.podDisruptionBudget+5more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+injector+injector.podDisruptionBudget+5more@2"
                       },
                       {
                         "not": {
@@ -2939,36 +2385,23 @@
                               "not": {
                                 "allOf": [
                                   {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr:t+global.namespace+injector+12more@2"
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+injector+injector.podDisruptionBudget+5more"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr:t+global.namespace+injector+12more"
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+injector+injector.podDisruptionBudget+5more@2"
                                   }
                                 ]
                               }
                             },
                             {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.externalVaultAddr+36more"
+                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.externalVaultAddr+37more"
                             }
                           ]
                         }
                       }
                     ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global+injector.enabled+injector.enabled!=-+injector.enabled!=true"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1injector+injector.service"
-                      }
-                    ]
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+47more"
               }
             ]
           },
@@ -3001,37 +2434,6 @@
                               "not": {
                                 "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+global"
                               }
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1csi+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.serviceAccount+10more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1csi+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.serviceAccount+10more"
-                      },
-                      {
-                        "not": {
-                          "allOf": [
-                            {
-                              "not": {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1csi+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.serviceAccount+10more@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1csi+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.serviceAccount+10more"
-                                  }
-                                ]
-                              }
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1csi+fullnameOverride+global+global.externalVaultAddr+global.openshift+36more"
                             }
                           ]
                         }
@@ -3128,149 +2530,32 @@
                         }
                       }
                     ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1csi+csi.agent+csi.agent.securityContext.container:t+csi.daemonSet+csi.pod+62more@4"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1server.topologySpreadConstraints:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1server.ha.raft.redundancyZones.enabled+1more"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                        }
-                      }
-                    ]
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride@2"
+                        "$ref": "#/definitions/constrains~1csi+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.serviceAccount+10more@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+fullnameOverride+fullnameOverride:t+5more"
+                        "$ref": "#/definitions/constrains~1csi+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.serviceAccount+10more"
                       },
                       {
                         "not": {
                           "allOf": [
+                            {
+                              "not": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1csi+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.serviceAccount+10more@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1csi+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.serviceAccount+10more"
+                                  }
+                                ]
+                              }
+                            },
                             {
                               "$ref": "#/definitions/constrains~1csi+fullnameOverride+global+global.externalVaultAddr+global.openshift+36more"
-                            },
-                            {
-                              "not": {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+fullnameOverride+fullnameOverride:t+5more"
-                                  }
-                                ]
-                              }
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1csi+csi.agent.enabled+csi.agent.enabled!=true+csi.enabled!=-+global"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@5"
-                      },
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/definitions/constrains~1csi+csi.agent.enabled+csi.agent.enabled!=true+csi.enabled!=-+global"
-                                },
-                                {
-                                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@2"
-                                }
-                              ]
-                            },
-                            {
-                              "not": {
-                                "$ref": "#/definitions/constrains~1csi+csi.agent.enabled+csi.agent.enabled!=true+csi.enabled!=-+global"
-                              }
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+41more@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.httproute.parentRefs:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+global.openshift+4more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+53more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+injector.podDisruptionBudget:t+nameOverride"
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+injector+injector.podDisruptionBudget+5more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+injector+injector.podDisruptionBudget+5more@2"
-                      },
-                      {
-                        "not": {
-                          "allOf": [
-                            {
-                              "not": {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+injector+injector.podDisruptionBudget+5more"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+injector+injector.podDisruptionBudget+5more@2"
-                                  }
-                                ]
-                              }
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.externalVaultAddr+37more"
                             }
                           ]
                         }
@@ -3302,86 +2587,6 @@
                     ]
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1csi+csi.agent+csi.agent.securityContext.container:t+csi.daemonSet+csi.pod+62more@5"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+4more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+27more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+41more@2"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "else": {
-                          "$ref": "#/definitions/when~1global.enabled+global.enabled!=true~1then~1server+server.dev+server.enabled!=-+server.ha~1else~1any"
-                        },
-                        "if": {
-                          "$ref": "#/definitions/constrains~1server.includeConfigAnnotation:t"
-                        },
-                        "then": {
-                          "$ref": "#/definitions/when~1global.enabled+global.enabled!=true~1then~1server+server.dev+server.enabled!=-+server.ha+server.standalone~1else~1any@2"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+9more"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+8more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+5more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+26more@4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+46more@8"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+9more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+6more@4"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1server.includeConfigAnnotation:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+server+server.enabled!=-+server.ha+1more"
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1server.ha.enabled+server.ha.enabled!=true"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1server.ha+server.ha!=null"
               }
             ]
           },
@@ -3782,6 +2987,537 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+46more@6"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1server.ha.disruptionBudget.enabled+server.ha.disruptionBudget.enabled!=true"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@5"
+                      },
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+3more"
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+3more@2"
+                                },
+                                {
+                                  "anyOf": [
+                                    {
+                                      "not": {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1server.ha.disruptionBudget.enabled+server.ha.disruptionBudget.enabled!=true"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+5more"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1server.ha.disruptionBudget.enabled+server.ha.disruptionBudget.enabled!=true"
+                                        },
+                                        {
+                                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@2"
+                                        },
+                                        {
+                                          "$ref": "#/definitions/constrains~1server+server.dev.enabled+server.dev.enabled!=true+server.ha"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "properties": {
+                                "server": {
+                                  "properties": {
+                                    "ha": {
+                                      "not": {
+                                        "properties": {
+                                          "config": false
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "ha"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "server"
+                              ]
+                            }
+                          },
+                          {
+                            "properties": {
+                              "server": {
+                                "properties": {
+                                  "ha": {
+                                    "not": {
+                                      "$ref": "#/definitions/constrains~1config!=null"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "ha"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "server"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+9more@4"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+5more"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1server.serviceAccount+server.serviceAccount.serviceDiscovery"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1server.ha+server.ha.disruptionBudget"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1global+global.externalVaultAddr+injector.externalVaultAddr:t+server+server.dev+5more@2"
+                                },
+                                {
+                                  "anyOf": [
+                                    {
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                                        },
+                                        {
+                                          "not": {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more@4"
+                                              },
+                                              {
+                                                "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more@2"
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                                        },
+                                        {
+                                          "not": {
+                                            "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more@3"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+server+server.enabled!=-@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+6more"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+5more@2"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global+global.externalVaultAddr+injector.externalVaultAddr:t+server+server.dev+5more@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more@3"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more@4"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride+8more@2"
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+4more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1server.standalone+server.standalone!=null"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "allOf": [
+                            {
+                              "not": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1global+global.externalVaultAddr+global.namespace+global.namespace:t+8more"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr+7more"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr+global.openshift+28more"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global+global.externalVaultAddr+global.namespace+global.namespace:t+8more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr+7more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "properties": {
+                                "server": {
+                                  "properties": {
+                                    "standalone": {
+                                      "not": {
+                                        "properties": {
+                                          "config": false
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "standalone"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "server"
+                              ]
+                            }
+                          },
+                          {
+                            "properties": {
+                              "server": {
+                                "properties": {
+                                  "standalone": {
+                                    "not": {
+                                      "$ref": "#/definitions/constrains~1config!=null"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "standalone"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "server"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+10more@4"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr+global.namespace+27more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.enabled+global.enabled!=true+27more@2"
+                      },
+                      {
+                        "not": {
+                          "allOf": [
+                            {
+                              "not": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr+global.namespace+27more"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.enabled+global.enabled!=true+27more@2"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr+global.openshift+28more"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1server.ha+server.ha.raft"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+9more@3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "else": {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1server.service.type:t"
+                                    },
+                                    {
+                                      "else": {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1server.dev.enabled+server.dev.enabled!=true"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/when~1server.enabled!=true~1then~1server+server.ha+server.service+server.service.active+2more~1else~1server@4"
+                                          }
+                                        ]
+                                      },
+                                      "if": {
+                                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true"
+                                      },
+                                      "then": {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1server.dev.enabled+server.dev.enabled!=true"
+                                          },
+                                          {
+                                            "else": {
+                                              "$ref": "#/definitions/when~1server.enabled!=true~1then~1server+server.ha+server.service+server.service.active+2more~1else~1server@4"
+                                            },
+                                            "if": {
+                                              "$ref": "#/definitions/constrains~1server.enabled!=-"
+                                            },
+                                            "then": {
+                                              "$ref": "#/definitions/when~1server.ha.enabled!=true~1then~1server+server.service+server.service.active+server.service.enabled!=true+1more~1else~1server.ha@2"
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                },
+                                "if": {
+                                  "not": {
+                                    "$ref": "#/definitions/constrains~1server.service.serviceType:t"
+                                  }
+                                },
+                                "then": {
+                                  "else": {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1server.dev.enabled+server.dev.enabled!=true"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/when~1server.enabled!=true~1then~1server+server.ha+server.service+server.service.active+2more~1else~1server@3"
+                                      }
+                                    ]
+                                  },
+                                  "if": {
+                                    "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true"
+                                  },
+                                  "then": {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1server.dev.enabled+server.dev.enabled!=true"
+                                      },
+                                      {
+                                        "else": {
+                                          "$ref": "#/definitions/when~1server.enabled!=true~1then~1server+server.ha+server.service+server.service.active+2more~1else~1server@3"
+                                        },
+                                        "if": {
+                                          "$ref": "#/definitions/constrains~1server.enabled!=-"
+                                        },
+                                        "then": {
+                                          "$ref": "#/definitions/when~1server.ha.enabled!=true~1then~1server+server.service+server.service.active+server.service.enabled!=true+1more~1else~1server.ha"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1server.service.externalTrafficPolicy:t"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+server+server.enabled!=-"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+server+server.dev+server.enabled!=-"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1server.ha.config:t+server.standalone.config"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t@4"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1server.ha.enabled+server.ha.enabled!=true"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1server.serviceAccount+server.serviceAccount.serviceDiscovery"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1server.ha+server.ha.disruptionBudget"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global.externalVaultAddr+injector.externalVaultAddr:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+7more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1server.service+server.service.instanceSelector"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1server.ha.raft.config+server.ha.raft.config!=null"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+10more@3"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1server.ha+server.ha.raft"
               },
               {
@@ -3818,35 +3554,6 @@
                     ]
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+57more@4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1csi+csi.daemonSet+global+global.enabled+global.enabled!=true+58more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.pod+csi.pod.affinity+global+global.enabled+59more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.pod+csi.pod.affinity+global+global.enabled+59more@5"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1csi+csi.agent+csi.agent.securityContext.container:t+csi.daemonSet+csi.pod+62more@7"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.pod+global+global.enabled+global.enabled!=true+58more"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1csi"
               }
             ]
           },
@@ -3974,6 +3681,100 @@
               },
               {
                 "$ref": "#/definitions/constrains~1server.service+server.service.instanceSelector"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1csi+csi.agent+csi.agent.securityContext.container:t+csi.daemonSet+csi.pod+62more@4"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1server.topologySpreadConstraints:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1server.ha.raft.redundancyZones.enabled+1more"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+fullnameOverride+fullnameOverride:t+5more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+global"
+                      },
+                      {
+                        "not": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1csi+fullnameOverride+global+global.externalVaultAddr+global.openshift+36more"
+                            },
+                            {
+                              "not": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+fullnameOverride+fullnameOverride:t+5more"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+global"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1csi+csi.agent.enabled+csi.agent.enabled!=true+csi.enabled!=-+global"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@5"
+                      },
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1csi+csi.agent.enabled+csi.agent.enabled!=true+csi.enabled!=-+global"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@2"
+                                }
+                              ]
+                            },
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1csi+csi.agent.enabled+csi.agent.enabled!=true+csi.enabled!=-+global"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
               }
             ]
           },
@@ -4177,68 +3978,17 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+48more@4"
+                "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+48more@3"
               },
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t+global+global.psp.annotations+global.psp.enable+4more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t+global+global.psp.annotations+global.psp.enable+4more"
-                  },
-                  {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1global+global.psp.enable+global.psp.enable!=true+injector.enabled+2more"
+                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+injector+injector.enabled+10more"
                       },
                       {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1global.psp.annotations+global.psp.annotations:t"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@5"
-                              },
-                              {
-                                "not": {
-                                  "anyOf": [
-                                    {
-                                      "allOf": [
-                                        {
-                                          "$ref": "#/definitions/constrains~1global+global.psp.enable+global.psp.enable!=true+injector.enabled+2more"
-                                        },
-                                        {
-                                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@2"
-                                        }
-                                      ]
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1global+global.psp.enable+global.psp.enable!=true+injector.enabled+2more@2"
-                                    },
-                                    {
-                                      "not": {
-                                        "$ref": "#/definitions/constrains~1global+injector.enabled+injector.enabled!=-+injector.enabled!=true"
-                                      }
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.psp+global.psp.annotations+8more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.psp+global.psp.annotations+9more"
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+injector+10more"
                       },
                       {
                         "not": {
@@ -4250,13 +4000,65 @@
                               "not": {
                                 "allOf": [
                                   {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.psp+global.psp.annotations+8more"
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+injector+injector.enabled+10more"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.psp+global.psp.annotations+9more"
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+injector+10more"
                                   }
                                 ]
                               }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more"
+                      },
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1global+injector.enabled+injector.enabled!=-+injector.enabled!=true+2more"
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1global+injector+injector.enabled!=-+injector.leaderElector.enabled+2more"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@3"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@5"
+                      },
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1global+injector.enabled+injector.enabled!=-+injector.enabled!=true+2more"
+                            },
+                            {
+                              "allOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1global+injector+injector.enabled!=-+injector.leaderElector.enabled+2more"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@2"
+                                }
+                              ]
                             }
                           ]
                         }
@@ -4937,6 +4739,132 @@
           {
             "allOf": [
               {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t@4"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1csi+csi.serviceAccount"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+global"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global+injector.enabled+injector.enabled!=-+injector.enabled!=true"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1injector.agentDefaults+injector.agentDefaults.templateConfig+injector.agentImage+4more"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+injector.enabled+5more"
+                              },
+                              {
+                                "not": {
+                                  "allOf": [
+                                    {
+                                      "not": {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1global+injector.enabled+injector.enabled!=-+injector.enabled!=true"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1fullnameOverride+global+global.namespace+global.namespace:t+nameOverride@2"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+injector.enabled+5more"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.externalVaultAddr+37more"
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1global+global.namespace+global.namespace:t@5"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1global+global.namespace+global.namespace:t+injector+injector.enabled+4more"
+                              },
+                              {
+                                "not": {
+                                  "allOf": [
+                                    {
+                                      "not": {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/definitions/constrains~1global+injector+injector.enabled!=-+injector.leaderElector.enabled+2more"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1global+global.namespace+global.namespace:t"
+                                          },
+                                          {
+                                            "$ref": "#/definitions/constrains~1global+global.namespace+global.namespace:t+injector+injector.enabled+4more"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.externalVaultAddr+37more"
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "properties": {
+                                  "global": {
+                                    "not": {
+                                      "properties": {
+                                        "namespace": {
+                                          "$ref": "#/definitions/constrains~1annotations:helm-marker-free+annotations:t~1not~1:t"
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "global"
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+57more@4"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1server+server.auditStorage"
               },
               {
@@ -5064,6 +4992,58 @@
                       },
                       {
                         "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+9more@2"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1global+global.enabled+global.enabled!=true+global.externalVaultAddr:t+47more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr:t+global.namespace+injector+12more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr:t+global.namespace+injector+12more"
+                      },
+                      {
+                        "not": {
+                          "allOf": [
+                            {
+                              "not": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr:t+global.namespace+injector+12more@2"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+global+global.externalVaultAddr:t+global.namespace+injector+12more"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.externalVaultAddr+36more"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global+injector.enabled+injector.enabled!=-+injector.enabled!=true"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1injector+injector.service"
                       }
                     ]
                   }
@@ -5317,10 +5297,10 @@
             "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.pod+csi.pod.affinity+global+global.enabled+59more@2"
           },
           {
-            "$ref": "#/definitions/constrains~1csi+csi.agent.enabled+csi.agent.enabled!=true+csi.agent.securityContext+61more"
+            "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.daemonSet.securityContext+62more"
           },
           {
-            "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.daemonSet.securityContext+62more"
+            "$ref": "#/definitions/constrains~1csi+csi.agent.enabled+csi.agent.enabled!=true+csi.agent.securityContext+61more"
           }
         ]
       },
@@ -5994,7 +5974,13 @@
             "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.pod+global+global.enabled+global.enabled!=true+58more"
           },
           {
-            "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@3"
+            "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+global+56more"
           }
         ]
       },
@@ -6084,7 +6070,13 @@
             "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.daemonSet.securityContext+62more"
           },
           {
-            "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@3"
+            "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+global+56more"
           },
           {
             "$ref": "#/definitions/constrains~1global+global.externalVaultAddr+global.openshift+global.psp+global.psp.enable+55more@5"
@@ -10950,6 +10942,24 @@
     {
       "if": {
         "anyOf": [
+          {
+            "allOf": [
+              {
+                "else": {
+                  "$ref": "#/definitions/when~1global.enabled+global.enabled!=true~1then~1server+server.dev+server.enabled!=-+server.ha~1else~1any"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1server.includeConfigAnnotation:t"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1global.enabled+global.enabled!=true~1then~1server+server.dev+server.enabled!=-+server.ha+server.standalone~1else~1any@2"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+9more"
+              }
+            ]
+          },
           {
             "$ref": "#/definitions/constrains~1group-0"
           },
@@ -19059,6 +19069,26 @@
     "constrains/csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+global"
+        },
+        {
+          "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@3"
+        }
+      ]
+    },
+    "constrains/csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+global"
+        },
+        {
+          "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@4"
+        }
+      ]
+    },
+    "constrains/csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@3": {
+      "allOf": [
+        {
           "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+csi.pod.tolerations+2more"
         },
         {
@@ -19066,33 +19096,13 @@
         }
       ]
     },
-    "constrains/csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@2": {
+    "constrains/csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@4": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+csi.pod.nodeSelector+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more"
-        }
-      ]
-    },
-    "constrains/csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@3": {
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.pod+global+global.externalVaultAddr+global.openshift+57more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more"
-            }
-          ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+global"
+          "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@3"
         }
       ]
     },
@@ -19102,7 +19112,17 @@
           "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+csi.pod.affinity+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@2"
+          "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+57more@4"
+        }
+      ]
+    },
+    "constrains/csi+csi.daemonSet+csi.enabled+csi.enabled!=-+csi.enabled!=true+csi.pod+global+56more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1csi.enabled+csi.enabled!=-+csi.enabled!=true+global"
+        },
+        {
+          "$ref": "#/definitions/constrains~1csi+csi.daemonSet+csi.pod+global+global.externalVaultAddr+global.openshift+57more"
         }
       ]
     },
@@ -22698,25 +22718,6 @@
           ]
         }
       ]
-    },
-    "constrains/fullnameOverride+fullnameOverride:t+global+global.namespace+injector+8more": {
-      "not": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1global+injector.enabled+injector.enabled!=-+injector.enabled!=true+2more"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1global+injector+injector.enabled!=-+injector.leaderElector.enabled+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.namespace+nameOverride+2more@3"
-              }
-            ]
-          }
-        ]
-      }
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.namespace+injector.enabled+5more": {
       "not": {
@@ -39968,20 +39969,20 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+24more@2"
+              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+6more"
             },
             {
-              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+6more@5"
+              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+21more"
             }
           ]
         },
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+6more"
+              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+24more@2"
             },
             {
-              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr:t+21more"
+              "$ref": "#/definitions/constrains~1global.enabled+global.enabled!=true+global.externalVaultAddr+6more@5"
             }
           ]
         }

@@ -197,132 +197,6 @@
           {
             "allOf": [
               {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "prometheus": {}
-                      },
-                      "required": [
-                        "prometheus"
-                      ]
-                    }
-                  },
-                  {
-                    "properties": {
-                      "prometheus": {
-                        "type": "null"
-                      }
-                    },
-                    "required": [
-                      "prometheus"
-                    ]
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+7more@7"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+11more@5"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1prometheus+prometheus.monitor"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+7more@7"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+5more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+3more"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+7more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+6more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+4more"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1prometheus.monitor.enabled:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1prometheus.scrapeconfig.enabled:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+12more@4"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1prometheus+prometheus.scrapeconfig"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+11more@5"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+12more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+7more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+9more"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+12more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+7more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+5more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+3more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+9more"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+8more@3"
               },
               {
@@ -1125,6 +999,132 @@
                         ]
                       }
                     ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "prometheus": {}
+                      },
+                      "required": [
+                        "prometheus"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "prometheus": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "prometheus"
+                    ]
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+7more@7"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+11more@5"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+11more@5"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+7more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+9more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+12more@2"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1prometheus+prometheus.scrapeconfig"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1prometheus+prometheus.monitor"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+7more@7"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+5more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+3more"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+7more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+6more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+4more"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1prometheus.monitor.enabled:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1prometheus.scrapeconfig.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+12more@4"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+7more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+5more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+3more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+9more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+12more@2"
                   }
                 ]
               }
@@ -5674,10 +5674,10 @@
             "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+7more@6"
           },
           {
-            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+2more"
+            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+4more"
           },
           {
-            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+4more"
+            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+2more"
           }
         ]
       },
@@ -7260,10 +7260,10 @@
             "$ref": "#/definitions/constrains~1autosharding.enabled+customLabels+customLabels:helm-no-template-actions+7more@6"
           },
           {
-            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+2more"
+            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+4more"
           },
           {
-            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+prometheus+4more"
+            "$ref": "#/definitions/constrains~1autosharding+customLabels+customLabels:helm-no-template-actions+2more"
           }
         ]
       },

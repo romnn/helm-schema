@@ -268,7 +268,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+commonAnnotations=null+commonLabels+10more"
+                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+commonAnnotations=null+commonLabels+14more"
               },
               {
                 "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
@@ -291,7 +291,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+commonAnnotations=null+commonLabels+14more"
+                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+commonAnnotations=null+commonLabels+10more"
               },
               {
                 "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
@@ -734,7 +734,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+commonAnnotations=null+commonLabels+12more@2"
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+commonAnnotations=null+commonLabels+17more"
                       },
                       {
                         "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
@@ -744,7 +744,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+commonAnnotations=null+commonLabels+17more"
+                        "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+commonAnnotations=null+commonLabels+12more@2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
@@ -2113,10 +2113,10 @@
                 "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1commonAnnotations"
+                "$ref": "#/definitions/constrains~1commonAnnotations:helm-no-template-actions"
               },
               {
-                "$ref": "#/definitions/constrains~1commonAnnotations:helm-no-template-actions"
+                "$ref": "#/definitions/constrains~1commonAnnotations"
               },
               {
                 "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null"
@@ -2130,6 +2130,37 @@
       ]
     },
     "constrains/commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+3more": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+1more@3"
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations:helm-no-template-actions"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1udp:t"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+3more@2": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1commonAnnotations@2"
@@ -2160,37 +2191,6 @@
         }
       ]
     },
-    "constrains/commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+3more@2": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+1more@3"
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonAnnotations"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonAnnotations:helm-no-template-actions"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1udp:t"
-              }
-            ]
-          }
-        }
-      ]
-    },
     "constrains/commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+3more@3": {
       "anyOf": [
         {
@@ -2206,10 +2206,10 @@
                 "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1commonAnnotations"
+                "$ref": "#/definitions/constrains~1commonAnnotations:helm-no-template-actions"
               },
               {
-                "$ref": "#/definitions/constrains~1commonAnnotations:helm-no-template-actions"
+                "$ref": "#/definitions/constrains~1commonAnnotations"
               },
               {
                 "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null"
@@ -2268,10 +2268,10 @@
                 "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1commonAnnotations"
+                "$ref": "#/definitions/constrains~1commonAnnotations:helm-no-template-actions"
               },
               {
-                "$ref": "#/definitions/constrains~1commonAnnotations:helm-no-template-actions"
+                "$ref": "#/definitions/constrains~1commonAnnotations"
               },
               {
                 "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null"
@@ -2465,13 +2465,13 @@
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:t+commonAnnotations=null+commonLabels+8more"
         },
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tcp+tcp:helm-no-template-actions+tcp:t+tcp=null"
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tcp+tcp:helm-no-template-actions+tcp:t+tcp=null@2"
         },
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+3more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tcp+tcp:helm-no-template-actions+tcp:t+tcp=null@2"
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tcp+tcp:helm-no-template-actions+tcp:t+tcp=null"
         },
         {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+2more@4"
@@ -2823,10 +2823,10 @@
                     "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1commonAnnotations"
+                    "$ref": "#/definitions/constrains~1commonAnnotations:helm-no-template-actions"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1commonAnnotations:helm-no-template-actions"
+                    "$ref": "#/definitions/constrains~1commonAnnotations"
                   },
                   {
                     "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null"
@@ -2861,31 +2861,6 @@
         {
           "anyOf": [
             {
-              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
               "$ref": "#/definitions/constrains~1commonLabels@2"
             },
             {
@@ -2902,6 +2877,31 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1commonLabels@4"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonLabels"
                   }
                 ]
               }
@@ -2994,6 +2994,42 @@
         {
           "anyOf": [
             {
+              "$ref": "#/definitions/constrains~1ingressClassResource.parameters"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1ingressClassResource.parameters:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1ingressClassResource.enabled:t@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1ingressClassResource.parameters:helm-no-template-actions"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1ingressClassResource.parameters@2"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1ingressClassResource.parameters+ingressClassResource.parameters=null"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1ingressClassResource.parameters=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ingressClassResource.parameters:helm-no-template-actions@2"
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
               "not": {
                 "allOf": [
                   {
@@ -3036,42 +3072,6 @@
               }
             }
           ]
-        },
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1ingressClassResource.parameters"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1ingressClassResource.parameters:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1ingressClassResource.enabled:t@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1ingressClassResource.parameters:helm-no-template-actions"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1ingressClassResource.parameters+ingressClassResource.parameters=null"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1ingressClassResource.parameters@2"
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingressClassResource.parameters=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingressClassResource.parameters:helm-no-template-actions@2"
-            }
-          ]
         }
       ]
     },
@@ -3103,10 +3103,10 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+udp+udp:helm-no-template-actions+udp:t+udp=null"
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+udp+udp:helm-no-template-actions+udp:t+udp=null@2"
         },
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+udp+udp:helm-no-template-actions+udp:t+udp=null@2"
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+udp+udp:helm-no-template-actions+udp:t+udp=null"
         },
         {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+2more@2"
@@ -3125,10 +3125,10 @@
     "constrains/commonAnnotations+commonAnnotations:t+commonAnnotations=null+commonLabels+9more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+udp+udp:helm-no-template-actions+udp:t+udp=null"
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+udp+udp:helm-no-template-actions+udp:t+udp=null@2"
         },
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+udp+udp:helm-no-template-actions+udp:t+udp=null@2"
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+udp+udp:helm-no-template-actions+udp:t+udp=null"
         },
         {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+2more@2"
@@ -3143,13 +3143,13 @@
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tcp+tcp:helm-no-template-actions+tcp:t+tcp=null"
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tcp+tcp:helm-no-template-actions+tcp:t+tcp=null@2"
         },
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+3more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tcp+tcp:helm-no-template-actions+tcp:t+tcp=null@2"
+          "$ref": "#/definitions/constrains~1tags.bitnami-common=false+tcp+tcp:helm-no-template-actions+tcp:t+tcp=null"
         },
         {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+2more@4"
@@ -3410,31 +3410,6 @@
     "constrains/commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+1more@3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "constrains/commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+1more@4": {
-      "anyOf": [
-        {
           "$ref": "#/definitions/constrains~1commonLabels@2"
         },
         {
@@ -3451,6 +3426,31 @@
               },
               {
                 "$ref": "#/definitions/constrains~1commonLabels@4"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+1more@4": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@3"
               }
             ]
           }
@@ -3566,34 +3566,6 @@
     "constrains/commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+2more@3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tcp:t"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "constrains/commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+2more@4": {
-      "anyOf": [
-        {
           "$ref": "#/definitions/constrains~1commonLabels@2"
         },
         {
@@ -3613,6 +3585,34 @@
               },
               {
                 "$ref": "#/definitions/constrains~1commonLabels@4"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+2more@4": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tcp:t"
               }
             ]
           }
@@ -3678,13 +3678,13 @@
     "constrains/commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+headers:t+4more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
+          "$ref": "#/definitions/constrains~1commonLabels@2"
         },
         {
           "not": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1commonLabels"
+                "$ref": "#/definitions/constrains~1commonLabels@4"
               },
               {
                 "$ref": "#/definitions/constrains~1headers:t+proxySetHeaders:t"
@@ -3703,13 +3703,13 @@
     "constrains/commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+headers:t+4more@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
         },
         {
           "not": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1commonLabels@4"
+                "$ref": "#/definitions/constrains~1commonLabels"
               },
               {
                 "$ref": "#/definitions/constrains~1headers:t+proxySetHeaders:t"
@@ -5655,15 +5655,15 @@
                 "$ref": "#/definitions/constrains~1proxySetHeaders:t@2"
               },
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1proxySetHeaders@2"
-                }
-              },
-              {
                 "$ref": "#/definitions/constrains~1proxySetHeaders:helm-no-template-actions"
               },
               {
                 "$ref": "#/definitions/constrains~1proxySetHeaders+proxySetHeaders=null"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1proxySetHeaders@2"
+                }
               }
             ]
           }
@@ -6579,10 +6579,10 @@
                 }
               },
               {
-                "$ref": "#/definitions/constrains~1tcp+tcp=null"
+                "$ref": "#/definitions/constrains~1tcp:helm-no-template-actions"
               },
               {
-                "$ref": "#/definitions/constrains~1tcp:helm-no-template-actions"
+                "$ref": "#/definitions/constrains~1tcp+tcp=null"
               },
               {
                 "$ref": "#/definitions/constrains~1tcp:t"
@@ -6614,10 +6614,10 @@
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
               },
               {
-                "$ref": "#/definitions/constrains~1tcp+tcp=null"
+                "$ref": "#/definitions/constrains~1tcp:helm-no-template-actions"
               },
               {
-                "$ref": "#/definitions/constrains~1tcp:helm-no-template-actions"
+                "$ref": "#/definitions/constrains~1tcp+tcp=null"
               },
               {
                 "$ref": "#/definitions/constrains~1tcp:t"
@@ -6674,6 +6674,12 @@
                 "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
               },
               {
+                "$ref": "#/definitions/constrains~1udp:helm-no-template-actions"
+              },
+              {
+                "$ref": "#/definitions/constrains~1udp+udp=null"
+              },
+              {
                 "not": {
                   "properties": {
                     "udp": {
@@ -6685,12 +6691,6 @@
                   ],
                   "type": "object"
                 }
-              },
-              {
-                "$ref": "#/definitions/constrains~1udp:helm-no-template-actions"
-              },
-              {
-                "$ref": "#/definitions/constrains~1udp+udp=null"
               },
               {
                 "$ref": "#/definitions/constrains~1udp:t"

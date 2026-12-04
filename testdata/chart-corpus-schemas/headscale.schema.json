@@ -2401,10 +2401,10 @@
             "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+18more"
           },
           {
-            "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+25more@2"
+            "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+35more"
           },
           {
-            "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+35more"
+            "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+25more@2"
           }
         ]
       },
@@ -3509,23 +3509,10 @@
             ]
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+27more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
-              }
-            ]
-          },
-          {
             "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+18more"
           },
           {
-            "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+25more@2"
+            "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+35more"
           },
           {
             "allOf": [
@@ -3561,7 +3548,20 @@
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+35more"
+            "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+25more@2"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+27more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
+              }
+            ]
           }
         ]
       },
@@ -4951,6 +4951,37 @@
         {
           "anyOf": [
             {
+              "$ref": "#/definitions/constrains~1readReplicas.labels:helm-no-template-actions@2"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1architecture=replication"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1readReplicas.labels:helm-no-template-actions"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1readReplicas.labels"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1readReplicas.labels+readReplicas.labels=null@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enabled=false"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1readReplicas.labels+readReplicas.labels=null"
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
               "not": {
                 "$ref": "#/definitions/constrains~1readReplicas.labels@2"
               }
@@ -4975,37 +5006,6 @@
                   }
                 ]
               }
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1readReplicas.labels:helm-no-template-actions@2"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1architecture=replication"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1readReplicas.labels"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1readReplicas.labels:helm-no-template-actions"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1readReplicas.labels+readReplicas.labels=null@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled=false"
-                  }
-                ]
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1readReplicas.labels+readReplicas.labels=null"
             }
           ]
         },
@@ -5043,22 +5043,22 @@
                     "$ref": "#/definitions/constrains~1architecture=replication"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1commonLabels@4"
+                    "$ref": "#/definitions/constrains~1commonLabels@2"
                   },
                   {
                     "$ref": "#/definitions/constrains~1enabled=false"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@2"
+                    "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@2"
                   }
                 ]
               }
             },
             {
-              "$ref": "#/definitions/constrains~1commonLabels@2"
+              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null@3"
             }
           ]
         },
@@ -5071,22 +5071,22 @@
                     "$ref": "#/definitions/constrains~1architecture=replication"
                   },
                   {
+                    "$ref": "#/definitions/constrains~1commonLabels@4"
+                  },
+                  {
                     "$ref": "#/definitions/constrains~1enabled=false"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1commonLabels"
+                    "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
                   },
                   {
                     "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
                   }
                 ]
               }
             },
             {
-              "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null@3"
+              "$ref": "#/definitions/constrains~1commonLabels"
             }
           ]
         },
@@ -5188,6 +5188,42 @@
                     "$ref": "#/definitions/constrains~1architecture=replication"
                   },
                   {
+                    "$ref": "#/definitions/constrains~1readReplicas.service.extraPorts+readReplicas.service.extraPorts=null@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1readReplicas.service.extraPorts:helm-no-template-actions"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1readReplicas.service.extraPorts@2"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enabled=false"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1readReplicas.service.extraPorts+readReplicas.service.extraPorts=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1readReplicas.service.extraPorts:helm-no-template-actions@2"
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1readReplicas.service.extraPorts:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1architecture=replication"
+                  },
+                  {
                     "$ref": "#/definitions/constrains~1readReplicas.service.extraPorts@2"
                   },
                   {
@@ -5212,24 +5248,27 @@
         {
           "anyOf": [
             {
+              "$ref": "#/definitions/constrains~1readReplicas.service.sessionAffinityConfig+1more"
+            },
+            {
               "not": {
                 "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1readReplicas.service.extraPorts:t"
-                  },
                   {
                     "$ref": "#/definitions/constrains~1architecture=replication"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1readReplicas.service.extraPorts+readReplicas.service.extraPorts=null@2"
+                    "$ref": "#/definitions/constrains~1readReplicas.service.sessionAffinityConfig:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1readReplicas.service.sessionAffinityConfig+1more@2"
                   },
                   {
                     "not": {
-                      "$ref": "#/definitions/constrains~1readReplicas.service.extraPorts@2"
+                      "$ref": "#/definitions/constrains~1readReplicas.service.sessionAffinityConfig@2"
                     }
                   },
                   {
-                    "$ref": "#/definitions/constrains~1readReplicas.service.extraPorts:helm-no-template-actions"
+                    "$ref": "#/definitions/constrains~1readReplicas.service.sessionAffinityConfig:helm-no-template-actions"
                   },
                   {
                     "$ref": "#/definitions/constrains~1enabled=false"
@@ -5238,10 +5277,7 @@
               }
             },
             {
-              "$ref": "#/definitions/constrains~1readReplicas.service.extraPorts+readReplicas.service.extraPorts=null"
-            },
-            {
-              "$ref": "#/definitions/constrains~1readReplicas.service.extraPorts:helm-no-template-actions@2"
+              "$ref": "#/definitions/constrains~1readReplicas.service.sessionAffinityConfig:helm-no-template-actions@2"
             }
           ]
         },
@@ -5281,42 +5317,6 @@
         {
           "anyOf": [
             {
-              "$ref": "#/definitions/constrains~1readReplicas.service.sessionAffinityConfig+1more"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1architecture=replication"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1readReplicas.service.sessionAffinityConfig:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1readReplicas.service.sessionAffinityConfig+1more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1readReplicas.service.sessionAffinityConfig:helm-no-template-actions"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1readReplicas.service.sessionAffinityConfig@2"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled=false"
-                  }
-                ]
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1readReplicas.service.sessionAffinityConfig:helm-no-template-actions@2"
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
               "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null+readReplicas+readReplicas.annotations+3more"
             },
             {
@@ -5331,6 +5331,86 @@
                   {
                     "not": {
                       "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null+readReplicas+readReplicas.annotations+3more"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1architecture=replication"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations:t+readReplicas.annotations:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations@4"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+1more@5"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonAnnotations@2"
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1readReplicas.annotations+readReplicas.annotations:helm-no-template-actions+1more"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1architecture=replication"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations:t+readReplicas.annotations:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1readReplicas.annotations+readReplicas.annotations:helm-no-template-actions+1more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1readReplicas.annotations"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null+readReplicas+readReplicas.labels+3more"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1architecture=replication"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null+readReplicas+readReplicas.labels+3more"
                     }
                   },
                   {
@@ -5390,86 +5470,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1readReplicas.annotations@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null+readReplicas+readReplicas.labels+3more"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1architecture=replication"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null+readReplicas+readReplicas.labels+3more"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1architecture=replication"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations:t+readReplicas.annotations:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations@4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+1more@5"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
-                  }
-                ]
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1commonAnnotations@2"
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1readReplicas.annotations+readReplicas.annotations:helm-no-template-actions+1more"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1architecture=replication"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1readReplicas.annotations"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations:t+readReplicas.annotations:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1readReplicas.annotations+readReplicas.annotations:helm-no-template-actions+1more@2"
                   },
                   {
                     "$ref": "#/definitions/constrains~1enabled+enabled!=false+enabled!=true+enabled=true"
@@ -5579,6 +5579,68 @@
         {
           "anyOf": [
             {
+              "not": {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1architecture=replication"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations+readReplicas.service.annotations=null@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations:helm-no-template-actions"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1enabled=false"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1architecture=replication"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations+readReplicas.service.annotations=null@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations:helm-no-template-actions"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1enabled=false"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1readReplicas.service.annotations@2"
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
               "$ref": "#/definitions/constrains~1readReplicas.service.annotations:helm-no-template-actions@2"
             },
             {
@@ -5593,66 +5655,6 @@
                         "$ref": "#/definitions/constrains~1architecture=replication"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations+readReplicas.service.annotations=null@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations:helm-no-template-actions"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1enabled=false"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1architecture=replication"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations+readReplicas.service.annotations=null@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations:helm-no-template-actions"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1commonAnnotations:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1enabled=false"
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "not": {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1architecture=replication"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations@3"
-                      },
-                      {
                         "$ref": "#/definitions/constrains~1readReplicas.service.annotations:t"
                       },
                       {
@@ -5663,6 +5665,9 @@
                       },
                       {
                         "$ref": "#/definitions/constrains~1commonAnnotations:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations"
                       },
                       {
                         "$ref": "#/definitions/constrains~1enabled=false"
@@ -5678,13 +5683,13 @@
                         "$ref": "#/definitions/constrains~1commonAnnotations:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations@3"
-                      },
-                      {
                         "$ref": "#/definitions/constrains~1readReplicas.service.annotations+readReplicas.service.annotations=null@3"
                       },
                       {
                         "$ref": "#/definitions/constrains~1readReplicas.service.annotations:helm-no-template-actions"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1readReplicas.service.annotations"
                       },
                       {
                         "$ref": "#/definitions/constrains~1enabled=false"
@@ -5692,11 +5697,6 @@
                     ]
                   }
                 ]
-              }
-            },
-            {
-              "not": {
-                "$ref": "#/definitions/constrains~1readReplicas.service.annotations@2"
               }
             }
           ]
@@ -5777,13 +5777,13 @@
                     "$ref": "#/definitions/constrains~1group-12"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1commonAnnotations"
+                    "$ref": "#/definitions/constrains~1commonAnnotations@4"
                   }
                 ]
               }
             },
             {
-              "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+1more@3"
+              "$ref": "#/definitions/constrains~1commonAnnotations@2"
             }
           ]
         },
@@ -5796,7 +5796,7 @@
                     "$ref": "#/definitions/constrains~1group-11"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1commonLabels"
+                    "$ref": "#/definitions/constrains~1commonLabels@2"
                   }
                 ]
               }
@@ -5821,7 +5821,7 @@
               }
             },
             {
-              "$ref": "#/definitions/constrains~1commonLabels@2"
+              "$ref": "#/definitions/constrains~1commonLabels"
             }
           ]
         },
@@ -5834,13 +5834,13 @@
                     "$ref": "#/definitions/constrains~1group-12"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1commonAnnotations@4"
+                    "$ref": "#/definitions/constrains~1commonAnnotations"
                   }
                 ]
               }
             },
             {
-              "$ref": "#/definitions/constrains~1commonAnnotations@2"
+              "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+1more@3"
             }
           ]
         },
@@ -6235,7 +6235,7 @@
     },
     "constrains/commonLabels": {
       "not": {
-        "$ref": "#/definitions/constrains~1commonLabels@4"
+        "$ref": "#/definitions/constrains~1commonLabels@3"
       }
     },
     "constrains/commonLabels+commonLabels:helm-no-template-actions+2more": {
@@ -6330,7 +6330,7 @@
           "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions@2"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels"
+          "$ref": "#/definitions/constrains~1commonLabels@2"
         }
       ]
     },
@@ -6352,7 +6352,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels"
+          "$ref": "#/definitions/constrains~1commonLabels@2"
         }
       ]
     },
@@ -6474,7 +6474,7 @@
     },
     "constrains/commonLabels@2": {
       "not": {
-        "$ref": "#/definitions/constrains~1commonLabels@3"
+        "$ref": "#/definitions/constrains~1commonLabels@4"
       }
     },
     "constrains/commonLabels@3": {
@@ -10178,10 +10178,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonLabels+4more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.commonAnnotations:t+7more"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.commonAnnotations:t+8more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.commonAnnotations:t+8more"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.commonAnnotations:t+7more"
         },
         {
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+6more"
@@ -10214,10 +10214,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+12more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+6more@2"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+7more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+7more"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+6more@3"
         }
       ]
     },
@@ -10243,10 +10243,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+15more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+7more@2"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+6more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+6more@3"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+7more@2"
         }
       ]
     },
@@ -10381,10 +10381,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonLabels+6more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.commonAnnotations:t+7more"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.commonAnnotations:t+8more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.commonAnnotations:t+8more"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.commonAnnotations:t+7more"
         },
         {
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+6more"
@@ -10432,10 +10432,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+25more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+4more"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+4more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+4more@5"
+          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+4more"
         }
       ]
     },
@@ -10445,10 +10445,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+22more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+6more@2"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+7more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+7more"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+6more@3"
         }
       ]
     },
@@ -10468,10 +10468,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+27more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations:t+9more"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.commonAnnotations:t+9more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.commonAnnotations:t+9more@2"
+          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations:t+9more"
         },
         {
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+8more@3"
@@ -10487,10 +10487,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+25more@3"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+4more@2"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+4more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+4more@4"
+          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+4more@2"
         }
       ]
     },
@@ -10645,13 +10645,13 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+7more@2"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+6more@2"
         },
         {
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+5more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+6more@3"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+7more@2"
         },
         {
           "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+5more@4"
@@ -10690,10 +10690,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+31more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+4more"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+4more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+4more@5"
+          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+4more"
         }
       ]
     },
@@ -10766,10 +10766,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+29more@3"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+postgresql.primary+6more"
+          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+7more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+7more"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+postgresql.primary+6more"
         }
       ]
     },
@@ -10779,10 +10779,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+31more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+4more@2"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+4more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+4more@4"
+          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+4more@2"
         }
       ]
     },
@@ -10792,10 +10792,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+33more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations:t+9more"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.commonAnnotations:t+9more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.commonAnnotations:t+9more@2"
+          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations:t+9more"
         }
       ]
     },
@@ -10949,10 +10949,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+32more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+5more@3"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+5more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+5more@5"
+          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+5more@3"
         }
       ]
     },
@@ -11003,10 +11003,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+35more@3"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+postgresql.primary+6more"
+          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+7more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+7more"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+postgresql.primary+6more"
         }
       ]
     },
@@ -11029,10 +11029,10 @@
           "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+38more"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+5more@3"
+          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+5more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1postgresql.architecture=replication+postgresql.enabled=false+5more@5"
+          "$ref": "#/definitions/constrains~1postgresql+postgresql.architecture=replication+postgresql.enabled=false+5more@3"
         }
       ]
     },
@@ -11148,28 +11148,6 @@
     "constrains/postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+7more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1postgresql.commonAnnotations@2"
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-1"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.commonAnnotations@3"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "constrains/postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+7more@2": {
-      "anyOf": [
-        {
           "$ref": "#/definitions/constrains~1postgresql.commonAnnotations+2more@2"
         },
         {
@@ -11183,6 +11161,28 @@
               },
               {
                 "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t@2"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+7more@2": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonAnnotations@2"
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-1"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.commonAnnotations@3"
               }
             ]
           }
@@ -11248,34 +11248,6 @@
     "constrains/postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+8more@3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1postgresql.commonAnnotations@2"
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1postgresql.commonAnnotations+2more@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t+postgresql.readReplicas.annotations:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+1more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.commonAnnotations@3"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "constrains/postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+8more@4": {
-      "anyOf": [
-        {
           "$ref": "#/definitions/constrains~1postgresql.commonAnnotations+2more@2"
         },
         {
@@ -11295,6 +11267,34 @@
               },
               {
                 "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+1more"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/postgresql+postgresql.architecture=replication+postgresql.commonAnnotations+8more@4": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonAnnotations@2"
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1postgresql.commonAnnotations+2more@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t+postgresql.readReplicas.annotations:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.commonAnnotations@3"
               }
             ]
           }
@@ -11372,34 +11372,6 @@
     "constrains/postgresql+postgresql.architecture=replication+postgresql.commonLabels+3more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@2"
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.commonLabels"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "constrains/postgresql+postgresql.architecture=replication+postgresql.commonLabels+3more@2": {
-      "anyOf": [
-        {
           "$ref": "#/definitions/constrains~1postgresql.commonLabels@2"
         },
         {
@@ -11416,6 +11388,34 @@
               },
               {
                 "$ref": "#/definitions/constrains~1postgresql.commonLabels@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/postgresql+postgresql.architecture=replication+postgresql.commonLabels+3more@2": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@2"
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.commonLabels"
               },
               {
                 "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
@@ -11438,37 +11438,6 @@
     "constrains/postgresql+postgresql.architecture=replication+postgresql.commonLabels+4more@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@2"
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.commonLabels"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "constrains/postgresql+postgresql.architecture=replication+postgresql.commonLabels+4more@3": {
-      "anyOf": [
-        {
           "$ref": "#/definitions/constrains~1postgresql.commonLabels@2"
         },
         {
@@ -11488,6 +11457,37 @@
               },
               {
                 "$ref": "#/definitions/constrains~1postgresql.commonLabels@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/postgresql+postgresql.architecture=replication+postgresql.commonLabels+4more@3": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels:helm-no-template-actions+1more@2"
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1postgresql.commonLabels:helm-no-template-actions"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.commonLabels+postgresql.commonLabels=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.commonLabels"
               },
               {
                 "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
@@ -11754,10 +11754,10 @@
                 "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
               },
               {
-                "$ref": "#/definitions/constrains~1postgresql.readReplicas.podAnnotations:helm-no-template-actions"
+                "$ref": "#/definitions/constrains~1postgresql.readReplicas.podAnnotations+1more"
               },
               {
-                "$ref": "#/definitions/constrains~1postgresql.readReplicas.podAnnotations+1more"
+                "$ref": "#/definitions/constrains~1postgresql.readReplicas.podAnnotations:helm-no-template-actions"
               },
               {
                 "$ref": "#/definitions/constrains~1postgresql.readReplicas.podAnnotations:t"
@@ -12139,10 +12139,10 @@
                   "$ref": "#/definitions/constrains~1postgresql.readReplicas.labels:helm-no-template-actions@2"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1postgresql.readReplicas.labels+postgresql.readReplicas.labels=null"
+                  "$ref": "#/definitions/constrains~1postgresql.readReplicas.labels"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1postgresql.readReplicas.labels"
+                  "$ref": "#/definitions/constrains~1postgresql.readReplicas.labels+postgresql.readReplicas.labels=null"
                 }
               ]
             },
@@ -12619,6 +12619,31 @@
               {
                 "allOf": [
                   {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations:helm-no-template-actions"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
                     "$ref": "#/definitions/constrains~1group-0"
                   },
                   {
@@ -12629,31 +12654,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations:helm-no-template-actions"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
                   }
                 ]
               }
@@ -12683,6 +12683,22 @@
               {
                 "allOf": [
                   {
+                    "$ref": "#/definitions/constrains~1group-0"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations:helm-no-template-actions"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations@2"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
                     "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
                   },
                   {
@@ -12702,22 +12718,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1group-0"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations:helm-no-template-actions"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.annotations@2"
                   }
                 ]
               }
@@ -12763,10 +12763,10 @@
                 "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
               },
               {
-                "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t+postgresql.readReplicas.annotations:t"
+                "$ref": "#/definitions/constrains~1postgresql.readReplicas.annotations"
               },
               {
-                "$ref": "#/definitions/constrains~1postgresql.readReplicas.annotations"
+                "$ref": "#/definitions/constrains~1postgresql.commonAnnotations:t+postgresql.readReplicas.annotations:t"
               },
               {
                 "$ref": "#/definitions/constrains~1postgresql.enabled+postgresql.enabled!=false+postgresql.enabled!=true+1more"
@@ -13097,13 +13097,13 @@
                 "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
               },
               {
+                "$ref": "#/definitions/constrains~1postgresql.readReplicas.labels"
+              },
+              {
                 "$ref": "#/definitions/constrains~1postgresql.readReplicas.labels:helm-no-template-actions"
               },
               {
                 "$ref": "#/definitions/constrains~1postgresql.readReplicas.labels+postgresql.readReplicas.labels=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.readReplicas.labels"
               }
             ]
           }
@@ -13225,10 +13225,10 @@
                 "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
               },
               {
-                "$ref": "#/definitions/constrains~1postgresql.readReplicas.podAnnotations:helm-no-template-actions"
+                "$ref": "#/definitions/constrains~1postgresql.readReplicas.podAnnotations+1more"
               },
               {
-                "$ref": "#/definitions/constrains~1postgresql.readReplicas.podAnnotations+1more"
+                "$ref": "#/definitions/constrains~1postgresql.readReplicas.podAnnotations:helm-no-template-actions"
               },
               {
                 "not": {
@@ -13298,45 +13298,6 @@
     "constrains/postgresql.architecture=replication+postgresql.enabled=false+6more@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.sessionAffinityConfig:helm-no-template-actions@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.sessionAffinityConfig+1more@2"
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.sessionAffinityConfig:helm-no-template-actions"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.sessionAffinityConfig"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.sessionAffinityConfig+1more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.sessionAffinityConfig:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "constrains/postgresql.architecture=replication+postgresql.enabled=false+6more@3": {
-      "anyOf": [
-        {
           "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.extraPorts:helm-no-template-actions@2"
         },
         {
@@ -13355,15 +13316,54 @@
                 "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.extraPorts+1more"
               },
               {
+                "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.extraPorts:helm-no-template-actions"
+              },
+              {
                 "not": {
                   "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.extraPorts"
                 }
               },
               {
-                "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.extraPorts:helm-no-template-actions"
+                "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.extraPorts:t"
               },
               {
-                "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.extraPorts:t"
+                "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/postgresql.architecture=replication+postgresql.enabled=false+6more@3": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.sessionAffinityConfig:helm-no-template-actions@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.sessionAffinityConfig+1more@2"
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tags.bitnami-common=false"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.enabled=false"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.sessionAffinityConfig"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.sessionAffinityConfig:helm-no-template-actions"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.sessionAffinityConfig+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1postgresql.readReplicas.service.sessionAffinityConfig:t"
               },
               {
                 "$ref": "#/definitions/constrains~1postgresql.architecture=replication@3"
@@ -13482,12 +13482,12 @@
                 "$ref": "#/definitions/constrains~1postgresql.primary.existingExtendedConfigmap:t"
               },
               {
+                "$ref": "#/definitions/constrains~1postgresql.primary.extendedConfiguration:helm-no-template-actions"
+              },
+              {
                 "not": {
                   "$ref": "#/definitions/constrains~1postgresql.primary.extendedConfiguration"
                 }
-              },
-              {
-                "$ref": "#/definitions/constrains~1postgresql.primary.extendedConfiguration:helm-no-template-actions"
               },
               {
                 "$ref": "#/definitions/constrains~1postgresql.primary.extendedConfiguration+1more"

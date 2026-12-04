@@ -1703,191 +1703,6 @@
           {
             "allOf": [
               {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+58more@4"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1diagnosticMode.enabled:t@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+81more@2"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1redis.affinity:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+68more@2"
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+84more@4"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+104more@4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+113more@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+82more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+78more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+58more@5"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+70more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+64more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+101more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+83more@10"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+97more@2"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+85more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@4"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+85more@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+59more@2"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+81more@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+104more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1metrics.enabled:t+tags.bitnami-common!=false"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+70more@4"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+tags.bitnami-common!=false"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+101more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+99more"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+99more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+97more@3"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1pdb.create+podDisruptionBudget:t"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/when~1cluster.externalAccess.enabled:t~1then~1cluster.externalAccess.service.loadBalancerIP+redis.extraEnvVarsCM+1more~1else~1any"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+77more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+83more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+2more@3"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1redis+redis=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "else": {
                   "$ref": "#/definitions/constrains~1persistence.annotations:t+persistence.enabled+tags.bitnami-common!=false"
                 },
@@ -2594,10 +2409,10 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+110more@2"
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+108more@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+108more@2"
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+110more@2"
                   },
                   {
                     "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+109more@3"
@@ -3316,10 +3131,10 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+93more@4"
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+94more@3"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+94more@3"
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+93more@4"
                   },
                   {
                     "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+94more"
@@ -3555,16 +3370,16 @@
                     "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+101more@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+110more@2"
-                  },
-                  {
                     "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+108more@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+93more@4"
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+110more@2"
                   },
                   {
                     "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+94more@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+93more@4"
                   },
                   {
                     "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+109more@3"
@@ -5029,6 +4844,191 @@
               },
               {
                 "$ref": "#/definitions/constrains~1existingSecret+tags.bitnami-common!=false+usePassword:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1redis+redis=null"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+58more@4"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1diagnosticMode.enabled:t@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+81more@2"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1redis.affinity:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+68more@2"
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+84more@4"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+104more@4"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+113more@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+82more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+78more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+58more@5"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+70more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+64more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+101more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+83more@10"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+97more@2"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+85more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@4"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+85more@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+59more@2"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+81more@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+104more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1metrics.enabled:t+tags.bitnami-common!=false"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+70more@4"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+tags.bitnami-common!=false"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+101more"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+99more"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+99more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+97more@3"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1pdb.create+podDisruptionBudget:t"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/when~1cluster.externalAccess.enabled:t~1then~1cluster.externalAccess.service.loadBalancerIP+redis.extraEnvVarsCM+1more~1else~1any"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+77more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+83more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+2more@3"
+                      }
+                    ]
+                  }
+                ]
               }
             ]
           },
@@ -8827,10 +8827,10 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+78more"
+            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+80more"
           },
           {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+80more"
+            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+78more"
           },
           {
             "allOf": [
@@ -8913,18 +8913,6 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+95more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+93more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+92more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+94more"
-          },
-          {
             "allOf": [
               {
                 "$ref": "#/definitions/constrains~1metrics.enabled:t"
@@ -8943,6 +8931,9 @@
           },
           {
             "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+110more@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+95more@2"
           }
         ]
       },
@@ -8962,51 +8953,6 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+92more@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+103more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+104more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+77more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+58more@10"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+104more@6"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+101more@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+64more@4"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+78more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+80more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+95more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+93more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+92more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+94more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+89more@2"
-          },
-          {
             "allOf": [
               {
                 "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP"
@@ -9025,15 +8971,6 @@
                 ]
               }
             ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+13more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+94more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+110more@3"
           },
           {
             "allOf": [
@@ -9056,13 +8993,58 @@
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+89more"
+            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+103more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+92more@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+104more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+77more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+64more@4"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+13more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+94more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+110more@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+84more@6"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+101more@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+58more@10"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+104more@6"
           },
           {
             "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+88more@2"
           },
           {
-            "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+84more@6"
+            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+89more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+78more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+80more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+95more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+89more@2"
           }
         ]
       },
@@ -9264,6 +9246,67 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+113more"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+20more@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "else": {
+                          "$ref": "#/definitions/constrains~1cluster.update.addNodes+nameOverride:t+tags.bitnami-common!=false+4more@2"
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t"
+                        },
+                        "then": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1cluster.externalAccess.service.loadBalancerIP:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1cluster.update.addNodes+nameOverride:t+tags.bitnami-common!=false+4more@2"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+12more@3"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "else": {
+                          "$ref": "#/definitions/constrains~1cluster.update.addNodes+nameOverride:t+tags.bitnami-common!=false+3more"
+                        },
+                        "if": {
+                          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t"
+                        },
+                        "then": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1cluster.externalAccess.service.loadBalancerIP:t"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1cluster.update.addNodes+nameOverride:t+tags.bitnami-common!=false+3more"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+11more@2"
+                      }
+                    ]
                   }
                 ]
               }
@@ -9572,6 +9615,66 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+70more@3"
+              },
+              {
+                "else": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride:t+redis.affinity"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1redis.podAntiAffinityPreset!=hard+redis.podAntiAffinityPreset!=soft"
+                    }
+                  ]
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride:t+redis.affinity"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1redis.podAntiAffinityPreset!=hard+redis.podAntiAffinityPreset!=soft"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1cluster.externalAccess.service.loadBalancerIP:t"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "else": {
+                  "$ref": "#/definitions/constrains~1nameOverride:t+redis.affinity+redis.podAffinityPreset!=soft"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t"
+                },
+                "then": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1cluster.externalAccess.service.loadBalancerIP:t"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride:t+redis.affinity+redis.podAffinityPreset!=soft"
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+67more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1nameOverride:t"
               },
               {
@@ -9616,10 +9719,10 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+56more@4"
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+97more"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+97more"
+                    "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+56more@4"
                   },
                   {
                     "allOf": [
@@ -9655,41 +9758,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+70more@3"
-              },
-              {
-                "else": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride:t+redis.affinity"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1redis.podAntiAffinityPreset!=hard+redis.podAntiAffinityPreset!=soft"
-                    }
-                  ]
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t"
-                },
-                "then": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride:t+redis.affinity"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1redis.podAntiAffinityPreset!=hard+redis.podAntiAffinityPreset!=soft"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1cluster.externalAccess.service.loadBalancerIP:t"
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+17more"
               },
               {
@@ -9715,7 +9783,7 @@
                         }
                       },
                       {
-                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+11more@2"
+                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+11more"
                       }
                     ]
                   },
@@ -9740,36 +9808,11 @@
                         }
                       },
                       {
-                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+12more@3"
+                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+12more@4"
                       }
                     ]
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "else": {
-                  "$ref": "#/definitions/constrains~1nameOverride:t+redis.affinity+redis.podAffinityPreset!=soft"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t"
-                },
-                "then": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1cluster.externalAccess.service.loadBalancerIP:t"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride:t+redis.affinity+redis.podAffinityPreset!=soft"
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+67more"
               }
             ]
           },
@@ -9823,67 +9866,6 @@
                     }
                   ]
                 }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+20more@2"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "else": {
-                          "$ref": "#/definitions/constrains~1cluster.update.addNodes+nameOverride:t+tags.bitnami-common!=false+4more@2"
-                        },
-                        "if": {
-                          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t"
-                        },
-                        "then": {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1cluster.externalAccess.service.loadBalancerIP:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1cluster.update.addNodes+nameOverride:t+tags.bitnami-common!=false+4more@2"
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+12more@4"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "else": {
-                          "$ref": "#/definitions/constrains~1cluster.update.addNodes+nameOverride:t+tags.bitnami-common!=false+3more"
-                        },
-                        "if": {
-                          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t"
-                        },
-                        "then": {
-                          "allOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1cluster.externalAccess.service.loadBalancerIP:t"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1cluster.update.addNodes+nameOverride:t+tags.bitnami-common!=false+3more"
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+11more"
-                      }
-                    ]
-                  }
-                ]
               }
             ]
           }
@@ -10735,10 +10717,10 @@
             "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+97more@2"
           },
           {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+99more"
+            "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+70more@2"
           },
           {
-            "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+70more@2"
+            "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+99more"
           },
           {
             "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+25more@3"
@@ -10868,7 +10850,7 @@
                     "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+61more"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+55more"
+                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+56more"
                   },
                   {
                     "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+55more"
@@ -12395,7 +12377,7 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+52more"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+7more@3"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+7more@2"
         }
       ]
     },
@@ -12522,10 +12504,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+56more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1service+service.sessionAffinityConfig+2more@2"
+          "$ref": "#/definitions/constrains~1service+service.sessionAffinityConfig+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1service+service.sessionAffinityConfig+2more"
+          "$ref": "#/definitions/constrains~1service+service.sessionAffinityConfig+2more@2"
         }
       ]
     },
@@ -12538,10 +12520,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+59more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1redis+redis.podLabels+redis.podLabels:helm-no-template-actions"
+          "$ref": "#/definitions/constrains~1redis+redis.podLabels+redis.podLabels!=null+1more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1redis+redis.podLabels+redis.podLabels!=null+1more@2"
+          "$ref": "#/definitions/constrains~1redis+redis.podLabels+redis.podLabels:helm-no-template-actions"
         }
       ]
     },
@@ -12551,10 +12533,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+57more"
         },
         {
-          "$ref": "#/definitions/constrains~1service.extraPorts+service.extraPorts:helm-no-template-actions+2more"
+          "$ref": "#/definitions/constrains~1service+service.extraPorts+service.extraPorts:helm-no-template-actions+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1service+service.extraPorts+service.extraPorts:helm-no-template-actions+1more"
+          "$ref": "#/definitions/constrains~1service.extraPorts+service.extraPorts:helm-no-template-actions+2more"
         }
       ]
     },
@@ -12997,10 +12979,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+94more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.prometheusRule+metrics.prometheusRule.enabled+4more@2"
+          "$ref": "#/definitions/constrains~1metrics+metrics.prometheusRule+metrics.prometheusRule.enabled+4more"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.prometheusRule+metrics.prometheusRule.enabled+4more"
+          "$ref": "#/definitions/constrains~1metrics+metrics.prometheusRule+metrics.prometheusRule.enabled+4more@2"
         }
       ]
     },
@@ -13047,7 +13029,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+7more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+7more"
         }
       ]
     },
@@ -13115,10 +13097,10 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget:helm-no-template-actions+3more"
+          "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget:helm-no-template-actions+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget:helm-no-template-actions+2more"
+          "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget:helm-no-template-actions+3more"
         }
       ]
     },
@@ -13248,10 +13230,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+58more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@9"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@6"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@9"
         }
       ]
     },
@@ -13386,10 +13368,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+59more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@20"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@31"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@31"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@20"
         }
       ]
     },
@@ -13399,10 +13381,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+60more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@5"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@25"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@25"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@5"
         }
       ]
     },
@@ -13502,10 +13484,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+64more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@28"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@15"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@15"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@28"
         }
       ]
     },
@@ -13637,19 +13619,19 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+67more"
         },
         {
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@11"
+        },
+        {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@32"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@11"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+9more@2"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+10more@2"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+10more@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+9more@2"
         }
       ]
     },
@@ -13659,10 +13641,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+68more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+10more@2"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+9more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+9more@2"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+10more@2"
         }
       ]
     },
@@ -13725,10 +13707,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+72more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@11"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@26"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@26"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@11"
         }
       ]
     },
@@ -13768,10 +13750,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+75more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@18"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@33"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@33"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@18"
         }
       ]
     },
@@ -13781,10 +13763,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+76more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@22"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@12"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@12"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@22"
         }
       ]
     },
@@ -13847,10 +13829,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+79more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+5more@10"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+5more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+5more@6"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+5more@10"
         }
       ]
     },
@@ -13892,10 +13874,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+81more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@10"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@11"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@11"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@12"
         }
       ]
     },
@@ -13982,10 +13964,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+82more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@14"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@24"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@24"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@14"
         }
       ]
     },
@@ -14097,10 +14079,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+83more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@21"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@20"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@20"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@21"
         }
       ]
     },
@@ -14262,10 +14244,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+85more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@27"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@19"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@19"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@27"
         }
       ]
     },
@@ -14311,10 +14293,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled:t+87more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@8"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@7"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@7"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@8"
         }
       ]
     },
@@ -14532,10 +14514,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+104more"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled:t+3more@2"
+          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled:t+3more"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled:t+3more"
+          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled:t+3more@2"
         }
       ]
     },
@@ -14634,10 +14616,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+108more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+metrics+metrics.serviceMonitor+4more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+metrics+metrics.serviceMonitor+4more"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+metrics+metrics.serviceMonitor+4more"
+          "$ref": "#/definitions/constrains~1commonAnnotations+metrics+metrics.serviceMonitor+4more@2"
         }
       ]
     },
@@ -14647,10 +14629,10 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+108more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled+3more@5"
+          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled+3more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled+3more@2"
+          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled+3more@5"
         }
       ]
     },
@@ -14787,7 +14769,7 @@
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.service+111more"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+7more"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+commonAnnotations:t+service+5more"
         },
         {
           "not": {
@@ -14862,10 +14844,10 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+redis+redis.podLabels+redis.podLabels!=null+2more"
+          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+redis+redis.podLabels+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+redis+redis.podLabels+2more"
+          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+redis+redis.podLabels+redis.podLabels!=null+2more"
         },
         {
           "$ref": "#/definitions/constrains~1cluster+cluster.externalAccess+cluster.externalAccess.enabled+99more"
@@ -14910,7 +14892,7 @@
     "constrains/cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+40more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+7more@3"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+7more@2"
         },
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+6more"
@@ -14972,10 +14954,10 @@
     "constrains/cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+45more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1service+service.sessionAffinityConfig+2more@2"
+          "$ref": "#/definitions/constrains~1service+service.sessionAffinityConfig+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1service+service.sessionAffinityConfig+2more"
+          "$ref": "#/definitions/constrains~1service+service.sessionAffinityConfig+2more@2"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+44more"
@@ -14985,10 +14967,10 @@
     "constrains/cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+47more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1service.extraPorts+service.extraPorts:helm-no-template-actions+2more"
+          "$ref": "#/definitions/constrains~1service+service.extraPorts+service.extraPorts:helm-no-template-actions+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1service+service.extraPorts+service.extraPorts:helm-no-template-actions+1more"
+          "$ref": "#/definitions/constrains~1service.extraPorts+service.extraPorts:helm-no-template-actions+2more"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+45more"
@@ -15021,10 +15003,10 @@
     "constrains/cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+50more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1redis+redis.podLabels+redis.podLabels:helm-no-template-actions"
+          "$ref": "#/definitions/constrains~1redis+redis.podLabels+redis.podLabels!=null+1more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1redis+redis.podLabels+redis.podLabels!=null+1more@2"
+          "$ref": "#/definitions/constrains~1redis+redis.podLabels+redis.podLabels:helm-no-template-actions"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+47more"
@@ -15064,10 +15046,10 @@
     "constrains/cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+82more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.prometheusRule+metrics.prometheusRule.enabled+4more@2"
+          "$ref": "#/definitions/constrains~1metrics+metrics.prometheusRule+metrics.prometheusRule.enabled+4more"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.prometheusRule+metrics.prometheusRule.enabled+4more"
+          "$ref": "#/definitions/constrains~1metrics+metrics.prometheusRule+metrics.prometheusRule.enabled+4more@2"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+81more"
@@ -15077,10 +15059,10 @@
     "constrains/cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+84more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+redis+redis.podLabels+redis.podLabels!=null+2more"
+          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+redis+redis.podLabels+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+redis+redis.podLabels+2more"
+          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+redis+redis.podLabels+redis.podLabels!=null+2more"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+84more@3"
@@ -15090,7 +15072,7 @@
     "constrains/cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+84more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+7more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+7more"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+82more"
@@ -15113,10 +15095,10 @@
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+pdb.create+podDisruptionBudget:t+redis+4more"
         },
         {
-          "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget:helm-no-template-actions+3more"
+          "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget:helm-no-template-actions+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget:helm-no-template-actions+2more"
+          "$ref": "#/definitions/constrains~1podDisruptionBudget+podDisruptionBudget:helm-no-template-actions+3more"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+84more@2"
@@ -15201,23 +15183,13 @@
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+metrics+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled:t+3more@2"
-        },
-        {
           "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled:t+3more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+89more"
-        }
-      ]
-    },
-    "constrains/cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+92more@2": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
+          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled:t+3more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+92more"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+89more"
         }
       ]
     },
@@ -15227,46 +15199,26 @@
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+metrics+metrics.serviceMonitor+4more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+metrics+metrics.serviceMonitor+4more"
         },
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+metrics+metrics.serviceMonitor+4more"
+          "$ref": "#/definitions/constrains~1commonAnnotations+metrics+metrics.serviceMonitor+4more@2"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+92more"
         }
       ]
     },
-    "constrains/cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+93more@2": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+93more"
-        }
-      ]
-    },
-    "constrains/cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+94more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+95more"
-        }
-      ]
-    },
     "constrains/cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+95more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled+3more@5"
+          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled+3more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled+3more@2"
+          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor+metrics.serviceMonitor.enabled+3more@5"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+93more"
@@ -15274,12 +15226,46 @@
       ]
     },
     "constrains/cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+95more@2": {
-      "allOf": [
+      "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+93more"
+            }
+          ]
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+96more"
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+96more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+92more"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1metrics+metrics.serviceMonitor.enabled:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+95more"
+            }
+          ]
         }
       ]
     },
@@ -15315,7 +15301,7 @@
           "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+7more"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+commonAnnotations:t+service+5more"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+97more"
@@ -15323,126 +15309,6 @@
       ]
     },
     "constrains/cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+9more": {
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1diagnosticMode.args+diagnosticMode.args!=null+1more"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1diagnosticMode+diagnosticMode.args+diagnosticMode.args!=null+2more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+2more"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+3more"
-                  },
-                  {
-                    "not": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1updateJob.args:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1updateJob.args+updateJob.args!=null+updateJob.args:helm-no-template-actions"
-                        },
-                        {
-                          "properties": {
-                            "updateJob": {
-                              "$ref": "#/definitions/constrains~1args"
-                            }
-                          }
-                        }
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "properties": {
-                "updateJob": {
-                  "properties": {
-                    "args": {
-                      "$ref": "#/definitions/constrains~1annotations~1not~1string;pattern-"
-                    }
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+2more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1diagnosticMode+diagnosticMode.args+diagnosticMode.args!=null+2more@2"
-                  }
-                ]
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1diagnosticMode.args"
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "not": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1updateJob.args:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1updateJob.args+updateJob.args!=null+updateJob.args:helm-no-template-actions"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+3more"
-                  },
-                  {
-                    "properties": {
-                      "updateJob": {
-                        "$ref": "#/definitions/constrains~1args"
-                      }
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1updateJob.args+updateJob.args!=null+updateJob.args:helm-no-template-actions"
-            }
-          ]
-        }
-      ]
-    },
-    "constrains/cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+9more@2": {
       "allOf": [
         {
           "anyOf": [
@@ -15460,37 +15326,6 @@
             },
             {
               "$ref": "#/definitions/constrains~1diagnosticMode.command+diagnosticMode.command!=null+1more"
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1updateJob.command+updateJob.command!=null+1more"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+3more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1updateJob.command:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1updateJob.command+updateJob.command!=null+1more"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "updateJob": {
-                        "$ref": "#/definitions/constrains~1command@2"
-                      }
-                    }
-                  }
-                ]
-              }
             }
           ]
         },
@@ -15529,6 +15364,37 @@
                 "updateJob": {
                   "$ref": "#/definitions/constrains~1command"
                 }
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1updateJob.command+updateJob.command!=null+1more"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+3more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1updateJob.command:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1updateJob.command+updateJob.command!=null+1more"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "updateJob": {
+                        "$ref": "#/definitions/constrains~1command@2"
+                      }
+                    }
+                  }
+                ]
               }
             }
           ]
@@ -15657,10 +15523,10 @@
                 "not": {
                   "anyOf": [
                     {
-                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more"
+                      "$ref": "#/definitions/constrains~1updateJob.podAffinityPreset!=soft"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1updateJob.podAntiAffinityPreset!=soft"
+                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more"
                     }
                   ]
                 }
@@ -15685,10 +15551,10 @@
                 "not": {
                   "anyOf": [
                     {
-                      "$ref": "#/definitions/constrains~1updateJob.podAffinityPreset!=soft"
+                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more"
+                      "$ref": "#/definitions/constrains~1updateJob.podAntiAffinityPreset!=soft"
                     }
                   ]
                 }
@@ -15704,7 +15570,7 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@15"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@16"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+10more"
@@ -15754,7 +15620,7 @@
                 "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+3more@3"
               },
               {
-                "$ref": "#/definitions/constrains~1updateJob.podAffinityPreset!=hard+updateJob.podAffinityPreset!=soft"
+                "$ref": "#/definitions/constrains~1updateJob.podAntiAffinityPreset!=hard+updateJob.podAntiAffinityPreset!=soft"
               },
               {
                 "not": {
@@ -15778,7 +15644,7 @@
                 "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+3more@3"
               },
               {
-                "$ref": "#/definitions/constrains~1updateJob.podAntiAffinityPreset!=hard+updateJob.podAntiAffinityPreset!=soft"
+                "$ref": "#/definitions/constrains~1updateJob.podAffinityPreset!=hard+updateJob.podAffinityPreset!=soft"
               },
               {
                 "not": {
@@ -15819,7 +15685,7 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@15"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@16"
         },
         {
           "anyOf": [
@@ -15904,7 +15770,7 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@14"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@13"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@15"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+15more"
@@ -15975,10 +15841,10 @@
     "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+19more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+7more"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+7more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+7more@6"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+7more"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+18more"
@@ -15994,7 +15860,7 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@19"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@9"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@10"
         }
       ]
     },
@@ -16004,10 +15870,10 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+17more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+12more@3"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+11more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+11more@2"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+12more@4"
         }
       ]
     },
@@ -16051,13 +15917,13 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@14"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@13"
-        },
-        {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+12more@3"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@15"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+11more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+12more@3"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+11more@2"
@@ -16073,10 +15939,10 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+20more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+11more"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+12more@3"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+12more@4"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+11more@2"
         }
       ]
     },
@@ -16116,7 +15982,7 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+20more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+9more@2"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+9more"
         }
       ]
     },
@@ -16126,10 +15992,10 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+23more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+7more"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+7more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+7more@6"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+7more"
         }
       ]
     },
@@ -16169,7 +16035,7 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@19"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@9"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@10"
         }
       ]
     },
@@ -16199,7 +16065,7 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+23more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+9more"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@3"
         }
       ]
     },
@@ -16219,7 +16085,7 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+25more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+9more@2"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+9more"
         }
       ]
     },
@@ -16243,10 +16109,10 @@
     "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+29more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@16"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@17"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@17"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@9"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+28more"
@@ -16289,7 +16155,7 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+28more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess+cluster.externalAccess.service.loadBalancerIP+9more"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@3"
         }
       ]
     },
@@ -16316,10 +16182,10 @@
     "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+32more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@3"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@5"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@4"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+29more"
@@ -16329,10 +16195,10 @@
     "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+32more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@6"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@7"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@4"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@5"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+32more"
@@ -16342,10 +16208,10 @@
     "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+32more@3": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@4"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@6"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@4"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+32more@2"
@@ -16375,10 +16241,10 @@
     "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+35more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@3"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@5"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@3"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+33more@2"
@@ -16391,10 +16257,10 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+33more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@16"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@17"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@17"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@9"
         }
       ]
     },
@@ -16404,10 +16270,10 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+35more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@3"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@5"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@4"
         }
       ]
     },
@@ -16417,10 +16283,10 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+37more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@6"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@7"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@4"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@5"
         }
       ]
     },
@@ -16458,7 +16324,7 @@
     "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+38more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@12"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@13"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+7more@7"
@@ -16474,10 +16340,10 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+37more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@4"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@6"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@4"
         }
       ]
     },
@@ -16562,10 +16428,10 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+38more@3"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@3"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@5"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@3"
         }
       ]
     },
@@ -16575,7 +16441,7 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+41more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@12"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@13"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+7more@7"
@@ -16782,10 +16648,23 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+54more"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@28"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@15"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@15"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@28"
+        }
+      ]
+    },
+    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+56more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@11"
+        },
+        {
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@32"
+        },
+        {
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+55more"
         }
       ]
     },
@@ -17121,10 +17000,10 @@
     "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+68more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@10"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@11"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@11"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@12"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+67more"
@@ -17159,6 +17038,33 @@
           "not": {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1updateJob.initContainers"
+              },
+              {
+                "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1updateJob.initContainers:t"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1updateJob.initContainers+updateJob.initContainers!=null+1more"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1updateJob.initContainers+updateJob.initContainers!=null+1more"
+        }
+      ]
+    },
+    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@11": {
+      "anyOf": [
+        {
+          "not": {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1redis.lifecycleHooks"
               },
               {
@@ -17180,7 +17086,7 @@
         }
       ]
     },
-    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@11": {
+    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@12": {
       "anyOf": [
         {
           "not": {
@@ -17219,7 +17125,7 @@
         }
       ]
     },
-    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@12": {
+    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@13": {
       "anyOf": [
         {
           "not": {
@@ -17255,7 +17161,7 @@
         }
       ]
     },
-    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@13": {
+    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@14": {
       "anyOf": [
         {
           "not": {
@@ -17298,7 +17204,7 @@
         }
       ]
     },
-    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@14": {
+    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@15": {
       "anyOf": [
         {
           "not": {
@@ -17333,7 +17239,7 @@
         }
       ]
     },
-    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@15": {
+    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@16": {
       "anyOf": [
         {
           "not": {
@@ -17366,45 +17272,6 @@
               }
             }
           }
-        }
-      ]
-    },
-    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@16": {
-      "anyOf": [
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+2more"
-              },
-              {
-                "not": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1updateJob.extraEnvVars+updateJob.extraEnvVars!=null+1more"
-                    },
-                    {
-                      "properties": {
-                        "updateJob": {
-                          "$ref": "#/definitions/constrains~1extraEnvVars:t"
-                        }
-                      }
-                    }
-                  ]
-                }
-              },
-              {
-                "properties": {
-                  "updateJob": {
-                    "$ref": "#/definitions/constrains~1extraEnvVars@2"
-                  }
-                }
-              }
-            ]
-          }
-        },
-        {
-          "$ref": "#/definitions/constrains~1updateJob.extraEnvVars+updateJob.extraEnvVars!=null+1more"
         }
       ]
     },
@@ -17776,37 +17643,49 @@
     "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@9": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1updateJob.extraEnvVars+updateJob.extraEnvVars!=null+1more"
+        },
+        {
           "not": {
             "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1updateJob.initContainers"
-              },
               {
                 "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+2more"
               },
               {
-                "$ref": "#/definitions/constrains~1updateJob.initContainers:t"
+                "not": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1updateJob.extraEnvVars+updateJob.extraEnvVars!=null+1more"
+                    },
+                    {
+                      "properties": {
+                        "updateJob": {
+                          "$ref": "#/definitions/constrains~1extraEnvVars:t"
+                        }
+                      }
+                    }
+                  ]
+                }
               },
               {
-                "not": {
-                  "$ref": "#/definitions/constrains~1updateJob.initContainers+updateJob.initContainers!=null+1more"
+                "properties": {
+                  "updateJob": {
+                    "$ref": "#/definitions/constrains~1extraEnvVars@2"
+                  }
                 }
               }
             ]
           }
-        },
-        {
-          "$ref": "#/definitions/constrains~1updateJob.initContainers+updateJob.initContainers!=null+1more"
         }
       ]
     },
     "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+70more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@21"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@20"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@20"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+6more@21"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+68more@5"
@@ -17816,10 +17695,10 @@
     "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+74more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@8"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@7"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@7"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@8"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+72more"
@@ -18221,6 +18100,28 @@
         {
           "anyOf": [
             {
+              "$ref": "#/definitions/constrains~1updateJob.annotations+updateJob.annotations!=null+1more"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+4more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1updateJob.annotations"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1updateJob.annotations+updateJob.annotations!=null+1more@2"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
               "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@2"
             },
             {
@@ -18264,23 +18165,121 @@
               }
             }
           ]
+        }
+      ]
+    },
+    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@3": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+3more"
+                  },
+                  {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1updateJob.args:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1updateJob.args+updateJob.args!=null+updateJob.args:helm-no-template-actions"
+                        },
+                        {
+                          "properties": {
+                            "updateJob": {
+                              "$ref": "#/definitions/constrains~1args"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "properties": {
+                "updateJob": {
+                  "properties": {
+                    "args": {
+                      "$ref": "#/definitions/constrains~1annotations~1not~1string;pattern-"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         },
         {
           "anyOf": [
             {
-              "$ref": "#/definitions/constrains~1updateJob.annotations+updateJob.annotations!=null+1more"
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+2more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1diagnosticMode+diagnosticMode.args+diagnosticMode.args!=null+2more"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1diagnosticMode.args@2"
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1updateJob.args:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1updateJob.args+updateJob.args!=null+updateJob.args:helm-no-template-actions"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+3more"
+                  },
+                  {
+                    "properties": {
+                      "updateJob": {
+                        "$ref": "#/definitions/constrains~1args"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1updateJob.args+updateJob.args!=null+updateJob.args:helm-no-template-actions"
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1diagnosticMode.args+diagnosticMode.args!=null+1more"
             },
             {
               "not": {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+4more@2"
+                    "$ref": "#/definitions/constrains~1diagnosticMode+diagnosticMode.args+diagnosticMode.args!=null+2more@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1updateJob.annotations"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1updateJob.annotations+updateJob.annotations!=null+1more@2"
+                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+2more"
                   }
                 ]
               }
@@ -18289,7 +18288,7 @@
         }
       ]
     },
-    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@3": {
+    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@4": {
       "anyOf": [
         {
           "not": {
@@ -18316,7 +18315,7 @@
         }
       ]
     },
-    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@4": {
+    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@5": {
       "anyOf": [
         {
           "not": {
@@ -18343,7 +18342,7 @@
         }
       ]
     },
-    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@5": {
+    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@6": {
       "anyOf": [
         {
           "not": {
@@ -18382,7 +18381,7 @@
         }
       ]
     },
-    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@6": {
+    "constrains/cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+8more@7": {
       "anyOf": [
         {
           "not": {
@@ -18751,13 +18750,13 @@
                 "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP"
               },
               {
-                "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions@6"
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions@2"
               }
             ]
           }
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions@5"
+          "$ref": "#/definitions/constrains~1commonLabels@2"
         }
       ]
     },
@@ -18770,36 +18769,17 @@
                 "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP"
               },
               {
-                "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions@2"
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions@6"
               }
             ]
           }
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions@5"
         }
       ]
     },
     "constrains/cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+3more@5": {
-      "anyOf": [
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+2more@2"
-              }
-            ]
-          }
-        },
-        {
-          "$ref": "#/definitions/constrains~1commonAnnotations@2"
-        }
-      ]
-    },
-    "constrains/cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+3more@6": {
       "anyOf": [
         {
           "not": {
@@ -18815,6 +18795,25 @@
         },
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@2"
+        }
+      ]
+    },
+    "constrains/cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+3more@6": {
+      "anyOf": [
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+2more@2"
+              }
+            ]
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations@2"
         }
       ]
     },
@@ -18878,10 +18877,10 @@
     "constrains/cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+49more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@9"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@6"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@9"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+49more"
@@ -19975,10 +19974,10 @@
     "constrains/cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+51more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@20"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@31"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@31"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@20"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+50more"
@@ -19988,26 +19987,13 @@
     "constrains/cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+51more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@5"
-        },
-        {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@25"
         },
         {
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@5"
+        },
+        {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+51more"
-        }
-      ]
-    },
-    "constrains/cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+55more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@32"
-        },
-        {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+5more@11"
-        },
-        {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+55more"
         }
       ]
     },
@@ -20020,7 +20006,7 @@
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@16"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+55more"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+56more"
         }
       ]
     },
@@ -20040,10 +20026,10 @@
     "constrains/cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+58more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@11"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@26"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@26"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@11"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+57more"
@@ -20403,10 +20389,10 @@
     "constrains/cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+61more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@18"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@33"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@33"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@18"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+60more@2"
@@ -20416,10 +20402,10 @@
     "constrains/cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+62more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@22"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@12"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@12"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@22"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+61more"
@@ -20455,10 +20441,10 @@
     "constrains/cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+65more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+5more@10"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+5more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+5more@6"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+5more@10"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+64more"
@@ -20494,10 +20480,10 @@
     "constrains/cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+68more@3": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@14"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@24"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@24"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@14"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled+cluster.externalAccess.service.loadBalancerIP+68more"
@@ -20571,37 +20557,6 @@
               "not": {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1redis.command:t"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1redis.command+redis.command!=null+redis.command:helm-no-template-actions"
-                    }
-                  },
-                  {
-                    "properties": {
-                      "redis": {
-                        "$ref": "#/definitions/constrains~1command@2"
-                      }
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1redis.command+redis.command!=null+redis.command:helm-no-template-actions"
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "not": {
-                "allOf": [
-                  {
                     "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP"
                   },
                   {
@@ -20633,6 +20588,37 @@
               "$ref": "#/definitions/constrains~1diagnosticMode.command+diagnosticMode.command!=null+1more"
             }
           ]
+        },
+        {
+          "anyOf": [
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1redis.command:t"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1redis.command+redis.command!=null+redis.command:helm-no-template-actions"
+                    }
+                  },
+                  {
+                    "properties": {
+                      "redis": {
+                        "$ref": "#/definitions/constrains~1command@2"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1redis.command+redis.command!=null+redis.command:helm-no-template-actions"
+            }
+          ]
         }
       ]
     },
@@ -20647,13 +20633,13 @@
                     "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1diagnosticMode+diagnosticMode.args+diagnosticMode.args!=null+2more@2"
+                    "$ref": "#/definitions/constrains~1diagnosticMode+diagnosticMode.args+diagnosticMode.args!=null+2more"
                   }
                 ]
               }
             },
             {
-              "$ref": "#/definitions/constrains~1diagnosticMode.args"
+              "$ref": "#/definitions/constrains~1diagnosticMode.args@2"
             }
           ]
         },
@@ -20666,7 +20652,7 @@
                     "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1diagnosticMode+diagnosticMode.args+diagnosticMode.args!=null+2more"
+                    "$ref": "#/definitions/constrains~1diagnosticMode+diagnosticMode.args+diagnosticMode.args!=null+2more@2"
                   }
                 ]
               }
@@ -20809,7 +20795,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1diagnosticMode.args+diagnosticMode.args!=null+1more"
+          "$ref": "#/definitions/constrains~1diagnosticMode.args@2"
         }
       ]
     },
@@ -20828,7 +20814,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1diagnosticMode.args"
+          "$ref": "#/definitions/constrains~1diagnosticMode.args+diagnosticMode.args!=null+1more"
         }
       ]
     },
@@ -20868,10 +20854,10 @@
     "constrains/cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+71more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@27"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@19"
         },
         {
-          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@19"
+          "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+4more@27"
         },
         {
           "$ref": "#/definitions/constrains~1cluster.externalAccess.enabled:t+cluster.externalAccess.service.loadBalancerIP+70more@3"
@@ -22238,25 +22224,6 @@
     "constrains/commonAnnotations+commonAnnotations!=null+4more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@2"
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonAnnotations+metrics+metrics.serviceMonitor.annotations+1more"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "constrains/commonAnnotations+commonAnnotations!=null+4more@2": {
-      "anyOf": [
-        {
           "$ref": "#/definitions/constrains~1commonAnnotations@2"
         },
         {
@@ -22267,6 +22234,25 @@
               },
               {
                 "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/commonAnnotations+commonAnnotations!=null+4more@2": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@2"
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations+metrics+metrics.serviceMonitor.annotations+1more"
               }
             ]
           }
@@ -22552,120 +22538,6 @@
               "not": {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations:t+service.headless.annotations"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@3"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations:t+service.headless.annotations"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1service.headless.annotations+service.headless.annotations!=null+1more"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service.headless.annotations"
-                  }
-                ]
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1service.headless.annotations+service.headless.annotations!=null+1more"
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1commonAnnotations@2"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations:t+service.headless.annotations"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations:t+service.headless.annotations"
-                  },
-                  {
-                    "not": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1service.headless.annotations+service.headless.annotations!=null+1more"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1service.headless.annotations"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "properties": {
-                "service": {
-                  "properties": {
-                    "headless": {
-                      "$ref": "#/definitions/constrains~1annotations"
-                    }
-                  }
-                }
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "constrains/commonAnnotations+commonAnnotations!=null+7more@2": {
-      "allOf": [
-        {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@2"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
                     "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+2more@3"
                   },
                   {
@@ -22735,7 +22607,7 @@
         }
       ]
     },
-    "constrains/commonAnnotations+commonAnnotations!=null+7more@3": {
+    "constrains/commonAnnotations+commonAnnotations!=null+7more@2": {
       "allOf": [
         {
           "anyOf": [
@@ -22901,6 +22773,120 @@
         }
       ]
     },
+    "constrains/commonAnnotations+commonAnnotations!=null+commonAnnotations:t+service+5more": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1service.headless.annotations+service.headless.annotations!=null+1more"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations:t+service.headless.annotations"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1service.headless.annotations+service.headless.annotations!=null+1more"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1service.headless.annotations"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@2"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations:t+service.headless.annotations"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@3"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations:t+service.headless.annotations"
+                  },
+                  {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1service.headless.annotations+service.headless.annotations!=null+1more"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1service.headless.annotations"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "properties": {
+                "service": {
+                  "properties": {
+                    "headless": {
+                      "$ref": "#/definitions/constrains~1annotations"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1commonAnnotations@2"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations:t+service.headless.annotations"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
     "constrains/commonAnnotations+commonAnnotations!=null+commonLabels+commonLabels!=null+3more": {
       "allOf": [
         {
@@ -22986,61 +22972,6 @@
         {
           "anyOf": [
             {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+metrics.enabled:t+metrics.service.annotations+1more"
-                  },
-                  {
-                    "not": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1metrics.service.annotations+metrics.service.annotations!=null+1more"
-                        },
-                        {
-                          "properties": {
-                            "metrics": {
-                              "$ref": "#/definitions/constrains~1service.annotations@2"
-                            }
-                          }
-                        }
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "properties": {
-                "metrics": {
-                  "$ref": "#/definitions/constrains~1service.annotations"
-                }
-              }
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+metrics.enabled:t+metrics.service.annotations+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more"
-                  }
-                ]
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1commonAnnotations@2"
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
               "$ref": "#/definitions/constrains~1metrics.service.annotations+metrics.service.annotations!=null+1more"
             },
             {
@@ -23069,6 +23000,25 @@
         {
           "anyOf": [
             {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+metrics.enabled:t+metrics.service.annotations+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1commonAnnotations@2"
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
               "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@2"
             },
             {
@@ -23081,6 +23031,42 @@
                     "$ref": "#/definitions/constrains~1commonAnnotations+metrics.enabled:t+metrics.service.annotations+1more"
                   }
                 ]
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1metrics.service.annotations+metrics.service.annotations!=null+1more"
+                        },
+                        {
+                          "properties": {
+                            "metrics": {
+                              "$ref": "#/definitions/constrains~1service.annotations@2"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+metrics.enabled:t+metrics.service.annotations+1more"
+                  }
+                ]
+              }
+            },
+            {
+              "properties": {
+                "metrics": {
+                  "$ref": "#/definitions/constrains~1service.annotations"
+                }
               }
             }
           ]
@@ -23716,25 +23702,6 @@
     "constrains/commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+1more@4": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions@5"
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions@3"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "constrains/commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+1more@5": {
-      "anyOf": [
-        {
           "$ref": "#/definitions/constrains~1commonLabels@2"
         },
         {
@@ -23745,6 +23712,25 @@
               },
               {
                 "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+1more@5": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions@5"
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions@3"
               }
             ]
           }
@@ -24487,18 +24473,14 @@
     "constrains/diagnosticMode+diagnosticMode.args+diagnosticMode.args!=null+2more": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1diagnosticMode.args"
+        },
+        {
           "$ref": "#/definitions/constrains~1diagnosticMode.enabled:t"
         },
         {
           "not": {
             "$ref": "#/definitions/constrains~1diagnosticMode.args+diagnosticMode.args!=null+1more"
-          }
-        },
-        {
-          "properties": {
-            "diagnosticMode": {
-              "$ref": "#/definitions/constrains~1args"
-            }
           }
         }
       ]
@@ -24512,14 +24494,10 @@
           "not": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1diagnosticMode.args+diagnosticMode.args!=null+1more"
+                "$ref": "#/definitions/constrains~1diagnosticMode.args"
               },
               {
-                "properties": {
-                  "diagnosticMode": {
-                    "$ref": "#/definitions/constrains~1args"
-                  }
-                }
+                "$ref": "#/definitions/constrains~1diagnosticMode.args+diagnosticMode.args!=null+1more"
               }
             ]
           }
@@ -24587,12 +24565,10 @@
       ]
     },
     "constrains/diagnosticMode.args": {
-      "properties": {
-        "diagnosticMode": {
-          "properties": {
-            "args": {
-              "$ref": "#/definitions/constrains~1annotations~1not~1string;pattern-"
-            }
+      "not": {
+        "properties": {
+          "diagnosticMode": {
+            "$ref": "#/definitions/constrains~1args"
           }
         }
       }
@@ -24622,6 +24598,17 @@
           }
         }
       ]
+    },
+    "constrains/diagnosticMode.args@2": {
+      "properties": {
+        "diagnosticMode": {
+          "properties": {
+            "args": {
+              "$ref": "#/definitions/constrains~1annotations~1not~1string;pattern-"
+            }
+          }
+        }
+      }
     },
     "constrains/diagnosticMode.command": {
       "not": {

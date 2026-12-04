@@ -57,7 +57,7 @@
             "$ref": "#/definitions/constrains~1networkPolicy.enabled:t@3"
           },
           {
-            "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+            "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
           }
         ]
       },
@@ -95,7 +95,7 @@
                 "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t@3"
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               }
             ]
           },
@@ -105,7 +105,7 @@
                 "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               }
             ]
           }
@@ -239,7 +239,7 @@
                 }
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               }
             ]
           },
@@ -339,22 +339,22 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1config.clients+config.clients:helm-no-template-actions+config.clients=null+2more"
+              },
+              {
                 "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraLimitsConfig+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraServerConfigs+1more@2"
               },
               {
-                "$ref": "#/definitions/constrains~1config.file+config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
-              },
-              {
                 "$ref": "#/definitions/constrains~1deployment+deployment.autoscaling+networkPolicy.enabled:t+serviceMonitor+1more"
               },
               {
-                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.positions+3more"
+                "$ref": "#/definitions/constrains~1config.file+config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1config.clients+config.clients:helm-no-template-actions+config.clients=null+2more"
+                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.positions+3more"
               },
               {
                 "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraScrapeConfigs+1more"
@@ -367,7 +367,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               },
               {
                 "$ref": "#/definitions/when~1deployment.autoscaling.enabled:t~1then~1deployment+networkPolicy+serviceMonitor+serviceMonitor.prometheusRule~1else~1any"
@@ -380,6 +380,121 @@
         "additionalProperties": {},
         "properties": {
           "image": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+6more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraServerConfigs+1more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config.clients+config.clients:helm-no-template-actions+config.clients=null+3more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+9more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+8more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+10more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/when~1configmap.enabled:t~1then~1service+serviceMonitor~1else~1any"
+          },
+          {
+            "$ref": "#/definitions/constrains~1configmap.enabled:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1service+serviceMonitor.enabled:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config.clients+config.clients:helm-no-template-actions+config.clients=null+3more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+9more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+6more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+8more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraServerConfigs+1more"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1configmap.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraLimitsConfig+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+9more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "config": {
+            "description": "Section for crafting Promtails config file. The only directly relevant value is `config.file`\nwhich is a templated string that references the other values and snippets below this key.",
             "type": "object"
           }
         }
@@ -421,7 +536,7 @@
                 "$ref": "#/definitions/constrains~1networkPolicy.enabled:t@3"
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               }
             ]
           },
@@ -431,7 +546,7 @@
                 "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               }
             ]
           }
@@ -854,7 +969,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               }
             ]
           }
@@ -992,7 +1107,7 @@
                 }
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               }
             ]
           },
@@ -1045,127 +1160,12 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+6more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraServerConfigs+1more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config.clients+config.clients:helm-no-template-actions+config.clients=null+3more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+9more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+8more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+10more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/when~1configmap.enabled:t~1then~1service+serviceMonitor~1else~1any"
-          },
-          {
-            "$ref": "#/definitions/constrains~1configmap.enabled:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1service+serviceMonitor.enabled:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+6more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+8more"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1configmap.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraLimitsConfig+1more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+9more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+9more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config.clients+config.clients:helm-no-template-actions+config.clients=null+3more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraServerConfigs+1more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "config": {
-            "description": "Section for crafting Promtails config file. The only directly relevant value is `config.file`\nwhich is a templated string that references the other values and snippets below this key.",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
           },
           {
-            "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+            "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
           }
         ]
       },
@@ -1277,14 +1277,14 @@
                 "$ref": "#/definitions/constrains~1deployment.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               },
               {
                 "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
@@ -1317,7 +1317,7 @@
             "$ref": "#/definitions/constrains~1extraPorts:t"
           },
           {
-            "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+            "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
           }
         ]
       },
@@ -1375,7 +1375,7 @@
             "$ref": "#/definitions/constrains~1networkPolicy.enabled:t@3"
           },
           {
-            "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+            "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
           }
         ]
       },
@@ -1413,7 +1413,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               },
               {
                 "$ref": "#/definitions/when~1deployment.autoscaling.enabled:t~1then~1deployment+networkPolicy+serviceMonitor+serviceMonitor.prometheusRule~1else~1any"
@@ -1479,7 +1479,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               }
             ]
           },
@@ -1533,7 +1533,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+        "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
       },
       "then": {
         "allOf": [
@@ -1666,6 +1666,155 @@
         "properties": {
           "secret": {
             "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "config": {
+            "additionalProperties": {},
+            "description": "Section for crafting Promtails config file. The only directly relevant value is `config.file`\nwhich is a templated string that references the other values and snippets below this key.",
+            "properties": {
+              "snippets": {
+                "additionalProperties": {},
+                "description": "A section of reusable snippets that can be reference in `config.file`.\nCustom snippets may be added in order to reduce redundancy.\nThis is especially helpful when multiple `kubernetes_sd_configs` are use which usually have large parts in common.",
+                "properties": {
+                  "extraServerConfigs": {
+                    "description": "You can put here any keys that will be directly added to the config file's 'server' block.",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "extraPorts": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/definitions/when~1service:t~1then~1service"
+              },
+              "type": "array"
+            },
+            {
+              "maximum": 0,
+              "type": "integer"
+            },
+            {
+              "additionalProperties": {
+                "$ref": "#/definitions/when~1service:t~1then~1service"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Configure additional ports and services. For each configured port, a corresponding service is created.\nSee values.yaml for details\nsyslog:\nname: tcp-syslog\nannotations: {}\nlabels: {}\ncontainerPort: 1514\nprotocol: TCP\nservice:\ntype: ClusterIP\nclusterIP: null\nport: 1514\nexternalIPs: []\nnodePort: null\nloadBalancerIP: null\nloadBalancerSourceRanges: []\nexternalTrafficPolicy: null\ningress:\nFor Kubernetes >= 1.18 you should specify the ingress-controller via the field ingressClassName\nSee https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#specifying-the-class-of-an-ingress\ningressClassName: nginx\nValues can be templated\nannotations: {}\nkubernetes.io/ingress.class: nginx\nkubernetes.io/tls-acme: \"true\"\npaths: \"/\"\nhosts:\n- chart-example.local\ntls: []\n- secretName: chart-example-tls\nhosts:\n- chart-example.local"
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespace@17"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1networkPolicy.enabled:t@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1namespace@17"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1deployment.autoscaling.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1namespace@17"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service+serviceMonitor.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1namespace@17"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "namespace": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1not~1object"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              }
+            ],
+            "description": "The name of the Namespace to deploy\nIf not set, `.Release.Namespace` is used"
           }
         }
       }
@@ -2307,7 +2456,7 @@
                 "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               },
               {
                 "$ref": "#/definitions/constrains~1serviceMonitor.prometheusRule+serviceMonitor.prometheusRule=null"
@@ -2369,7 +2518,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                        "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
                       },
                       {
                         "$ref": "#/definitions/constrains~1deployment+deployment.autoscaling+networkPolicy.enabled:t+serviceMonitor+1more"
@@ -2966,7 +3115,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               }
             ]
           },
@@ -2984,16 +3133,16 @@
                     "$ref": "#/definitions/constrains~1service+serviceMonitor.enabled:t"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+6more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+8more"
+                    "$ref": "#/definitions/constrains~1config.clients+config.clients:helm-no-template-actions+config.clients=null+3more"
                   },
                   {
                     "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+9more"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1config.clients+config.clients:helm-no-template-actions+config.clients=null+3more"
+                    "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+6more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+8more"
                   },
                   {
                     "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraServerConfigs+1more"
@@ -3098,7 +3247,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               },
               {
                 "anyOf": [
@@ -3119,19 +3268,6 @@
               },
               {
                 "$ref": "#/definitions/constrains~1config.clients+config.clients:helm-no-template-actions+config.clients=null+3more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraServerConfigs+1more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config=null"
               },
               {
                 "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
@@ -3209,7 +3345,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               },
               {
                 "anyOf": [
@@ -3234,10 +3370,23 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraServerConfigs+1more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1image.tag+image.tag=null"
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               },
               {
                 "$ref": "#/definitions/when~1deployment.autoscaling.enabled:t~1then~1deployment+networkPolicy+serviceMonitor+serviceMonitor.prometheusRule~1else~1any"
@@ -3308,7 +3457,7 @@
                 "$ref": "#/definitions/constrains~1deployment.autoscaling+deployment.autoscaling=null"
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               }
             ]
           },
@@ -3344,7 +3493,7 @@
                 "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               },
               {
                 "$ref": "#/definitions/constrains~1networkPolicy.k8sApi+networkPolicy.k8sApi=null"
@@ -3417,14 +3566,14 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               },
               {
                 "$ref": "#/definitions/constrains~1image+image=null"
@@ -3590,7 +3739,7 @@
                 "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               },
               {
                 "anyOf": [
@@ -3660,7 +3809,7 @@
                 "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
+                "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+11more"
               },
               {
                 "$ref": "#/definitions/constrains~1networkPolicy.metrics+networkPolicy.metrics=null"
@@ -4352,155 +4501,6 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "config": {
-            "additionalProperties": {},
-            "description": "Section for crafting Promtails config file. The only directly relevant value is `config.file`\nwhich is a templated string that references the other values and snippets below this key.",
-            "properties": {
-              "snippets": {
-                "additionalProperties": {},
-                "description": "A section of reusable snippets that can be reference in `config.file`.\nCustom snippets may be added in order to reduce redundancy.\nThis is especially helpful when multiple `kubernetes_sd_configs` are use which usually have large parts in common.",
-                "properties": {
-                  "extraServerConfigs": {
-                    "description": "You can put here any keys that will be directly added to the config file's 'server' block.",
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "extraPorts": {
-          "anyOf": [
-            {
-              "items": {
-                "$ref": "#/definitions/when~1service:t~1then~1service"
-              },
-              "type": "array"
-            },
-            {
-              "maximum": 0,
-              "type": "integer"
-            },
-            {
-              "additionalProperties": {
-                "$ref": "#/definitions/when~1service:t~1then~1service"
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Configure additional ports and services. For each configured port, a corresponding service is created.\nSee values.yaml for details\nsyslog:\nname: tcp-syslog\nannotations: {}\nlabels: {}\ncontainerPort: 1514\nprotocol: TCP\nservice:\ntype: ClusterIP\nclusterIP: null\nport: 1514\nexternalIPs: []\nnodePort: null\nloadBalancerIP: null\nloadBalancerSourceRanges: []\nexternalTrafficPolicy: null\ningress:\nFor Kubernetes >= 1.18 you should specify the ingress-controller via the field ingressClassName\nSee https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#specifying-the-class-of-an-ingress\ningressClassName: nginx\nValues can be templated\nannotations: {}\nkubernetes.io/ingress.class: nginx\nkubernetes.io/tls-acme: \"true\"\npaths: \"/\"\nhosts:\n- chart-example.local\ntls: []\n- secretName: chart-example-tls\nhosts:\n- chart-example.local"
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+10more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespace@17"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1networkPolicy.enabled:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1namespace@17"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1deployment.autoscaling.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1namespace@17"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1deployment.enabled:t@3"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config.clients+config.clients=null+config.file+10more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service+serviceMonitor.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1namespace@17"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "namespace": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/values~1not~1object"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              }
-            ],
-            "description": "The name of the Namespace to deploy\nIf not set, `.Release.Namespace` is used"
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.enabled:t+serviceMonitor:t+serviceMonitor=null"
       },
       "then": {
@@ -4753,6 +4753,31 @@
         }
       ]
     },
+    "constrains/config+config.clients+config.clients:helm-no-template-actions+11more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1config.clients+config.clients:helm-no-template-actions+config.clients=null+2more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraLimitsConfig+1more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraServerConfigs+1more@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1config.file+config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.positions+3more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraScrapeConfigs+1more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.scrapeConfigs+2more"
+        }
+      ]
+    },
     "constrains/config+config.clients+config.clients:helm-no-template-actions+6more": {
       "allOf": [
         {
@@ -4828,38 +4853,13 @@
           "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
         },
         {
+          "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+9more"
+        },
+        {
           "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+6more"
         },
         {
           "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+8more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1config+config.clients+config.clients:helm-no-template-actions+9more"
-        }
-      ]
-    },
-    "constrains/config+config.clients+config.clients=null+config.file+10more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraLimitsConfig+1more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraServerConfigs+1more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1config.file+config.file='server:(a)(20)(20)log_level:...'+configmap.enabled:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.positions+3more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1config.clients+config.clients:helm-no-template-actions+config.clients=null+2more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraScrapeConfigs+1more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.scrapeConfigs+2more"
         }
       ]
     },
@@ -4976,10 +4976,10 @@
     "constrains/config.clients+config.clients:helm-no-template-actions+config.clients=null+3more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraServerConfigs+1more@2"
+          "$ref": "#/definitions/constrains~1config.clients+config.clients:helm-no-template-actions+config.clients=null+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1config.clients+config.clients:helm-no-template-actions+config.clients=null+2more"
+          "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'+config.snippets.extraServerConfigs+1more@2"
         }
       ]
     },
@@ -5011,12 +5011,12 @@
           "not": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1configmap.enabled:t"
-              },
-              {
                 "not": {
                   "$ref": "#/definitions/constrains~1config.file='server:(a)(20)(20)log_level:...'"
                 }
+              },
+              {
+                "$ref": "#/definitions/constrains~1configmap.enabled:t"
               }
             ]
           }

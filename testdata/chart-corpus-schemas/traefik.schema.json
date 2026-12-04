@@ -22522,21 +22522,6 @@
                 "$ref": "#/definitions/constrains~1ingressRoute@items.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1ingressRoute+ingressRoute:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ingressRoute@*.annotations+ingressRoute@*.annotations!=null+2more@2"
-              }
-            ]
-          }
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ingressRoute@items.enabled:t"
-              },
-              {
                 "not": {
                   "$ref": "#/definitions/constrains~1providers.kubernetesCRD.enabled:t@2"
                 }
@@ -22604,6 +22589,21 @@
               },
               {
                 "$ref": "#/definitions/constrains~1ingressClass.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ingressRoute@*.annotations+ingressRoute@*.annotations!=null+2more@2"
+              }
+            ]
+          }
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingressRoute@items.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ingressRoute+ingressRoute:t@2"
               },
               {
                 "$ref": "#/definitions/constrains~1ingressRoute@*.annotations+ingressRoute@*.annotations!=null+2more@2"
