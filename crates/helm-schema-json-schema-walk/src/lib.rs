@@ -5,9 +5,48 @@ use serde_json::{Map, Value};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::convert::Infallible;
+use std::hash::{BuildHasherDefault, Hasher};
+use std::sync::OnceLock;
 
 const DIGEST_OFFSET: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
 const DIGEST_PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
+
+/// Fast non-cryptographic hasher for pointer-address (`usize`) keys inside
+/// transient per-document indices.
+#[derive(Default)]
+struct PtrHasher(u64);
+
+impl Hasher for PtrHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = self.0.wrapping_mul(0x517c_c1b7_2722_0a95) ^ u64::from(byte);
+        }
+    }
+
+    fn write_usize(&mut self, value: usize) {
+        let shifted = u64::try_from(value).unwrap_or(u64::MAX) >> 3;
+        self.0 = shifted.wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+type PtrMap<V> = HashMap<usize, V, BuildHasherDefault<PtrHasher>>;
+
+/// Reports whether `serde_json::Map` always stores keys in sorted order
+/// (true whenever `serde_json`'s `preserve_order` feature is inactive).
+#[must_use]
+pub fn map_is_always_sorted() -> bool {
+    static SORTED: OnceLock<bool> = OnceLock::new();
+    *SORTED.get_or_init(|| {
+        let mut probe = Map::new();
+        probe.insert("b".to_owned(), Value::Null);
+        probe.insert("a".to_owned(), Value::Null);
+        probe.keys().next().map(String::as_str) == Some("a")
+    })
+}
 
 /// Canonical structural metadata for one JSON value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,14 +92,14 @@ impl SchemaValueMetadata {
 
 /// A transient post-order metadata index for one immutable schema document.
 pub struct SchemaMetadataIndex {
-    values: HashMap<usize, SchemaValueMetadata>,
+    values: PtrMap<SchemaValueMetadata>,
 }
 
 impl SchemaMetadataIndex {
     /// Indexes every JSON value while interpreting `schema` as a schema root.
     #[must_use]
     pub fn new(schema: &Value) -> Self {
-        let mut values = HashMap::new();
+        let mut values = PtrMap::default();
         index_value(schema, SchemaTraversalContext::Schema, &mut values);
         Self { values }
     }
@@ -80,6 +119,28 @@ impl SchemaMetadataIndex {
         object: &Map<String, Value>,
         excluded: fn(&str) -> bool,
     ) -> Option<CanonicalJsonMetadata> {
+        if map_is_always_sorted() {
+            let mut count = 0usize;
+            for (key, _) in object {
+                if !excluded(key) {
+                    count += 1;
+                }
+            }
+            let mut digest = DIGEST_OFFSET;
+            update_digest(&mut digest, &[5]);
+            update_digest_len(&mut digest, count);
+            let mut byte_len = 2 + count.saturating_sub(1);
+            for (key, value) in object {
+                if excluded(key) {
+                    continue;
+                }
+                let child = self.get(value)?.canonical;
+                update_digest_sized(&mut digest, key.as_bytes());
+                update_digest(&mut digest, &child.digest.to_be_bytes());
+                byte_len += json_string_len(key) + 1 + child.byte_len;
+            }
+            return Some(CanonicalJsonMetadata { digest, byte_len });
+        }
         let mut entries = object
             .iter()
             .filter(|(key, _)| !excluded(key))
@@ -100,33 +161,59 @@ fn value_address(value: &Value) -> usize {
 fn index_value(
     value: &Value,
     context: SchemaTraversalContext,
-    values: &mut HashMap<usize, SchemaValueMetadata>,
+    values: &mut PtrMap<SchemaValueMetadata>,
 ) -> SchemaValueMetadata {
     let metadata = match value {
         Value::Object(object) => {
-            let mut children = Vec::with_capacity(object.len());
+            let sorted_maps = map_is_always_sorted();
             let mut child_scope = false;
-            for (key, value) in object {
-                let child_context = match context {
-                    SchemaTraversalContext::SchemaMapValues => SchemaTraversalContext::Schema,
-                    SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray => {
-                        schema_child_context_for_keyword(key)
-                    }
-                    SchemaTraversalContext::Data | SchemaTraversalContext::Ref => {
-                        SchemaTraversalContext::Data
-                    }
-                };
-                let child = index_value(value, child_context, values);
-                child_scope |= child.contains_unsafe_reference_scope_keyword;
-                children.push((key.as_str(), child.canonical));
-            }
-            children.sort_unstable_by_key(|(key, _)| *key);
+            let canonical = if sorted_maps {
+                let mut digest = DIGEST_OFFSET;
+                update_digest(&mut digest, &[5]);
+                update_digest_len(&mut digest, object.len());
+                let mut byte_len = 2 + object.len().saturating_sub(1);
+                for (key, value) in object {
+                    let child_context = match context {
+                        SchemaTraversalContext::SchemaMapValues => SchemaTraversalContext::Schema,
+                        SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray => {
+                            schema_child_context_for_keyword(key)
+                        }
+                        SchemaTraversalContext::Data | SchemaTraversalContext::Ref => {
+                            SchemaTraversalContext::Data
+                        }
+                    };
+                    let child = index_value(value, child_context, values);
+                    child_scope |= child.contains_unsafe_reference_scope_keyword;
+                    update_digest_sized(&mut digest, key.as_bytes());
+                    update_digest(&mut digest, &child.canonical.digest.to_be_bytes());
+                    byte_len += json_string_len(key) + 1 + child.canonical.byte_len;
+                }
+                CanonicalJsonMetadata { digest, byte_len }
+            } else {
+                let mut children = Vec::with_capacity(object.len());
+                for (key, value) in object {
+                    let child_context = match context {
+                        SchemaTraversalContext::SchemaMapValues => SchemaTraversalContext::Schema,
+                        SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray => {
+                            schema_child_context_for_keyword(key)
+                        }
+                        SchemaTraversalContext::Data | SchemaTraversalContext::Ref => {
+                            SchemaTraversalContext::Data
+                        }
+                    };
+                    let child = index_value(value, child_context, values);
+                    child_scope |= child.contains_unsafe_reference_scope_keyword;
+                    children.push((key.as_str(), child.canonical));
+                }
+                children.sort_unstable_by_key(|(key, _)| *key);
+                object_metadata(&children)
+            };
             let own_scope = matches!(
                 context,
                 SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray
             ) && object_has_unsafe_reference_scope_keyword(object);
             SchemaValueMetadata {
-                canonical: object_metadata(&children),
+                canonical,
                 contains_unsafe_reference_scope_keyword: own_scope || child_scope,
             }
         }
@@ -140,15 +227,19 @@ fn index_value(
                 }
                 SchemaTraversalContext::SchemaMapValues => SchemaTraversalContext::SchemaMapValues,
             };
-            let mut children = Vec::with_capacity(items.len());
+            let mut digest = DIGEST_OFFSET;
+            update_digest(&mut digest, &[4]);
+            update_digest_len(&mut digest, items.len());
+            let mut byte_len = 2 + items.len().saturating_sub(1);
             let mut child_scope = false;
             for item in items {
                 let child = index_value(item, child_context, values);
                 child_scope |= child.contains_unsafe_reference_scope_keyword;
-                children.push(child.canonical);
+                update_digest(&mut digest, &child.canonical.digest.to_be_bytes());
+                byte_len += child.canonical.byte_len;
             }
             SchemaValueMetadata {
-                canonical: array_metadata(&children),
+                canonical: CanonicalJsonMetadata { digest, byte_len },
                 contains_unsafe_reference_scope_keyword: child_scope,
             }
         }
@@ -170,18 +261,6 @@ fn object_metadata(entries: &[(&str, CanonicalJsonMetadata)]) -> CanonicalJsonMe
         update_digest_sized(&mut digest, key.as_bytes());
         update_digest(&mut digest, &child.digest.to_be_bytes());
         byte_len += json_string_len(key) + 1 + child.byte_len;
-    }
-    CanonicalJsonMetadata { digest, byte_len }
-}
-
-fn array_metadata(children: &[CanonicalJsonMetadata]) -> CanonicalJsonMetadata {
-    let mut digest = DIGEST_OFFSET;
-    update_digest(&mut digest, &[4]);
-    update_digest_len(&mut digest, children.len());
-    let mut byte_len = 2 + children.len().saturating_sub(1);
-    for child in children {
-        update_digest(&mut digest, &child.digest.to_be_bytes());
-        byte_len += child.byte_len;
     }
     CanonicalJsonMetadata { digest, byte_len }
 }
@@ -248,7 +327,7 @@ fn object_has_unsafe_reference_scope_keyword(object: &Map<String, Value>) -> boo
     if let Some(reference) = object.get("$ref")
         && reference
             .as_str()
-            .is_none_or(|reference| parse_definition_reference(reference).is_none())
+            .is_none_or(|reference| parse_definition_reference_parts(reference).is_none())
     {
         return true;
     }
@@ -281,7 +360,7 @@ pub fn canonical_json_string(value: &Value) -> String {
         }
     }
 
-    if sorted(value) {
+    if map_is_always_sorted() || sorted(value) {
         return value.to_string();
     }
     let mut ordered = value.clone();
@@ -399,25 +478,74 @@ impl DefinitionReference {
     }
 }
 
-/// The root definition a local JSON Pointer addresses, in either container.
-///
-/// Returns `None` when the URI reference is invalid, points to another
-/// document, or does not point into a definitions container.
+/// Borrowed view of a parsed local definition reference, avoiding heap
+/// allocation on plain unescaped `#/definitions/<name>` and `#/$defs/<name>` pointers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DefinitionReferenceParts<'a> {
+    /// The container addressed by the reference.
+    pub keyword: DefinitionsKeyword,
+    /// The definition's name, unescaped.
+    pub name: Cow<'a, str>,
+    /// The JSON Pointer below the definition, empty for the definition itself.
+    pub suffix: Cow<'a, str>,
+}
+
+/// Parses a local definition reference without allocating on plain unescaped
+/// `#/definitions/<name>` and `#/$defs/<name>` pointers.
 #[must_use]
-pub fn parse_definition_reference(reference: &str) -> Option<DefinitionReference> {
+pub fn parse_definition_reference_parts(reference: &str) -> Option<DefinitionReferenceParts<'_>> {
+    // Fast path: plain unescaped `#/definitions/<name>` or `#/$defs/<name>` with no suffix.
+    if let Some((keyword, rest)) = reference
+        .strip_prefix("#/definitions/")
+        .map(|rest| (DefinitionsKeyword::Definitions, rest))
+        .or_else(|| {
+            reference
+                .strip_prefix("#/$defs/")
+                .map(|rest| (DefinitionsKeyword::Defs, rest))
+        })
+        && rest
+            .bytes()
+            .all(|byte| is_unencoded_fragment_byte(byte) && byte != b'/' && byte != b'~')
+    {
+        return Some(DefinitionReferenceParts {
+            keyword,
+            name: Cow::Borrowed(rest),
+            suffix: Cow::Borrowed(""),
+        });
+    }
+
     let fragment = decoded_local_reference_fragment(reference)?;
     let (container, rest) = fragment.strip_prefix('/')?.split_once('/')?;
     let keyword = DefinitionsKeyword::ALL
         .into_iter()
         .find(|keyword| keyword.as_str() == container)?;
     let (token, suffix) = match rest.split_once('/') {
-        Some((token, suffix)) => (token, format!("/{suffix}")),
-        None => (rest, String::new()),
+        Some((token, suffix)) => (token, Cow::Owned(format!("/{suffix}"))),
+        None => (rest, Cow::Borrowed("")),
     };
+    let name = Cow::Owned(referencing::unescape_segment(token).into_owned());
+    Some(DefinitionReferenceParts {
+        keyword,
+        name,
+        suffix,
+    })
+}
+
+/// The root definition a local JSON Pointer addresses, in either container.
+///
+/// Returns `None` when the URI reference is invalid, points to another
+/// document, or does not point into a definitions container.
+#[must_use]
+pub fn parse_definition_reference(reference: &str) -> Option<DefinitionReference> {
+    let DefinitionReferenceParts {
+        keyword,
+        name,
+        suffix,
+    } = parse_definition_reference_parts(reference)?;
     Some(DefinitionReference {
         keyword,
-        name: unescape_json_pointer_segment(token),
-        suffix,
+        name: name.into_owned(),
+        suffix: suffix.into_owned(),
     })
 }
 
@@ -452,7 +580,31 @@ fn decoded_local_reference_fragment(reference: &str) -> Option<Cow<'_, str>> {
 /// Whether `byte` may appear unencoded in an RFC 3986 fragment: an
 /// unreserved or sub-delimiter character, `:`, `@`, `/` or `?`.
 fn is_unencoded_fragment_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/?".contains(&byte)
+    matches!(
+        byte,
+        b'0'..=b'9'
+            | b'A'..=b'Z'
+            | b'a'..=b'z'
+            | b'-'
+            | b'.'
+            | b'_'
+            | b'~'
+            | b'!'
+            | b'$'
+            | b'&'
+            | b'\''
+            | b'('
+            | b')'
+            | b'*'
+            | b'+'
+            | b','
+            | b';'
+            | b'='
+            | b':'
+            | b'@'
+            | b'/'
+            | b'?'
+    )
 }
 
 /// Describes how a JSON value is interpreted while traversing a schema.
@@ -639,10 +791,10 @@ pub enum ReferenceSiblings {
 ///
 /// The policy determines whether `$ref` objects are leaves.
 /// References themselves are never resolved or followed.
-pub fn visit_subschemas(
-    schema: &Value,
+pub fn visit_subschemas<'a>(
+    schema: &'a Value,
     reference_siblings: ReferenceSiblings,
-    visitor: &mut impl FnMut(&Value),
+    visitor: &mut impl FnMut(&'a Value),
 ) {
     match reference_siblings {
         ReferenceSiblings::Skip if schema.get("$ref").is_some() => return,
@@ -755,7 +907,7 @@ pub(crate) fn is_schema_position(value: &Value) -> bool {
     matches!(value, Value::Object(_) | Value::Bool(_))
 }
 
-fn visit_schema_value(value: &Value, visitor: &mut impl FnMut(&Value)) {
+fn visit_schema_value<'a>(value: &'a Value, visitor: &mut impl FnMut(&'a Value)) {
     if is_schema_position(value) {
         visitor(value);
     }

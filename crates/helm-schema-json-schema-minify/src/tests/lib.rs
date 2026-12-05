@@ -26,7 +26,7 @@ fn generated_reference_inlining_is_one_step_and_preserves_other_scopes() {
         },
         "default": {"$ref": "#/$defs/1"}
     });
-    let replacements = BTreeMap::from([
+    let replacements = AHashMap::from([
         ("1".to_string(), json!({"$ref": "#/$defs/2"})),
         ("2".to_string(), json!({"type": "string"})),
     ]);
@@ -504,7 +504,7 @@ fn digest_collisions_still_require_exact_canonical_identity() {
         digest: 0,
         byte_len: first_canonical.len(),
     };
-    let candidates = HashMap::from([(
+    let candidates = AHashMap::from([(
         fingerprint,
         vec![
             ExactCandidate {

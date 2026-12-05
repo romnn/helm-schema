@@ -7,12 +7,13 @@
 
 mod paths;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ahash::{AHashMap, AHashSet};
 use helm_schema_json_schema_walk::{
-    DefinitionsKeyword, ReferenceSiblings, canonical_json_string, parse_definition_reference,
-    visit_subschemas, visit_subschemas_mut,
+    DefinitionReferenceParts, DefinitionsKeyword, ReferenceSiblings, canonical_json_string,
+    parse_definition_reference_parts, visit_subschemas, visit_subschemas_mut,
 };
 use serde_json::{Map, Value};
 
@@ -206,16 +207,21 @@ fn inspect_references(schema: &Value) -> Option<BTreeSet<String>> {
         if let Some(object) = node.as_object()
             && let Some(reference) = object.get("$ref").and_then(Value::as_str)
         {
-            let Some(parsed) = parse_definition_reference(reference) else {
+            let Some(DefinitionReferenceParts {
+                keyword,
+                name,
+                suffix,
+            }) = parse_definition_reference_parts(reference)
+            else {
                 return false;
             };
-            if parsed.keyword != DefinitionsKeyword::Definitions
-                || !definitions.contains_key(&parsed.name)
+            if keyword != DefinitionsKeyword::Definitions
+                || !definitions.contains_key(name.as_ref())
             {
                 return false;
             }
-            if !parsed.suffix.is_empty() || object.len() != 1 {
-                pinned.insert(parsed.name);
+            if !suffix.is_empty() || object.len() != 1 {
+                pinned.insert(name.into_owned());
             }
         }
         let mut ok = true;
@@ -243,15 +249,22 @@ fn private_definition_keys(
         .collect()
 }
 
-fn pure_def_ref(value: &Value) -> Option<String> {
+pub(super) fn pure_def_ref_borrowed(value: &Value) -> Option<Cow<'_, str>> {
     let object = value.as_object()?;
     if object.len() != 1 {
         return None;
     }
     let reference = object.get("$ref")?.as_str()?;
-    let parsed = parse_definition_reference(reference)?;
-    (parsed.keyword == DefinitionsKeyword::Definitions && parsed.suffix.is_empty())
-        .then_some(parsed.name)
+    let DefinitionReferenceParts {
+        keyword,
+        name,
+        suffix,
+    } = parse_definition_reference_parts(reference)?;
+    (keyword == DefinitionsKeyword::Definitions && suffix.is_empty()).then_some(name)
+}
+
+fn pure_def_ref(value: &Value) -> Option<String> {
+    pure_def_ref_borrowed(value).map(Cow::into_owned)
 }
 
 fn is_true_schema(value: &Value) -> bool {
@@ -968,8 +981,10 @@ fn merge_if_then_in_all_of(arms: Vec<Value>, depth: usize) -> Vec<Value> {
     others
 }
 
-fn split_and_subsume_arms(arms: &[Value], inner: &str) -> (Vec<Vec<(String, Value)>>, Vec<usize>) {
-    let mut parts_per_arm: Vec<Vec<(String, Value)>> = Vec::with_capacity(arms.len());
+type ArmParts<'a> = Vec<(String, &'a Value)>;
+
+fn split_and_subsume_arms<'a>(arms: &'a [Value], inner: &str) -> (Vec<ArmParts<'a>>, Vec<usize>) {
+    let mut parts_per_arm: Vec<ArmParts<'a>> = Vec::with_capacity(arms.len());
     for arm in arms {
         let raw_slice: &[Value] = if let Some(object) = arm.as_object()
             && object.len() == 1
@@ -980,14 +995,19 @@ fn split_and_subsume_arms(arms: &[Value], inner: &str) -> (Vec<Vec<(String, Valu
         } else {
             std::slice::from_ref(arm)
         };
-        let mut seen = AHashSet::with_capacity(raw_slice.len());
-        let mut parts = Vec::with_capacity(raw_slice.len());
-        for part in raw_slice {
-            let key = canonical_json_string(part);
-            if seen.insert(key.clone()) {
-                parts.push((key, part.clone()));
+        let parts = if let [only] = raw_slice {
+            vec![(canonical_json_string(only), only)]
+        } else {
+            let mut seen = AHashSet::with_capacity(raw_slice.len());
+            let mut parts = Vec::with_capacity(raw_slice.len());
+            for part in raw_slice {
+                let key = canonical_json_string(part);
+                if seen.insert(key.clone()) {
+                    parts.push((key, part));
+                }
             }
-        }
+            parts
+        };
         parts_per_arm.push(parts);
     }
 
@@ -1030,7 +1050,7 @@ struct FactorContext<'a> {
 }
 
 fn build_factored_group(
-    parts_per_arm: &[Vec<(String, Value)>],
+    parts_per_arm: &[ArmParts<'_>],
     kept_indices: &[usize],
     group_positions: &[usize],
     element_by_key: &AHashMap<&str, &Value>,
@@ -1071,7 +1091,7 @@ fn build_factored_group(
         let mut rest: Vec<Value> = parts
             .iter()
             .filter(|(key, _)| !common_keys.contains(key.as_str()))
-            .map(|(_, value)| value.clone())
+            .map(|(_, value)| (*value).clone())
             .collect();
         if rest.is_empty() {
             absorbed = true;
@@ -1140,6 +1160,46 @@ fn finish_unfactored(
     )
 }
 
+fn is_sole_inner_junction(arm: &Value, inner: &str) -> bool {
+    arm.as_object().is_some_and(|object| {
+        object.len() == 1
+            && object
+                .get(inner)
+                .and_then(Value::as_array)
+                .is_some_and(|nested| !nested.is_empty())
+    })
+}
+
+fn select_best_factor_group<'a>(
+    parts_per_arm: &'a [ArmParts<'a>],
+    active: &[usize],
+    occurrences: &mut BTreeMap<&'a str, Vec<usize>>,
+    element_by_key: &mut AHashMap<&'a str, &'a Value>,
+) -> Option<&'a str> {
+    occurrences.clear();
+    element_by_key.clear();
+    for (pos, &arm_index) in active.iter().enumerate() {
+        let Some(parts) = parts_per_arm.get(arm_index) else {
+            continue;
+        };
+        for (key, value) in parts {
+            occurrences.entry(key.as_str()).or_default().push(pos);
+            element_by_key.entry(key.as_str()).or_insert(*value);
+        }
+    }
+
+    let mut best: Option<(&'a str, usize)> = None;
+    for (key, positions) in occurrences.iter() {
+        if positions.len() >= 2 {
+            let gross = (positions.len() - 1).saturating_mul(key.len() + 1);
+            if gross > 16 && best.is_none_or(|(_, best_score)| gross > best_score) {
+                best = Some((key, gross));
+            }
+        }
+    }
+    best.map(|(best_key, _)| best_key)
+}
+
 /// Distributive factoring and subsumption for `outer` (`allOf`/`anyOf`) over
 /// `inner` (`anyOf`/`allOf`).
 fn factor_distributive(
@@ -1151,88 +1211,111 @@ fn factor_distributive(
 ) -> (Vec<Value>, bool) {
     // Fast skip: if no arm is a sole `inner` junction, neither subsumption nor
     // distributive factoring can combine any arms (arms are already deduped).
-    if !arms.iter().any(|arm| {
-        arm.as_object().is_some_and(|object| {
-            object.len() == 1
-                && object
-                    .get(inner)
-                    .and_then(Value::as_array)
-                    .is_some_and(|nested| !nested.is_empty())
-        })
-    }) {
+    if !arms.iter().any(|arm| is_sole_inner_junction(arm, inner)) {
         return (arms, false);
     }
     let orig_len = arms.len();
-    let (parts_per_arm, kept_indices) = split_and_subsume_arms(&arms, inner);
-    let subsumed = kept_indices.len() != orig_len;
-    let max_arm_height = kept_indices
-        .iter()
-        .filter_map(|&index| arms.get(index))
-        .map(value_height)
-        .max()
-        .unwrap_or(0);
-    if kept_indices.len() <= 1
-        || max_levels == 0
-        || depth.saturating_add(4).saturating_add(max_arm_height) > MAX_JSON_DEPTH
-    {
-        return finish_unfactored(arms, &kept_indices, subsumed);
-    }
-
-    let mut occurrences: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-    let mut element_by_key: AHashMap<&str, &Value> = AHashMap::new();
-    for (pos, &arm_index) in kept_indices.iter().enumerate() {
-        let Some(parts) = parts_per_arm.get(arm_index) else {
-            continue;
-        };
-        for (key, value) in parts {
-            occurrences.entry(key.as_str()).or_default().push(pos);
-            element_by_key.entry(key.as_str()).or_insert(value);
-        }
-    }
-
-    let mut best: Option<(&str, usize)> = None;
-    for (key, positions) in &occurrences {
-        if positions.len() >= 2 {
-            let gross = (positions.len() - 1).saturating_mul(key.len() + 1);
-            if gross > 16 && best.is_none_or(|(_, best_score)| gross > best_score) {
-                best = Some((key, gross));
-            }
-        }
-    }
-
-    let Some((best_key, _)) = best else {
-        return finish_unfactored(arms, &kept_indices, subsumed);
-    };
-    let Some(group_positions) = occurrences.get(best_key) else {
-        return (arms, false);
-    };
+    let started_exact_dedup = orig_len > 256;
     let ctx = FactorContext {
         outer,
         inner,
         depth,
         max_levels,
     };
-    let Some(factored) = build_factored_group(
-        &parts_per_arm,
-        &kept_indices,
-        group_positions,
-        &element_by_key,
-        &ctx,
-    ) else {
-        return (arms, false);
+
+    let (active, result, subsumed, factored_any) = {
+        let (parts_per_arm, kept_indices) = split_and_subsume_arms(&arms, inner);
+        let subsumed = kept_indices.len() != orig_len;
+        if kept_indices.len() <= 1 || max_levels == 0 {
+            (kept_indices, Vec::new(), subsumed, false)
+        } else {
+            let heights: Vec<usize> = arms.iter().map(value_height).collect();
+            let mut active = kept_indices;
+            let mut result: Vec<Value> = Vec::new();
+            let mut factored_any = false;
+            let mut occurrences: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+            let mut element_by_key: AHashMap<&str, &Value> = AHashMap::new();
+
+            loop {
+                if active.len() <= 1
+                    || !active
+                        .iter()
+                        .filter_map(|&index| arms.get(index))
+                        .any(|arm| is_sole_inner_junction(arm, inner))
+                {
+                    break;
+                }
+                // Preserve exact transition from exact-dedup (>256 arms) to subset-subsumption (<=256 arms).
+                if started_exact_dedup && factored_any && active.len() <= 256 {
+                    let remaining: Vec<Value> = active
+                        .iter()
+                        .filter_map(|&index| arms.get(index).cloned())
+                        .collect();
+                    let (rest, _) = factor_distributive(remaining, outer, inner, depth, max_levels);
+                    result.extend(rest);
+                    return (result, true);
+                }
+                let max_arm_height = active
+                    .iter()
+                    .filter_map(|&index| heights.get(index).copied())
+                    .max()
+                    .unwrap_or(0);
+                if depth.saturating_add(4).saturating_add(max_arm_height) > MAX_JSON_DEPTH {
+                    break;
+                }
+
+                let Some(best_key) = select_best_factor_group(
+                    &parts_per_arm,
+                    &active,
+                    &mut occurrences,
+                    &mut element_by_key,
+                ) else {
+                    break;
+                };
+                let Some(group_positions) = occurrences.get(best_key) else {
+                    break;
+                };
+                let Some(factored) = build_factored_group(
+                    &parts_per_arm,
+                    &active,
+                    group_positions,
+                    &element_by_key,
+                    &ctx,
+                ) else {
+                    break;
+                };
+
+                result.push(factored);
+                factored_any = true;
+
+                // `group_positions` is strictly increasing; filter remaining arms in O(active.len()).
+                let mut group_iter = group_positions.iter().copied().peekable();
+                let mut next_active =
+                    Vec::with_capacity(active.len().saturating_sub(group_positions.len()));
+                for (pos, arm_index) in active.into_iter().enumerate() {
+                    if group_iter.peek() == Some(&pos) {
+                        group_iter.next();
+                    } else {
+                        next_active.push(arm_index);
+                    }
+                }
+                active = next_active;
+                if active.is_empty() {
+                    return (result, true);
+                }
+            }
+            (active, result, subsumed, factored_any)
+        }
     };
 
-    let group_set: AHashSet<usize> = group_positions.iter().copied().collect();
-    let other_arms: Vec<Value> = kept_indices
-        .iter()
-        .enumerate()
-        .filter(|(pos, _)| !group_set.contains(pos))
-        .filter_map(|(_, &arm_index)| arms.get(arm_index).cloned())
-        .collect();
-
-    let mut result = vec![factored];
-    if !other_arms.is_empty() {
-        result.extend(factor_distributive(other_arms, outer, inner, depth, max_levels).0);
+    if !factored_any {
+        return finish_unfactored(arms, &active, subsumed);
+    }
+    let mut result = result;
+    for arm_index in active {
+        if let Some(arm) = arms.get(arm_index) {
+            result.push(arm.clone());
+        }
     }
     (result, true)
 }
@@ -1242,7 +1325,7 @@ fn dedup_private_definitions(schema: &mut Value, private: &BTreeSet<String>) -> 
         return false;
     };
     let mut by_canonical: AHashMap<String, String> = AHashMap::new();
-    let mut remap: HashMap<String, String> = HashMap::new();
+    let mut remap: AHashMap<String, String> = AHashMap::new();
 
     // Seed with non-private definitions first so private duplicates merge into them.
     for (name, body) in defs {
@@ -1257,11 +1340,11 @@ fn dedup_private_definitions(schema: &mut Value, private: &BTreeSet<String>) -> 
         if !private.contains(name) {
             continue;
         }
-        if let Some(target) = pure_def_ref(body)
-            && target != *name
-            && defs.contains_key(&target)
+        if let Some(target) = pure_def_ref_borrowed(body)
+            && target.as_ref() != name.as_str()
+            && defs.contains_key(target.as_ref())
         {
-            remap.insert(name.clone(), target);
+            remap.insert(name.clone(), target.into_owned());
             continue;
         }
         let key = canonical_json_string(body);
@@ -1277,10 +1360,10 @@ fn dedup_private_definitions(schema: &mut Value, private: &BTreeSet<String>) -> 
     }
 
     // Resolve alias chains safely without looping on cycles.
-    let mut resolved = HashMap::with_capacity(remap.len());
+    let mut resolved = AHashMap::with_capacity(remap.len());
     for start in remap.keys() {
         let mut current = start.as_str();
-        let mut seen = HashSet::new();
+        let mut seen = AHashSet::new();
         while let Some(next) = remap.get(current) {
             if !seen.insert(current) {
                 break;
@@ -1304,15 +1387,14 @@ fn dedup_private_definitions(schema: &mut Value, private: &BTreeSet<String>) -> 
     true
 }
 
-fn rewrite_def_refs(node: &mut Value, remap: &HashMap<String, String>) {
-    if let Some(target) = pure_def_ref(node)
-        && let Some(replacement) = remap.get(&target)
-        && let Some(object) = node.as_object_mut()
+fn rewrite_def_refs(node: &mut Value, remap: &AHashMap<String, String>) {
+    if let Some(target) = pure_def_ref_borrowed(node)
+        && let Some(replacement) = remap.get(target.as_ref())
     {
-        object.insert(
-            "$ref".to_owned(),
-            Value::String(DefinitionsKeyword::Definitions.reference(replacement)),
-        );
+        let replacement = DefinitionsKeyword::Definitions.reference(replacement);
+        if let Some(object) = node.as_object_mut() {
+            object.insert("$ref".to_owned(), Value::String(replacement));
+        }
         return;
     }
     visit_subschemas_mut(node, ReferenceSiblings::Visit, &mut |child| {
@@ -1331,32 +1413,46 @@ struct DefUsage {
 }
 
 fn collect_usage(schema: &Value) -> DefUsage {
+    fn bump_count(map: &mut AHashMap<String, usize>, name: &str) {
+        if let Some(count) = map.get_mut(name) {
+            *count += 1;
+        } else {
+            map.insert(name.to_owned(), 1);
+        }
+    }
+
     fn walk(node: &Value, depth: usize, is_root: bool, usage: &mut DefUsage) {
         if !is_root && has_reference_scope(node) {
             return;
         }
         if let Some(object) = node.as_object() {
             if let Some(reference) = object.get("$ref").and_then(Value::as_str)
-                && let Some(parsed) = parse_definition_reference(reference)
-                && parsed.keyword == DefinitionsKeyword::Definitions
+                && let Some(DefinitionReferenceParts {
+                    keyword: DefinitionsKeyword::Definitions,
+                    name,
+                    suffix: _,
+                }) = parse_definition_reference_parts(reference)
             {
-                *usage.total.entry(parsed.name.clone()).or_insert(0) += 1;
-                let entry = usage.max_site_depth.entry(parsed.name).or_insert(0);
-                if depth > *entry {
-                    *entry = depth;
+                bump_count(&mut usage.total, name.as_ref());
+                if let Some(entry) = usage.max_site_depth.get_mut(name.as_ref()) {
+                    if depth > *entry {
+                        *entry = depth;
+                    }
+                } else {
+                    usage.max_site_depth.insert(name.into_owned(), depth);
                 }
             }
             if let Some(items) = object.get("allOf").and_then(Value::as_array) {
                 for item in items {
-                    if let Some(name) = pure_def_ref(item) {
-                        *usage.in_all_of.entry(name).or_insert(0) += 1;
+                    if let Some(name) = pure_def_ref_borrowed(item) {
+                        bump_count(&mut usage.in_all_of, name.as_ref());
                     }
                 }
             }
             if let Some(items) = object.get("anyOf").and_then(Value::as_array) {
                 for item in items {
-                    if let Some(name) = pure_def_ref(item) {
-                        *usage.in_any_of.entry(name).or_insert(0) += 1;
+                    if let Some(name) = pure_def_ref_borrowed(item) {
+                        bump_count(&mut usage.in_any_of, name.as_ref());
                     }
                 }
             }
@@ -1630,8 +1726,8 @@ fn substitute_and_splice(node: &mut Value, bodies: &AHashMap<String, Value>, is_
     if !is_root && has_reference_scope(node) {
         return;
     }
-    if let Some(name) = pure_def_ref(node)
-        && let Some(replacement) = bodies.get(&name)
+    if let Some(name) = pure_def_ref_borrowed(node)
+        && let Some(replacement) = bodies.get(name.as_ref())
     {
         node.clone_from(replacement);
         return;
@@ -1716,21 +1812,24 @@ fn repair_junction_pairs(
                 saved > overhead
             })
             .collect();
-        ranked.sort_unstable_by(|(left_key, left_count), (right_key, right_count)| {
-            right_count.cmp(left_count).then_with(|| {
-                let left_s = (
-                    left_key.0,
-                    interner.keys.get(left_key.1 as usize).map(String::as_str),
-                    interner.keys.get(left_key.2 as usize).map(String::as_str),
-                );
-                let right_s = (
-                    right_key.0,
-                    interner.keys.get(right_key.1 as usize).map(String::as_str),
-                    interner.keys.get(right_key.2 as usize).map(String::as_str),
-                );
-                left_s.cmp(&right_s)
-            })
-        });
+        ranked.sort_unstable_by(
+            |((left_kw, left_a, left_b), left_count),
+             ((right_kw, right_a, right_b), right_count)| {
+                right_count.cmp(left_count).then_with(|| {
+                    let left_s = (
+                        left_kw,
+                        interner.keys.get(*left_a as usize).map(String::as_str),
+                        interner.keys.get(*left_b as usize).map(String::as_str),
+                    );
+                    let right_s = (
+                        right_kw,
+                        interner.keys.get(*right_a as usize).map(String::as_str),
+                        interner.keys.get(*right_b as usize).map(String::as_str),
+                    );
+                    left_s.cmp(&right_s)
+                })
+            },
+        );
 
         let mut chosen_all_of: BTreeMap<(String, String), Value> = BTreeMap::new();
         let mut chosen_any_of: BTreeMap<(String, String), Value> = BTreeMap::new();
@@ -1778,14 +1877,54 @@ fn repair_junction_pairs(
             break;
         }
 
+        let all_of_index = PairReplacementIndex::from_map(chosen_all_of);
+        let any_of_index = PairReplacementIndex::from_map(chosen_any_of);
         let new_def_names: AHashSet<String> =
             new_defs.iter().map(|(name, _)| name.clone()).collect();
-        apply_pair_replacements(schema, true, &chosen_all_of, &chosen_any_of, &new_def_names);
+        apply_pair_replacements(schema, true, &all_of_index, &any_of_index, &new_def_names);
         if let Some(defs) = schema.get_mut("definitions").and_then(Value::as_object_mut) {
             for (name, body) in new_defs {
                 defs.insert(name, body);
             }
         }
+    }
+}
+
+struct ChosenPair {
+    left: String,
+    right: String,
+    reference: Value,
+}
+
+/// Disjoint pair-replacement index keyed by member canonical string so
+/// `apply_pair_replacements` is `O(arms)` per junction instead of `O(arms + pairs)`.
+struct PairReplacementIndex {
+    pairs: Vec<ChosenPair>,
+    element_to_pair: AHashMap<String, usize>,
+}
+
+impl PairReplacementIndex {
+    fn from_map(map: BTreeMap<(String, String), Value>) -> Self {
+        let mut pairs = Vec::with_capacity(map.len());
+        let mut element_to_pair = AHashMap::with_capacity(map.len() * 2);
+        for ((left, right), reference) in map {
+            let index = pairs.len();
+            element_to_pair.insert(left.clone(), index);
+            element_to_pair.insert(right.clone(), index);
+            pairs.push(ChosenPair {
+                left,
+                right,
+                reference,
+            });
+        }
+        Self {
+            pairs,
+            element_to_pair,
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.pairs.is_empty()
     }
 }
 
@@ -1833,27 +1972,48 @@ fn scan_junction_pairs(
 fn apply_pair_replacements(
     node: &mut Value,
     is_root: bool,
-    all_of_pairs: &BTreeMap<(String, String), Value>,
-    any_of_pairs: &BTreeMap<(String, String), Value>,
+    all_of_pairs: &PairReplacementIndex,
+    any_of_pairs: &PairReplacementIndex,
     skip_defs: &AHashSet<String>,
 ) {
     if !is_root && has_reference_scope(node) {
         return;
     }
     if let Some(object) = node.as_object_mut() {
-        for (kw, pairs) in [("allOf", all_of_pairs), ("anyOf", any_of_pairs)] {
-            if pairs.is_empty() {
+        for (kw, index) in [("allOf", all_of_pairs), ("anyOf", any_of_pairs)] {
+            if index.is_empty() {
                 continue;
             }
             if let Some(Value::Array(items)) = object.get_mut(kw)
                 && items.len() >= 2
             {
-                let mut keys: Vec<String> = items.iter().map(canonical_json_string).collect();
-                let mut present: AHashSet<String> = keys.iter().cloned().collect();
-                for ((left, right), reference) in pairs {
-                    if !present.contains(left) || !present.contains(right) {
-                        continue;
+                let mut keys: Vec<String> = Vec::with_capacity(items.len());
+                let mut hit_counts: AHashMap<usize, u8> = AHashMap::new();
+                for item in items.iter() {
+                    let key = canonical_json_string(item);
+                    if let Some(&pair_idx) = index.element_to_pair.get(&key) {
+                        let entry = hit_counts.entry(pair_idx).or_insert(0);
+                        *entry = entry.saturating_add(1);
                     }
+                    keys.push(key);
+                }
+                let mut candidate_pairs: Vec<usize> = hit_counts
+                    .into_iter()
+                    .filter_map(|(pair_idx, count)| (count >= 2).then_some(pair_idx))
+                    .collect();
+                if candidate_pairs.is_empty() {
+                    continue;
+                }
+                candidate_pairs.sort_unstable();
+                for pair_idx in candidate_pairs {
+                    let Some(ChosenPair {
+                        left,
+                        right,
+                        reference,
+                    }) = index.pairs.get(pair_idx)
+                    else {
+                        continue;
+                    };
                     let left_pos = keys.iter().position(|key| key == left);
                     let right_pos = keys.iter().position(|key| key == right);
                     if let (Some(left_pos), Some(right_pos)) = (left_pos, right_pos)
@@ -1868,10 +2028,7 @@ fn apply_pair_replacements(
                         keys.remove(high);
                         items.remove(low);
                         keys.remove(low);
-                        present.remove(left);
-                        present.remove(right);
                         let ref_key = canonical_json_string(reference);
-                        present.insert(ref_key.clone());
                         items.push(reference.clone());
                         keys.push(ref_key);
                     }

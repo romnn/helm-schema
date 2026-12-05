@@ -1,8 +1,10 @@
-use std::collections::{BTreeSet, HashMap, hash_map};
+use std::borrow::Cow;
+use std::collections::{BTreeSet, hash_map};
 
+use ahash::{AHashMap, AHashSet};
 use helm_schema_json_schema_walk::{
-    GENERATED_DEFINITIONS, ReferenceSiblings, parse_definition_reference, visit_subschemas,
-    visit_subschemas_mut,
+    DefinitionReferenceParts, GENERATED_DEFINITIONS, ReferenceSiblings, parse_definition_reference,
+    parse_definition_reference_parts, visit_subschemas, visit_subschemas_mut,
 };
 use serde_json::{Value, json};
 
@@ -39,13 +41,13 @@ pub(crate) fn flatten_junctions(schema: &mut Value) {
         .iter()
         .filter(|(_, body)| !protected.contains(&value_address(body)))
         .filter_map(|(name, body)| Some((name.clone(), (junction_keyword(body)?, 0))))
-        .collect::<HashMap<_, _>>();
+        .collect::<AHashMap<_, _>>();
     count_definition_uses(schema, &mut candidates);
     let mut selected = BTreeSet::new();
     find_splices(schema, &protected, &candidates, &mut selected);
 
     // Keep map entries until the splices finish so other protected positions retain their addresses.
-    let mut removed = HashMap::new();
+    let mut removed = AHashMap::new();
     if let Some(definitions) = schema.get_mut(container).and_then(Value::as_object_mut) {
         for (name, body) in definitions {
             if selected.contains(name) {
@@ -74,15 +76,18 @@ fn junction_keyword(node: &Value) -> Option<&'static str> {
         .find(|keyword| node.get(keyword).is_some_and(Value::is_array))
 }
 
-fn whole_definition_reference(node: &Value) -> Option<String> {
-    let reference = parse_definition_reference(node.get("$ref")?.as_str()?)?;
-    (reference.keyword == GENERATED_DEFINITIONS && reference.suffix.is_empty())
-        .then_some(reference.name)
+fn whole_definition_reference(node: &Value) -> Option<Cow<'_, str>> {
+    let DefinitionReferenceParts {
+        keyword,
+        name,
+        suffix,
+    } = parse_definition_reference_parts(node.get("$ref")?.as_str()?)?;
+    (keyword == GENERATED_DEFINITIONS && suffix.is_empty()).then_some(name)
 }
 
-fn count_definition_uses(node: &Value, candidates: &mut HashMap<String, (&'static str, usize)>) {
+fn count_definition_uses(node: &Value, candidates: &mut AHashMap<String, (&'static str, usize)>) {
     if let Some(name) = whole_definition_reference(node)
-        && let Some((_, count)) = candidates.get_mut(&name)
+        && let Some((_, count)) = candidates.get_mut(name.as_ref())
     {
         *count += 1;
     }
@@ -93,8 +98,8 @@ fn count_definition_uses(node: &Value, candidates: &mut HashMap<String, (&'stati
 
 fn find_splices(
     node: &Value,
-    protected: &BTreeSet<usize>,
-    candidates: &HashMap<String, (&'static str, usize)>,
+    protected: &AHashSet<usize>,
+    candidates: &AHashMap<String, (&'static str, usize)>,
     selected: &mut BTreeSet<String>,
 ) {
     for keyword in ["allOf", "anyOf"] {
@@ -105,9 +110,9 @@ fn find_splices(
             for item in items {
                 if item.as_object().is_some_and(|object| object.len() == 1)
                     && let Some(name) = whole_definition_reference(item)
-                    && candidates.get(&name) == Some(&(keyword, 1))
+                    && candidates.get(name.as_ref()) == Some(&(keyword, 1))
                 {
-                    selected.insert(name);
+                    selected.insert(name.into_owned());
                 }
             }
         }
@@ -121,8 +126,8 @@ fn find_splices(
 
 fn splice_junctions(
     node: &mut Value,
-    protected: &BTreeSet<usize>,
-    removed: &mut HashMap<String, Value>,
+    protected: &AHashSet<usize>,
+    removed: &mut AHashMap<String, Value>,
 ) {
     for keyword in ["allOf", "anyOf"] {
         if let Some(array) = node.get_mut(keyword)
@@ -134,7 +139,7 @@ fn splice_junctions(
             while let Some(mut arm) = pending.pop() {
                 if arm.as_object().is_some_and(|object| object.len() == 1) {
                     if let Some(name) = whole_definition_reference(&arm)
-                        && let Some(body) = removed.remove(&name)
+                        && let Some(body) = removed.remove(name.as_ref())
                     {
                         arm = body;
                     }
@@ -168,7 +173,7 @@ pub(crate) fn share_groups(schema: &mut Value, minimum: usize) -> Vec<String> {
         return Vec::new();
     };
     let prefix = GENERATED_DEFINITIONS.reference("");
-    let mut demand = HashMap::<String, usize>::new();
+    let mut demand = AHashMap::<String, usize>::new();
     visit_junctions(schema, minimum, &mut |_, _, items| {
         for reference in items
             .iter()
@@ -200,9 +205,9 @@ pub(crate) fn share_groups(schema: &mut Value, minimum: usize) -> Vec<String> {
         .iter()
         .enumerate()
         .map(|(rank, reference)| (reference.as_str(), rank))
-        .collect::<HashMap<_, _>>();
+        .collect::<AHashMap<_, _>>();
     let mut groups = ReferenceGroups::default();
-    let mut roots = HashMap::new();
+    let mut roots = AHashMap::new();
     visit_junctions(schema, minimum, &mut |node, keyword, items| {
         let address = value_address(node);
         if protected.contains(&address) {
@@ -293,7 +298,7 @@ struct Group {
 #[derive(Default)]
 struct ReferenceGroups {
     groups: Vec<Group>,
-    interned: HashMap<Group, usize>,
+    interned: AHashMap<Group, usize>,
 }
 
 impl ReferenceGroups {
@@ -390,7 +395,7 @@ impl ReferenceGroups {
     fn rewrite_junctions(
         &self,
         node: &mut Value,
-        roots: &HashMap<usize, (&'static str, Operand)>,
+        roots: &AHashMap<usize, (&'static str, Operand)>,
         references: &[String],
         names: &[Option<String>],
         prefix: &str,

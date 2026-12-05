@@ -3,12 +3,12 @@
 mod equivalence;
 mod predicates;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::hash::{BuildHasher as _, RandomState};
+use std::collections::BTreeMap;
 
+use ahash::{AHashMap, AHashSet, RandomState};
 use helm_schema_json_schema_walk::{
-    DefinitionsKeyword, ReferenceSiblings, local_reference_fragment, parse_definition_reference,
-    visit_subschemas, visit_subschemas_mut,
+    DefinitionReferenceParts, DefinitionsKeyword, ReferenceSiblings, local_reference_fragment,
+    map_is_always_sorted, parse_definition_reference_parts, visit_subschemas, visit_subschemas_mut,
 };
 use serde_json::Value;
 
@@ -51,9 +51,10 @@ pub(crate) fn compact_with_canonical_junctions(
     tracing::Span::current().record("definitions", graph.vertices.len() - 1);
 
     let hasher = RandomState::new();
-    let mut interned = HashMap::<(DefinitionsKeyword, u64), Vec<usize>>::new();
+    let mut interned = AHashMap::<(DefinitionsKeyword, u64), Vec<usize>>::new();
     let mut representatives = (0..graph.vertices.len()).collect::<Vec<_>>();
     let mut removed = Vec::new();
+    let empty_protected = AHashSet::new();
     for id in order {
         let Some(definition) = graph.shareable(id) else {
             if let Some(meanings) = &mut meanings
@@ -74,7 +75,7 @@ pub(crate) fn compact_with_canonical_junctions(
         }
         graph.rewrite_references(&mut body, &representatives, false);
         if canonical_junctions {
-            normalize_logical_schema_at(&mut body, &BTreeSet::new(), true);
+            normalize_logical_schema_at(&mut body, &empty_protected, true);
             if let Some(child) = singleton_junction(&mut body) {
                 body = child;
             }
@@ -113,18 +114,8 @@ pub(crate) fn compact_with_canonical_junctions(
         }
     }
     tracing::Span::current().record("removed", removed.len());
-    if let Some(meanings) = &mut meanings
-        && let Some(root) = schema.as_object_mut()
-    {
-        let definitions = root.remove("definitions");
-        visit_subschemas_mut(schema, ReferenceSiblings::Skip, &mut |child| {
-            meanings.reduce(child, false);
-        });
-        if let Some(definitions) = definitions
-            && let Some(root) = schema.as_object_mut()
-        {
-            root.insert("definitions".into(), definitions);
-        }
+    if let Some(meanings) = &mut meanings {
+        reduce_root_meanings(schema, meanings);
     }
     for id in removed {
         if let Some(definition) = graph.definition(id) {
@@ -132,6 +123,21 @@ pub(crate) fn compact_with_canonical_junctions(
         }
     }
     graph.rewrite_references(schema, &representatives, true);
+}
+
+fn reduce_root_meanings(schema: &mut Value, meanings: &mut equivalence::Equivalence) {
+    let Some(root) = schema.as_object_mut() else {
+        return;
+    };
+    let definitions = root.remove("definitions");
+    visit_subschemas_mut(schema, ReferenceSiblings::Skip, &mut |child| {
+        meanings.reduce(child, false);
+    });
+    if let Some(definitions) = definitions
+        && let Some(root) = schema.as_object_mut()
+    {
+        root.insert("definitions".into(), definitions);
+    }
 }
 
 fn singleton_junction(body: &mut Value) -> Option<Value> {
@@ -211,7 +217,7 @@ struct Vertex {
 
 struct DefinitionGraph {
     vertices: Vec<Vertex>,
-    references: HashMap<String, usize>,
+    references: AHashMap<String, usize>,
 }
 
 impl DefinitionGraph {
@@ -219,19 +225,29 @@ impl DefinitionGraph {
         let protected = protected_reference_targets(schema)?;
         let mut graph = Self {
             vertices: vec![Vertex::default()],
-            references: HashMap::new(),
+            references: AHashMap::new(),
         };
-        let mut names = HashMap::<DefinitionsKeyword, HashMap<&str, usize>>::new();
-        let mut locations = HashMap::new();
+        let mut names = AHashMap::<DefinitionsKeyword, AHashMap<&str, usize>>::new();
+        let mut locations = AHashMap::new();
+        let sorted_maps = map_is_always_sorted();
         for container in DefinitionsKeyword::ALL {
             let Some(definitions) = schema.get(container.as_str()).and_then(Value::as_object)
             else {
                 continue;
             };
-            let mut definitions = definitions.iter().collect::<Vec<_>>();
-            definitions.sort_unstable_by_key(|(name, _)| *name);
+            let mut ordered;
+            let entries: Vec<(&String, &Value)> = if sorted_maps {
+                definitions.iter().collect()
+            } else {
+                ordered = definitions.iter().collect::<Vec<_>>();
+                ordered.sort_unstable_by_key(|(name, _)| *name);
+                ordered
+            };
             let namespace = names.entry(container).or_default();
-            for (name, body) in definitions {
+            namespace.reserve(entries.len());
+            locations.reserve(entries.len());
+            graph.vertices.reserve(entries.len());
+            for (name, body) in entries {
                 let id = graph.vertices.len();
                 let address = value_address(body);
                 locations.insert(address, id);
@@ -294,8 +310,8 @@ impl DefinitionGraph {
         &mut self,
         schema: &Value,
         source: Source,
-        names: &HashMap<DefinitionsKeyword, HashMap<&str, usize>>,
-        locations: &HashMap<usize, usize>,
+        names: &AHashMap<DefinitionsKeyword, AHashMap<&str, usize>>,
+        locations: &AHashMap<usize, usize>,
     ) -> Option<()> {
         let Source {
             id,
@@ -359,7 +375,7 @@ impl DefinitionGraph {
     }
 
     fn finish_order(&self) -> Vec<usize> {
-        let mut seen = HashSet::with_capacity(self.vertices.len());
+        let mut seen = AHashSet::with_capacity(self.vertices.len());
         let mut order = Vec::with_capacity(self.vertices.len());
         let mut pending = Vec::new();
         for (root, vertex) in self.vertices.iter().enumerate() {
@@ -382,7 +398,7 @@ impl DefinitionGraph {
     }
 
     fn protect_cycles(&mut self, order: &[usize]) {
-        let mut seen = HashSet::with_capacity(self.vertices.len());
+        let mut seen = AHashSet::with_capacity(self.vertices.len());
         let mut component = Vec::new();
         let mut pending = Vec::new();
         for &root in order.iter().rev() {
@@ -463,13 +479,17 @@ struct Target {
 
 fn definition_target(
     reference: &str,
-    names: &HashMap<DefinitionsKeyword, HashMap<&str, usize>>,
+    names: &AHashMap<DefinitionsKeyword, AHashMap<&str, usize>>,
 ) -> Option<Target> {
-    let parsed = parse_definition_reference(reference)?;
-    let id = *names.get(&parsed.keyword)?.get(parsed.name.as_str())?;
+    let DefinitionReferenceParts {
+        keyword,
+        name,
+        suffix,
+    } = parse_definition_reference_parts(reference)?;
+    let id = *names.get(&keyword)?.get(name.as_ref())?;
     Some(Target {
         id,
-        suffix: !parsed.suffix.is_empty(),
+        suffix: !suffix.is_empty(),
     })
 }
 

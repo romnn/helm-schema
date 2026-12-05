@@ -12,7 +12,7 @@ pub(super) struct Equivalence {
     atoms: AHashMap<Value, Predicate>,
     references: AHashMap<String, Predicate>,
     names: AHashMap<Predicate, String>,
-    leaves: AHashMap<Predicate, Value>,
+    leaves: AHashMap<Predicate, (Value, usize)>,
 }
 
 impl Equivalence {
@@ -76,7 +76,7 @@ impl Equivalence {
                     | "uniqueItems"
             )
         }) {
-            self.conjunction(schema.as_object_mut()?)?
+            self.conjunction(schema)?
         } else {
             // An unrecognized applicator can be an opaque predicate if all of
             // its descendants are assertions. Annotation carriers stay in place.
@@ -102,7 +102,14 @@ impl Equivalence {
         value
     }
 
-    fn conjunction(&mut self, object: &mut Map<String, Value>) -> Option<Predicate> {
+    fn conjunction(&mut self, schema: &mut Value) -> Option<Predicate> {
+        let has_children = schema
+            .as_object()
+            .is_some_and(|object| object.contains_key("not") || object.contains_key("properties"));
+        if !has_children {
+            return Some(self.atom(schema));
+        }
+        let object = schema.as_object_mut()?;
         let scalar = object
             .iter()
             .filter(|(k, _)| !matches!(k.as_str(), "not" | "properties"))
@@ -202,12 +209,12 @@ impl Equivalence {
             && self
                 .leaves
                 .get(&value)
-                .is_none_or(|old| shortened_cost(old) > cost)
+                .is_none_or(|(_, old_cost)| *old_cost > cost)
         {
-            self.leaves.insert(value, schema.clone());
+            self.leaves.insert(value, (schema.clone(), cost));
         }
-        if let Some(leaf) = self.leaves.get(&value)
-            && shortened_cost(leaf) < cost
+        if let Some((leaf, leaf_cost)) = self.leaves.get(&value)
+            && *leaf_cost < cost
         {
             schema.clone_from(leaf);
         } else if let Some(name) = self.names.get(&value)

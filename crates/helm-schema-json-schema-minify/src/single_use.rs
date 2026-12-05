@@ -1,8 +1,9 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::BTreeMap;
 
+use ahash::{AHashMap, AHashSet};
 use helm_schema_json_schema_walk::{
-    DefinitionsKeyword, ReferenceSiblings, local_reference_fragment, parse_definition_reference,
-    visit_subschemas, visit_subschemas_mut,
+    DefinitionReferenceParts, DefinitionsKeyword, ReferenceSiblings, local_reference_fragment,
+    parse_definition_reference_parts, visit_subschemas, visit_subschemas_mut,
 };
 use serde_json::Value;
 
@@ -76,7 +77,7 @@ struct DefinitionPlan<'a> {
 fn planned_height<'schema>(
     mut value: &'schema Value,
     enclosing_depth: usize,
-    reference_sites: &HashMap<usize, usize>,
+    reference_sites: &AHashMap<usize, usize>,
     plans: &mut [Option<DefinitionPlan<'schema>>],
 ) -> usize {
     while let Some(&id) = reference_sites.get(&value_address(value))
@@ -142,8 +143,8 @@ enum Uses {
 }
 
 struct ReferenceGraph {
-    definitions: BTreeMap<DefinitionsKeyword, BTreeMap<String, usize>>,
-    reference_sites: HashMap<usize, usize>,
+    definitions: BTreeMap<DefinitionsKeyword, AHashMap<String, usize>>,
+    reference_sites: AHashMap<usize, usize>,
     edges: Vec<Vec<usize>>,
     incoming: Vec<Vec<usize>>,
     uses: Vec<Uses>,
@@ -153,19 +154,19 @@ impl ReferenceGraph {
     const DOCUMENT: usize = 0;
 
     fn new(schema: &Value) -> Option<Self> {
-        let mut definitions = BTreeMap::<_, BTreeMap<_, _>>::new();
-        let mut locations = HashMap::new();
+        let mut definitions = BTreeMap::<_, AHashMap<_, _>>::new();
+        let mut locations = AHashMap::new();
         for keyword in DefinitionsKeyword::ALL {
             let Some(bodies) = schema.get(keyword.as_str()).and_then(Value::as_object) else {
                 continue;
             };
+            let container = definitions.entry(keyword).or_default();
+            container.reserve(bodies.len());
+            locations.reserve(bodies.len());
             for (name, body) in bodies {
                 let id = locations.len() + 1;
                 locations.insert(value_address(body), id);
-                definitions
-                    .entry(keyword)
-                    .or_default()
-                    .insert(name.clone(), id);
+                container.insert(name.clone(), id);
             }
         }
         if definitions.is_empty() || protected_reference_targets(schema).is_none() {
@@ -175,7 +176,7 @@ impl ReferenceGraph {
         let count = locations.len() + 1;
         let mut graph = Self {
             definitions,
-            reference_sites: HashMap::new(),
+            reference_sites: AHashMap::new(),
             edges: vec![Vec::new(); count],
             incoming: vec![Vec::new(); count],
             uses: vec![Uses::None; count],
@@ -188,8 +189,8 @@ impl ReferenceGraph {
         &self,
         schema: &Value,
         order: &[usize],
-        recursive: &HashSet<usize>,
-    ) -> HashSet<usize> {
+        recursive: &AHashSet<usize>,
+    ) -> AHashSet<usize> {
         let mut plans = (0..self.edges.len()).map(|_| None).collect::<Vec<_>>();
         for (keyword, names) in &self.definitions {
             for (name, &id) in names {
@@ -234,7 +235,7 @@ impl ReferenceGraph {
                 }
             }
         }
-        let mut moves = HashSet::new();
+        let mut moves = AHashSet::new();
         let mut depth_limited = 0;
         for (id, plan) in plans.into_iter().enumerate() {
             if let Some(plan) = plan {
@@ -250,21 +251,22 @@ impl ReferenceGraph {
     }
 
     fn definition_id(&self, reference: &str) -> Option<usize> {
-        let parsed = parse_definition_reference(reference)?;
-        if !parsed.suffix.is_empty() {
+        let DefinitionReferenceParts {
+            keyword,
+            name,
+            suffix,
+        } = parse_definition_reference_parts(reference)?;
+        if !suffix.is_empty() {
             return None;
         }
-        self.definitions
-            .get(&parsed.keyword)?
-            .get(&parsed.name)
-            .copied()
+        self.definitions.get(&keyword)?.get(name.as_ref()).copied()
     }
 
     fn record_references(
         &mut self,
         schema: &Value,
         source: usize,
-        locations: &HashMap<usize, usize>,
+        locations: &AHashMap<usize, usize>,
         root: bool,
     ) -> Option<()> {
         if (!root && has_reference_scope(schema))
@@ -274,18 +276,22 @@ impl ReferenceGraph {
             return None;
         }
         if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
-            let target = if let Some(parsed) = parse_definition_reference(reference) {
-                let id = *self.definitions.get(&parsed.keyword)?.get(&parsed.name)?;
+            let target = if let Some(DefinitionReferenceParts {
+                keyword,
+                name,
+                suffix,
+            }) = parse_definition_reference_parts(reference)
+            {
+                let id = *self.definitions.get(&keyword)?.get(name.as_ref())?;
                 let uses = self.uses.get_mut(id)?;
-                *uses = if *uses == Uses::None
-                    && parsed.suffix.is_empty()
-                    && pure_reference(schema).is_some()
-                {
-                    self.reference_sites.insert(value_address(schema), id);
-                    Uses::Once
-                } else {
-                    Uses::Pinned
-                };
+                *uses =
+                    if *uses == Uses::None && suffix.is_empty() && pure_reference(schema).is_some()
+                    {
+                        self.reference_sites.insert(value_address(schema), id);
+                        Uses::Once
+                    } else {
+                        Uses::Pinned
+                    };
                 id
             } else {
                 let fragment = local_reference_fragment(reference)?;
@@ -317,7 +323,7 @@ impl ReferenceGraph {
 
     /// Depth-first postorder on the reference graph.
     fn finish_order(&self) -> Vec<usize> {
-        let mut seen = HashSet::with_capacity(self.edges.len());
+        let mut seen = AHashSet::with_capacity(self.edges.len());
         let mut order = Vec::with_capacity(self.edges.len());
         let mut stack = Vec::new();
         for (root, children) in self.edges.iter().enumerate() {
@@ -340,9 +346,9 @@ impl ReferenceGraph {
     }
 
     /// Collect strongly connected components via the reverse graph in reverse postorder.
-    fn recursive_definitions(&self, order: &[usize]) -> HashSet<usize> {
-        let mut seen = HashSet::with_capacity(self.edges.len());
-        let mut recursive = HashSet::new();
+    fn recursive_definitions(&self, order: &[usize]) -> AHashSet<usize> {
+        let mut seen = AHashSet::with_capacity(self.edges.len());
+        let mut recursive = AHashSet::new();
         let mut stack = Vec::new();
         let mut component = Vec::new();
         for &root in order.iter().rev() {

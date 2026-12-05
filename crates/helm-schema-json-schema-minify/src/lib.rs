@@ -10,12 +10,13 @@ mod junction_groups;
 mod naming;
 mod single_use;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
+use ahash::{AHashMap, AHashSet};
 use helm_schema_json_schema_walk::{
-    DefinitionsKeyword, ReferenceSiblings, SchemaMetadataIndex, SchemaTraversalContext,
-    local_reference_fragment, parse_definition_reference, try_map_schema_context, visit_subschemas,
-    visit_subschemas_mut,
+    DefinitionReferenceParts, DefinitionsKeyword, ReferenceSiblings, SchemaMetadataIndex,
+    local_reference_fragment, map_is_always_sorted, parse_definition_reference_parts,
+    visit_subschemas, visit_subschemas_mut,
 };
 use serde_json::{Map, Value};
 
@@ -84,12 +85,11 @@ fn extract_repeated_subschemas(mut schema: Value) -> (Value, BTreeSet<String>) {
         return (schema, BTreeSet::new());
     }
 
-    normalize_logical_schema(&mut schema);
-    let Some(protected) = protected_reference_targets(&schema) else {
+    let Some(protected) = normalize_logical_schema(&mut schema) else {
         return (schema, BTreeSet::new());
     };
     let metadata = SchemaMetadataIndex::new(&schema);
-    let mut fingerprint_counts = HashMap::new();
+    let mut fingerprint_counts = AHashMap::new();
     collect_candidate_fingerprints(
         &schema,
         &metadata,
@@ -98,7 +98,7 @@ fn extract_repeated_subschemas(mut schema: Value) -> (Value, BTreeSet<String>) {
         &mut fingerprint_counts,
     );
     fingerprint_counts.retain(|_, occurrences| *occurrences > 1);
-    let mut candidates = HashMap::new();
+    let mut candidates = AHashMap::new();
     collect_exact_candidates(
         &schema,
         &metadata,
@@ -114,18 +114,19 @@ fn extract_repeated_subschemas(mut schema: Value) -> (Value, BTreeSet<String>) {
     }
 
     let mut definitions = BTreeMap::new();
-    let mut minimized = rewrite_schema(
-        &schema,
+    rewrite_schema_in_place(
+        &mut schema,
+        true,
         &metadata,
         &protected,
         &planned,
         &mut definitions,
         keyword,
     );
-    inline_unprofitable_definitions(&mut minimized, &mut definitions, &planned, keyword);
+    inline_unprofitable_definitions(&mut schema, &mut definitions, &planned, keyword);
     let generated = definitions.keys().cloned().collect::<BTreeSet<_>>();
-    insert_definitions(&mut minimized, definitions, keyword);
-    (minimized, generated)
+    insert_definitions(&mut schema, definitions, keyword);
+    (schema, generated)
 }
 
 fn can_insert_generated_definitions(schema: &Value, keyword: DefinitionsKeyword) -> bool {
@@ -160,7 +161,7 @@ struct PlannedDefinition {
 
 #[derive(Debug, Default)]
 struct PlannedDefinitions {
-    by_fingerprint: HashMap<CandidateFingerprint, Vec<PlannedDefinition>>,
+    by_fingerprint: AHashMap<CandidateFingerprint, Vec<PlannedDefinition>>,
 }
 
 impl PlannedDefinitions {
@@ -180,9 +181,9 @@ impl PlannedDefinitions {
 fn collect_candidate_fingerprints(
     schema: &Value,
     metadata: &SchemaMetadataIndex,
-    protected: &BTreeSet<usize>,
+    protected: &AHashSet<usize>,
     is_root: bool,
-    candidates: &mut HashMap<CandidateFingerprint, usize>,
+    candidates: &mut AHashMap<CandidateFingerprint, usize>,
 ) {
     if !is_root && has_reference_scope(schema) {
         return;
@@ -202,10 +203,10 @@ fn collect_candidate_fingerprints(
 fn collect_exact_candidates(
     schema: &Value,
     metadata: &SchemaMetadataIndex,
-    protected: &BTreeSet<usize>,
+    protected: &AHashSet<usize>,
     is_root: bool,
-    selected: &HashMap<CandidateFingerprint, usize>,
-    candidates: &mut HashMap<CandidateFingerprint, Vec<ExactCandidate>>,
+    selected: &AHashMap<CandidateFingerprint, usize>,
+    candidates: &mut AHashMap<CandidateFingerprint, Vec<ExactCandidate>>,
 ) {
     if !is_root && has_reference_scope(schema) {
         return;
@@ -237,7 +238,7 @@ fn collect_exact_candidates(
 
 fn plan_definitions(
     mut existing_names: BTreeSet<String>,
-    candidates: HashMap<CandidateFingerprint, Vec<ExactCandidate>>,
+    candidates: AHashMap<CandidateFingerprint, Vec<ExactCandidate>>,
     keyword: DefinitionsKeyword,
 ) -> PlannedDefinitions {
     let mut repeated: Vec<(CandidateFingerprint, ExactCandidate)> = candidates
@@ -332,45 +333,56 @@ fn estimated_savings(
     original as i128 - rewritten as i128
 }
 
-fn rewrite_schema(
-    schema: &Value,
+fn rewrite_schema_in_place(
+    node: &mut Value,
+    is_root: bool,
     metadata: &SchemaMetadataIndex,
-    protected: &BTreeSet<usize>,
+    protected: &AHashSet<usize>,
     planned: &PlannedDefinitions,
     definitions: &mut BTreeMap<String, Value>,
     keyword: DefinitionsKeyword,
-) -> Value {
-    let rewritten = try_map_schema_context(
-        schema,
-        SchemaTraversalContext::Schema,
-        |node, context, depth| {
-            if context != SchemaTraversalContext::Schema {
-                return Ok::<_, std::convert::Infallible>(None);
-            }
-            if depth > 0 && has_reference_scope(node) {
-                return Ok(Some(node.clone()));
-            }
-            if depth > 0
-                && !protected.contains(&value_address(node))
-                && let Some(fingerprint) = candidate_fingerprint(node, metadata)
-                && let Some(name) = planned.definition_id(fingerprint, node)
-            {
-                if !definitions.contains_key(name) {
-                    // Traverse the immutable representative so nested bodies share
-                    // the same metadata and cannot select their own root again.
-                    let body =
-                        rewrite_schema(node, metadata, protected, planned, definitions, keyword);
-                    definitions.insert(name.clone(), body);
-                }
-                return Ok(Some(reference_schema(name, keyword)));
-            }
-            Ok(None)
-        },
-    );
-    match rewritten {
-        Ok(schema) => schema,
-        Err(error) => match error {},
+) {
+    if !is_root && has_reference_scope(node) {
+        return;
     }
+    if !is_root
+        && !protected.contains(&value_address(node))
+        && let Some(fingerprint) = candidate_fingerprint(node, metadata)
+        && let Some(name) = planned.definition_id(fingerprint, node)
+    {
+        let name = name.clone();
+        if definitions.contains_key(&name) {
+            *node = reference_schema(&name, keyword);
+        } else {
+            // Rewrite children in place while every child still occupies its
+            // original indexed address, then move the completed body out.
+            visit_subschemas_mut(node, ReferenceSiblings::Visit, &mut |child| {
+                rewrite_schema_in_place(
+                    child,
+                    false,
+                    metadata,
+                    protected,
+                    planned,
+                    definitions,
+                    keyword,
+                );
+            });
+            let body = std::mem::replace(node, reference_schema(&name, keyword));
+            definitions.insert(name, body);
+        }
+        return;
+    }
+    visit_subschemas_mut(node, ReferenceSiblings::Visit, &mut |child| {
+        rewrite_schema_in_place(
+            child,
+            false,
+            metadata,
+            protected,
+            planned,
+            definitions,
+            keyword,
+        );
+    });
 }
 
 #[tracing::instrument(skip_all)]
@@ -380,8 +392,8 @@ fn inline_unprofitable_definitions(
     planned: &PlannedDefinitions,
     keyword: DefinitionsKeyword,
 ) {
-    let names = definitions.keys().cloned().collect::<BTreeSet<_>>();
-    let mut counts = BTreeMap::new();
+    let names = definitions.keys().cloned().collect::<AHashSet<_>>();
+    let mut counts = AHashMap::new();
     count_generated_references(schema, &names, &mut counts, keyword);
     for body in definitions.values() {
         count_generated_references(body, &names, &mut counts, keyword);
@@ -398,7 +410,7 @@ fn inline_unprofitable_definitions(
         })
         .collect::<Vec<_>>();
     order.sort();
-    let mut removed = BTreeMap::new();
+    let mut removed = AHashMap::new();
     for (_, name) in order {
         let Some(mut body) = definitions.remove(&name) else {
             continue;
@@ -409,7 +421,7 @@ fn inline_unprofitable_definitions(
             definitions.insert(name, body);
             continue;
         }
-        let mut children = BTreeMap::new();
+        let mut children = AHashMap::new();
         count_generated_references(&body, &names, &mut children, keyword);
         for (child, references) in children {
             let count = counts.entry(child).or_default();
@@ -424,17 +436,21 @@ fn inline_unprofitable_definitions(
 
 fn inline_generated_references(
     schema: &mut Value,
-    replacements: &BTreeMap<String, Value>,
+    replacements: &AHashMap<String, Value>,
     keyword: DefinitionsKeyword,
 ) {
     if replacements.is_empty() {
         return;
     }
     if let Some(reference) = schema.get("$ref").and_then(Value::as_str)
-        && let Some(reference) = parse_definition_reference(reference)
-        && reference.keyword == keyword
-        && reference.suffix.is_empty()
-        && let Some(replacement) = replacements.get(&reference.name)
+        && let Some(DefinitionReferenceParts {
+            keyword: ref_keyword,
+            name,
+            suffix,
+        }) = parse_definition_reference_parts(reference)
+        && ref_keyword == keyword
+        && suffix.is_empty()
+        && let Some(replacement) = replacements.get(name.as_ref())
     {
         // Replacement bodies already contain their resolved smaller subtrees.
         // Substitution is one step, so inserted bodies are not visited again.
@@ -450,17 +466,25 @@ fn inline_generated_references(
 
 fn count_generated_references(
     schema: &Value,
-    generated_names: &BTreeSet<String>,
-    counts: &mut BTreeMap<String, usize>,
+    generated_names: &AHashSet<String>,
+    counts: &mut AHashMap<String, usize>,
     keyword: DefinitionsKeyword,
 ) {
     if let Some(reference) = schema.get("$ref").and_then(Value::as_str)
-        && let Some(reference) = parse_definition_reference(reference)
-        && reference.keyword == keyword
-        && reference.suffix.is_empty()
-        && generated_names.contains(&reference.name)
+        && let Some(DefinitionReferenceParts {
+            keyword: ref_keyword,
+            name,
+            suffix,
+        }) = parse_definition_reference_parts(reference)
+        && ref_keyword == keyword
+        && suffix.is_empty()
+        && generated_names.contains(name.as_ref())
     {
-        *counts.entry(reference.name).or_default() += 1;
+        if let Some(count) = counts.get_mut(name.as_ref()) {
+            *count += 1;
+        } else {
+            counts.insert(name.into_owned(), 1);
+        }
     }
     visit_subschemas(schema, ReferenceSiblings::Visit, &mut |subschema| {
         if !has_reference_scope(subschema) {
@@ -507,14 +531,24 @@ fn candidate_fingerprint(
 }
 
 #[tracing::instrument(skip_all)]
-fn normalize_logical_schema(schema: &mut Value) {
-    let Some(protected) = protected_reference_targets(schema) else {
-        return;
-    };
+fn normalize_logical_schema(schema: &mut Value) -> Option<AHashSet<usize>> {
+    let protected = protected_reference_targets(schema)?;
+    let root_addr = value_address(schema);
+    let defs_addr = schema.get("definitions").map(value_address);
+    let dollar_defs_addr = schema.get("$defs").map(value_address);
+    let only_root_containers = protected.iter().all(|&addr| {
+        addr == root_addr || Some(addr) == defs_addr || Some(addr) == dollar_defs_addr
+    });
     normalize_logical_schema_at(schema, &protected, true);
+    if only_root_containers {
+        // Normalization only rewrites `allOf`/`anyOf` arrays, never moving root or root containers.
+        Some(protected)
+    } else {
+        protected_reference_targets(schema)
+    }
 }
 
-fn normalize_logical_schema_at(schema: &mut Value, protected: &BTreeSet<usize>, is_root: bool) {
+fn normalize_logical_schema_at(schema: &mut Value, protected: &AHashSet<usize>, is_root: bool) {
     if !is_root && has_reference_scope(schema) {
         return;
     }
@@ -650,19 +684,18 @@ fn is_nested_resource(schema: &Value) -> bool {
 /// Targets outside lexical schema positions can introduce unindexed references,
 /// so documents using those targets are also left unchanged.
 #[tracing::instrument(skip_all)]
-fn protected_reference_targets(schema: &Value) -> Option<BTreeSet<usize>> {
-    fn collect(
-        node: &Value,
+fn protected_reference_targets(schema: &Value) -> Option<AHashSet<usize>> {
+    fn collect<'a>(
+        node: &'a Value,
         nested_resource: bool,
-        references: &mut BTreeSet<String>,
-        schema_positions: &mut HashSet<usize>,
+        references: &mut AHashSet<&'a str>,
+        schema_positions: &mut AHashSet<usize>,
     ) {
         schema_positions.insert(value_address(node));
         if let Some(reference) = node.get("$ref").and_then(Value::as_str)
             && (!nested_resource || !reference.starts_with('#'))
-            && !references.contains(reference)
         {
-            references.insert(reference.to_string());
+            references.insert(reference);
         }
         visit_subschemas(node, ReferenceSiblings::Visit, &mut |child| {
             let nested_resource = nested_resource || is_nested_resource(child);
@@ -671,12 +704,41 @@ fn protected_reference_targets(schema: &Value) -> Option<BTreeSet<usize>> {
     }
 
     // Each distinct reference protects the same targets wherever it occurs.
-    let mut references = BTreeSet::new();
-    let mut schema_positions = HashSet::new();
+    let mut references = AHashSet::new();
+    let mut schema_positions = AHashSet::new();
     collect(schema, false, &mut references, &mut schema_positions);
-    let mut protected = BTreeSet::new();
+    let root_addr = value_address(schema);
+    let defs_container = schema
+        .get(DefinitionsKeyword::Definitions.as_str())
+        .and_then(|value| value.as_object().map(|map| (value_address(value), map)));
+    let dollar_defs_container = schema
+        .get(DefinitionsKeyword::Defs.as_str())
+        .and_then(|value| value.as_object().map(|map| (value_address(value), map)));
+    let mut protected = AHashSet::new();
     for reference in references {
-        let pointer = local_reference_fragment(&reference)?;
+        // Fast path for direct root `#/definitions/<k>` and `#/$defs/<k>` references:
+        // their only pointer-ancestor addresses are `{addr(root), addr(container)}`.
+        if let Some(DefinitionReferenceParts {
+            keyword,
+            name,
+            suffix,
+        }) = parse_definition_reference_parts(reference)
+            && suffix.is_empty()
+        {
+            let container = match keyword {
+                DefinitionsKeyword::Definitions => defs_container,
+                DefinitionsKeyword::Defs => dollar_defs_container,
+            };
+            let (container_addr, map) = container?;
+            let target = map.get(name.as_ref())?;
+            if !schema_positions.contains(&value_address(target)) {
+                return None;
+            }
+            protected.insert(root_addr);
+            protected.insert(container_addr);
+            continue;
+        }
+        let pointer = local_reference_fragment(reference)?;
         if !pointer.is_empty() && !pointer.starts_with('/') {
             continue;
         }
@@ -684,7 +746,7 @@ fn protected_reference_targets(schema: &Value) -> Option<BTreeSet<usize>> {
         if !schema_positions.contains(&value_address(target)) {
             return None;
         }
-        protected.insert(value_address(schema));
+        protected.insert(root_addr);
         for (index, _) in pointer.match_indices('/').skip(1) {
             protected.insert(value_address(schema.pointer(&pointer[..index])?));
         }
@@ -715,12 +777,19 @@ fn logical_sort_digest(value: &Value) -> u128 {
             Value::Object(object) => {
                 update_bytes(hash, &[5]);
                 update_len(hash, object.len());
-                let mut keys = object.keys().collect::<Vec<_>>();
-                keys.sort();
-                for key in keys {
-                    update_sized_bytes(hash, key.as_bytes());
-                    if let Some(value) = object.get(key) {
+                if map_is_always_sorted() {
+                    for (key, value) in object {
+                        update_sized_bytes(hash, key.as_bytes());
                         update(hash, value);
+                    }
+                } else {
+                    let mut keys = object.keys().collect::<Vec<_>>();
+                    keys.sort();
+                    for key in keys {
+                        update_sized_bytes(hash, key.as_bytes());
+                        if let Some(value) = object.get(key) {
+                            update(hash, value);
+                        }
                     }
                 }
             }

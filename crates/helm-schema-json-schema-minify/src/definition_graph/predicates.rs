@@ -11,7 +11,7 @@ use serde_json::Value;
 
 /// A complemented edge in the decision diagram. Slot zero is the true terminal.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) struct Predicate(usize);
+pub(super) struct Predicate(u32);
 
 impl Predicate {
     pub(super) const TRUE: Self = Self(0);
@@ -22,7 +22,7 @@ impl Predicate {
     }
 
     fn with_sign(self, negative: bool) -> Self {
-        Self(self.0 ^ usize::from(negative))
+        Self(self.0 ^ u32::from(negative))
     }
 }
 
@@ -36,7 +36,7 @@ impl Not for Predicate {
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Decision {
-    variable: usize,
+    variable: u32,
     yes: Predicate,
     no: Predicate,
 }
@@ -46,20 +46,23 @@ pub(super) struct Predicates {
     decisions: Vec<Decision>,
     interned: AHashMap<Decision, Predicate>,
     selections: AHashMap<[Predicate; 3], Predicate>,
-    next_variable: usize,
+    next_variable: u32,
     kind_bits: Option<[Predicate; 4]>,
     masks: AHashMap<u16, Predicate>,
-    properties: AHashMap<String, (usize, Predicate)>,
-    child_variables: AHashMap<(usize, usize), Predicate>,
-    projected: AHashMap<(usize, Predicate), Predicate>,
+    properties: AHashMap<String, (u32, Predicate)>,
+    child_variables: AHashMap<(u32, u32), Predicate>,
+    projected: AHashMap<(u32, Predicate), Predicate>,
 }
 
 impl Predicates {
+    #[inline]
     fn decision(&self, edge: Predicate) -> Option<Decision> {
-        self.decisions.get((edge.0 / 2).checked_sub(1)?).copied()
+        self.decisions
+            .get(((edge.0 >> 1) as usize).checked_sub(1)?)
+            .copied()
     }
 
-    fn intern(&mut self, variable: usize, yes: Predicate, no: Predicate) -> Predicate {
+    fn intern(&mut self, variable: u32, yes: Predicate, no: Predicate) -> Predicate {
         if yes == no {
             return yes;
         }
@@ -71,14 +74,15 @@ impl Predicates {
         };
         let edge = self.interned.entry(decision).or_insert_with(|| {
             self.decisions.push(decision);
-            Predicate(self.decisions.len() * 2)
+            let slot = u32::try_from(self.decisions.len()).unwrap_or(u32::MAX / 2);
+            Predicate(slot << 1)
         });
         edge.with_sign(negative)
     }
 
     pub(super) fn variable(&mut self) -> Predicate {
         let variable = self.next_variable;
-        self.next_variable += 1;
+        self.next_variable = self.next_variable.saturating_add(1);
         self.intern(variable, Predicate::TRUE, Predicate::FALSE)
     }
 
@@ -221,14 +225,17 @@ impl Predicates {
         result
     }
 
-    fn property_key(&mut self, name: &str) -> (usize, Predicate) {
+    fn property_key(&mut self, name: &str) -> (u32, Predicate) {
         if let Some(&known) = self.properties.get(name) {
             return known;
         }
         let object = self.mask(NONEMPTY_OBJECT);
         let contains = self.variable();
         let present = self.select(object, contains, Predicate::FALSE);
-        let key = (self.properties.len(), present);
+        let key = (
+            u32::try_from(self.properties.len()).unwrap_or(u32::MAX),
+            present,
+        );
         self.properties.insert(name.to_owned(), key);
         key
     }
@@ -244,7 +251,7 @@ impl Predicates {
         self.select(present, child, Predicate::TRUE)
     }
 
-    fn project(&mut self, key: usize, child: Predicate, remaining: &mut usize) -> Predicate {
+    fn project(&mut self, key: u32, child: Predicate, remaining: &mut usize) -> Predicate {
         if child.negative() {
             return !self.project(key, !child, remaining);
         }

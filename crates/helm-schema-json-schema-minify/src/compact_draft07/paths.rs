@@ -6,7 +6,9 @@ use ahash::{AHashMap, AHashSet};
 use helm_schema_json_schema_walk::{ReferenceSiblings, visit_subschemas, visit_subschemas_mut};
 use serde_json::{Map, Value};
 
-use super::{MAX_JSON_DEPTH, is_true_schema, pure_def_ref, simplify_not_shallow, value_height};
+use super::{
+    MAX_JSON_DEPTH, is_true_schema, pure_def_ref_borrowed, simplify_not_shallow, value_height,
+};
 use crate::{assertion_keywords, has_reference_scope};
 
 pub(super) fn compact(schema: &mut Value, pinned: &BTreeSet<String>) {
@@ -133,8 +135,8 @@ fn annotated_definitions(definitions: &Map<String, Value>) -> AHashSet<String> {
             return false;
         };
         if object.contains_key("$ref") {
-            if let Some(name) = pure_def_ref(node) {
-                targets.insert(name);
+            if let Some(name) = pure_def_ref_borrowed(node) {
+                targets.insert(name.into_owned());
                 return false;
             }
             return true;
@@ -172,7 +174,7 @@ fn compact_paths(node: &mut Value, annotated: &AHashSet<String>, depth: usize) -
         return true;
     };
     if object.contains_key("$ref") {
-        return pure_def_ref(node).is_some_and(|name| !annotated.contains(&name));
+        return pure_def_ref_borrowed(node).is_some_and(|name| !annotated.contains(name.as_ref()));
     }
     simplify_overlays(object);
     let mut pure = assertion_keywords(object);
