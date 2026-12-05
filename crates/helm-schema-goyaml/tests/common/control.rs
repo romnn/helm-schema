@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_goyaml::{
@@ -349,6 +350,78 @@ fn check_oracle_futures(oracle: &mut Oracle, batch: &mut Vec<OracleFuture>) -> e
     Ok(count)
 }
 
+struct WindowWorkerTotals {
+    comparisons: u64,
+    crossing_groups: u64,
+    oracle_cases: u64,
+}
+
+fn run_window_groups_parallel(
+    work_groups: &[&[Prefix]],
+    suffixes: &[String],
+) -> eyre::Result<WindowWorkerTotals> {
+    let workers = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .clamp(1, 4)
+        .min(work_groups.len())
+        .max(1);
+    let next = AtomicUsize::new(0);
+    let mut totals = WindowWorkerTotals {
+        comparisons: 0,
+        crossing_groups: 0,
+        oracle_cases: 0,
+    };
+    std::thread::scope(|scope| -> eyre::Result<()> {
+        let handles: Vec<_> = (0..workers)
+            .map(|_| {
+                scope.spawn(|| -> eyre::Result<WindowWorkerTotals> {
+                    let mut oracle = Oracle::start()?;
+                    let mut batch = Vec::with_capacity(2_048);
+                    let mut local = WindowWorkerTotals {
+                        comparisons: 0,
+                        crossing_groups: 0,
+                        oracle_cases: 0,
+                    };
+                    while let Some(group) = work_groups.get(next.fetch_add(1, Ordering::Relaxed)) {
+                        local.comparisons += check_group(group, suffixes)?;
+                        if group.iter().any(|prefix| prefix.text.len() >= 512) {
+                            local.crossing_groups += 1;
+                        }
+                        for suffix in suffixes {
+                            for prefix in *group {
+                                batch.push(OracleFuture {
+                                    input: format!("{}{suffix}", prefix.text),
+                                    prefix_roles: prefix.roles.clone(),
+                                    future: future(&prefix.text, &prefix.reader, suffix),
+                                    prior_done: prefix.reader.is_done(),
+                                    prefix_chars: prefix.text.chars().count(),
+                                });
+                                if batch.len() == 2_048 {
+                                    local.oracle_cases +=
+                                        check_oracle_futures(&mut oracle, &mut batch)?;
+                                }
+                            }
+                        }
+                    }
+                    local.oracle_cases += check_oracle_futures(&mut oracle, &mut batch)?;
+                    oracle.finish()?;
+                    Ok(local)
+                })
+            })
+            .collect();
+        for handle in handles {
+            let local = handle
+                .join()
+                .map_err(|_| eyre::eyre!("p2 window oracle worker panicked"))??;
+            totals.comparisons += local.comparisons;
+            totals.crossing_groups += local.crossing_groups;
+            totals.oracle_cases += local.oracle_cases;
+        }
+        Ok(())
+    })?;
+    Ok(totals)
+}
+
 /// Raw-window crossings, including the short/long unit-test pair, preserve Go-observed futures.
 #[test]
 fn p2_window_control_futures_match_go() -> eyre::Result<()> {
@@ -405,36 +478,18 @@ fn p2_window_control_futures_match_go() -> eyre::Result<()> {
     sim_assert_eq!(have: short.reader.control(), want: long.reader.control());
     let unit_pair = vec![short, long];
     let suffixes = suffixes(2);
-    let mut oracle = Oracle::start()?;
-    let mut batch = Vec::new();
-    let mut comparisons = 0;
-    let mut oracle_cases = 0;
-    let mut crossing_groups = 0;
-    for group in groups
+    let mut work_groups: Vec<&[Prefix]> = groups
         .values()
         .filter(|group| group.len() > 1)
-        .chain(std::iter::once(&unit_pair))
-    {
-        comparisons += check_group(group, &suffixes)?;
-        if group.iter().any(|prefix| prefix.text.len() >= 512) {
-            crossing_groups += 1;
-        }
-        for suffix in &suffixes {
-            for prefix in group {
-                batch.push(OracleFuture {
-                    input: format!("{}{suffix}", prefix.text),
-                    prefix_roles: prefix.roles.clone(),
-                    future: future(&prefix.text, &prefix.reader, suffix),
-                    prior_done: prefix.reader.is_done(),
-                    prefix_chars: prefix.text.chars().count(),
-                });
-                if batch.len() == 256 {
-                    oracle_cases += check_oracle_futures(&mut oracle, &mut batch)?;
-                }
-            }
-        }
-    }
-    oracle_cases += check_oracle_futures(&mut oracle, &mut batch)?;
+        .map(Vec::as_slice)
+        .chain(std::iter::once(unit_pair.as_slice()))
+        .collect();
+    work_groups.sort_by_key(|group| std::cmp::Reverse(group.len()));
+    let WindowWorkerTotals {
+        comparisons,
+        crossing_groups,
+        oracle_cases,
+    } = run_window_groups_parallel(&work_groups, &suffixes)?;
     assert!(
         comparisons > 0 && crossing_groups > 0 && oracle_cases > 0,
         "the window law must compare crossing prefixes and Go continuations"
@@ -443,5 +498,5 @@ fn p2_window_control_futures_match_go() -> eyre::Result<()> {
         "P2 window prefixes={prefixes}; suffixes={}; crossing groups={crossing_groups}; pair-suffix comparisons={comparisons}; Go continuations={oracle_cases}",
         suffixes.len()
     );
-    oracle.finish()
+    Ok(())
 }

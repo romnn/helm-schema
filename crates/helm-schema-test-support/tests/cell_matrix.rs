@@ -502,8 +502,22 @@ fn the_committed_bundle_matches_its_pinned_digests() -> eyre::Result<()> {
     Ok(())
 }
 
-/// Builds this workspace's `helm-schema` binary and returns its path.
+/// Locates or builds this workspace's `helm-schema` binary and returns its path.
+///
+/// Reuses an explicit `HELM_SCHEMA_CLI_BIN` override or a fresh sibling `helm-schema`
+/// executable next to `cell_matrix` to avoid recursive Cargo lock contention inside nextest.
 fn build_helm_schema() -> eyre::Result<PathBuf> {
+    if let Some(explicit) = std::env::var_os("HELM_SCHEMA_CLI_BIN") {
+        let path = PathBuf::from(explicit);
+        if path.is_file() {
+            return Ok(path);
+        }
+    }
+    let sibling = Path::new(env!("CARGO_BIN_EXE_cell_matrix"))
+        .with_file_name(format!("helm-schema{}", std::env::consts::EXE_SUFFIX));
+    if sibling.is_file() && is_binary_fresh(&sibling, &test_util::workspace_root())? {
+        return Ok(sibling);
+    }
     let output = Command::new(env!("CARGO"))
         .current_dir(test_util::workspace_root())
         .args([
@@ -533,6 +547,37 @@ fn build_helm_schema() -> eyre::Result<PathBuf> {
         }
     }
     eyre::bail!("cargo build named no helm-schema executable")
+}
+
+fn is_binary_fresh(binary: &Path, workspace_root: &Path) -> eyre::Result<bool> {
+    let binary_mtime = fs::metadata(binary)?.modified()?;
+    for root_file in ["Cargo.toml", "Cargo.lock"] {
+        let path = workspace_root.join(root_file);
+        if path.is_file() && fs::metadata(&path)?.modified()? >= binary_mtime {
+            return Ok(false);
+        }
+    }
+    let crates_dir = workspace_root.join("crates");
+    dir_older_than(&crates_dir, binary_mtime)
+}
+
+fn dir_older_than(dir: &Path, cutoff: std::time::SystemTime) -> eyre::Result<bool> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name == "target" || name == "helm-schema-test-support" {
+            continue;
+        }
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            if !dir_older_than(&entry.path(), cutoff)? {
+                return Ok(false);
+            }
+        } else if kind.is_file() && entry.metadata()?.modified()? >= cutoff {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// The real CLI generates with the recipe, from a binary and a bundle named by paths relative

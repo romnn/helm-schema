@@ -11,6 +11,7 @@ use jsonschema::Validator;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::acceptance::dag_validator::FastValidator;
 use crate::manifest;
 use crate::source_digest::sha256_hex;
 
@@ -411,13 +412,21 @@ fn replay_charts(
     baseline: Option<&manifest::Manifest>,
     classes: &evidence::ClassIndex,
 ) -> Result<Vec<ChartReport>, ReplayError> {
+    // Schedule larger schemas first to avoid straggler tails; reports are sorted by chart name below.
+    let mut ordered: Vec<&manifest::ManifestEntry> = entries.to_vec();
+    ordered.sort_by(|left, right| {
+        right
+            .size
+            .cmp(&left.size)
+            .then_with(|| left.key.cmp(&right.key))
+    });
     let next = AtomicUsize::new(0);
     let mut charts = std::thread::scope(|scope| {
         let mut workers = Vec::new();
-        for _ in 0..options.jobs.min(entries.len()) {
+        for _ in 0..options.jobs.min(ordered.len()) {
             workers.push(scope.spawn(|| {
                 let mut results = Vec::new();
-                while let Some(entry) = entries.get(next.fetch_add(1, Ordering::Relaxed)) {
+                while let Some(entry) = ordered.get(next.fetch_add(1, Ordering::Relaxed)) {
                     results.push(replay_chart(options, entry, baseline, classes));
                 }
                 results
@@ -517,17 +526,26 @@ fn replay_chart(
             output.stdout
         }
     };
+    let baseline_sha256 = sha256_hex(&before);
     let mut before_schema = parse(&before, Path::new(fixture))?;
-    helm_schema_core::normalize_schema_pattern_dialects(&mut before_schema);
-    let mut report = replay_saved(&SavedInputs {
-        chart,
-        baseline: &before_schema,
-        candidate: &candidate_schema(&options.candidate, entry)?,
-        evidence: &options.evidence,
-        classes,
-        include_unchanged: options.include_unchanged,
-    })?;
-    report.baseline_sha256 = sha256_hex(&before);
+    let dialect_changed =
+        helm_schema_core::normalize_schema_pattern_dialects_changed(&mut before_schema);
+    let candidate = candidate_schema(&options.candidate, entry)?;
+    // A Helm-ready companion only alpha-renames definitions, so byte-identical full schemas
+    // without pattern-dialect rewrites are semantically identical to the baseline.
+    let equivalent_schemas = baseline_sha256 == entry.sha256 && !dialect_changed;
+    let mut report = replay_saved_with_equivalence(
+        &SavedInputs {
+            chart,
+            baseline: &before_schema,
+            candidate: &candidate,
+            evidence: &options.evidence,
+            classes,
+            include_unchanged: options.include_unchanged,
+        },
+        equivalent_schemas,
+    )?;
+    report.baseline_sha256 = baseline_sha256;
     report.candidate_sha256.clone_from(&entry.sha256);
     Ok(report)
 }
@@ -548,6 +566,13 @@ pub struct SavedInputs<'a> {
     pub include_unchanged: bool,
 }
 
+fn compile_fast(schema: &Value, label: &str) -> Result<FastValidator, ReplayError> {
+    FastValidator::compile_draft7(schema, label).map_err(|err| ReplayError::Schema {
+        label: label.into(),
+        message: err.to_string(),
+    })
+}
+
 /// Replays one chart's saved documents, compiling each schema once.
 ///
 /// This lower-level entry point does not verify producer provenance; [`run`] does.
@@ -556,6 +581,13 @@ pub struct SavedInputs<'a> {
 ///
 /// Returns an error for invalid schemas, missing documents, or malformed saved evidence.
 pub fn replay_saved(inputs: &SavedInputs<'_>) -> Result<ChartReport, ReplayError> {
+    replay_saved_with_equivalence(inputs, false)
+}
+
+fn replay_saved_with_equivalence(
+    inputs: &SavedInputs<'_>,
+    known_equivalent: bool,
+) -> Result<ChartReport, ReplayError> {
     let SavedInputs {
         chart,
         baseline,
@@ -564,12 +596,12 @@ pub fn replay_saved(inputs: &SavedInputs<'_>) -> Result<ChartReport, ReplayError
         classes,
         include_unchanged,
     } = inputs;
-    let before_validator = compile(baseline, "baseline")?;
-    let identical = baseline == candidate;
+    let before_validator = compile_fast(baseline, "baseline")?;
+    let identical = known_equivalent || baseline == candidate;
     let candidate_validator = if identical {
         None
     } else {
-        Some(compile(candidate, "candidate")?)
+        Some(compile_fast(candidate, "candidate")?)
     };
     let after_validator = candidate_validator.as_ref().unwrap_or(&before_validator);
     let mut report = ChartReport {

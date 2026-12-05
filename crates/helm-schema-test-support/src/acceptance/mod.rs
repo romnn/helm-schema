@@ -9,6 +9,8 @@
 //! explicit [`ComparisonConfig`] input, never the environment.
 
 pub mod adjudicate;
+/// Compiled Draft-07 `$ref` DAG validator with conservative fallback to `jsonschema`.
+pub mod dag_validator;
 /// Probe batteries, schema profiles and probe coverage.
 pub mod discovery;
 pub mod pool;
@@ -731,10 +733,20 @@ fn compare(
     let limits = *limits;
     let adjudicate_live = kubernetes.is_some();
     let started = std::time::Instant::now();
-    let jobs = charts
+    // Schedule larger schemas first to avoid straggler tails; `fold_results` restores original ordinals.
+    let mut indexed: Vec<(usize, ComparedChart)> = charts.into_iter().enumerate().collect();
+    indexed.sort_by(|(left_index, left), (right_index, right)| {
+        chart_dispatch_weight(right)
+            .cmp(&chart_dispatch_weight(left))
+            .then_with(|| left_index.cmp(right_index))
+    });
+    let dispatch_to_orig: Vec<usize> = indexed.iter().map(|(orig, _)| *orig).collect();
+    let jobs = indexed
         .into_iter()
         .enumerate()
-        .map(|(index, chart)| ((index, 0), AcceptanceJob::Chart(Box::new(chart))))
+        .map(|(dispatch_index, (_, chart))| {
+            ((dispatch_index, 0), AcceptanceJob::Chart(Box::new(chart)))
+        })
         .collect();
     let (results, peaks) = run_ordered(
         limits,
@@ -743,45 +755,51 @@ fn compare(
             AcceptanceJob::Chart(_) => 0,
             AcceptanceJob::Probe(live, _) => live.helm.reservation(limits.memory_bytes),
         },
-        |(chart_index, _), job, submitter| match job {
-            AcceptanceJob::Chart(chart) => {
-                let (screened, live) = match screen_chart_recording(
-                    *chart,
-                    adjudicate_live,
-                    roster.as_ref(),
-                    witnesses.as_deref(),
-                    *helm,
-                ) {
-                    Ok(screened) => screened,
-                    Err(error) => {
-                        return vec![((chart_index, 0), AcceptanceResult::Chart(Err(error)))];
+        |(dispatch_index, _), job, submitter| {
+            let chart_index = dispatch_to_orig
+                .get(dispatch_index)
+                .copied()
+                .unwrap_or(dispatch_index);
+            match job {
+                AcceptanceJob::Chart(chart) => {
+                    let (screened, live) = match screen_chart_recording(
+                        *chart,
+                        adjudicate_live,
+                        roster.as_ref(),
+                        witnesses.as_deref(),
+                        *helm,
+                    ) {
+                        Ok(screened) => screened,
+                        Err(error) => {
+                            return vec![((chart_index, 0), AcceptanceResult::Chart(Err(error)))];
+                        }
+                    };
+                    if let Some(live) = live {
+                        let live = std::sync::Arc::new(live);
+                        for flips in probe_groups(&live) {
+                            let Some(first) = flips.first() else { continue };
+                            submitter.submit(
+                                (dispatch_index, first + 1),
+                                AcceptanceJob::Probe(live.clone(), flips),
+                            );
+                        }
                     }
-                };
-                if let Some(live) = live {
-                    let live = std::sync::Arc::new(live);
-                    for flips in probe_groups(&live) {
-                        let Some(first) = flips.first() else { continue };
-                        submitter.submit(
-                            (chart_index, first + 1),
-                            AcceptanceJob::Probe(live.clone(), flips),
-                        );
-                    }
+                    vec![(
+                        (chart_index, 0),
+                        AcceptanceResult::Chart(Ok(Box::new(screened))),
+                    )]
                 }
-                vec![(
-                    (chart_index, 0),
-                    AcceptanceResult::Chart(Ok(Box::new(screened))),
-                )]
-            }
-            AcceptanceJob::Probe(live, flips) => {
-                adjudicate_probe_group(&live, &flips, kubernetes.as_ref())
-                    .into_iter()
-                    .map(|probe| {
-                        (
-                            (chart_index, probe.flip + 1),
-                            AcceptanceResult::Probe(Box::new(probe)),
-                        )
-                    })
-                    .collect()
+                AcceptanceJob::Probe(live, flips) => {
+                    adjudicate_probe_group(&live, &flips, kubernetes.as_ref())
+                        .into_iter()
+                        .map(|probe| {
+                            (
+                                (chart_index, probe.flip + 1),
+                                AcceptanceResult::Probe(Box::new(probe)),
+                            )
+                        })
+                        .collect()
+                }
             }
         },
     );
@@ -800,6 +818,19 @@ fn compare(
         wall_ms: elapsed_ms(started),
     });
     Ok(comparison)
+}
+
+fn chart_dispatch_weight(chart: &ComparedChart) -> u64 {
+    match &chart.inputs {
+        ChartInputs::Artifact { candidate_path, .. } => {
+            std::fs::metadata(candidate_path).map_or(0, |meta| meta.len())
+        }
+        ChartInputs::Given {
+            baseline_bytes,
+            candidate_bytes,
+            ..
+        } => u64::try_from(baseline_bytes.len().max(candidate_bytes.len())).unwrap_or(u64::MAX),
+    }
 }
 
 /// Folds chart and probe results at their original ordinals into one comparison.

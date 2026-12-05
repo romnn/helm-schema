@@ -76,11 +76,19 @@ pub fn escape_regex_literal(value: &str) -> String {
 /// Constructs that both dialects spell alike but read differently, such as
 /// Go's ASCII-only `\s`, pass through unchanged.
 pub fn normalize_schema_pattern_dialects(schema: &mut Value) {
+    let _ = normalize_schema_pattern_dialects_changed(schema);
+}
+
+/// Respells schema `pattern` and `patternProperties` regexes in place and reports whether any changed.
+pub fn normalize_schema_pattern_dialects_changed(schema: &mut Value) -> bool {
+    let mut changed = false;
     if let Some(object) = schema.as_object_mut() {
         if let Some(Value::String(pattern)) = object.get_mut("pattern")
             && let Some(normalized) = portable_provider_pattern(pattern)
+            && *pattern != normalized
         {
             *pattern = normalized;
+            changed = true;
         }
         if let Some(Value::Object(pattern_properties)) = object.get_mut("patternProperties") {
             let targets: Vec<(String, String)> = pattern_properties
@@ -100,6 +108,7 @@ pub fn normalize_schema_pattern_dialects(schema: &mut Value) {
                     && let Some(subschema) = pattern_properties.remove(key)
                 {
                     pattern_properties.insert(target.clone(), subschema);
+                    changed = true;
                 }
             }
         }
@@ -107,8 +116,11 @@ pub fn normalize_schema_pattern_dialects(schema: &mut Value) {
     visit_subschemas_mut(
         schema,
         helm_schema_json_schema_walk::ReferenceSiblings::Skip,
-        &mut normalize_schema_pattern_dialects,
+        &mut |child| {
+            changed |= normalize_schema_pattern_dialects_changed(child);
+        },
     );
+    changed
 }
 
 /// The ECMA-262 spelling of a provider pattern, or `None` when it is already

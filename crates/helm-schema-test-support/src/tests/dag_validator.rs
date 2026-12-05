@@ -1,0 +1,403 @@
+use color_eyre::eyre;
+use jsonschema::Draft;
+use serde_json::{Value, json};
+use test_util::prelude::sim_assert_eq;
+
+use crate::acceptance::dag_validator::{Draft07DagValidator, FastValidator};
+
+fn assert_matches_jsonschema(
+    schema: &Value,
+    instances: &[Value],
+    expect_dag: bool,
+) -> eyre::Result<()> {
+    let reference = jsonschema::options()
+        .with_draft(Draft::Draft7)
+        .build(schema)
+        .map_err(|err| eyre::eyre!("reference schema compiles: {err}"))?;
+    let dag = Draft07DagValidator::try_compile(schema, true);
+    sim_assert_eq!(have: dag.is_some(), want: expect_dag);
+    let fast = FastValidator::compile_draft7(schema, "test")?;
+    for instance in instances {
+        sim_assert_eq!(
+            have: fast.is_valid(instance),
+            want: reference.is_valid(instance),
+            "verdict mismatch for instance {instance}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn dag_matches_jsonschema_across_draft7_keywords_and_property_names() -> eyre::Result<()> {
+    let schema = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {
+            "shortKey": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 4,
+                "pattern": "^[a-z]+$"
+            },
+            "sharedBranch": {
+                "anyOf": [
+                    {"type": "integer", "minimum": 1, "maximum": 10},
+                    {"type": "string", "enum": ["auto", "none"]}
+                ]
+            }
+        },
+        "type": "object",
+        "required": ["mode"],
+        "properties": {
+            "mode": {"$ref": "#/definitions/sharedBranch"},
+            "backup": {"$ref": "#/definitions/sharedBranch"},
+            "nullableField": {"type": "string", "nullable": true},
+            "unicode": {"type": "string", "minLength": 2, "maxLength": 3},
+            "tuple": {
+                "type": "array",
+                "items": [{"type": "integer"}, {"type": "string"}],
+                "additionalItems": {"type": "boolean"}
+            },
+            "labels": {
+                "type": "object",
+                "propertyNames": {"$ref": "#/definitions/shortKey"},
+                "additionalProperties": {"type": "string"}
+            },
+            "exactOne": {
+                "oneOf": [
+                    {"type": "integer", "multipleOf": 2},
+                    {"type": "integer", "multipleOf": 3}
+                ]
+            }
+        },
+        "if": {
+            "properties": {"mode": {"const": "auto"}}
+        },
+        "then": {
+            "required": ["backup"]
+        },
+        "else": {
+            "not": {"required": ["forbidden"]}
+        }
+    });
+
+    let instances = vec![
+        json!({"mode": 5}),
+        json!({"mode": 5.0}),
+        json!({"mode": 5.5}),
+        json!({"mode": "auto"}),
+        json!({"mode": "auto", "backup": 2}),
+        json!({"mode": "none", "forbidden": true}),
+        json!({"mode": 2, "nullableField": null}),
+        json!({"mode": 2, "nullableField": "ok"}),
+        json!({"mode": 2, "unicode": "a"}),
+        json!({"mode": 2, "unicode": "aé"}),
+        json!({"mode": 2, "unicode": "aé😀"}),
+        json!({"mode": 2, "unicode": "aé😀x"}),
+        json!({"mode": 2, "tuple": [1, "a", true, false]}),
+        json!({"mode": 2, "tuple": [1, "a", "bad"]}),
+        // Multiple property keys exercise stack-address reuse inside `propertyNames`.
+        json!({"mode": 2, "labels": {"ok": "v", "badkey": "v"}}),
+        json!({"mode": 2, "labels": {"badkey": "v", "ok": "v"}}),
+        json!({"mode": 2, "labels": {"ab": "1", "cd": "2", "ef": "3"}}),
+        json!({"mode": 2, "exactOne": 4}),
+        json!({"mode": 2, "exactOne": 6}),
+        json!({"mode": 2, "exactOne": 5}),
+    ];
+
+    assert_matches_jsonschema(&schema, &instances, true)
+}
+
+#[test]
+fn dag_supports_shortened_d_definitions_and_falls_back_on_cycles() -> eyre::Result<()> {
+    let helm_ready = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "d": {
+            "0": {"type": "string", "minLength": 1}
+        },
+        "type": "object",
+        "properties": {
+            "name": {"$ref": "#/d/0"}
+        }
+    });
+    assert_matches_jsonschema(
+        &helm_ready,
+        &[
+            json!({"name": "ok"}),
+            json!({"name": ""}),
+            json!({"name": 1}),
+        ],
+        true,
+    )?;
+
+    let guarded_recursive = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {
+            "node": {
+                "type": "object",
+                "properties": {
+                    "next": {"$ref": "#/definitions/node"}
+                }
+            }
+        },
+        "$ref": "#/definitions/node"
+    });
+    assert_matches_jsonschema(
+        &guarded_recursive,
+        &[json!({"next": {"next": {}}}), json!({"next": 1})],
+        true,
+    )?;
+
+    let unguarded_cycle = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {
+            "loopA": {"allOf": [{"$ref": "#/definitions/loopB"}]},
+            "loopB": {"allOf": [{"$ref": "#/definitions/loopA"}]}
+        },
+        "$ref": "#/definitions/loopA"
+    });
+    sim_assert_eq!(
+        have: Draft07DagValidator::try_compile(&unguarded_cycle, true).is_some(),
+        want: false
+    );
+
+    let invalid = json!({"$schema": "http://json-schema.org/draft-07/schema#", "type": 123});
+    eyre::ensure!(
+        FastValidator::compile_draft7(&invalid, "invalid").is_err(),
+        "invalid schema must fail FastValidator compilation"
+    );
+    Ok(())
+}
+
+#[test]
+fn dag_root_guard_condition_matches_wrapped_jsonschema() -> eyre::Result<()> {
+    let schema = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {
+            "enabled": {
+                "type": "object",
+                "required": ["enabled"],
+                "properties": {"enabled": {"const": true}}
+            }
+        },
+        "allOf": [
+            {
+                "if": {"$ref": "#/definitions/enabled"},
+                "then": {"required": ["url"]}
+            }
+        ]
+    });
+    let condition = json!({"$ref": "#/definitions/enabled"});
+    let mut dag = Draft07DagValidator::new_for_root_guards(&schema, false)
+        .ok_or_else(|| eyre::eyre!("expected guard DAG to initialize"))?;
+    let node = dag
+        .compile_condition(&schema, &condition)
+        .ok_or_else(|| eyre::eyre!("expected guard condition to compile"))?;
+    let wrapper = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": schema["definitions"],
+        "allOf": [condition]
+    });
+    let reference =
+        jsonschema::validator_for(&wrapper).map_err(|err| eyre::eyre!("compile wrapper: {err}"))?;
+    for instance in [
+        json!({}),
+        json!({"enabled": true}),
+        json!({"enabled": false}),
+        json!({"enabled": "true"}),
+    ] {
+        sim_assert_eq!(
+            have: dag.is_valid_node(node, &instance),
+            want: reference.is_valid(&instance),
+            "guard mismatch on {instance}"
+        );
+    }
+    Ok(())
+}
+
+struct IneligibleCase {
+    label: &'static str,
+    schema: Value,
+    force_draft7: bool,
+    instance: Value,
+}
+
+fn ineligible_scope_and_dialect_cases() -> Vec<IneligibleCase> {
+    vec![
+        IneligibleCase {
+            label: "draft-2020-12 root",
+            schema: json!({"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object"}),
+            force_draft7: false,
+            instance: json!({}),
+        },
+        IneligibleCase {
+            label: "missing $schema without force_draft7",
+            schema: json!({"type": "object"}),
+            force_draft7: false,
+            instance: json!({}),
+        },
+        IneligibleCase {
+            label: "nested $schema",
+            schema: json!({
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "properties": {"a": {"$schema": "http://json-schema.org/draft-07/schema#", "type": "string"}}
+            }),
+            force_draft7: false,
+            instance: json!({"a": "ok"}),
+        },
+        IneligibleCase {
+            label: "nested d container",
+            schema: json!({
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "properties": {"a": {"d": {}, "type": "string"}}
+            }),
+            force_draft7: false,
+            instance: json!({"a": "ok"}),
+        },
+        IneligibleCase {
+            label: "$id scope",
+            schema: json!({"$schema": "http://json-schema.org/draft-07/schema#", "$id": "https://example.test/s", "type": "object"}),
+            force_draft7: false,
+            instance: json!({}),
+        },
+        IneligibleCase {
+            label: "$ref crossing ancestor $id scope",
+            schema: json!({
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "definitions": {
+                    "scoped": {
+                        "$id": "https://example.test/scoped.json",
+                        "properties": {"inner": {"type": "string"}}
+                    }
+                },
+                "$ref": "#/definitions/scoped/properties/inner"
+            }),
+            force_draft7: false,
+            instance: json!("ok"),
+        },
+        IneligibleCase {
+            label: "$ref with validation sibling",
+            schema: json!({
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "definitions": {"s": {"type": "string"}},
+                "$ref": "#/definitions/s",
+                "minLength": 2
+            }),
+            force_draft7: false,
+            instance: json!("a"),
+        },
+    ]
+}
+
+fn ineligible_keyword_cases() -> Vec<IneligibleCase> {
+    vec![
+        IneligibleCase {
+            label: "patternProperties",
+            schema: json!({"$schema": "http://json-schema.org/draft-07/schema#", "patternProperties": {"^a": {"type": "integer"}}}),
+            force_draft7: false,
+            instance: json!({"a1": 1}),
+        },
+        IneligibleCase {
+            label: "dependencies",
+            schema: json!({"$schema": "http://json-schema.org/draft-07/schema#", "dependencies": {"a": ["b"]}}),
+            force_draft7: false,
+            instance: json!({"a": 1}),
+        },
+        IneligibleCase {
+            label: "contains",
+            schema: json!({"$schema": "http://json-schema.org/draft-07/schema#", "contains": {"type": "integer"}}),
+            force_draft7: false,
+            instance: json!([1, "x"]),
+        },
+        IneligibleCase {
+            label: "uniqueItems",
+            schema: json!({"$schema": "http://json-schema.org/draft-07/schema#", "uniqueItems": true}),
+            force_draft7: false,
+            instance: json!([1, 1]),
+        },
+        IneligibleCase {
+            label: "contentMediaType",
+            schema: json!({"$schema": "http://json-schema.org/draft-07/schema#", "contentMediaType": "application/json"}),
+            force_draft7: false,
+            instance: json!("{}"),
+        },
+        IneligibleCase {
+            label: "contentSchema",
+            schema: json!({"$schema": "http://json-schema.org/draft-07/schema#", "contentSchema": {"type": "object"}}),
+            force_draft7: false,
+            instance: json!("{}"),
+        },
+        IneligibleCase {
+            label: "orphan then without if",
+            schema: json!({"$schema": "http://json-schema.org/draft-07/schema#", "then": {"type": "integer"}}),
+            force_draft7: false,
+            instance: json!("x"),
+        },
+        IneligibleCase {
+            label: "additionalItems without tuple items",
+            schema: json!({"$schema": "http://json-schema.org/draft-07/schema#", "items": {"type": "integer"}, "additionalItems": false}),
+            force_draft7: false,
+            instance: json!([1, 2]),
+        },
+        IneligibleCase {
+            label: "unknown vendor extension",
+            schema: json!({"$schema": "http://json-schema.org/draft-07/schema#", "x-custom-rule": true, "type": "object"}),
+            force_draft7: false,
+            instance: json!({}),
+        },
+    ]
+}
+
+#[test]
+fn ineligible_schemas_fall_back_conservatively_to_jsonschema() -> eyre::Result<()> {
+    let cases = ineligible_scope_and_dialect_cases()
+        .into_iter()
+        .chain(ineligible_keyword_cases());
+
+    for IneligibleCase {
+        label,
+        schema,
+        force_draft7,
+        instance,
+    } in cases
+    {
+        sim_assert_eq!(
+            have: Draft07DagValidator::try_compile(&schema, force_draft7).is_some(),
+            want: false,
+            "{label}: schema must be ineligible for Draft07DagValidator"
+        );
+        let reference = if force_draft7 {
+            jsonschema::options()
+                .with_draft(Draft::Draft7)
+                .build(&schema)
+        } else {
+            jsonschema::validator_for(&schema)
+        }
+        .map_err(|err| eyre::eyre!("{label}: reference compile failed: {err}"))?;
+        let fast = if force_draft7 {
+            FastValidator::compile_draft7(&schema, label)?
+        } else {
+            FastValidator::compile(&schema, label)?
+        };
+        sim_assert_eq!(
+            have: fast.is_valid(&instance),
+            want: reference.is_valid(&instance),
+            "{label}: fallback verdict mismatch"
+        );
+    }
+
+    let duplicate_required = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "required": ["a", "a"]
+    });
+    sim_assert_eq!(
+        have: Draft07DagValidator::try_compile(&duplicate_required, false).is_some(),
+        want: false,
+        "duplicate required entries must be ineligible so jsonschema meta-validation rejects them"
+    );
+    eyre::ensure!(
+        FastValidator::compile(&duplicate_required, "duplicate-required").is_err(),
+        "duplicate required must fail FastValidator compilation via jsonschema fallback"
+    );
+    Ok(())
+}

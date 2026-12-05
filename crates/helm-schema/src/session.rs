@@ -367,6 +367,41 @@ impl AnalysisSession {
         .clone())
     }
 
+    /// Return a generated values schema under an explicit `emission` policy,
+    /// reusing this session's memoized chart analysis and finalized contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when chart analysis, contract finalization, emission
+    /// policy resolution, or schema generation fails.
+    #[tracing::instrument(skip_all)]
+    pub fn generated_schema_for(
+        &self,
+        emission: crate::generation::EmissionSelection,
+    ) -> EngineResult<GeneratedSchema> {
+        let policy = emission.resolve()?;
+        let prepared = self.prepared()?;
+        let finalized_contract = self.finalized_contract()?;
+        let mut provider_options = self.opts.provider.clone();
+        provider_options.local_schema_universe = prepared.analysis.local_schemas.clone();
+        let provider = provider_builder::build_provider(&provider_options, Some(&self.diagnostics));
+
+        let mut generated = generate_values_schema_with_report(
+            ValuesSchemaInput::new(finalized_contract.schema_signals(), &provider)
+                .with_values_documents(&prepared.values_documents)
+                .with_shadowed_input_paths(&prepared.shadowed_input_paths)
+                .with_values_descriptions(&prepared.values_descriptions)
+                .with_emission_policy(policy.policy())
+                .with_authoring_policy(self.opts.authoring),
+        );
+        self.infer_required(&mut generated.schema)?;
+        Ok(GeneratedSchema {
+            schema: generated.schema,
+            emission_report: generated.emission_report,
+            definition_origins: generated.definition_origins,
+        })
+    }
+
     /// Returns the generated values schema and releases the session's analysis caches.
     ///
     /// Reuses a cached generated result or moves the resolved schema through

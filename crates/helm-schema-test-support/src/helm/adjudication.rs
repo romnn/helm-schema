@@ -21,7 +21,9 @@ use helm_schema_k8s::{
 use indoc::indoc;
 use serde::Deserialize as _;
 use serde_json::{Value, json};
-use test_util::helm_values::{AcceptanceDocument, ValuesError, acceptance_values};
+use test_util::helm_values::{
+    AcceptanceDocument, AcceptanceInputs, ValuesError, acceptance_values,
+};
 use test_util::scratch::ScratchDir;
 
 use crate::helm::assertion_identity::{
@@ -182,7 +184,7 @@ pub struct PinnedHelmChart {
     lint_probes: Mutex<BTreeMap<LintProbeKey, Arc<HelmLintProbe>>>,
     /// Every Helm child this chart's adjudication ran, in execution order.
     invocations: Arc<Mutex<Vec<InvocationRecord>>>,
-    /// The largest peak resident set size among those children.
+    /// The largest peak resident set size of any Helm child run so far.
     peak_child_rss: Arc<AtomicU64>,
 }
 
@@ -582,13 +584,35 @@ impl PinnedHelmChart {
         &self,
         overlay: &Value,
     ) -> BTreeMap<AcceptanceDocument, Result<Value, ValuesError>> {
-        let mut documents = BTreeMap::new();
-        for kind in AcceptanceDocument::ALL {
-            let document = acceptance_values(self.render_chart.path(), overlay.clone(), kind)
-                .map(|values| values.root);
-            documents.insert(kind, document);
+        // `AcceptanceInputs` holds `!Send` `Rc<RefCell<_>>` chart nodes, so memoize the
+        // active prepared chart per worker thread keyed by exact path and tree digest.
+        thread_local! {
+            static CHART_INPUTS: std::cell::RefCell<Option<(PathBuf, String, AcceptanceInputs)>> =
+                const { std::cell::RefCell::new(None) };
         }
-        documents
+        let chart_path = self.render_chart.path();
+        let chart_sha = self.render_chart.sha256();
+        CHART_INPUTS.with(|cache| {
+            let mut slot = cache.borrow_mut();
+            let cache_hit = slot
+                .as_ref()
+                .is_some_and(|(path, sha, _)| path == chart_path && sha == chart_sha);
+            if !cache_hit {
+                *slot = AcceptanceInputs::load(chart_path)
+                    .ok()
+                    .map(|inputs| (chart_path.to_path_buf(), chart_sha.to_owned(), inputs));
+            }
+            let mut documents = BTreeMap::new();
+            for kind in AcceptanceDocument::ALL {
+                let document = match slot.as_ref() {
+                    Some((_, _, inputs)) => inputs.compose(overlay.clone(), kind),
+                    None => acceptance_values(chart_path, overlay.clone(), kind),
+                }
+                .map(|values| values.root);
+                documents.insert(kind, document);
+            }
+            documents
+        })
     }
 
     fn new_case(&self) -> eyre::Result<PathBuf> {

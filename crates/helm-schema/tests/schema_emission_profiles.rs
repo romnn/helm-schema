@@ -70,9 +70,10 @@ use known_undecided_acceptances::{
 use harness::{
     ContractVerdict, ControlCategory, HelmChartDir, ProbeCoverage, ProbeInstance, ProbeValuesFile,
     ProfileSchemas, SemanticControl, Transport, UnreachableProbe, generate_profile_outputs,
-    generate_profile_schemas, read_chart_schema_fixture, read_coalesced_defaults,
-    round_robin_base_probes, sparse_override, sparse_override_for_composed,
-    structural_probe_battery, structural_probe_battery_with_coverage, validate_probe_coverage,
+    generate_profile_schema, generate_profile_schemas, read_chart_schema_fixture,
+    read_coalesced_defaults, round_robin_base_probes, sparse_override,
+    sparse_override_for_composed, structural_probe_battery, structural_probe_battery_with_coverage,
+    validate_probe_coverage,
 };
 
 // The roster's case matcher is this battery's own naming rule: the witness
@@ -1183,6 +1184,9 @@ fn pretty_and_compact_short_output_accept_the_same_corpus_probes() -> eyre::Resu
 fn lean_profile_schemas_match_their_separate_fixture_lane() -> eyre::Result<()> {
     let _guard = test_util::builder().with_tracing(false).build()?;
     let dump_chart = std::env::var(DUMP_CHART_VAR).ok();
+    let schema_dump = std::env::var(test_util::SCHEMA_DUMP_VAR).is_ok();
+    let has_corpus_artifacts =
+        std::env::var_os(helm_schema_test_support::consume::ARTIFACTS_ENV).is_some();
     for chart in LEAN_FIXTURE_CHARTS {
         if dump_chart
             .as_deref()
@@ -1190,11 +1194,20 @@ fn lean_profile_schemas_match_their_separate_fixture_lane() -> eyre::Result<()> 
         {
             continue;
         }
-        let (_, lean) = generate_profile_schemas(chart)?;
+        let lean = if !schema_dump
+            && has_corpus_artifacts
+            && let Some(&lean_id) = registry::LeanId::ALL
+                .iter()
+                .find(|lean_id| lean_id.chart() == *chart)
+        {
+            helm_schema_test_support::consume(registry::ArtifactId::Lean(lean_id))?
+        } else {
+            generate_profile_schema(chart, helm_schema::generation::SchemaProfile::Lean)?
+        };
         let fixture_path = test_util::workspace_testdata()
             .join("emission-profile-schemas/lean")
             .join(format!("{chart}.schema.json"));
-        if std::env::var(test_util::SCHEMA_DUMP_VAR).is_ok() {
+        if schema_dump {
             std::fs::create_dir_all(test_util::scratch::target_dir().join("schema-dump"))
                 .wrap_err("create schema dump root")?;
             let dump_path = test_util::scratch::target_dir()
@@ -1254,7 +1267,10 @@ fn current_profiles_obey_monotonicity_and_semantic_controls() -> eyre::Result<()
 /// flag holds (transfer/probes/t3-structural-helper-widening.txt).
 #[test]
 fn structural_helper_widening_matches_helm_in_all_adjacent_input_states() -> eyre::Result<()> {
-    let (full, _) = generate_profile_schemas("structural-helper-widening")?;
+    let full = generate_profile_schema(
+        "structural-helper-widening",
+        helm_schema::generation::SchemaProfile::Full,
+    )?;
     let defaults = read_coalesced_defaults("structural-helper-widening")?;
     let schemas = ProfileSchemas::compile(&full, &full, defaults)?;
     let verdicts = [
@@ -3878,7 +3894,7 @@ fn middle_lean_transition_has_only_preregistered_tightenings() -> eyre::Result<(
         .wrap_err_with(|| format!("parse {}", baseline_path.display()))?;
         // Earlier lean fixtures may carry patterns the strict regex check rejects.
         helm_schema_core::normalize_schema_pattern_dialects(&mut baseline);
-        let current = generate_profile_schemas(chart)?.1;
+        let current = generate_profile_schema(chart, helm_schema::generation::SchemaProfile::Lean)?;
         let defaults = read_coalesced_defaults(chart)?;
         let transition = ProfileSchemas::compile(&baseline, &current, defaults.clone())?;
         for (probe_name, probe) in

@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use test_util::helm_values::AcceptanceDocument;
 
-use super::discovery::{ProbeInstance, ProfileSchemas, rejects_for_a_new_reason};
+use super::discovery::{ProfileSchemas, rejects_for_a_new_reason};
 use super::screen::{LintSchemas, ScreenedDocument, ScreenedProbe};
 use super::{AdjudicatedProbe, AdjudicationFailure, LiveChart, elapsed_ms};
 use crate::helm::adjudication::{
@@ -408,10 +408,9 @@ fn judge(
     let after = candidate_errors.is_empty();
     let new_rejection = !after && rejects_for_a_new_reason(&baseline_errors, &candidate_errors);
     let uninformative = document.defaults.as_ref().is_some_and(|defaults| {
-        let (errors, _) = schemas.profiles.errors(defaults);
-        !errors.is_empty()
-            && errors.into_iter().collect::<BTreeSet<_>>()
-                == baseline_errors.iter().cloned().collect()
+        schemas
+            .profiles
+            .baseline_rejects_errors_as_document_defaults(defaults, &baseline_errors)
     });
     let mut evidence = json!({
         "document_kind": document.kind, "document": values, "origins": document.origins,
@@ -1084,7 +1083,7 @@ pub fn acceptance_document_verdicts(
     for (kind, document) in chart.acceptance_documents(overlay) {
         let judged = match document {
             Ok(document) => {
-                let (baseline, candidate) = profiles.verdicts(&ProbeInstance::Coalesced(document));
+                let (baseline, candidate) = profiles.document_verdicts(&document);
                 json!({"baseline_accepts": baseline, "candidate_accepts": candidate})
             }
             Err(error) => json!(error.to_string()),
@@ -1318,6 +1317,18 @@ pub fn declared_types_attribution(
     Ok(())
 }
 
+/// Schema verdicts computed once for a coalesced values document and reused across namespaces
+/// when both namespaces coalesce the exact same document.
+struct JudgedValuesCache {
+    values: Option<serde_json::Value>,
+    before: bool,
+    after: bool,
+    new_rejection: bool,
+    uninformative: bool,
+    baseline_errors: Vec<String>,
+    candidate_errors: Vec<String>,
+}
+
 /// Adjudicates every live exact-template flip under both fixed namespaces.
 ///
 /// # Errors
@@ -1330,13 +1341,26 @@ pub fn adjudicate_flip(
     kubernetes: &OfflineKubernetesValidator,
     annotation: Option<&DeclaredTypesAnnotation>,
 ) -> eyre::Result<(HelmFlipVerdict, PathBuf)> {
-    let first = adjudicate_flip_in_namespace(chart, overlay, profiles, kubernetes, annotation);
+    // Acceptance documents depend only on the prepared chart and overlay, never on the release namespace.
+    let acceptance_docs = acceptance_document_verdicts(chart, overlay, profiles);
+    let mut judged_cache = None;
+    let first = adjudicate_flip_in_namespace(
+        chart,
+        overlay,
+        profiles,
+        kubernetes,
+        annotation,
+        &acceptance_docs,
+        &mut judged_cache,
+    );
     let second = adjudicate_flip_in_namespace(
         chart.second_namespace(),
         overlay,
         profiles,
         kubernetes,
         annotation,
+        &acceptance_docs,
+        &mut judged_cache,
     );
     combine_namespace_verdicts(first, second)
 }
@@ -1356,24 +1380,59 @@ fn adjudicate_flip_in_namespace(
     profiles: &ProfileSchemas,
     kubernetes: &OfflineKubernetesValidator,
     annotation: Option<&DeclaredTypesAnnotation>,
+    acceptance_docs: &serde_json::Value,
+    judged_cache: &mut Option<JudgedValuesCache>,
 ) -> eyre::Result<(HelmFlipVerdict, std::path::PathBuf)> {
     let probe = chart.adjudicate(overlay)?;
-    // Without a Helm-coalesced document, the screened composition is the judged instance.
-    let (baseline_errors, candidate_errors) = match &probe.values {
-        Some(values) => profiles.coalesced_errors(values),
-        None => profiles.override_errors(overlay),
-    };
-    let before = baseline_errors.is_empty();
-    let after = candidate_errors.is_empty();
-    // A candidate rejecting for an assertion the baseline does not violate
-    // is judged as a tightening even when the baseline rejects too.
-    let new_rejection = !after && rejects_for_a_new_reason(&baseline_errors, &candidate_errors);
-    // A baseline rejecting the probe only as it rejects the chart's own
-    // defaults constrains nothing the probe changed.
-    let uninformative =
-        !before && profiles.baseline_rejects_it_as_its_defaults(probe.values.as_ref(), overlay);
-    let baseline_errors: Vec<String> = baseline_errors.iter().map(ToString::to_string).collect();
-    let candidate_errors: Vec<String> = candidate_errors.iter().map(ToString::to_string).collect();
+    let (before, after, new_rejection, uninformative, baseline_errors, candidate_errors) =
+        if let Some(cached) = judged_cache.as_ref().filter(|cached| {
+            cached.values.as_ref() == probe.values.as_ref().map(CoalescedValues::as_json)
+        }) {
+            (
+                cached.before,
+                cached.after,
+                cached.new_rejection,
+                cached.uninformative,
+                cached.baseline_errors.clone(),
+                cached.candidate_errors.clone(),
+            )
+        } else {
+            // Without a Helm-coalesced document, the screened composition is the judged instance.
+            let (baseline_keys, candidate_keys) = match &probe.values {
+                Some(values) => profiles.coalesced_errors(values),
+                None => profiles.override_errors(overlay),
+            };
+            let before = baseline_keys.is_empty();
+            let after = candidate_keys.is_empty();
+            // A candidate rejecting for an assertion the baseline does not violate
+            // is judged as a tightening even when the baseline rejects too.
+            let new_rejection = !after && rejects_for_a_new_reason(&baseline_keys, &candidate_keys);
+            // A baseline rejecting the probe only as it rejects the chart's own
+            // defaults constrains nothing the probe changed.
+            let uninformative =
+                !before && profiles.baseline_rejects_errors_as_defaults(&baseline_keys);
+            let baseline_errors: Vec<String> =
+                baseline_keys.iter().map(ToString::to_string).collect();
+            let candidate_errors: Vec<String> =
+                candidate_keys.iter().map(ToString::to_string).collect();
+            *judged_cache = Some(JudgedValuesCache {
+                values: probe.values.as_ref().map(|v| v.as_json().clone()),
+                before,
+                after,
+                new_rejection,
+                uninformative,
+                baseline_errors: baseline_errors.clone(),
+                candidate_errors: candidate_errors.clone(),
+            });
+            (
+                before,
+                after,
+                new_rejection,
+                uninformative,
+                baseline_errors,
+                candidate_errors,
+            )
+        };
     let mut evidence = json!({
         "baseline_rejects_it_as_its_defaults": uninformative,
         "baseline_accepts": before,
@@ -1383,7 +1442,7 @@ fn adjudicate_flip_in_namespace(
         "candidate_errors": candidate_errors,
         "helm_coalesced": probe.values.is_some(),
         "helm_exit": probe.rendered.exit_code,
-        "acceptance_documents": acceptance_document_verdicts(chart, overlay, profiles),
+        "acceptance_documents": acceptance_docs,
     });
     let verdict = if before == after && !new_rejection {
         Ok(HelmFlipVerdict::Collapsed)

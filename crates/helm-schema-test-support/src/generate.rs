@@ -442,6 +442,15 @@ pub fn produce_entries(
     }
 
     let next = AtomicUsize::new(0);
+    // Schedule larger fixture schemas first to avoid straggler tails; outcomes are re-sorted by `specs` order below.
+    let mut dispatch_order: Vec<usize> = (0..specs.len()).collect();
+    dispatch_order.sort_by(|&left, &right| {
+        let left_weight = specs.get(left).map_or(0, artifact_dispatch_weight);
+        let right_weight = specs.get(right).map_or(0, artifact_dispatch_weight);
+        right_weight
+            .cmp(&left_weight)
+            .then_with(|| left.cmp(&right))
+    });
     let mut outcomes: Vec<(usize, eyre::Result<ManifestEntry>)> = Vec::new();
     std::thread::scope(|scope| {
         let workers = (0..jobs.max(1))
@@ -449,7 +458,10 @@ pub fn produce_entries(
                 scope.spawn(|| {
                     let mut done = Vec::new();
                     loop {
-                        let index = next.fetch_add(1, Ordering::Relaxed);
+                        let slot = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(&index) = dispatch_order.get(slot) else {
+                            return done;
+                        };
                         let (Some(spec), Some(inputs)) = (specs.get(index), inputs.get(index))
                         else {
                             return done;
@@ -486,6 +498,16 @@ pub fn produce_entries(
         failures.join("\n")
     );
     Ok(entries)
+}
+
+fn artifact_dispatch_weight(spec: &ArtifactSpec) -> u64 {
+    match &spec.target {
+        registry::ArtifactTarget::Fixture(fixture) => {
+            std::fs::metadata(test_util::workspace_root().join(fixture))
+                .map_or(0, |meta| meta.len())
+        }
+        registry::ArtifactTarget::Internal => 0,
+    }
 }
 
 #[tracing::instrument(skip_all, fields(artifact = %spec.id.key()))]

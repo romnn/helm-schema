@@ -310,6 +310,8 @@ tasks:
       CORPUS_ARTIFACTS: '{{.CORPUS_ARTIFACTS | default (print .ROOT_DIR "/.cache/corpus-generation")}}'
       # A prepared dump must be verified without replacing its Helm-ready manifest.
       CORPUS_VERIFY: '{{.CORPUS_VERIFY | default ""}}'
+      # Set when the caller already verified this exact dump before invoking test:integration.
+      CORPUS_VERIFIED: '{{.CORPUS_VERIFIED | default ""}}'
       # Concurrent chart generations inside the one producer process; each
       # holds a whole-chart analysis in memory. Empty lets the producer size
       # it to the host's memory and cores.
@@ -323,7 +325,7 @@ tasks:
       - task: build:goyamlsweep
       # Generate or verify every registered artifact before the tests consume the dump.
       # A stale manifest fails verification and the consuming tests.
-      - cargo run -p helm-schema-test-support --bin corpus_generation -- --{{if .CORPUS_VERIFY}}verify{{else}}out{{end}} "{{.CORPUS_ARTIFACTS}}"{{if and (not .CORPUS_VERIFY) .CORPUS_JOBS}} --jobs {{.CORPUS_JOBS}}{{end}}
+      - '{{if and .CORPUS_VERIFY .CORPUS_VERIFIED}}true{{else}}cargo run -p helm-schema-test-support --bin corpus_generation -- --{{if .CORPUS_VERIFY}}verify{{else}}out{{end}} "{{.CORPUS_ARTIFACTS}}"{{if and (not .CORPUS_VERIFY) .CORPUS_JOBS}} --jobs {{.CORPUS_JOBS}}{{end}}{{end}}'
       - cargo nextest run -P integration --workspace --all-targets --no-tests warn {{.CLI_ARGS}}
 
   test:network:

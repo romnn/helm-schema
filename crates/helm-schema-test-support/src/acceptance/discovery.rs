@@ -1,7 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io::Read as _;
 use std::path::{Component, Path};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+use ahash::AHashMap;
 use color_eyre::eyre::{self, WrapErr as _};
 use flate2::read::GzDecoder;
 use helm_schema::AnalysisSession;
@@ -14,7 +16,9 @@ use test_util::helm_values::{AcceptanceDocument, AcceptanceInputs, ValuesError};
 use test_util::scratch::ScratchDir;
 use vfs::VfsPath;
 
+use super::dag_validator::{Draft07DagValidator, FastValidator, NodeId};
 use crate::helm::adjudication::ValuesViolationKey;
+use crate::source_digest::sha256_hex;
 
 /// The most documents and probes one chart may screen.
 pub const MAX_PROBES_PER_CHART: usize = 50_000;
@@ -337,12 +341,14 @@ pub struct DocumentJudgment {
 
 /// Compiled baseline and candidate schemas for screening, with the chart's defaults.
 pub struct ProfileSchemas {
-    full: Validator,
-    lean: Validator,
+    full: FastValidator,
+    lean: Option<FastValidator>,
     lean_schema: Value,
-    candidate_constraint: Option<Validator>,
+    candidate_constraint: Option<FastValidator>,
     defaults: Value,
     identical: bool,
+    defaults_baseline_errors: OnceLock<Arc<BTreeSet<ValuesViolationKey>>>,
+    document_defaults_baseline_errors: Mutex<AHashMap<String, Arc<BTreeSet<ValuesViolationKey>>>>,
 }
 
 impl ProfileSchemas {
@@ -373,26 +379,35 @@ impl ProfileSchemas {
         defaults: Value,
         constraint: Option<&Value>,
     ) -> eyre::Result<Self> {
-        let full = jsonschema::validator_for(full_schema)
-            .map_err(|error| eyre::eyre!("compile full schema: {error}"))?;
-        let lean = jsonschema::validator_for(lean_schema)
-            .map_err(|error| eyre::eyre!("compile lean schema: {error}"))?;
+        let identical = constraint.is_none()
+            && (std::ptr::eq(full_schema, lean_schema) || full_schema == lean_schema);
+        let full = FastValidator::compile(full_schema, "full schema")?;
+        let lean = if identical {
+            None
+        } else {
+            Some(FastValidator::compile(lean_schema, "lean schema")?)
+        };
         let candidate_constraint = constraint
-            .map(jsonschema::validator_for)
-            .transpose()
-            .map_err(|error| eyre::eyre!("compile candidate constraint: {error}"))?;
+            .map(|schema| FastValidator::compile(schema, "candidate constraint"))
+            .transpose()?;
         Ok(Self {
             full,
             lean,
             lean_schema: lean_schema.clone(),
             candidate_constraint,
             defaults,
-            identical: constraint.is_none() && full_schema == lean_schema,
+            identical,
+            defaults_baseline_errors: OnceLock::new(),
+            document_defaults_baseline_errors: Mutex::new(AHashMap::new()),
         })
     }
 
     pub(super) fn identical(&self) -> bool {
         self.identical
+    }
+
+    fn lean_validator(&self) -> &FastValidator {
+        self.lean.as_ref().unwrap_or(&self.full)
     }
 
     /// The candidate's primary schema as compiled.
@@ -414,28 +429,29 @@ impl ProfileSchemas {
                 .is_none_or(|constraint| constraint.is_valid(instance))
     }
 
-    fn candidate_accepts(&self, instance: &Value) -> bool {
-        self.accepts_with_candidate_constraint(&self.lean, instance)
-    }
-
-    fn candidate_validation_errors<'a>(
-        &'a self,
-        instance: &'a Value,
-    ) -> impl Iterator<Item = jsonschema::ValidationError<'a>> {
-        std::iter::once(&self.lean)
-            .chain(&self.candidate_constraint)
-            .flat_map(|validator| validator.iter_errors(instance))
+    pub(super) fn candidate_accepts(&self, instance: &Value) -> bool {
+        self.lean_validator().is_valid(instance)
+            && self
+                .candidate_constraint
+                .as_ref()
+                .is_none_or(|constraint| constraint.is_valid(instance))
     }
 
     fn candidate_errors(&self, instance: &Value) -> Vec<ValuesViolationKey> {
-        self.candidate_validation_errors(instance)
-            .map(|error| ValuesViolationKey::new(&error))
-            .collect()
+        let mut errors = fast_violations(self.lean_validator(), instance);
+        if let Some(constraint) = &self.candidate_constraint {
+            errors.extend(fast_violations(constraint, instance));
+        }
+        errors
     }
 
     /// Whether the baseline and the candidate accept `instance` as given.
     #[must_use]
     pub fn document_verdicts(&self, instance: &Value) -> (bool, bool) {
+        if self.identical {
+            let accepts = self.full.is_valid(instance);
+            return (accepts, accepts);
+        }
         (
             self.full.is_valid(instance),
             self.candidate_accepts(instance),
@@ -469,6 +485,14 @@ impl ProfileSchemas {
     #[must_use]
     #[tracing::instrument(target = "helm_schema::acceptance", skip_all)]
     pub fn judge_document(&self, instance: &Value) -> DocumentJudgment {
+        if self.identical {
+            let accepts = self.full.is_valid(instance);
+            return DocumentJudgment {
+                baseline_accepts: accepts,
+                candidate_accepts: accepts,
+                transition: false,
+            };
+        }
         let (baseline_accepts, candidate_accepts) = self.document_verdicts(instance);
         let transition = baseline_accepts != candidate_accepts
             || (!candidate_accepts && {
@@ -510,6 +534,77 @@ impl ProfileSchemas {
         self.errors(&self.compose(&ProbeInstance::SparseOverride(overlay.clone())))
     }
 
+    fn defaults_baseline_error_set(&self) -> &BTreeSet<ValuesViolationKey> {
+        self.defaults_baseline_errors
+            .get_or_init(|| {
+                Arc::new(
+                    fast_violations(&self.full, &self.defaults)
+                        .into_iter()
+                        .collect(),
+                )
+            })
+            .as_ref()
+    }
+
+    /// Whether the baseline rejects a document whose baseline violations are
+    /// `baseline_errors` with exactly the violations it rejects `self.defaults` with.
+    #[must_use]
+    pub fn baseline_rejects_errors_as_defaults(
+        &self,
+        baseline_errors: &[ValuesViolationKey],
+    ) -> bool {
+        if baseline_errors.is_empty() {
+            return false;
+        }
+        let defaults = self.defaults_baseline_error_set();
+        !defaults.is_empty() && *defaults == baseline_errors.iter().cloned().collect()
+    }
+
+    /// Whether the baseline rejects a document whose baseline violations are
+    /// `baseline_errors` with exactly the violations it rejects `defaults` with.
+    ///
+    /// Memoizes baseline violations by the exact serialized bytes of `defaults`.
+    #[must_use]
+    pub fn baseline_rejects_errors_as_document_defaults(
+        &self,
+        defaults: &Value,
+        baseline_errors: &[ValuesViolationKey],
+    ) -> bool {
+        if baseline_errors.is_empty() {
+            return false;
+        }
+        let Ok(bytes) = serde_json::to_vec(defaults) else {
+            let default_errors = fast_violations(&self.full, defaults);
+            return !default_errors.is_empty()
+                && default_errors.into_iter().collect::<BTreeSet<_>>()
+                    == baseline_errors.iter().cloned().collect();
+        };
+        let key = sha256_hex(&bytes);
+        let default_errors = {
+            let cached = self
+                .document_defaults_baseline_errors
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .get(&key)
+                .cloned();
+            if let Some(errors) = cached {
+                errors
+            } else {
+                let computed = Arc::new(
+                    fast_violations(&self.full, defaults)
+                        .into_iter()
+                        .collect::<BTreeSet<_>>(),
+                );
+                let mut map = self
+                    .document_defaults_baseline_errors
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                Arc::clone(map.entry(key).or_insert(computed))
+            }
+        };
+        !default_errors.is_empty() && *default_errors == baseline_errors.iter().cloned().collect()
+    }
+
     /// Whether the baseline rejects the judged document with exactly the
     /// violations it rejects the chart's own coalesced defaults with. Such a
     /// rejection constrains nothing the probe changed, so it is no evidence
@@ -521,27 +616,29 @@ impl ProfileSchemas {
         values: Option<&crate::helm::adjudication::CoalescedValues>,
         overlay: &Value,
     ) -> bool {
-        let defaults = violations(&self.full, &self.defaults);
+        let defaults = self.defaults_baseline_error_set();
         if defaults.is_empty() {
             return false;
         }
         let judged = match values {
-            Some(values) => violations(&self.full, values.as_json()),
-            None => violations(
+            Some(values) => fast_violations(&self.full, values.as_json()),
+            None => fast_violations(
                 &self.full,
                 &self.compose(&ProbeInstance::SparseOverride(overlay.clone())),
             ),
         };
-        judged.into_iter().collect::<BTreeSet<_>>() == defaults.into_iter().collect()
+        judged.into_iter().collect::<BTreeSet<_>>() == *defaults
     }
 
     /// Both schemas' violations of `instance`.
     #[must_use]
     pub fn errors(&self, instance: &Value) -> (Vec<ValuesViolationKey>, Vec<ValuesViolationKey>) {
-        (
-            violations(&self.full, instance),
-            self.candidate_errors(instance),
-        )
+        let baseline = fast_violations(&self.full, instance);
+        if self.identical {
+            return (baseline.clone(), baseline);
+        }
+        let candidate = self.candidate_errors(instance);
+        (baseline, candidate)
     }
 
     /// Checks that the candidate accepts every probe the baseline accepts.
@@ -577,15 +674,11 @@ impl ProfileSchemas {
         let mut failures = Vec::new();
         for control in controls {
             let instance = self.compose(&control.instance);
-            let full_errors = self
-                .full
-                .iter_errors(&instance)
-                .map(|error| error.to_string())
-                .collect::<Vec<_>>();
-            let lean_errors = self
-                .candidate_validation_errors(&instance)
-                .map(|error| error.to_string())
-                .collect::<Vec<_>>();
+            let full_errors = fast_error_strings(&self.full, &instance)?;
+            let mut lean_errors = fast_error_strings(self.lean_validator(), &instance)?;
+            if let Some(constraint) = &self.candidate_constraint {
+                lean_errors.extend(fast_error_strings(constraint, &instance)?);
+            }
             let full = full_errors.is_empty();
             let lean = lean_errors.is_empty();
             let full_matches = match control.contract {
@@ -648,7 +741,20 @@ pub fn generate_profile_schemas(chart_relative_path: &str) -> eyre::Result<(Valu
     Ok((full.schema, lean.schema))
 }
 
-/// Generates the full and lean outputs of a corpus chart.
+/// Generates a single emission profile schema for a corpus chart without running other profiles.
+///
+/// # Errors
+///
+/// Returns an error when generation fails.
+pub fn generate_profile_schema(
+    chart_relative_path: &str,
+    profile: SchemaProfile,
+) -> eyre::Result<Value> {
+    Ok(generate_schema(chart_relative_path, profile)?.schema)
+}
+
+/// Generates the full and lean outputs of a corpus chart, sharing chart analysis
+/// and contract finalization across both emission profiles.
 ///
 /// # Errors
 ///
@@ -656,9 +762,29 @@ pub fn generate_profile_schemas(chart_relative_path: &str) -> eyre::Result<(Valu
 pub fn generate_profile_outputs(
     chart_relative_path: &str,
 ) -> eyre::Result<(GeneratedSchema, GeneratedSchema)> {
-    let full = generate_schema(chart_relative_path, SchemaProfile::Full)?;
-    let lean = generate_schema(chart_relative_path, SchemaProfile::Lean)?;
+    let session = profile_session(chart_relative_path, SchemaProfile::Full, false);
+    let full = minimize_generated(
+        session
+            .generated_schema()
+            .map_err(eyre::Report::from)
+            .wrap_err_with(|| format!("generate Full schema for {chart_relative_path}"))?,
+    );
+    let lean = minimize_generated(
+        session
+            .generated_schema_for(SchemaProfile::Lean.into())
+            .map_err(eyre::Report::from)
+            .wrap_err_with(|| format!("generate Lean schema for {chart_relative_path}"))?,
+    );
     Ok((full, lean))
+}
+
+fn minimize_generated(mut generated: GeneratedSchema) -> GeneratedSchema {
+    generated.schema = helm_schema_json_schema_minify::minimize_schema(
+        generated.schema,
+        &generated.definition_origins,
+        helm_schema_json_schema_minify::DefinitionNames::Source,
+    );
+    generated
 }
 
 /// The analysis session of a corpus chart under `profile`.
@@ -1056,20 +1182,24 @@ pub fn guard_state_probes(
 ) -> eyre::Result<Vec<(String, ProbeInstance)>> {
     let mut guards = Vec::new();
     let mut seen = BTreeSet::new();
-    for schema in schemas {
+    for (schema_index, schema) in schemas.iter().enumerate() {
         for (condition, then_schema) in root_if_arms(schema) {
             let key = serde_json::to_string(&(condition, then_schema))
                 .wrap_err("serialize root guard arm")?;
             if seen.insert(key) {
-                guards.push((*schema, condition, then_schema));
+                guards.push((schema_index, *schema, condition, then_schema));
             }
         }
     }
 
+    let mut guard_dags: Vec<Option<Draft07DagValidator>> = schemas
+        .iter()
+        .map(|schema| Draft07DagValidator::new_for_root_guards(schema, false))
+        .collect();
     coverage.guards_discovered = guards.len();
     let mut documents = HelmDocuments::new(inputs);
     let mut probes = Vec::new();
-    for (index, (schema, condition, then_schema)) in guards
+    for (index, (schema_index, schema, condition, then_schema)) in guards
         .into_iter()
         .take(MAX_GUARD_ARMS_ATTEMPTED_PER_CHART)
         .enumerate()
@@ -1078,19 +1208,21 @@ pub fn guard_state_probes(
             break;
         }
         coverage.guards_attempted += 1;
-        let guard_validator = compile_root_guard(schema, condition)?;
+        let guard_dag = guard_dags.get_mut(schema_index).and_then(Option::as_mut);
+        let guard_validator = GuardMatcher::compile(guard_dag, schema, condition)?;
         let (witness_candidates, omitted_candidates) =
             synthesized_guard_witness_candidates(schema, condition);
         coverage.guard_witness_candidates += witness_candidates.len() + omitted_candidates;
         coverage.guard_witness_candidates_dropped += omitted_candidates;
         let mut satisfied = None;
         let mut violated = None;
+        let guard_dag_ref = guard_dags.get(schema_index).and_then(Option::as_ref);
         for (name, values) in witness_candidates {
             let Ok(document) = documents.document(&values)? else {
                 coverage.guard_witness_aborts += 1;
                 continue;
             };
-            let witness = if guard_validator.is_valid(document) {
+            let witness = if guard_validator.is_valid(guard_dag_ref, document) {
                 &mut satisfied
             } else {
                 &mut violated
@@ -1125,10 +1257,12 @@ pub fn guard_state_probes(
             },
         ));
         coverage.guard_pairs_emitted += 1;
+        let guard_dag = guard_dags.get_mut(schema_index).and_then(Option::as_mut);
         append_composite_state_probes(
             &mut documents,
             index,
             (schema, condition, then_schema),
+            guard_dag,
             &guard_validator,
             (&satisfied_values, &violated_values),
             coverage,
@@ -1142,11 +1276,43 @@ pub fn guard_state_probes(
     Ok(probes)
 }
 
+enum GuardMatcher {
+    Dag(NodeId),
+    Fallback(Validator),
+}
+
+impl GuardMatcher {
+    fn compile(
+        dag: Option<&mut Draft07DagValidator>,
+        schema: &Value,
+        condition: &Value,
+    ) -> eyre::Result<Self> {
+        if let Some(dag) = dag
+            && let Some(node) = dag.compile_condition(schema, condition)
+        {
+            return Ok(Self::Dag(node));
+        }
+        Ok(Self::Fallback(compile_root_guard(schema, condition)?))
+    }
+
+    fn is_valid(&self, dag: Option<&Draft07DagValidator>, instance: &Value) -> bool {
+        match self {
+            Self::Dag(node) => dag.is_some_and(|dag| dag.is_valid_node(*node, instance)),
+            Self::Fallback(validator) => validator.is_valid(instance),
+        }
+    }
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "guard discovery shares documents, DAG arena, compiled guard and coverage across composite arms"
+)]
 fn append_composite_state_probes(
     documents: &mut HelmDocuments<'_>,
     guard_index: usize,
     (schema, condition, then_schema): (&Value, &Value, &Value),
-    guard_validator: &Validator,
+    mut guard_dag: Option<&mut Draft07DagValidator>,
+    guard_validator: &GuardMatcher,
     (satisfied, violated): (&Value, &Value),
     coverage: &mut ProbeCoverage,
     probes: &mut Vec<(String, ProbeInstance)>,
@@ -1161,7 +1327,8 @@ fn append_composite_state_probes(
         })
         .collect::<Vec<_>>();
     coverage.composite_targets += constrained_paths.len();
-    let then_validator = compile_root_guard(schema, then_schema)?;
+    let then_validator = GuardMatcher::compile(guard_dag.as_deref_mut(), schema, then_schema)?;
+    let guard_dag_ref = guard_dag.as_deref();
     for (target_index, path) in constrained_paths.into_iter().enumerate() {
         if coverage.composite_pairs_emitted == MAX_COMPOSITE_STATE_PAIRS_PER_CHART {
             coverage.composite_pairs_dropped_by_cap += 1;
@@ -1169,6 +1336,7 @@ fn append_composite_state_probes(
         }
         let Some(composite) = nonconforming_composite_payload(
             documents,
+            guard_dag_ref,
             (guard_validator, &then_validator),
             (satisfied, violated),
             &path,
@@ -1274,6 +1442,32 @@ fn violations(validator: &Validator, instance: &Value) -> Vec<ValuesViolationKey
         .iter_errors(instance)
         .map(|error| ValuesViolationKey::new(&error))
         .collect()
+}
+
+fn fast_violations(validator: &FastValidator, instance: &Value) -> Vec<ValuesViolationKey> {
+    if validator.is_valid(instance) {
+        return Vec::new();
+    }
+    match validator.full_validator() {
+        Ok(full) => violations(full, instance),
+        Err(err) => vec![ValuesViolationKey {
+            instance_path: String::new(),
+            schema_path: String::new(),
+            keyword: "schema_compile".to_owned(),
+            detail: err.to_string(),
+        }],
+    }
+}
+
+fn fast_error_strings(validator: &FastValidator, instance: &Value) -> eyre::Result<Vec<String>> {
+    if validator.is_valid(instance) {
+        return Ok(Vec::new());
+    }
+    Ok(validator
+        .full_validator()?
+        .iter_errors(instance)
+        .map(|error| error.to_string())
+        .collect())
 }
 
 /// Whether `candidate` holds a violation of an assertion that `baseline`
@@ -1391,7 +1585,8 @@ struct CompositePair {
 /// Finds a nonconforming payload while retaining the reachable side of a composition abort.
 fn nonconforming_composite_payload(
     documents: &mut HelmDocuments<'_>,
-    (guard, then_schema): (&Validator, &Validator),
+    guard_dag: Option<&Draft07DagValidator>,
+    (guard, then_schema): (&GuardMatcher, &GuardMatcher),
     (satisfied, violated): (&Value, &Value),
     path: &[String],
     aborts: &mut usize,
@@ -1410,9 +1605,9 @@ fn nonconforming_composite_payload(
         set_path(&mut satisfied_values, path, payload.clone());
         let satisfied_document = documents.document(&satisfied_values)?;
         *aborts += usize::from(satisfied_document.is_err());
-        if satisfied_document
-            .is_ok_and(|document| !guard.is_valid(document) || then_schema.is_valid(document))
-        {
+        if satisfied_document.is_ok_and(|document| {
+            !guard.is_valid(guard_dag, document) || then_schema.is_valid(guard_dag, document)
+        }) {
             continue;
         }
         let satisfied_document = satisfied_document.cloned().map_err(str::to_owned);
@@ -1420,7 +1615,7 @@ fn nonconforming_composite_payload(
         set_path(&mut violated_values, path, payload.clone());
         let violated_document = documents.document(&violated_values)?;
         *aborts += usize::from(violated_document.is_err());
-        if violated_document.is_ok_and(|document| guard.is_valid(document))
+        if violated_document.is_ok_and(|document| guard.is_valid(guard_dag, document))
             || (satisfied_document.is_err() && violated_document.is_err())
         {
             continue;

@@ -2,8 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use crate::{helm::invocation::tree_sha256, manifest, source_digest::sha256_hex};
+use ahash::AHashMap;
 use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -233,38 +235,36 @@ impl LintSchemas {
         let mut baseline_schema = serde_json::from_slice(baseline)?;
         // The roster pins the runner's input, including its existing oversized-schema preparation.
         let oversized = baseline.len() > helm_schema::output::HELM_MAX_CHART_FILE_BYTES;
-        let baseline_sha256 = if oversized {
-            sha256_hex(&helm_ready(&baseline_schema)?)
+        let oversized_before = if oversized {
+            Some(helm_ready(&baseline_schema)?)
         } else {
-            sha256_hex(baseline)
+            None
+        };
+        let baseline_sha256 = match &oversized_before {
+            Some(bytes) => sha256_hex(bytes),
+            None => sha256_hex(baseline),
         };
         // Rust and Helm must read the same language-exact baseline respelling.
-        helm_schema_core::normalize_schema_pattern_dialects(&mut baseline_schema);
-        let baseline = if oversized {
-            helm_ready(&baseline_schema)?
-        } else {
-            serde_json::to_vec(&baseline_schema)?
+        let dialect_changed =
+            helm_schema_core::normalize_schema_pattern_dialects_changed(&mut baseline_schema);
+        let baseline = match oversized_before {
+            Some(bytes) if !dialect_changed => bytes,
+            Some(_) => helm_ready(&baseline_schema)?,
+            None => serde_json::to_vec(&baseline_schema)?,
         };
-        let candidate = if let Some(path) = candidate_path {
-            verified_companion(path, candidate)?
+        let (candidate, manifest_sha256) = if let Some(path) = candidate_path {
+            let (shipped, manifest_sha256) = verified_companion(path, candidate)?;
+            (shipped, Some(manifest_sha256))
         } else {
-            helm_ready(candidate)?
+            (helm_ready(candidate)?, None)
         };
-        let profiles = ProfileSchemas::compile(
-            &serde_json::from_slice(&baseline)?,
-            &serde_json::from_slice(&candidate)?,
-            json!({}),
-        )?;
-        let manifest_sha256 = candidate_path
-            .map(|path| {
-                let directory = path
-                    .parent()
-                    .ok_or_eyre("candidate has no dump directory")?;
-                Ok::<_, eyre::Report>(sha256_hex(&std::fs::read(
-                    directory.join(manifest::MANIFEST_FILE),
-                )?))
-            })
-            .transpose()?;
+        let baseline_value: Value = serde_json::from_slice(&baseline)?;
+        let profiles = if baseline == candidate {
+            ProfileSchemas::compile(&baseline_value, &baseline_value, json!({}))?
+        } else {
+            let candidate_value: Value = serde_json::from_slice(&candidate)?;
+            ProfileSchemas::compile(&baseline_value, &candidate_value, json!({}))?
+        };
         Ok(Self {
             baseline_sha256,
             baseline,
@@ -287,14 +287,37 @@ pub fn helm_ready(schema: &Value) -> eyre::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn verified_companion(path: &Path, candidate: &Value) -> eyre::Result<Vec<u8>> {
+type ManifestCache = Mutex<AHashMap<(PathBuf, String), Arc<manifest::Manifest>>>;
+
+fn cached_manifest(manifest_path: &Path) -> eyre::Result<(String, Arc<manifest::Manifest>)> {
+    static CACHE: OnceLock<ManifestCache> = OnceLock::new();
+    let manifest_bytes =
+        std::fs::read(manifest_path).wrap_err("lint lane needs the candidate producer manifest")?;
+    let digest = sha256_hex(&manifest_bytes);
+    let key = (manifest_path.to_path_buf(), digest.clone());
+    let cache = CACHE.get_or_init(|| Mutex::new(AHashMap::new()));
+    if let Some(parsed) = cache
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&key)
+        .cloned()
+    {
+        return Ok((digest, parsed));
+    }
+    let parsed = Arc::new(serde_json::from_slice::<manifest::Manifest>(
+        &manifest_bytes,
+    )?);
+    let mut map = cache.lock().unwrap_or_else(PoisonError::into_inner);
+    let stored = Arc::clone(map.entry(key).or_insert(parsed));
+    Ok((digest, stored))
+}
+
+fn verified_companion(path: &Path, candidate: &Value) -> eyre::Result<(Vec<u8>, String)> {
     let directory = path
         .parent()
         .ok_or_eyre("candidate has no dump directory")?;
     let bytes = std::fs::read(path)?;
-    let manifest_bytes = std::fs::read(directory.join(manifest::MANIFEST_FILE))
-        .wrap_err("lint lane needs the candidate producer manifest")?;
-    let manifest: manifest::Manifest = serde_json::from_slice(&manifest_bytes)?;
+    let (manifest_sha256, manifest) = cached_manifest(&directory.join(manifest::MANIFEST_FILE))?;
     let filename = path
         .file_name()
         .and_then(|name| name.to_str())
@@ -320,7 +343,7 @@ fn verified_companion(path: &Path, candidate: &Value) -> eyre::Result<Vec<u8>> {
             entry.key.starts_with("lean/"),
             "candidate has no Helm-ready companion; produce with --helm-ready"
         );
-        return helm_ready(candidate);
+        return Ok((helm_ready(candidate)?, manifest_sha256));
     };
     let relative = PathBuf::from(&companion.schema.file);
     eyre::ensure!(
@@ -339,7 +362,7 @@ fn verified_companion(path: &Path, candidate: &Value) -> eyre::Result<Vec<u8>> {
         shipped == helm_ready(candidate)?,
         "Helm-ready companion differs from candidate"
     );
-    Ok(shipped)
+    Ok((shipped, manifest_sha256))
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
@@ -618,6 +641,11 @@ pub fn screen_recording(
                     counts.composed += 1;
                     counts.screened += 1;
                     let lint_control = row.lint_control && kind == AcceptanceDocument::LintRaw;
+                    // Identical schemas have zero transitions; without a forced lint control or witness sink, skip validation.
+                    if request.schemas.profiles.identical() && !lint_control && witnesses.is_none()
+                    {
+                        continue;
+                    }
                     let super::discovery::DocumentJudgment {
                         baseline_accepts,
                         candidate_accepts,
@@ -959,9 +987,17 @@ pub fn screen_template_probes(
                 continue;
             }
         };
-        let flip = profiles.screens_a_flip(&probe);
+        if profiles.identical() && witnesses.is_none() {
+            continue;
+        }
+        let composed = profiles.composed(&probe);
+        let super::discovery::DocumentJudgment {
+            baseline_accepts,
+            candidate_accepts,
+            transition: flip,
+        } = profiles.judge_document(&composed);
         if let Some((kubernetes_version, record)) = witnesses.as_mut() {
-            let (baseline_accepts, candidate_accepts) = profiles.verdicts(&probe);
+            let candidate_violations = profiles.candidate_violations(&composed, flip);
             record(ScreenedWitness {
                 chart: coverage.label.clone(),
                 probe: ScreenedProbe {
@@ -969,9 +1005,8 @@ pub fn screen_template_probes(
                     overlay: overlay.clone(),
                     document: None,
                 },
-                candidate_violations: profiles
-                    .candidate_violations(&profiles.composed(&probe), flip),
-                composed: profiles.composed(&probe),
+                candidate_violations,
+                composed,
                 instance: Some(probe.clone()),
                 kubernetes_version: (*kubernetes_version).to_string(),
                 baseline_accepts,
@@ -991,9 +1026,8 @@ pub fn screen_template_probes(
                 document: None,
             });
         } else {
-            let (before, after) = profiles.verdicts(&probe);
             flips.push(format!(
-                "{}: {probe_name}: before={before}, after={after}",
+                "{}: {probe_name}: before={baseline_accepts}, after={candidate_accepts}",
                 coverage.label
             ));
         }
@@ -1121,11 +1155,13 @@ pub fn screen_chart_recording(
     let lint_schemas =
         LintSchemas::compile_bytes(&baseline_bytes, &current, candidate_path.as_deref())?;
     let lint_compilation_ms = elapsed_ms(lint_compilation);
-    let (probes, mut coverage) = structural_probe_battery_with_coverage(
-        &chart_relative_path,
-        &defaults,
-        &[&baseline, &current],
-    )?;
+    let battery_schemas: &[&Value] = if profiles.identical() {
+        &[&baseline]
+    } else {
+        &[&baseline, &current]
+    };
+    let (probes, mut coverage) =
+        structural_probe_battery_with_coverage(&chart_relative_path, &defaults, battery_schemas)?;
     coverage.label = label.clone();
     let chart_dir = HelmChartDir::stage(&chart_relative_path)?;
     let mut cost = ChartCost {

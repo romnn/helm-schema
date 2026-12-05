@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
+use ahash::AHashMap;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -24,13 +25,14 @@ struct CensusDocument {
 impl Census {
     pub(super) fn index(self, root: &Path) -> Result<ClassIndex, ReplayError> {
         let mut index: ClassIndex = BTreeMap::new();
+        let mut resolver = PathResolver::new(root);
         for CensusDocument {
             document_path,
             document_field,
             class,
         } in self.documents
         {
-            let path = saved_path(root, root, &document_path)?;
+            let path = resolver.resolve(root, &document_path)?;
             let source = match document_field {
                 Some(field) => format!("{}#/{field}", path.display()),
                 None => path.display().to_string(),
@@ -109,64 +111,124 @@ pub(crate) fn saved_document(
     }
 }
 
-fn saved_path(root: &Path, directory: &Path, path: &Path) -> Result<PathBuf, ReplayError> {
-    if path.is_relative() {
-        let resolved = directory.join(path);
-        if resolved.exists() {
-            let canonical = |path: &Path| {
-                path.canonicalize().map_err(|source| ReplayError::Io {
-                    path: path.into(),
-                    source,
-                })
+/// Caches canonicalized snapshot root and directory prefixes across path lookups within one replay.
+struct PathResolver<'a> {
+    root: &'a Path,
+    canonical_root: Option<PathBuf>,
+    canonical_dirs: AHashMap<PathBuf, PathBuf>,
+}
+
+impl<'a> PathResolver<'a> {
+    fn new(root: &'a Path) -> Self {
+        Self {
+            root,
+            canonical_root: None,
+            canonical_dirs: AHashMap::new(),
+        }
+    }
+
+    fn canonical_root(&mut self) -> Result<&Path, ReplayError> {
+        if self.canonical_root.is_none() {
+            self.canonical_root = Some(canonical(self.root)?);
+        }
+        self.canonical_root
+            .as_deref()
+            .ok_or_else(|| ReplayError::Input(self.root.display().to_string()))
+    }
+
+    fn canonical_dir(&mut self, dir: &Path) -> Result<PathBuf, ReplayError> {
+        if let Some(cached) = self.canonical_dirs.get(dir) {
+            return Ok(cached.clone());
+        }
+        let resolved = canonical(dir)?;
+        self.canonical_dirs
+            .insert(dir.to_path_buf(), resolved.clone());
+        Ok(resolved)
+    }
+
+    fn resolve(&mut self, directory: &Path, path: &Path) -> Result<PathBuf, ReplayError> {
+        if path.is_relative() {
+            let resolved = directory.join(path);
+            let exists_and_symlink = match std::fs::symlink_metadata(&resolved) {
+                Ok(meta) => Some(meta.file_type().is_symlink()),
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
+                Err(_) => resolved.exists().then_some(true),
             };
-            if !canonical(&resolved)?.starts_with(canonical(root)?) {
-                return Err(ReplayError::Input(format!(
-                    "saved evidence escapes snapshot: {}",
-                    resolved.display()
-                )));
+            if let Some(is_symlink) = exists_and_symlink {
+                let normal_only = path
+                    .components()
+                    .all(|component| matches!(component, Component::Normal(_) | Component::CurDir));
+                let canonical_resolved = if !is_symlink
+                    && normal_only
+                    && let (Some(parent), Some(file_name)) =
+                        (resolved.parent(), resolved.file_name())
+                {
+                    self.canonical_dir(parent)?.join(file_name)
+                } else {
+                    canonical(&resolved)?
+                };
+                if !canonical_resolved.starts_with(self.canonical_root()?) {
+                    return Err(ReplayError::Input(format!(
+                        "saved evidence escapes snapshot: {}",
+                        resolved.display()
+                    )));
+                }
             }
+            return Ok(resolved);
         }
-        return Ok(resolved);
-    }
-    let parts: Vec<_> = path.components().collect();
-    if let Some(index) = parts.iter().position(|part| part.as_os_str() == "cases") {
-        return Ok(root.join(parts.iter().skip(index).collect::<PathBuf>()));
-    }
-    // Preserved verdicts can still name their old checkout's target/evidence root.
-    // The owning probe and adjudication directory names retain the portable suffix.
-    for ancestor in directory
-        .ancestors()
-        .take_while(|ancestor| ancestor.starts_with(root))
-    {
-        let Some(name) = ancestor.file_name() else {
-            continue;
-        };
-        if let Some(index) = parts.iter().rposition(|part| part.as_os_str() == name) {
-            let rebased = ancestor.join(parts.iter().skip(index + 1).collect::<PathBuf>());
-            if rebased.exists() {
-                return Ok(rebased);
-            }
+        let parts: Vec<_> = path.components().collect();
+        if let Some(index) = parts.iter().position(|part| part.as_os_str() == "cases") {
+            return Ok(self
+                .root
+                .join(parts.iter().skip(index).collect::<PathBuf>()));
         }
-    }
-    if let Some(index) = parts
-        .iter()
-        .position(|part| part.as_os_str() == "helm-schema")
-    {
-        let cases = root.join("cases");
-        for ancestor in directory.ancestors() {
-            if ancestor.parent() == Some(cases.as_path()) {
+        // Preserved verdicts can still name their old checkout's target/evidence root.
+        // The owning probe and adjudication directory names retain the portable suffix.
+        for ancestor in directory
+            .ancestors()
+            .take_while(|ancestor| ancestor.starts_with(self.root))
+        {
+            let Some(name) = ancestor.file_name() else {
+                continue;
+            };
+            if let Some(index) = parts.iter().rposition(|part| part.as_os_str() == name) {
                 let rebased = ancestor.join(parts.iter().skip(index + 1).collect::<PathBuf>());
                 if rebased.exists() {
                     return Ok(rebased);
                 }
             }
         }
+        if let Some(index) = parts
+            .iter()
+            .position(|part| part.as_os_str() == "helm-schema")
+        {
+            let cases = self.root.join("cases");
+            for ancestor in directory.ancestors() {
+                if ancestor.parent() == Some(cases.as_path()) {
+                    let rebased = ancestor.join(parts.iter().skip(index + 1).collect::<PathBuf>());
+                    if rebased.exists() {
+                        return Ok(rebased);
+                    }
+                }
+            }
+        }
+        Err(ReplayError::Input(format!(
+            "cannot locate saved evidence {} from {}",
+            path.display(),
+            directory.display()
+        )))
     }
-    Err(ReplayError::Input(format!(
-        "cannot locate saved evidence {} from {}",
-        path.display(),
-        directory.display()
-    )))
+}
+
+fn canonical(path: &Path) -> Result<PathBuf, ReplayError> {
+    path.canonicalize().map_err(|source| ReplayError::Io {
+        path: path.into(),
+        source,
+    })
+}
+
+fn saved_path(root: &Path, directory: &Path, path: &Path) -> Result<PathBuf, ReplayError> {
+    PathResolver::new(root).resolve(directory, path)
 }
 
 fn files(directory: &Path, found: &mut BTreeSet<PathBuf>) -> Result<(), ReplayError> {
@@ -213,15 +275,16 @@ pub(super) fn documents(root: &Path, chart: &str) -> Result<Evidence, ReplayErro
         &root.join("cases").join(format!("chart-{chart}")),
         &mut directories,
     )?;
+    let mut resolver = PathResolver::new(root);
     let mut missing = BTreeSet::new();
-    let indexed = rejection_index(root, chart, &mut directories, &mut missing)?;
+    let indexed = rejection_index(root, chart, &mut directories, &mut missing, &mut resolver)?;
     let mut result = BTreeMap::new();
     let mut evidence_reader = Reader::default();
     for directory in directories {
         let verdict_path = directory.join("schema-verdicts.json");
         let verdict = optional_json(&verdict_path)?;
         let oracle = oracle(
-            root,
+            &mut resolver,
             &directory,
             &verdict,
             indexed.get(&directory).map(String::as_str),
@@ -271,7 +334,9 @@ pub(super) fn documents(root: &Path, chart: &str) -> Result<Evidence, ReplayErro
                         verdict_path.display()
                     ))
                 })?;
-            let path = saved_path(root, &directory, Path::new(render))?.join("coalesced.json");
+            let path = resolver
+                .resolve(&directory, Path::new(render))?
+                .join("coalesced.json");
             let value = evidence_reader.document(&path)?;
             if control.get("render_success").and_then(Value::as_bool) == Some(true)
                 && control.get("schema_free_lint").and_then(Value::as_str) == Some("Pass")
@@ -299,6 +364,7 @@ fn rejection_index(
     chart: &str,
     directories: &mut BTreeSet<PathBuf>,
     missing: &mut BTreeSet<MissingReference>,
+    path_cache: &mut PathResolver<'_>,
 ) -> Result<BTreeMap<PathBuf, String>, ReplayError> {
     let mut indexed = BTreeMap::new();
     let chart_root = root.join("cases").join(format!("chart-{chart}"));
@@ -319,8 +385,8 @@ fn rejection_index(
                     } else {
                         &chart_root
                     };
-                    let resolved = match saved_path(root, owner, recorded) {
-                        Ok(resolved) => Some(resolved),
+                    let resolved = match path_cache.resolve(owner, recorded) {
+                        Ok(target) => Some(target),
                         Err(ReplayError::Input(_)) => None,
                         Err(err) => return Err(err),
                     };
@@ -383,7 +449,7 @@ fn status(path: &Path) -> Result<Option<bool>, ReplayError> {
 }
 
 fn oracle(
-    root: &Path,
+    resolver: &mut PathResolver<'_>,
     directory: &Path,
     verdict: &Value,
     indexed: Option<&str>,
@@ -404,8 +470,11 @@ fn oracle(
     }
     if let Some(path) = verdict.get("render_evidence").and_then(Value::as_str) {
         outcomes.extend(
-            evidence_reader
-                .status(&saved_path(root, directory, Path::new(path))?.join("render.status"))?,
+            evidence_reader.status(
+                &resolver
+                    .resolve(directory, Path::new(path))?
+                    .join("render.status"),
+            )?,
         );
     }
     let has_errors = |value: &Value| {

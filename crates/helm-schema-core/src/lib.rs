@@ -48,8 +48,8 @@ pub use output_path::{
     values_path_is_descendant,
 };
 pub use pattern_dialect::{
-    compiled_regex, escape_regex_literal, normalize_schema_pattern_dialects, re2_to_ecma_pattern,
-    unicode_mode_escaped_pattern,
+    compiled_regex, escape_regex_literal, normalize_schema_pattern_dialects,
+    normalize_schema_pattern_dialects_changed, re2_to_ecma_pattern, unicode_mode_escaped_pattern,
 };
 pub use predicate::{ApproximationRole, Conjunction, Predicate, PredicateKind};
 pub use predicate_bdd::{

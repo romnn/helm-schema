@@ -2,6 +2,9 @@
 
 mod oracle;
 
+use std::collections::VecDeque;
+use std::sync::{Condvar, Mutex, PoisonError};
+
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_goyaml::stages::{self, Indent, Quote, SplitEvent, Splitter, StripNoValue, Trim};
 use serde::Deserialize;
@@ -120,24 +123,143 @@ fn split_batch(oracle: &mut Oracle, batch: &mut Vec<String>) -> eyre::Result<()>
     Ok(())
 }
 
+const STAGE_ORACLE_BATCH_SIZE: usize = 4_096;
+
+struct BatchQueue {
+    state: Mutex<BatchQueueState>,
+    not_empty: Condvar,
+    not_full: Condvar,
+    capacity: usize,
+}
+
+struct BatchQueueState {
+    items: VecDeque<Vec<String>>,
+    closed: bool,
+    aborted: bool,
+}
+
+impl BatchQueue {
+    fn new(capacity: usize) -> Self {
+        Self {
+            state: Mutex::new(BatchQueueState {
+                items: VecDeque::with_capacity(capacity),
+                closed: false,
+                aborted: false,
+            }),
+            not_empty: Condvar::new(),
+            not_full: Condvar::new(),
+            capacity,
+        }
+    }
+
+    fn push(&self, batch: Vec<String>) -> bool {
+        let mut guard = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        while !guard.aborted && guard.items.len() >= self.capacity {
+            guard = self
+                .not_full
+                .wait(guard)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+        if guard.aborted {
+            return false;
+        }
+        guard.items.push_back(batch);
+        self.not_empty.notify_one();
+        true
+    }
+
+    fn pop(&self) -> Option<Vec<String>> {
+        let mut guard = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        loop {
+            if guard.aborted {
+                return None;
+            }
+            if let Some(batch) = guard.items.pop_front() {
+                self.not_full.notify_one();
+                return Some(batch);
+            }
+            if guard.closed {
+                return None;
+            }
+            guard = self
+                .not_empty
+                .wait(guard)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    fn close(&self, abort: bool) {
+        let mut guard = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        guard.closed = true;
+        guard.aborted |= abort;
+        self.not_empty.notify_all();
+        self.not_full.notify_all();
+    }
+}
+
+fn splitter_worker(queue: &BatchQueue) -> eyre::Result<()> {
+    let mut oracle = Oracle::start()?;
+    while let Some(mut batch) = queue.pop() {
+        if let Err(err) = split_batch(&mut oracle, &mut batch) {
+            queue.close(true);
+            return Err(err);
+        }
+    }
+    oracle.finish()
+}
+
 /// Every held whitespace and dash combination is driven through Splitter itself.
 #[test]
 fn p5_splitter_struct_exhaustive() -> eyre::Result<()> {
-    let mut oracle = Oracle::start()?;
-    let mut batch = Vec::new();
-    let count = words(SPLITTER, 7, |text| {
-        batch.push(text.to_owned());
-        if batch.len() == 512 {
-            split_batch(&mut oracle, &mut batch)?;
+    let workers = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .clamp(1, 4);
+    let queue = BatchQueue::new(workers * 2);
+
+    let count = std::thread::scope(|scope| -> eyre::Result<u64> {
+        let handles: Vec<_> = (0..workers)
+            .map(|_| scope.spawn(|| splitter_worker(&queue)))
+            .collect();
+
+        let mut batch = Vec::with_capacity(STAGE_ORACLE_BATCH_SIZE);
+        let produce_result = words(SPLITTER, 7, |text| {
+            batch.push(text.to_owned());
+            if batch.len() == STAGE_ORACLE_BATCH_SIZE {
+                let ready =
+                    std::mem::replace(&mut batch, Vec::with_capacity(STAGE_ORACLE_BATCH_SIZE));
+                if !queue.push(ready) {
+                    eyre::bail!("p5 splitter worker aborted");
+                }
+            }
+            Ok(())
+        });
+        if produce_result.is_ok() && !batch.is_empty() {
+            let _ = queue.push(batch);
         }
-        Ok(())
+        queue.close(produce_result.is_err());
+
+        let mut first_error = None;
+        for handle in handles {
+            match handle.join() {
+                Ok(Ok(())) => {}
+                Ok(Err(err)) => {
+                    first_error.get_or_insert(err);
+                }
+                Err(_) => {
+                    first_error.get_or_insert_with(|| eyre::eyre!("p5 splitter worker panicked"));
+                }
+            }
+        }
+        if let Some(err) = first_error {
+            return Err(err);
+        }
+        produce_result
     })?;
-    split_batch(&mut oracle, &mut batch)?;
     eprintln!(
         "P5 streaming splitter alphabet={} max=7 inputs={count}",
         SPLITTER.len()
     );
-    oracle.finish()
+    Ok(())
 }
 
 fn stage_batch(oracle: &mut Oracle, batch: &mut Vec<String>) -> eyre::Result<()> {
@@ -168,7 +290,7 @@ fn p5_stage_structs_exhaustive() -> eyre::Result<()> {
     let mut batch = Vec::new();
     let count = words(STAGE, 4, |text| {
         batch.push(text.to_owned());
-        if batch.len() == 512 {
+        if batch.len() == STAGE_ORACLE_BATCH_SIZE {
             stage_batch(&mut oracle, &mut batch)?;
         }
         Ok(())

@@ -4,9 +4,10 @@ mod common;
 mod oracle;
 
 use indoc::{formatdoc, indoc};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex, PoisonError};
 
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_goyaml::{Reader, stages};
@@ -36,9 +37,18 @@ enum ReadMode {
     Trees,
 }
 
-fn read_batch(
+const P1_CHUNK_SIZE: usize = 65_536;
+const P1_ORACLE_BATCH_SIZE: usize = 4_096;
+
+fn oracle_workers() -> usize {
+    std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .clamp(1, 4)
+}
+
+fn read_batch_slice(
     oracle: &mut Oracle,
-    batch: &mut Vec<Vec<u8>>,
+    batch: &[Vec<u8>],
     mode: ReadMode,
     digest: &mut Sha256,
 ) -> eyre::Result<()> {
@@ -55,34 +65,192 @@ fn read_batch(
         digest.update(serde_json::to_vec(reply)?);
         digest.update(b"\n");
     }
+    Ok(())
+}
+
+fn read_batch(
+    oracle: &mut Oracle,
+    batch: &mut Vec<Vec<u8>>,
+    mode: ReadMode,
+    digest: &mut Sha256,
+) -> eyre::Result<()> {
+    read_batch_slice(oracle, batch, mode, digest)?;
     batch.clear();
     Ok(())
+}
+
+struct P1Chunk {
+    index: usize,
+    end_count: u64,
+    inputs: Vec<Vec<u8>>,
+}
+
+struct ChunkQueue {
+    state: Mutex<ChunkQueueState>,
+    not_empty: Condvar,
+    not_full: Condvar,
+    capacity: usize,
+}
+
+struct ChunkQueueState {
+    items: VecDeque<P1Chunk>,
+    closed: bool,
+    aborted: bool,
+}
+
+impl ChunkQueue {
+    fn new(capacity: usize) -> Self {
+        Self {
+            state: Mutex::new(ChunkQueueState {
+                items: VecDeque::with_capacity(capacity),
+                closed: false,
+                aborted: false,
+            }),
+            not_empty: Condvar::new(),
+            not_full: Condvar::new(),
+            capacity,
+        }
+    }
+
+    fn push(&self, chunk: P1Chunk) -> bool {
+        let mut guard = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        while !guard.aborted && guard.items.len() >= self.capacity {
+            guard = self
+                .not_full
+                .wait(guard)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+        if guard.aborted {
+            return false;
+        }
+        guard.items.push_back(chunk);
+        self.not_empty.notify_one();
+        true
+    }
+
+    fn pop(&self) -> Option<P1Chunk> {
+        let mut guard = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        loop {
+            if guard.aborted {
+                return None;
+            }
+            if let Some(chunk) = guard.items.pop_front() {
+                self.not_full.notify_one();
+                return Some(chunk);
+            }
+            if guard.closed {
+                return None;
+            }
+            guard = self
+                .not_empty
+                .wait(guard)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    fn close(&self, abort: bool) {
+        let mut guard = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        guard.closed = true;
+        guard.aborted |= abort;
+        self.not_empty.notify_all();
+        self.not_full.notify_all();
+    }
+}
+
+fn p1_worker(queue: &ChunkQueue, mode: ReadMode) -> eyre::Result<Vec<(usize, String)>> {
+    let mut oracle = Oracle::start()?;
+    let mut done = Vec::new();
+    while let Some(P1Chunk {
+        index,
+        end_count,
+        inputs,
+    }) = queue.pop()
+    {
+        let mut digest = Sha256::new();
+        for slice in inputs.chunks(P1_ORACLE_BATCH_SIZE) {
+            if let Err(err) = read_batch_slice(&mut oracle, slice, mode, &mut digest) {
+                queue.close(true);
+                return Err(err);
+            }
+        }
+        done.push((index, format!("{end_count}\t{}", hex(&digest.finalize()))));
+    }
+    oracle.finish()?;
+    Ok(done)
+}
+
+fn run_p1_exhaustive(
+    alphabet: &[u8],
+    max: usize,
+    mode: ReadMode,
+) -> eyre::Result<(u64, Vec<String>)> {
+    let workers = oracle_workers();
+    let queue = ChunkQueue::new(workers * 2);
+
+    let (count, mut indexed_chunks) = std::thread::scope(|scope| -> eyre::Result<_> {
+        let handles: Vec<_> = (0..workers)
+            .map(|_| scope.spawn(|| p1_worker(&queue, mode)))
+            .collect();
+
+        let mut count = 0_u64;
+        let mut chunk_index = 0_usize;
+        let mut current = Vec::with_capacity(P1_CHUNK_SIZE);
+        let produce_result = words(alphabet, max, |input| {
+            current.push(input.to_vec());
+            count += 1;
+            if current.len() == P1_CHUNK_SIZE {
+                let inputs = std::mem::replace(&mut current, Vec::with_capacity(P1_CHUNK_SIZE));
+                let pushed = queue.push(P1Chunk {
+                    index: chunk_index,
+                    end_count: count,
+                    inputs,
+                });
+                chunk_index += 1;
+                if !pushed {
+                    eyre::bail!("p1 worker aborted");
+                }
+            }
+            Ok(())
+        });
+        if produce_result.is_ok() && !current.is_empty() {
+            let _ = queue.push(P1Chunk {
+                index: chunk_index,
+                end_count: count,
+                inputs: current,
+            });
+        }
+        queue.close(produce_result.is_err());
+
+        let mut all_chunks = Vec::new();
+        let mut first_error = None;
+        for handle in handles {
+            match handle.join() {
+                Ok(Ok(done)) => all_chunks.extend(done),
+                Ok(Err(err)) => {
+                    first_error.get_or_insert(err);
+                }
+                Err(_) => {
+                    first_error.get_or_insert_with(|| eyre::eyre!("p1 oracle worker panicked"));
+                }
+            }
+        }
+        if let Some(err) = first_error {
+            return Err(err);
+        }
+        produce_result?;
+        Ok((count, all_chunks))
+    })?;
+
+    indexed_chunks.sort_by_key(|(index, _)| *index);
+    let chunks = indexed_chunks.into_iter().map(|(_, line)| line).collect();
+    Ok((count, chunks))
 }
 
 /// P1 enumerates the complete bounded structural language and records oracle chunk hashes.
 #[test]
 fn p1_exhaustive() -> eyre::Result<()> {
-    let mut oracle = Oracle::start()?;
     let max = 6;
-    let mut batch = Vec::new();
-    let mut digest = Sha256::new();
-    let mut chunks = Vec::new();
-    let mut count = 0_u64;
-    words(STRUCTURAL, max, |input| {
-        batch.push(input.to_vec());
-        count += 1;
-        if batch.len() == 512 {
-            read_batch(&mut oracle, &mut batch, ReadMode::Events, &mut digest)?;
-            if count.is_multiple_of(65_536) {
-                chunks.push(format!("{count}\t{}", hex(&digest.finalize_reset())));
-            }
-        }
-        Ok(())
-    })?;
-    read_batch(&mut oracle, &mut batch, ReadMode::Events, &mut digest)?;
-    if !count.is_multiple_of(65_536) {
-        chunks.push(format!("{count}\t{}", hex(&digest.finalize())));
-    }
+    let (count, chunks) = run_p1_exhaustive(STRUCTURAL, max, ReadMode::Events)?;
     let hash_text = format!("{}\n", chunks.join("\n"));
 
     let expected_path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -98,32 +266,13 @@ fn p1_exhaustive() -> eyre::Result<()> {
         STRUCTURAL.len(),
         chunks.len()
     );
-    oracle.finish()
+    Ok(())
 }
 
 /// The wide P1 language covers letters, all decimal digits, tabs, CR and tag/anchor syntax.
 #[test]
 fn p1_wide_exhaustive() -> eyre::Result<()> {
-    let mut oracle = Oracle::start()?;
-    let mut batch = Vec::new();
-    let mut digest = Sha256::new();
-    let mut chunks = Vec::new();
-    let mut count = 0_u64;
-    words(WIDE, 4, |input| {
-        batch.push(input.to_vec());
-        count += 1;
-        if batch.len() == 512 {
-            read_batch(&mut oracle, &mut batch, ReadMode::Events, &mut digest)?;
-            if count.is_multiple_of(65_536) {
-                chunks.push(format!("{count}\t{}", hex(&digest.finalize_reset())));
-            }
-        }
-        Ok(())
-    })?;
-    read_batch(&mut oracle, &mut batch, ReadMode::Events, &mut digest)?;
-    if !count.is_multiple_of(65_536) {
-        chunks.push(format!("{count}\t{}", hex(&digest.finalize())));
-    }
+    let (count, chunks) = run_p1_exhaustive(WIDE, 4, ReadMode::Events)?;
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/p1-wide-chunks.sha256");
     if std::env::var_os("GOYAML_REGENERATE_HASHES").is_some() {
         fs::write(&path, format!("{}\n", chunks.join("\n")))?;
@@ -135,7 +284,7 @@ fn p1_wide_exhaustive() -> eyre::Result<()> {
         WIDE.len(),
         chunks.len()
     );
-    oracle.finish()
+    Ok(())
 }
 
 fn collect_renders(root: &Path, output: &mut Vec<PathBuf>, depth: usize) -> eyre::Result<()> {
