@@ -1,5 +1,6 @@
 //! Permanent differential law: [`Draft07DagValidator`] must match upstream
-//! `jsonschema` (`is_valid`) on every committed corpus schema's probe set.
+//! `jsonschema` (`is_valid` and `collect_violations`) on every committed corpus
+//! schema's probe set.
 //!
 //! Charts are processed strictly one at a time, streaming small document
 //! batches and dropping each chart's schemas, probe battery, and staged inputs
@@ -13,6 +14,7 @@
 //! against `jsonschema::validator_for`. Set `HELM_SCHEMA_DAG_VALIDATOR_FULL=1`
 //! to check the entire corpus probe set without sampling.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError, mpsc};
@@ -25,6 +27,7 @@ use helm_schema_test_support::acceptance::discovery::{
     structural_probe_battery_with_coverage,
 };
 use helm_schema_test_support::acceptance::screen::helm_ready;
+use helm_schema_test_support::helm::adjudication::ValuesViolationKey;
 use helm_schema_test_support::registry::{self, ArtifactTarget};
 use jsonschema::Validator;
 use serde_json::{Map, Value};
@@ -52,6 +55,13 @@ const DEFAULT_TEMPLATE_SAMPLE_CAP: usize = 350;
 /// loading the next.
 const HEAVY_SCHEMA_BYTES: u64 = 8 * 1024 * 1024;
 
+/// Maximum rejecting documents per heavy schema (`>= HEAVY_SCHEMA_BYTES`)
+/// checked against upstream `jsonschema::Validator::iter_errors` in default
+/// sampled mode (un-memoized `iter_errors` on giant schemas is slow in debug
+/// builds). Smaller schemas and `HELM_SCHEMA_DAG_VALIDATOR_FULL=1` check every
+/// rejecting document.
+const DEFAULT_HEAVY_VIOLATION_CAP: usize = 8;
+
 /// Small bounded batch size for streaming composed documents to validator threads
 /// so peak RSS stays bounded by one active schema and a handful of documents.
 const BATCH_SIZE: usize = 16;
@@ -70,6 +80,7 @@ struct CompiledPair {
     schema_label: String,
     dag: Draft07DagValidator,
     reference: Validator,
+    violation_budget: AtomicUsize,
 }
 
 struct CheckItem {
@@ -78,8 +89,9 @@ struct CheckItem {
 }
 
 struct ChartCounts {
-    full_checks: usize,
-    helm_ready_checks: usize,
+    full: usize,
+    helm_ready: usize,
+    violations: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -192,7 +204,26 @@ fn compose_template_probe(
     }
 }
 
-fn check_verdict(pair: &CompiledPair, item: &CheckItem) -> eyre::Result<()> {
+fn try_take_violation_budget(budget: &AtomicUsize) -> bool {
+    let mut current = budget.load(Ordering::Relaxed);
+    while current > 0 {
+        if current == usize::MAX {
+            return true;
+        }
+        match budget.compare_exchange_weak(
+            current,
+            current - 1,
+            Ordering::Relaxed,
+            Ordering::Relaxed,
+        ) {
+            Ok(_) => return true,
+            Err(observed) => current = observed,
+        }
+    }
+    false
+}
+
+fn check_verdict(pair: &CompiledPair, item: &CheckItem) -> eyre::Result<bool> {
     let dag_valid = pair.dag.is_valid(&item.document);
     let ref_valid = pair.reference.is_valid(&item.document);
     if dag_valid != ref_valid {
@@ -208,10 +239,47 @@ fn check_verdict(pair: &CompiledPair, item: &CheckItem) -> eyre::Result<()> {
             item.probe_name
         );
     }
-    Ok(())
+    if !dag_valid && try_take_violation_budget(&pair.violation_budget) {
+        let dag_violations: BTreeSet<ValuesViolationKey> = pair
+            .dag
+            .collect_violations(&item.document)
+            .into_iter()
+            .collect();
+        let ref_violations: BTreeSet<ValuesViolationKey> = pair
+            .reference
+            .iter_errors(&item.document)
+            .map(|error| ValuesViolationKey::new(&error))
+            .collect();
+        if dag_violations != ref_violations {
+            let doc_json = serde_json::to_string(&item.document)
+                .unwrap_or_else(|_| "<unserializable>".to_owned());
+            eyre::bail!(
+                "Draft07DagValidator::collect_violations diverged from jsonschema\n\
+                 schema: {}\n\
+                 probe: {}\n\
+                 dag_only={:?}\n\
+                 jsonschema_only={:?}\n\
+                 document: {doc_json}",
+                pair.schema_label,
+                item.probe_name,
+                dag_violations
+                    .difference(&ref_violations)
+                    .collect::<Vec<_>>(),
+                ref_violations
+                    .difference(&dag_violations)
+                    .collect::<Vec<_>>(),
+            );
+        }
+        return Ok(true);
+    }
+    Ok(false)
 }
 
-fn compile_schema_pair(schema: &Value, schema_label: String) -> eyre::Result<CompiledPair> {
+fn compile_schema_pair(
+    schema: &Value,
+    schema_label: String,
+    violation_budget: usize,
+) -> eyre::Result<CompiledPair> {
     let dag = Draft07DagValidator::try_compile(schema, false)
         .ok_or_eyre("committed Draft-07 corpus schema must be eligible for Draft07DagValidator")
         .wrap_err_with(|| schema_label.clone())?;
@@ -221,7 +289,13 @@ fn compile_schema_pair(schema: &Value, schema_label: String) -> eyre::Result<Com
         schema_label,
         dag,
         reference,
+        violation_budget: AtomicUsize::new(violation_budget),
     })
+}
+
+struct StreamCounts {
+    checked: usize,
+    violation_checks: usize,
 }
 
 /// Validates documents produced by `produce` against one compiled schema pair,
@@ -233,22 +307,29 @@ fn validate_stream<F>(
     estimated_docs: usize,
     workers: usize,
     produce: F,
-) -> eyre::Result<usize>
+) -> eyre::Result<StreamCounts>
 where
     F: FnOnce(&mut dyn FnMut(CheckItem) -> eyre::Result<bool>) -> eyre::Result<()>,
 {
     if workers <= 1 || estimated_docs < PARALLEL_THRESHOLD {
         let mut checked = 0_usize;
+        let mut violation_checks = 0_usize;
         produce(&mut |item| {
-            check_verdict(pair, &item)?;
+            if check_verdict(pair, &item)? {
+                violation_checks += 1;
+            }
             checked += 1;
             Ok(true)
         })?;
-        return Ok(checked);
+        return Ok(StreamCounts {
+            checked,
+            violation_checks,
+        });
     }
 
     let failed = &AtomicBool::new(false);
     let checked = &AtomicUsize::new(0);
+    let violation_checks = &AtomicUsize::new(0);
     let first_error: &Mutex<Option<eyre::Report>> = &Mutex::new(None);
     let (tx, rx) = mpsc::sync_channel::<Vec<CheckItem>>(workers * 2);
     let shared_rx = &Mutex::new(rx);
@@ -277,14 +358,23 @@ where
                         continue;
                     }
                     let mut count = 0_usize;
+                    let mut violations_checked = 0_usize;
                     for item in &batch {
-                        if let Err(err) = check_verdict(pair, item) {
-                            record_error_ref(err);
-                            break;
+                        match check_verdict(pair, item) {
+                            Ok(did_check_violations) => {
+                                if did_check_violations {
+                                    violations_checked += 1;
+                                }
+                                count += 1;
+                            }
+                            Err(err) => {
+                                record_error_ref(err);
+                                break;
+                            }
                         }
-                        count += 1;
                     }
                     checked.fetch_add(count, Ordering::Relaxed);
+                    violation_checks.fetch_add(violations_checked, Ordering::Relaxed);
                 }
             });
         }
@@ -318,7 +408,10 @@ where
         return Err(error);
     }
     producer_result?;
-    Ok(checked.load(Ordering::Relaxed))
+    Ok(StreamCounts {
+        checked: checked.load(Ordering::Relaxed),
+        violation_checks: violation_checks.load(Ordering::Relaxed),
+    })
 }
 
 fn verify_template_lane(
@@ -328,8 +421,9 @@ fn verify_template_lane(
     inputs: &AcceptanceInputs,
     defaults: &Value,
     config: RunConfig,
-) -> eyre::Result<usize> {
-    let pair = compile_schema_pair(schema, schema_label)?;
+    violation_budget: usize,
+) -> eyre::Result<StreamCounts> {
+    let pair = compile_schema_pair(schema, schema_label, violation_budget)?;
     let (probes, _coverage) =
         structural_probe_battery_with_coverage(&entry.chart_relative_path, defaults, &[schema])
             .wrap_err_with(|| format!("build probe battery for {}", entry.key))?;
@@ -368,8 +462,9 @@ fn verify_lint_lane(
     inputs: &AcceptanceInputs,
     defaults: Value,
     workers: usize,
-) -> eyre::Result<usize> {
-    let pair = compile_schema_pair(helm_ready_schema, helm_ready_label)?;
+    violation_budget: usize,
+) -> eyre::Result<StreamCounts> {
+    let pair = compile_schema_pair(helm_ready_schema, helm_ready_label, violation_budget)?;
     let dependency_probes = inputs
         .dependency_probes()
         .wrap_err_with(|| format!("build dependency probes for {key}"))?;
@@ -425,16 +520,22 @@ fn verify_corpus_schema(entry: &CorpusSchema, config: RunConfig) -> eyre::Result
         .wrap_err_with(|| format!("load acceptance inputs for {}", entry.key))?;
 
     let schema_label = entry.fixture_path.display().to_string();
+    let violation_budget = if config.full_mode || entry.schema_bytes_len < HEAVY_SCHEMA_BYTES {
+        usize::MAX
+    } else {
+        DEFAULT_HEAVY_VIOLATION_CAP
+    };
 
     // Run and drop the full-schema validator and probe battery before compiling helm-ready,
     // so at most one compiled jsonschema::Validator is ever resident in memory.
-    let full_checks = verify_template_lane(
+    let full = verify_template_lane(
         entry,
         &schema,
         schema_label.clone(),
         &inputs,
         &defaults,
         config,
+        violation_budget,
     )?;
 
     let helm_ready_bytes = helm_ready(&schema)
@@ -444,18 +545,20 @@ fn verify_corpus_schema(entry: &CorpusSchema, config: RunConfig) -> eyre::Result
         .wrap_err_with(|| format!("parse helm-ready schema for {schema_label}"))?;
     drop(helm_ready_bytes);
 
-    let helm_ready_checks = verify_lint_lane(
+    let helm_ready = verify_lint_lane(
         &entry.key,
         &helm_ready_schema,
         format!("{schema_label} (helm-ready)"),
         &inputs,
         defaults,
         config.workers,
+        violation_budget,
     )?;
 
     Ok(ChartCounts {
-        full_checks,
-        helm_ready_checks,
+        full: full.checked,
+        helm_ready: helm_ready.checked,
+        violations: full.violation_checks + helm_ready.violation_checks,
     })
 }
 
@@ -470,8 +573,9 @@ fn validator_worker_count() -> usize {
 fn run_small_schemas(schemas: &[CorpusSchema], config: RunConfig) -> eyre::Result<ChartCounts> {
     if schemas.is_empty() {
         return Ok(ChartCounts {
-            full_checks: 0,
-            helm_ready_checks: 0,
+            full: 0,
+            helm_ready: 0,
+            violations: 0,
         });
     }
     let chart_workers = config.workers.max(1).min(schemas.len());
@@ -484,6 +588,7 @@ fn run_small_schemas(schemas: &[CorpusSchema], config: RunConfig) -> eyre::Resul
     let first_error: &Mutex<Option<eyre::Report>> = &Mutex::new(None);
     let full_checks = &AtomicUsize::new(0);
     let helm_ready_checks = &AtomicUsize::new(0);
+    let violation_checks = &AtomicUsize::new(0);
 
     std::thread::scope(|scope| {
         for _ in 0..chart_workers {
@@ -498,9 +603,9 @@ fn run_small_schemas(schemas: &[CorpusSchema], config: RunConfig) -> eyre::Resul
                     };
                     match verify_corpus_schema(entry, per_chart) {
                         Ok(counts) => {
-                            full_checks.fetch_add(counts.full_checks, Ordering::Relaxed);
-                            helm_ready_checks
-                                .fetch_add(counts.helm_ready_checks, Ordering::Relaxed);
+                            full_checks.fetch_add(counts.full, Ordering::Relaxed);
+                            helm_ready_checks.fetch_add(counts.helm_ready, Ordering::Relaxed);
+                            violation_checks.fetch_add(counts.violations, Ordering::Relaxed);
                         }
                         Err(error) => {
                             failed.store(true, Ordering::Relaxed);
@@ -525,8 +630,9 @@ fn run_small_schemas(schemas: &[CorpusSchema], config: RunConfig) -> eyre::Resul
         return Err(error);
     }
     Ok(ChartCounts {
-        full_checks: full_checks.load(Ordering::Relaxed),
-        helm_ready_checks: helm_ready_checks.load(Ordering::Relaxed),
+        full: full_checks.load(Ordering::Relaxed),
+        helm_ready: helm_ready_checks.load(Ordering::Relaxed),
+        violations: violation_checks.load(Ordering::Relaxed),
     })
 }
 
@@ -548,25 +654,28 @@ fn draft07_dag_validator_matches_jsonschema_on_every_corpus_schema() -> eyre::Re
         .partition(|entry| entry.schema_bytes_len >= HEAVY_SCHEMA_BYTES);
 
     let ChartCounts {
-        full_checks: mut total_full,
-        helm_ready_checks: mut total_helm_ready,
+        full: mut total_full,
+        helm_ready: mut total_helm_ready,
+        violations: mut total_violations,
     } = run_small_schemas(&small, config)?;
 
     for entry in &heavy {
         let ChartCounts {
-            full_checks,
-            helm_ready_checks,
+            full,
+            helm_ready,
+            violations,
         } = verify_corpus_schema(entry, config)?;
-        total_full += full_checks;
-        total_helm_ready += helm_ready_checks;
+        total_full += full;
+        total_helm_ready += helm_ready;
+        total_violations += violations;
     }
 
     let total_checks = total_full + total_helm_ready;
     let mode = if config.full_mode { "full" } else { "sampled" };
     eprintln!(
         "dag_validator_differential: 0 divergences on {total_checks} document checks \
-         ({total_full} full-schema + {total_helm_ready} helm-ready) across {schema_count} schemas \
-         in {:.2}s (mode={mode}, sample_cap={}, workers={}, heavy_serial={})",
+         ({total_full} full-schema + {total_helm_ready} helm-ready, {total_violations} violation-set checks) \
+         across {schema_count} schemas in {:.2}s (mode={mode}, sample_cap={}, workers={}, heavy_serial={})",
         started.elapsed().as_secs_f64(),
         config.sample_cap,
         config.workers,

@@ -7,9 +7,10 @@
 //!
 //! This module compiles a conservative, explicitly enumerated Draft-07 subset
 //! into a compact node arena and memoizes `(NodeId, instance_addr)` at shared
-//! `$ref` targets within each `is_valid` call. Any schema outside this exact
-//! subset returns `None` from [`Draft07DagValidator::try_compile`] so the
-//! upstream `jsonschema` crate remains authoritative and decides it.
+//! `$ref` targets within each `is_valid` and `collect_violations` call. Any
+//! schema outside this exact subset returns `None` from
+//! [`Draft07DagValidator::try_compile`] so the upstream `jsonschema` crate
+//! remains authoritative and decides it.
 //!
 //! # Eligibility and Supported Keyword Set
 //!
@@ -63,6 +64,8 @@ use color_eyre::eyre;
 use helm_schema_json_schema_walk::local_reference_fragment;
 use jsonschema::{Draft, Validator};
 use serde_json::{Map, Value};
+
+use crate::helm::adjudication::ValuesViolationKey;
 
 const DRAFT07_HTTP: &str = "http://json-schema.org/draft-07/schema#";
 const DRAFT07_HTTPS: &str = "https://json-schema.org/draft-07/schema#";
@@ -158,12 +161,46 @@ fn number_is_integer(number: &serde_json::Number) -> bool {
     }
 }
 
+enum AdditionalItemsConstraint {
+    None,
+    False,
+    Schema(NodeId),
+}
+
 enum ItemsConstraint {
     Single(NodeId),
     Tuple {
         prefix: Vec<NodeId>,
-        additional: Option<NodeId>,
+        additional: AdditionalItemsConstraint,
     },
+}
+
+enum AdditionalPropertiesConstraint {
+    None,
+    /// Literal `additionalProperties: false` alongside a `properties` keyword.
+    FalseWithProperties,
+    /// Literal `additionalProperties: false` with no `properties` keyword.
+    FalseWithoutProperties,
+    /// Subschema (including `$ref` targets).
+    Schema(NodeId),
+}
+
+impl AdditionalPropertiesConstraint {
+    fn is_none(&self) -> bool {
+        matches!(self, Self::None)
+    }
+}
+
+enum PropertyNamesConstraint {
+    None,
+    False,
+    Schema(NodeId),
+}
+
+impl PropertyNamesConstraint {
+    fn is_none(&self) -> bool {
+        matches!(self, Self::None)
+    }
 }
 
 struct ObjectNode {
@@ -178,8 +215,8 @@ struct ObjectNode {
     max_properties: Option<usize>,
     leaf_validator: Option<usize>,
     properties: AHashMap<String, NodeId>,
-    additional_properties: Option<NodeId>,
-    property_names: Option<NodeId>,
+    additional_properties: AdditionalPropertiesConstraint,
+    property_names: PropertyNamesConstraint,
     items: Option<ItemsConstraint>,
     not: Option<NodeId>,
     all_of: Vec<NodeId>,
@@ -197,18 +234,36 @@ struct ConditionalNodes {
 enum DagNode {
     True,
     False,
-    Alias(NodeId),
+    Alias { target: NodeId, path_index: u32 },
     Object(Box<ObjectNode>),
 }
 
-/// Compiled Draft-07 schema supporting fast DAG-memoized `is_valid`.
+/// Compiled Draft-07 schema supporting fast DAG-memoized `is_valid` and
+/// `collect_violations`.
 pub struct Draft07DagValidator {
     root: NodeId,
     nodes: Vec<DagNode>,
+    ref_paths: Vec<Box<str>>,
     leaves: Vec<Validator>,
     leaf_dedup: AHashMap<String, usize>,
     refs: AHashMap<String, NodeId>,
     restrict_refs_to_definitions: bool,
+}
+
+/// Result of evaluating one [`Draft07DagValidator`] root against an instance,
+/// retaining the per-call evaluation memo so callers can collect violations
+/// without re-evaluating the DAG.
+pub(crate) struct DagEvaluation {
+    valid: bool,
+    memo: AHashMap<(NodeId, usize), bool>,
+}
+
+impl DagEvaluation {
+    /// Whether the evaluated instance satisfied the schema.
+    #[must_use]
+    pub(crate) fn is_valid(&self) -> bool {
+        self.valid
+    }
 }
 
 impl Draft07DagValidator {
@@ -225,6 +280,7 @@ impl Draft07DagValidator {
         let mut compiler = Self {
             root: NodeId(0),
             nodes: Vec::new(),
+            ref_paths: Vec::new(),
             leaves: Vec::new(),
             leaf_dedup: AHashMap::new(),
             refs: AHashMap::new(),
@@ -235,6 +291,12 @@ impl Draft07DagValidator {
             return None;
         }
         compiler.root = root;
+        // Compile-time deduplication maps are never consulted after compilation.
+        compiler.refs = AHashMap::new();
+        compiler.leaf_dedup = AHashMap::new();
+        compiler.nodes.shrink_to_fit();
+        compiler.ref_paths.shrink_to_fit();
+        compiler.leaves.shrink_to_fit();
         Some(compiler)
     }
 
@@ -254,6 +316,7 @@ impl Draft07DagValidator {
         Some(Self {
             root: NodeId(0),
             nodes: Vec::new(),
+            ref_paths: Vec::new(),
             leaves: Vec::new(),
             leaf_dedup: AHashMap::new(),
             refs: AHashMap::new(),
@@ -275,6 +338,51 @@ impl Draft07DagValidator {
     #[must_use]
     pub fn is_valid(&self, instance: &Value) -> bool {
         self.is_valid_node(self.root, instance)
+    }
+
+    /// Evaluates the compiled root schema and retains the memo table so a
+    /// subsequent [`Self::collect_violations_from`] avoids re-evaluating.
+    #[must_use]
+    pub(crate) fn evaluate(&self, instance: &Value) -> DagEvaluation {
+        let mut memo = AHashMap::with_capacity(64);
+        let valid = self.eval(self.root, instance, true, &mut memo);
+        DagEvaluation { valid, memo }
+    }
+
+    /// Collects the canonical [`ValuesViolationKey`] set for `instance`,
+    /// matching upstream `jsonschema::Validator::iter_errors` modulo duplicate
+    /// emissions along shared `$ref` paths, in polynomial DAG time.
+    #[must_use]
+    pub fn collect_violations(&self, instance: &Value) -> Vec<ValuesViolationKey> {
+        let mut evaluation = self.evaluate(instance);
+        self.collect_violations_from(instance, &mut evaluation)
+    }
+
+    /// Collects canonical [`ValuesViolationKey`]s reusing an existing
+    /// [`DagEvaluation`] for `instance`.
+    #[must_use]
+    pub(crate) fn collect_violations_from(
+        &self,
+        instance: &Value,
+        evaluation: &mut DagEvaluation,
+    ) -> Vec<ValuesViolationKey> {
+        if evaluation.valid {
+            return Vec::new();
+        }
+        let mut error_seen = AHashSet::with_capacity(32);
+        let mut out = Vec::new();
+        let mut instance_path = String::new();
+        let mut schema_path = String::new();
+        let mut collector = ViolationCollector {
+            instance_path: &mut instance_path,
+            schema_path: &mut schema_path,
+            memoable: true,
+            eval_memo: &mut evaluation.memo,
+            error_seen: &mut error_seen,
+            out: &mut out,
+        };
+        self.collect_node_violations(self.root, instance, &mut collector);
+        out
     }
 
     /// Evaluates whether `instance` satisfies compiled node `node`.
@@ -334,8 +442,8 @@ impl Draft07DagValidator {
         let mut max_properties = None;
         let mut leaf_map = Map::new();
         let mut properties = AHashMap::new();
-        let mut additional_properties = None;
-        let mut property_names = None;
+        let mut additional_properties_schema: Option<&Value> = None;
+        let mut property_names_schema: Option<&Value> = None;
         let mut items_schema: Option<&Value> = None;
         let mut additional_items_schema: Option<&Value> = None;
         let mut not = None;
@@ -345,6 +453,7 @@ impl Draft07DagValidator {
         let mut if_schema: Option<&Value> = None;
         let mut then_schema: Option<&Value> = None;
         let mut else_schema: Option<&Value> = None;
+        let has_properties_keyword = object.contains_key("properties");
 
         for (key, value) in object {
             match key.as_str() {
@@ -435,24 +544,14 @@ impl Draft07DagValidator {
                         properties.insert(prop_name.clone(), child);
                     }
                 }
-                "additionalProperties" => {
-                    additional_properties = Some(self.compile_node(root, value, false)?);
-                }
-                "propertyNames" => {
-                    property_names = Some(self.compile_node(root, value, false)?);
-                }
+                "additionalProperties" => additional_properties_schema = Some(value),
+                "propertyNames" => property_names_schema = Some(value),
                 "items" => items_schema = Some(value),
                 "additionalItems" => additional_items_schema = Some(value),
                 "not" => not = Some(self.compile_node(root, value, false)?),
-                "allOf" => {
-                    all_of = self.compile_schema_array(root, value)?;
-                }
-                "anyOf" => {
-                    any_of = self.compile_schema_array(root, value)?;
-                }
-                "oneOf" => {
-                    one_of = self.compile_schema_array(root, value)?;
-                }
+                "allOf" => all_of = self.compile_schema_array(root, value)?,
+                "anyOf" => any_of = self.compile_schema_array(root, value)?,
+                "oneOf" => one_of = self.compile_schema_array(root, value)?,
                 "if" => if_schema = Some(value),
                 "then" => then_schema = Some(value),
                 "else" => else_schema = Some(value),
@@ -473,6 +572,28 @@ impl Draft07DagValidator {
             return None;
         }
 
+        let additional_properties = match additional_properties_schema {
+            None | Some(Value::Bool(true)) => AdditionalPropertiesConstraint::None,
+            Some(Value::Bool(false)) => {
+                if has_properties_keyword {
+                    AdditionalPropertiesConstraint::FalseWithProperties
+                } else {
+                    AdditionalPropertiesConstraint::FalseWithoutProperties
+                }
+            }
+            Some(schema_val) => {
+                AdditionalPropertiesConstraint::Schema(self.compile_node(root, schema_val, false)?)
+            }
+        };
+
+        let property_names = match property_names_schema {
+            None | Some(Value::Bool(true)) => PropertyNamesConstraint::None,
+            Some(Value::Bool(false)) => PropertyNamesConstraint::False,
+            Some(schema_val) => {
+                PropertyNamesConstraint::Schema(self.compile_node(root, schema_val, false)?)
+            }
+        };
+
         let items = match items_schema {
             None => None,
             Some(Value::Array(tuple_items)) => {
@@ -481,10 +602,11 @@ impl Draft07DagValidator {
                     prefix.push(self.compile_node(root, item_schema, false)?);
                 }
                 let additional = match additional_items_schema {
-                    Some(additional_schema) => {
-                        Some(self.compile_node(root, additional_schema, false)?)
-                    }
-                    None => None,
+                    None | Some(Value::Bool(true)) => AdditionalItemsConstraint::None,
+                    Some(Value::Bool(false)) => AdditionalItemsConstraint::False,
+                    Some(additional_schema) => AdditionalItemsConstraint::Schema(
+                        self.compile_node(root, additional_schema, false)?,
+                    ),
                 };
                 Some(ItemsConstraint::Tuple { prefix, additional })
             }
@@ -585,6 +707,8 @@ impl Draft07DagValidator {
         // and `items` cycles like `helm-marker-free`) resolve to the same node; unguarded cycles
         // are rejected after compilation by `has_unguarded_cycle`.
         let slot = self.push_node(DagNode::True)?;
+        let path_index = u32::try_from(self.ref_paths.len()).ok()?;
+        self.ref_paths.push(pointer.clone().into_boxed_str());
         let target_is_root = pointer.is_empty();
         self.refs.insert(pointer, slot);
         let target = self.compile_node(root, target_schema, target_is_root)?;
@@ -595,7 +719,7 @@ impl Draft07DagValidator {
             object.memoize = true;
         }
         if let Some(slot_node) = self.nodes.get_mut(slot.index()) {
-            *slot_node = DagNode::Alias(target);
+            *slot_node = DagNode::Alias { target, path_index };
         }
         Some(slot)
     }
@@ -645,7 +769,10 @@ impl Draft07DagValidator {
             };
             match node {
                 DagNode::True | DagNode::False => {}
-                DagNode::Alias(target) => stack.push((*target, false)),
+                DagNode::Alias {
+                    target,
+                    path_index: _,
+                } => stack.push((*target, false)),
                 DagNode::Object(object) => {
                     if let Some(not_node) = object.not {
                         stack.push((not_node, false));
@@ -715,7 +842,10 @@ impl Draft07DagValidator {
         match node {
             DagNode::True => true,
             DagNode::False => false,
-            DagNode::Alias(target) => self.eval(*target, instance, memoable, memo),
+            DagNode::Alias {
+                target,
+                path_index: _,
+            } => self.eval(*target, instance, memoable, memo),
             DagNode::Object(object) => {
                 if memoable && object.memoize {
                     let key = (node_id, std::ptr::from_ref(instance).addr());
@@ -763,82 +893,131 @@ impl Draft07DagValidator {
                 }
             }
             Value::Array(items) => {
-                if object.min_items.is_some_and(|min| items.len() < min)
-                    || object.max_items.is_some_and(|max| items.len() > max)
-                {
+                if !self.eval_array(object, items, memoable, memo) {
                     return false;
-                }
-                if let Some(constraint) = &object.items {
-                    match constraint {
-                        ItemsConstraint::Single(item_node) => {
-                            for item in items {
-                                if !self.eval(*item_node, item, memoable, memo) {
-                                    return false;
-                                }
-                            }
-                        }
-                        ItemsConstraint::Tuple { prefix, additional } => {
-                            for (index, item) in items.iter().enumerate() {
-                                if let Some(&schema_node) = prefix.get(index) {
-                                    if !self.eval(schema_node, item, memoable, memo) {
-                                        return false;
-                                    }
-                                } else if let Some(additional_node) = additional
-                                    && !self.eval(*additional_node, item, memoable, memo)
-                                {
-                                    return false;
-                                }
-                            }
-                        }
-                    }
                 }
             }
             Value::Object(map) => {
-                if object.min_properties.is_some_and(|min| map.len() < min)
-                    || object.max_properties.is_some_and(|max| map.len() > max)
-                {
+                if !self.eval_map(object, map, memoable, memo) {
                     return false;
-                }
-                for key in &object.required {
-                    if !map.contains_key(key) {
-                        return false;
-                    }
-                }
-                if object.additional_properties.is_none() && object.properties.len() < map.len() {
-                    for (prop_name, &prop_node) in &object.properties {
-                        if let Some(prop_value) = map.get(prop_name)
-                            && !self.eval(prop_node, prop_value, memoable, memo)
-                        {
-                            return false;
-                        }
-                    }
-                } else if !object.properties.is_empty() || object.additional_properties.is_some() {
-                    for (prop_name, prop_value) in map {
-                        if let Some(&prop_node) = object.properties.get(prop_name) {
-                            if !self.eval(prop_node, prop_value, memoable, memo) {
-                                return false;
-                            }
-                        } else if let Some(additional_node) = object.additional_properties
-                            && !self.eval(additional_node, prop_value, memoable, memo)
-                        {
-                            return false;
-                        }
-                    }
-                }
-                if let Some(names_node) = object.property_names {
-                    // Stack-local key values reuse addresses across iterations, so disable pointer memoization.
-                    for prop_name in map.keys() {
-                        let key_value = Value::String(prop_name.clone());
-                        if !self.eval(names_node, &key_value, false, memo) {
-                            return false;
-                        }
-                    }
                 }
             }
             Value::Null | Value::Bool(_) | Value::Number(_) => {}
         }
 
         self.eval_combinators(object, instance, memoable, memo)
+    }
+
+    fn eval_array(
+        &self,
+        object: &ObjectNode,
+        items: &[Value],
+        memoable: bool,
+        memo: &mut AHashMap<(NodeId, usize), bool>,
+    ) -> bool {
+        if object.min_items.is_some_and(|min| items.len() < min)
+            || object.max_items.is_some_and(|max| items.len() > max)
+        {
+            return false;
+        }
+        if let Some(constraint) = &object.items {
+            match constraint {
+                ItemsConstraint::Single(item_node) => {
+                    for item in items {
+                        if !self.eval(*item_node, item, memoable, memo) {
+                            return false;
+                        }
+                    }
+                }
+                ItemsConstraint::Tuple { prefix, additional } => {
+                    for (index, item) in items.iter().enumerate() {
+                        if let Some(&schema_node) = prefix.get(index) {
+                            if !self.eval(schema_node, item, memoable, memo) {
+                                return false;
+                            }
+                        } else {
+                            match additional {
+                                AdditionalItemsConstraint::None => {}
+                                AdditionalItemsConstraint::False => return false,
+                                AdditionalItemsConstraint::Schema(additional_node) => {
+                                    if !self.eval(*additional_node, item, memoable, memo) {
+                                        return false;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        true
+    }
+
+    fn eval_map(
+        &self,
+        object: &ObjectNode,
+        map: &Map<String, Value>,
+        memoable: bool,
+        memo: &mut AHashMap<(NodeId, usize), bool>,
+    ) -> bool {
+        if object.min_properties.is_some_and(|min| map.len() < min)
+            || object.max_properties.is_some_and(|max| map.len() > max)
+        {
+            return false;
+        }
+        for key in &object.required {
+            if !map.contains_key(key) {
+                return false;
+            }
+        }
+        if object.additional_properties.is_none() && object.properties.len() < map.len() {
+            for (prop_name, &prop_node) in &object.properties {
+                if let Some(prop_value) = map.get(prop_name)
+                    && !self.eval(prop_node, prop_value, memoable, memo)
+                {
+                    return false;
+                }
+            }
+        } else if !object.properties.is_empty() || !object.additional_properties.is_none() {
+            for (prop_name, prop_value) in map {
+                if let Some(&prop_node) = object.properties.get(prop_name) {
+                    if !self.eval(prop_node, prop_value, memoable, memo) {
+                        return false;
+                    }
+                } else {
+                    match object.additional_properties {
+                        AdditionalPropertiesConstraint::None => {}
+                        AdditionalPropertiesConstraint::FalseWithProperties
+                        | AdditionalPropertiesConstraint::FalseWithoutProperties => {
+                            return false;
+                        }
+                        AdditionalPropertiesConstraint::Schema(additional_node) => {
+                            if !self.eval(additional_node, prop_value, memoable, memo) {
+                                return false;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        match object.property_names {
+            PropertyNamesConstraint::None => {}
+            PropertyNamesConstraint::False => {
+                if !map.is_empty() {
+                    return false;
+                }
+            }
+            PropertyNamesConstraint::Schema(names_node) => {
+                // Stack-local key values reuse addresses across iterations, so disable pointer memoization.
+                for prop_name in map.keys() {
+                    let key_value = Value::String(prop_name.clone());
+                    if !self.eval(names_node, &key_value, false, memo) {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
     }
 
     fn eval_combinators(
@@ -895,6 +1074,426 @@ impl Draft07DagValidator {
         }
         true
     }
+
+    fn collect_node_violations(
+        &self,
+        node_id: NodeId,
+        instance: &Value,
+        collector: &mut ViolationCollector<'_>,
+    ) {
+        let Some(node) = self.nodes.get(node_id.index()) else {
+            return;
+        };
+        match node {
+            DagNode::True => {}
+            DagNode::False => {
+                if collector.memoable
+                    && !collector
+                        .error_seen
+                        .insert((node_id, std::ptr::from_ref(instance).addr()))
+                {
+                    return;
+                }
+                collector.out.push(ValuesViolationKey {
+                    instance_path: collector.instance_path.clone(),
+                    schema_path: collector.schema_path.clone(),
+                    keyword: "falseSchema".to_owned(),
+                    detail: instance_detail(instance),
+                });
+            }
+            DagNode::Alias { target, path_index } => {
+                let target_path = self
+                    .ref_paths
+                    .get(*path_index as usize)
+                    .map_or("", Box::as_ref);
+                let saved = std::mem::replace(collector.schema_path, target_path.to_owned());
+                self.collect_node_violations(*target, instance, collector);
+                *collector.schema_path = saved;
+            }
+            DagNode::Object(object) => {
+                if collector.memoable
+                    && object.memoize
+                    && !collector
+                        .error_seen
+                        .insert((node_id, std::ptr::from_ref(instance).addr()))
+                {
+                    return;
+                }
+                self.collect_object_violations(object, instance, collector);
+            }
+        }
+    }
+
+    fn collect_object_violations(
+        &self,
+        object: &ObjectNode,
+        instance: &Value,
+        collector: &mut ViolationCollector<'_>,
+    ) {
+        if !object.types.matches(instance) {
+            collector.push("type", instance_detail(instance));
+        }
+        if let Some(leaf_index) = object.leaf_validator
+            && let Some(leaf) = self.leaves.get(leaf_index)
+            && !leaf.is_valid(instance)
+        {
+            for error in leaf.iter_errors(instance) {
+                let mut key = ValuesViolationKey::new(&error);
+                key.instance_path = collector.instance_path.clone();
+                key.schema_path = format!("{}{}", collector.schema_path, key.schema_path);
+                collector.out.push(key);
+            }
+        }
+        match instance {
+            Value::String(text) => {
+                if object.min_length.is_some() || object.max_length.is_some() {
+                    let length = text.chars().count();
+                    if object.min_length.is_some_and(|min| length < min) {
+                        collector.push("minLength", instance_detail(instance));
+                    }
+                    if object.max_length.is_some_and(|max| length > max) {
+                        collector.push("maxLength", instance_detail(instance));
+                    }
+                }
+            }
+            Value::Array(items) => {
+                self.collect_array_violations(object, items, collector);
+            }
+            Value::Object(map) => {
+                self.collect_map_violations(object, map, collector);
+            }
+            Value::Null | Value::Bool(_) | Value::Number(_) => {}
+        }
+        self.collect_combinator_violations(object, instance, collector);
+    }
+
+    fn collect_array_violations(
+        &self,
+        object: &ObjectNode,
+        items: &[Value],
+        collector: &mut ViolationCollector<'_>,
+    ) {
+        if object.min_items.is_some_and(|min| items.len() < min) {
+            collector.push("minItems", "array".to_owned());
+        }
+        if object.max_items.is_some_and(|max| items.len() > max) {
+            collector.push("maxItems", "array".to_owned());
+        }
+        let Some(constraint) = &object.items else {
+            return;
+        };
+        match constraint {
+            ItemsConstraint::Single(item_node) => {
+                let saved_schema = collector.schema_path.len();
+                push_pointer_segment(collector.schema_path, "items");
+                for (index, item) in items.iter().enumerate() {
+                    if !self.eval(*item_node, item, collector.memoable, collector.eval_memo) {
+                        let saved_inst = collector.instance_path.len();
+                        push_pointer_index(collector.instance_path, index);
+                        self.collect_node_violations(*item_node, item, collector);
+                        collector.instance_path.truncate(saved_inst);
+                    }
+                }
+                collector.schema_path.truncate(saved_schema);
+            }
+            ItemsConstraint::Tuple { prefix, additional } => {
+                let mut emitted_additional_false = false;
+                for (index, item) in items.iter().enumerate() {
+                    if let Some(&schema_node) = prefix.get(index) {
+                        if !self.eval(schema_node, item, collector.memoable, collector.eval_memo) {
+                            let saved_inst = collector.instance_path.len();
+                            let saved_schema = collector.schema_path.len();
+                            push_pointer_index(collector.instance_path, index);
+                            push_pointer_segment(collector.schema_path, "items");
+                            push_pointer_index(collector.schema_path, index);
+                            self.collect_node_violations(schema_node, item, collector);
+                            collector.schema_path.truncate(saved_schema);
+                            collector.instance_path.truncate(saved_inst);
+                        }
+                    } else {
+                        match additional {
+                            AdditionalItemsConstraint::None => {}
+                            AdditionalItemsConstraint::False => {
+                                if !emitted_additional_false {
+                                    emitted_additional_false = true;
+                                    collector.push("additionalItems", "array".to_owned());
+                                }
+                            }
+                            AdditionalItemsConstraint::Schema(additional_node) => {
+                                if !self.eval(
+                                    *additional_node,
+                                    item,
+                                    collector.memoable,
+                                    collector.eval_memo,
+                                ) {
+                                    let saved_inst = collector.instance_path.len();
+                                    let saved_schema = collector.schema_path.len();
+                                    push_pointer_index(collector.instance_path, index);
+                                    push_pointer_segment(collector.schema_path, "additionalItems");
+                                    self.collect_node_violations(*additional_node, item, collector);
+                                    collector.schema_path.truncate(saved_schema);
+                                    collector.instance_path.truncate(saved_inst);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn collect_map_violations(
+        &self,
+        object: &ObjectNode,
+        map: &Map<String, Value>,
+        collector: &mut ViolationCollector<'_>,
+    ) {
+        if object.min_properties.is_some_and(|min| map.len() < min) {
+            collector.push("minProperties", "object".to_owned());
+        }
+        if object.max_properties.is_some_and(|max| map.len() > max) {
+            collector.push("maxProperties", "object".to_owned());
+        }
+        for key in &object.required {
+            if !map.contains_key(key) {
+                collector.push("required", Value::String(key.clone()).to_string());
+            }
+        }
+        let mut unexpected = Vec::new();
+        let mut emitted_false_without_props = false;
+        for (prop_name, prop_value) in map {
+            if let Some(&prop_node) = object.properties.get(prop_name) {
+                if !self.eval(
+                    prop_node,
+                    prop_value,
+                    collector.memoable,
+                    collector.eval_memo,
+                ) {
+                    let saved_inst = collector.instance_path.len();
+                    let saved_schema = collector.schema_path.len();
+                    push_pointer_segment(collector.instance_path, prop_name);
+                    push_pointer_segment(collector.schema_path, "properties");
+                    push_pointer_segment(collector.schema_path, prop_name);
+                    self.collect_node_violations(prop_node, prop_value, collector);
+                    collector.schema_path.truncate(saved_schema);
+                    collector.instance_path.truncate(saved_inst);
+                }
+            } else {
+                match object.additional_properties {
+                    AdditionalPropertiesConstraint::None => {}
+                    AdditionalPropertiesConstraint::FalseWithProperties => {
+                        unexpected.push(prop_name.as_str());
+                    }
+                    AdditionalPropertiesConstraint::FalseWithoutProperties => {
+                        if !emitted_false_without_props {
+                            emitted_false_without_props = true;
+                            collector.out.push(ValuesViolationKey {
+                                instance_path: collector.instance_path.clone(),
+                                schema_path: join_pointer(
+                                    collector.schema_path,
+                                    "additionalProperties",
+                                ),
+                                keyword: "falseSchema".to_owned(),
+                                detail: instance_detail(prop_value),
+                            });
+                        }
+                    }
+                    AdditionalPropertiesConstraint::Schema(additional_node) => {
+                        if !self.eval(
+                            additional_node,
+                            prop_value,
+                            collector.memoable,
+                            collector.eval_memo,
+                        ) {
+                            let saved_inst = collector.instance_path.len();
+                            let saved_schema = collector.schema_path.len();
+                            push_pointer_segment(collector.instance_path, prop_name);
+                            push_pointer_segment(collector.schema_path, "additionalProperties");
+                            self.collect_node_violations(additional_node, prop_value, collector);
+                            collector.schema_path.truncate(saved_schema);
+                            collector.instance_path.truncate(saved_inst);
+                        }
+                    }
+                }
+            }
+        }
+        if !unexpected.is_empty() {
+            collector.push("additionalProperties", unexpected.join(", "));
+        }
+        self.collect_property_names_violations(object, map, collector);
+    }
+
+    fn collect_property_names_violations(
+        &self,
+        object: &ObjectNode,
+        map: &Map<String, Value>,
+        collector: &mut ViolationCollector<'_>,
+    ) {
+        match object.property_names {
+            PropertyNamesConstraint::None => {}
+            PropertyNamesConstraint::False => {
+                if !map.is_empty() {
+                    collector.out.push(ValuesViolationKey {
+                        instance_path: collector.instance_path.clone(),
+                        schema_path: join_pointer(collector.schema_path, "propertyNames"),
+                        keyword: "falseSchema".to_owned(),
+                        detail: "object".to_owned(),
+                    });
+                }
+            }
+            PropertyNamesConstraint::Schema(names_node) => {
+                for prop_name in map.keys() {
+                    let key_value = Value::String(prop_name.clone());
+                    if !self.eval(names_node, &key_value, false, collector.eval_memo) {
+                        let mut key_violations = Vec::new();
+                        let mut key_path = collector.instance_path.clone();
+                        let mut key_schema_path =
+                            join_pointer(collector.schema_path, "propertyNames");
+                        let mut key_collector = ViolationCollector {
+                            instance_path: &mut key_path,
+                            schema_path: &mut key_schema_path,
+                            memoable: false,
+                            eval_memo: collector.eval_memo,
+                            error_seen: collector.error_seen,
+                            out: &mut key_violations,
+                        };
+                        self.collect_node_violations(names_node, &key_value, &mut key_collector);
+                        for inner in key_violations {
+                            collector.out.push(ValuesViolationKey {
+                                instance_path: collector.instance_path.clone(),
+                                schema_path: inner.schema_path,
+                                keyword: "propertyNames".to_owned(),
+                                detail: "object".to_owned(),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn collect_combinator_violations(
+        &self,
+        object: &ObjectNode,
+        instance: &Value,
+        collector: &mut ViolationCollector<'_>,
+    ) {
+        if let Some(not_node) = object.not
+            && self.eval(not_node, instance, collector.memoable, collector.eval_memo)
+        {
+            collector.push("not", instance_detail(instance));
+        }
+        if !object.all_of.is_empty() {
+            let saved_all = collector.schema_path.len();
+            push_pointer_segment(collector.schema_path, "allOf");
+            let base_len = collector.schema_path.len();
+            for (index, &child) in object.all_of.iter().enumerate() {
+                if !self.eval(child, instance, collector.memoable, collector.eval_memo) {
+                    push_pointer_index(collector.schema_path, index);
+                    self.collect_node_violations(child, instance, collector);
+                    collector.schema_path.truncate(base_len);
+                }
+            }
+            collector.schema_path.truncate(saved_all);
+        }
+        if !object.any_of.is_empty()
+            && !object
+                .any_of
+                .iter()
+                .any(|&child| self.eval(child, instance, collector.memoable, collector.eval_memo))
+        {
+            collector.push("anyOf", instance_detail(instance));
+        }
+        if !object.one_of.is_empty() {
+            let mut matches = 0_usize;
+            for &child in &object.one_of {
+                if self.eval(child, instance, collector.memoable, collector.eval_memo) {
+                    matches += 1;
+                    if matches > 1 {
+                        break;
+                    }
+                }
+            }
+            if matches != 1 {
+                collector.push("oneOf", instance_detail(instance));
+            }
+        }
+        if let Some(conditional) = &object.conditional {
+            let (branch_key, active_branch) = if self.eval(
+                conditional.condition,
+                instance,
+                collector.memoable,
+                collector.eval_memo,
+            ) {
+                ("then", conditional.then_branch)
+            } else {
+                ("else", conditional.else_branch)
+            };
+            if let Some(branch) = active_branch
+                && !self.eval(branch, instance, collector.memoable, collector.eval_memo)
+            {
+                let saved_schema = collector.schema_path.len();
+                push_pointer_segment(collector.schema_path, branch_key);
+                self.collect_node_violations(branch, instance, collector);
+                collector.schema_path.truncate(saved_schema);
+            }
+        }
+    }
+}
+
+struct ViolationCollector<'a> {
+    instance_path: &'a mut String,
+    schema_path: &'a mut String,
+    memoable: bool,
+    eval_memo: &'a mut AHashMap<(NodeId, usize), bool>,
+    error_seen: &'a mut AHashSet<(NodeId, usize)>,
+    out: &'a mut Vec<ValuesViolationKey>,
+}
+
+impl ViolationCollector<'_> {
+    fn push(&mut self, keyword: &str, detail: String) {
+        self.out.push(ValuesViolationKey {
+            instance_path: self.instance_path.clone(),
+            schema_path: join_pointer(self.schema_path, keyword),
+            keyword: keyword.to_owned(),
+            detail,
+        });
+    }
+}
+
+fn instance_detail(instance: &Value) -> String {
+    match instance {
+        Value::Object(_) => "object".to_owned(),
+        Value::Array(_) => "array".to_owned(),
+        scalar => scalar.to_string(),
+    }
+}
+
+fn push_pointer_segment(path: &mut String, segment: &str) {
+    path.push('/');
+    if !segment.contains('~') && !segment.contains('/') {
+        path.push_str(segment);
+        return;
+    }
+    for ch in segment.chars() {
+        match ch {
+            '~' => path.push_str("~0"),
+            '/' => path.push_str("~1"),
+            other => path.push(other),
+        }
+    }
+}
+
+fn push_pointer_index(path: &mut String, index: usize) {
+    use std::fmt::Write as _;
+    let _ = write!(path, "/{index}");
+}
+
+fn join_pointer(base: &str, segment: &str) -> String {
+    let mut joined = String::with_capacity(base.len() + segment.len() + 1);
+    joined.push_str(base);
+    push_pointer_segment(&mut joined, segment);
+    joined
 }
 
 fn is_valid_ref_sibling(key: &str, value: &Value, is_root: bool) -> bool {
@@ -1072,6 +1671,36 @@ impl FastValidator {
         } else {
             false
         }
+    }
+
+    /// Collects canonical [`ValuesViolationKey`]s via [`Draft07DagValidator`]
+    /// when the schema is DAG-eligible, returning `None` otherwise so callers
+    /// fall back to [`Self::full_validator`].
+    #[must_use]
+    pub(crate) fn collect_violations(&self, instance: &Value) -> Option<Vec<ValuesViolationKey>> {
+        self.dag
+            .as_ref()
+            .map(|dag| dag.collect_violations(instance))
+    }
+
+    /// Evaluates `instance` via [`Draft07DagValidator`] when eligible, keeping
+    /// the memo table for zero-rework [`Self::collect_violations_from`].
+    #[must_use]
+    pub(crate) fn evaluate_dag(&self, instance: &Value) -> Option<DagEvaluation> {
+        self.dag.as_ref().map(|dag| dag.evaluate(instance))
+    }
+
+    /// Collects canonical [`ValuesViolationKey`]s reusing a [`DagEvaluation`]
+    /// produced by [`Self::evaluate_dag`] on the same `instance`.
+    #[must_use]
+    pub(crate) fn collect_violations_from(
+        &self,
+        instance: &Value,
+        evaluation: &mut DagEvaluation,
+    ) -> Vec<ValuesViolationKey> {
+        self.dag.as_ref().map_or_else(Vec::new, |dag| {
+            dag.collect_violations_from(instance, evaluation)
+        })
     }
 
     /// Returns the underlying `jsonschema::Validator` for full error enumeration,

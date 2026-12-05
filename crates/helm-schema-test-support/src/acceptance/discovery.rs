@@ -493,6 +493,36 @@ impl ProfileSchemas {
                 transition: false,
             };
         }
+        if self.candidate_constraint.is_none()
+            && let Some(mut candidate_eval) = self.lean_validator().evaluate_dag(instance)
+        {
+            let candidate_accepts = candidate_eval.is_valid();
+            if candidate_accepts {
+                let baseline_accepts = self.full.is_valid(instance);
+                return DocumentJudgment {
+                    baseline_accepts,
+                    candidate_accepts: true,
+                    transition: !baseline_accepts,
+                };
+            }
+            if let Some(mut baseline_eval) = self.full.evaluate_dag(instance) {
+                let baseline_accepts = baseline_eval.is_valid();
+                let transition = baseline_accepts || {
+                    let baseline = self
+                        .full
+                        .collect_violations_from(instance, &mut baseline_eval);
+                    let candidate = self
+                        .lean_validator()
+                        .collect_violations_from(instance, &mut candidate_eval);
+                    rejects_for_a_new_reason(&baseline, &candidate)
+                };
+                return DocumentJudgment {
+                    baseline_accepts,
+                    candidate_accepts: false,
+                    transition,
+                };
+            }
+        }
         let (baseline_accepts, candidate_accepts) = self.document_verdicts(instance);
         let transition = baseline_accepts != candidate_accepts
             || (!candidate_accepts && {
@@ -1445,6 +1475,9 @@ fn violations(validator: &Validator, instance: &Value) -> Vec<ValuesViolationKey
 }
 
 fn fast_violations(validator: &FastValidator, instance: &Value) -> Vec<ValuesViolationKey> {
+    if let Some(dag_violations) = validator.collect_violations(instance) {
+        return dag_violations;
+    }
     if validator.is_valid(instance) {
         return Vec::new();
     }

@@ -1,9 +1,12 @@
+use std::collections::BTreeSet;
+
 use color_eyre::eyre;
 use jsonschema::Draft;
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 
 use crate::acceptance::dag_validator::{Draft07DagValidator, FastValidator};
+use crate::helm::adjudication::ValuesViolationKey;
 
 fn assert_matches_jsonschema(
     schema: &Value,
@@ -18,11 +21,25 @@ fn assert_matches_jsonschema(
     sim_assert_eq!(have: dag.is_some(), want: expect_dag);
     let fast = FastValidator::compile_draft7(schema, "test")?;
     for instance in instances {
+        let ref_valid = reference.is_valid(instance);
         sim_assert_eq!(
             have: fast.is_valid(instance),
-            want: reference.is_valid(instance),
+            want: ref_valid,
             "verdict mismatch for instance {instance}"
         );
+        if let Some(dag) = &dag {
+            let dag_violations: BTreeSet<ValuesViolationKey> =
+                dag.collect_violations(instance).into_iter().collect();
+            let ref_violations: BTreeSet<ValuesViolationKey> = reference
+                .iter_errors(instance)
+                .map(|error| ValuesViolationKey::new(&error))
+                .collect();
+            sim_assert_eq!(
+                have: dag_violations,
+                want: ref_violations,
+                "violation set mismatch for instance {instance}"
+            );
+        }
     }
     Ok(())
 }
@@ -400,4 +417,77 @@ fn ineligible_schemas_fall_back_conservatively_to_jsonschema() -> eyre::Result<(
         "duplicate required must fail FastValidator compilation via jsonschema fallback"
     );
     Ok(())
+}
+
+#[test]
+fn dag_collect_violations_matches_jsonschema_across_edge_cases() -> eyre::Result<()> {
+    let schema = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {
+            "alwaysFalse": false,
+            "sharedLeaf": {
+                "type": "object",
+                "required": ["must"],
+                "properties": {
+                    "a/b~c": {"type": "integer", "minimum": 10}
+                },
+                "additionalProperties": false
+            },
+            "branchA": {"allOf": [{"$ref": "#/definitions/sharedLeaf"}]},
+            "branchB": {"allOf": [{"$ref": "#/definitions/sharedLeaf"}]}
+        },
+        "type": "object",
+        "minProperties": 1,
+        "maxProperties": 5,
+        "properties": {
+            "diamond": {
+                "allOf": [
+                    {"$ref": "#/definitions/branchA"},
+                    {"$ref": "#/definitions/branchB"}
+                ]
+            },
+            "noPropsClosed": {
+                "type": "object",
+                "additionalProperties": false
+            },
+            "emptyPropsClosed": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            },
+            "refFalseAddl": {
+                "type": "object",
+                "additionalProperties": {"$ref": "#/definitions/alwaysFalse"}
+            },
+            "tupleClosed": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2,
+                "items": [{"type": "string"}],
+                "additionalItems": false
+            },
+            "noNames": {
+                "type": "object",
+                "propertyNames": false
+            },
+            "falseField": false
+        },
+        "additionalProperties": false
+    });
+
+    let instances = vec![
+        json!({}),
+        json!({"extra1": 1, "extra2": 2}),
+        json!({"diamond": {"a/b~c": 3, "unknown": true}}),
+        json!({"noPropsClosed": {"x": 1, "y": "two"}}),
+        json!({"emptyPropsClosed": {"x": 1, "y": "two"}}),
+        json!({"refFalseAddl": {"k/1~2": "nope"}}),
+        json!({"tupleClosed": []}),
+        json!({"tupleClosed": [42, "extra", "third"]}),
+        json!({"noNames": {"a": 1}}),
+        json!({"falseField": null}),
+        json!({"a": 1, "b": 2, "c": 3, "d": 4, "e": 5, "f": 6}),
+    ];
+
+    assert_matches_jsonschema(&schema, &instances, true)
 }
