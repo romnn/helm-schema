@@ -84,6 +84,8 @@ field:contract_normalization.rs:PathlessIdentity.source_expr	D	borrowed phase pr
 field:contract_normalization.rs:PathlessIdentity.text_preimage	K	contract row comparison key	completed text relation participates in canonical row identity	keep		text composition ownership audit, 2026-11-02	""
 field:contract_normalization.rs:RenderSite.source_expr	D	borrowed phase projection RenderSite.source_expr	pure projection of DocumentExecution	keep		R3b construction root audit, 2026-10-26	
 field:contract_normalization.rs:RenderSite.text_preimage	K	borrowed render comparison key	completed text relation stays in render equivalence checks	keep		text composition ownership audit, 2026-11-02	""
+field:contract_normalization.rs:SubsumptionBucket.truthy_path_to_id	K	transient per-bucket truthy path to predicate ordinal map	derived contract subsumption index	keep		p4 contract_normalization subsumption index	
+field:contract_normalization.rs:SubsumptionBucket.truthy_paths	K	transient per-bucket predicate ordinal to truthy path table	derived contract subsumption index	keep		p4 contract_normalization subsumption index	
 field:contract_signal_builder/conditional_overlays.rs:GuardProjectionKey.predicate	K	immutable predicate graph node in one conditional-guard projection	query-local DAG translation keyed by predicate and target-context mode	keep		Slice 3 shared predicate audit, 2026-10-28	
 field:contract_signal_builder/conditional_overlays.rs:GuardProjectionKey.target	K	Separates guard projections by the typed source target.	Row guard projection key	keep		Slice 3 R3 carrier audit	
 field:contract_signal_builder/conditional_overlays.rs:RowGuardEvidence.paths	K	cached value paths of one canonical projected guard	derived guard projection held for one signal derivation	keep		step 5b m7u+m7w landing, 2026-11-25	
@@ -796,7 +798,15 @@ field:value/query.rs:PathPredicateCache.predicate	K	cached exported active-path 
 field:value/query.rs:TruthBudget.unknown	V	fresh hidden truth-query fallback decision	single runtime query; shared only across mutually exclusive cases of one invocation operand	keep		C04a scoped choice ownership, 2026-10-26	
 field:value/quoted.rs:FormatContext.kind	K	formatted runtime kind cache key	canonical runtime type selects applicable collection domains and participates in the complete query identity	keep		text query cache ownership audit, 2026-11-02	""
 field:value/quoted.rs:FormatContext.path	K	pure formatted-text transfer key	input path and lexical start determine the unconditional formatted transfer; conditions compose after lookup	keep		text query cache ownership audit, 2026-11-02	""
+field:value/read_set.rs:IndexedRead.read	K	indexed projection read witness	transient read-log projection index	keep		p4 read_set projection index	
 field:value/read_set.rs:MaterializedReads.witnesses	K	cached sorted explicit read witnesses materialized on demand from ReadSet.log	derived read-log materialization cache	keep		validity-cpu	
+field:value/read_set.rs:ProjectionDag.ids	K	transient ReadLog pointer-to-ordinal map for projection witness collection	derived read-log projection index	keep		p4 read_set projection index	
+field:value/read_set.rs:ProjectionDag.links	K	transient ReadLog DAG parent/union links for projection witness collection	derived read-log projection index	keep		p4 read_set projection index	
+field:value/read_set.rs:ProjectionDag.records	K	transient per-node indexed reads for projection witness collection	derived read-log projection index	keep		p4 read_set projection index	
+field:value/read_set.rs:ProjectionInterner.node_ordinals	K	transient node-identity ordinal map for projection witness collection	derived read-log projection index	keep		p4 read_set projection index	
+field:value/read_set.rs:ProjectionInterner.pred_ordinals	K	transient structural predicate ordinal map for projection witness collection	derived read-log projection index	keep		p4 read_set projection index	
+field:value/read_set.rs:ProjectionInterner.read_ptr_cache	K	transient RuntimeRead pointer interning cache for projection witness collection	derived read-log projection index	keep		p4 read_set projection index	
+field:value/read_set.rs:ProjectionInterner.structural_ordinals	K	transient structural read ordinal map for projection witness collection	derived read-log projection index	keep		p4 read_set projection index	
 field:value/read_set.rs:ReadSet.coverage	O	shared deferred heap coverage observations	frozen heap roots and execution conditions; no eager object storage	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
 field:value/read_set.rs:ReadSet.log	O	persistent shared DAG of explicit read observations (O(1) insert and union)	canonical explicit read observations	keep		validity-cpu	
 field:value/read_set.rs:ReadSet.recorded	K	memoized materialized explicit reads derived from ReadSet.log	derived read-log materialization cache	keep		validity-cpu	
@@ -883,6 +893,9 @@ field:value/validity.rs:Atom.ok	G	condition under which the effect writes nothin
 field:value/validity.rs:Atom.reach	G	necessary condition of reaching an unknown effect	validity atom	keep		validity-s1	
 field:value/validity.rs:Chain.atom_ids	K	atom interning index	pure index over Chain.atoms	keep		validity-s1	
 field:value/validity.rs:Chain.conditions	K	document-level lowering of a validity atom condition	per-analysis predicate projection memo	keep		oncall CPU lane source audit	
+field:value/validity.rs:Chain.scope_bounds	K	precomputed ancestor and descendant probe keys per non-root instance scope	per-analysis scope overlap cache	keep		p3 validity_reading cache	
+field:value/validity.rs:ScopeBounds.ancestors	K	precomputed ancestor paths for one instance scope	per-analysis scope overlap cache	keep		p3 validity_reading cache	
+field:value/validity.rs:ScopeBounds.first_child	K	precomputed first descendant bound for one instance scope	per-analysis scope overlap cache	keep		p3 validity_reading cache	
 field:value/window_exits.rs:TerminalRun.tree	V	canonical runtime value/control owner TerminalRun.tree	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/yaml.rs:Arm.condition	G	executed output selection guard	exact frozen decision projection	keep		C06a frozen-output review, 2026-10-27	
 field:value/yaml.rs:Arm.pieces	D	bounded executed text projection	temporary frozen output pieces; no syntax execution	keep		C06a frozen-output review, 2026-10-27	
@@ -1320,6 +1333,7 @@ variant:value/window_exits.rs:WindowChunk::Terminal	R	representation of WindowCh
 variant:value/window_exits.rs:WindowExits::Compact	R	representation of WindowExits::Compact	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 variant:value/window_exits.rs:WindowExits::Expanded	R	representation of WindowExits::Expanded	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 variant:value/window_exits.rs:WindowSlot::Terminal	R	representation of WindowSlot::Terminal	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
+variant:value/yaml.rs:CachedDocuments::Parsed	K	cached parsed manifest chunks for one syntax skeleton	derived syntax-only chunk parse cache	keep		p4 syntax chunk cache	
 variant:value/yaml.rs:Enclosing::Layer	R	borrowed prefix contexts and link to the outer scope	nested walks resolve contribution hosts from their enclosing prefixes	keep		R3b layout locality handoff	
 variant:value/yaml.rs:Pending::Node	D	frozen graph traversal continuation	bounded shared-output ownership worklist	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 variant:value/yaml.rs:Piece::Hole	D	hole of a placed scalar in output order	derived ownership view over the sealed placement	R3b		R3b step 7a2 placement interface, 2026-11-17	
@@ -1330,7 +1344,6 @@ alias:value/read_set.rs:ReadEntries	D	recorded read witnesses grouped by structu
 field:value/consumption.rs:OrderedGuard._guard	K	weak source handle reserves its address	keeps the guard ordering cache key valid	keep		VALAAF CPU follow-up	""
 field:value/consumption.rs:RequirementGuardInterner.ordered	K	bounded guard ordering by source and scope identity	reuses identical inventory results within a fold	keep		VALAAF CPU follow-up	""
 field:value/guard.rs:ProofAlternative.node	D	decision for the unexplored proof arm	query-local guard search checkpoint	keep		VALAAF CPU lane	""
-field:value/guard.rs:ProofAlternative.pending	D	pending proof obligations at a fork	query-local guard search checkpoint	keep		VALAAF CPU lane	""
 variant:value/guard.rs:WitnessFrame::Test	D	runtime test awaiting its value under a concrete assignment	query-local guard evaluation	keep		VALAAF CPU lane	""
 variant:observed_facts/captures.rs:CaptureKind::MemberAccess	O	read-time member receiver and accepted kinds	ObservedFacts	keep		gap3	""
 alias:fragment_eval/eval.rs:GuardedRowCache	K	bucketed cache of conjoined row and placement conditions	row stamping and mapping	keep		gap3-cpu	""

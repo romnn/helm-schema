@@ -31,7 +31,7 @@ fn generated_reference_inlining_is_one_step_and_preserves_other_scopes() {
         ("2".to_string(), json!({"type": "string"})),
     ]);
 
-    inline_generated_references(&mut schema, &replacements, DefinitionsKeyword::Defs);
+    inline_generated_references(&mut schema, &replacements, DefinitionsKeyword::Defs, true);
 
     // An inserted reference is not recursively substituted, and neither data
     // payloads nor a nested resource belong to the outer definition namespace.
@@ -564,4 +564,45 @@ fn extraction_and_shortening_follow_the_declared_dialect() -> eyre::Result<()> {
         sim_assert_eq!(have: validator.is_valid(&json!({"a": "a"})), want: false);
     }
     Ok(())
+}
+
+#[test]
+fn logical_sort_digest_ref_fast_path_matches_generic_fnv1a() {
+    for reference in [
+        "",
+        "#/definitions/foo",
+        "#/$defs/bar~1baz",
+        "https://example.test/schema.json#anchor",
+    ] {
+        let ref_obj = json!({"$ref": reference});
+        // Compute reference FNV-1a directly through a generic two-step trace.
+        let mut expected = FNV_OFFSET;
+        expected = fnv_update_bytes(expected, &[5]);
+        expected = fnv_update_bytes(expected, &1u64.to_be_bytes());
+        expected = fnv_update_bytes(expected, &4u64.to_be_bytes());
+        expected = fnv_update_bytes(expected, b"$ref");
+        expected = fnv_update_bytes(expected, &[3]);
+        expected = fnv_update_bytes(
+            expected,
+            &u64::try_from(reference.len())
+                .unwrap_or(u64::MAX)
+                .to_be_bytes(),
+        );
+        expected = fnv_update_bytes(expected, reference.as_bytes());
+        sim_assert_eq!(have: logical_sort_digest(&ref_obj), want: expected);
+    }
+}
+
+#[test]
+fn exact_value_eq_and_hash_distinguish_zero_spellings() {
+    let int_zero = json!(0);
+    let pos_float_zero = json!(0.0);
+    let neg_float_zero = json!(-0.0);
+    sim_assert_eq!(have: exact_value_eq(&int_zero, &pos_float_zero), want: false);
+    sim_assert_eq!(have: exact_value_eq(&pos_float_zero, &neg_float_zero), want: false);
+    sim_assert_eq!(have: exact_value_eq(&neg_float_zero, &json!(-0.0)), want: true);
+    sim_assert_eq!(
+        have: exact_value_hash(&neg_float_zero),
+        want: exact_value_hash(&json!(-0.0))
+    );
 }

@@ -4,10 +4,62 @@
 //! unrecognized or expensive subexpression as a fresh variable can miss an
 //! equivalence, but equal diagrams still agree on every such assignment.
 
+use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hash, Hasher};
 use std::ops::Not;
 
 use ahash::AHashMap;
 use serde_json::Value;
+
+/// Fast non-cryptographic hasher for compact `u32`/`u16` BDD keys.
+#[derive(Default)]
+pub(super) struct FastIntHasher(u64);
+
+impl Hasher for FastIntHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = (self.0 ^ u64::from(byte)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_u16(&mut self, value: u16) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(value)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    #[inline]
+    fn write_u32(&mut self, value: u32) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(value)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    #[inline]
+    fn write_u64(&mut self, value: u64) {
+        self.0 = value;
+    }
+}
+
+pub(super) type FastIntMap<K, V> = HashMap<K, V, BuildHasherDefault<FastIntHasher>>;
+
+#[inline]
+fn mix_triple(a: u32, b: u32, c: u32) -> u64 {
+    let ab = (u64::from(a) << 32) | u64::from(b);
+    let h =
+        ab.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ u64::from(c).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    h ^ (h >> 32)
+}
+
+#[inline]
+fn mix_pair(a: u32, b: u32) -> u64 {
+    let ab = (u64::from(a) << 32) | u64::from(b);
+    let h = ab.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    h ^ (h >> 32)
+}
 
 /// A complemented edge in the decision diagram. Slot zero is the true terminal.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -34,24 +86,51 @@ impl Not for Predicate {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct Decision {
     variable: u32,
     yes: Predicate,
     no: Predicate,
 }
 
+impl Hash for Decision {
+    #[inline]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u64(mix_triple(self.variable, self.yes.0, self.no.0));
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct SelectKey(Predicate, Predicate, Predicate);
+
+impl Hash for SelectKey {
+    #[inline]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u64(mix_triple(self.0.0, self.1.0, self.2.0));
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct PairKey(u32, u32);
+
+impl Hash for PairKey {
+    #[inline]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u64(mix_pair(self.0, self.1));
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Predicates {
     decisions: Vec<Decision>,
-    interned: AHashMap<Decision, Predicate>,
-    selections: AHashMap<[Predicate; 3], Predicate>,
+    interned: FastIntMap<Decision, Predicate>,
+    selections: FastIntMap<SelectKey, Predicate>,
     next_variable: u32,
     kind_bits: Option<[Predicate; 4]>,
-    masks: AHashMap<u16, Predicate>,
+    masks: FastIntMap<u16, Predicate>,
     properties: AHashMap<String, (u32, Predicate)>,
-    child_variables: AHashMap<(u32, u32), Predicate>,
-    projected: AHashMap<(u32, Predicate), Predicate>,
+    child_variables: FastIntMap<PairKey, Predicate>,
+    projected: FastIntMap<PairKey, Predicate>,
 }
 
 impl Predicates {
@@ -93,9 +172,9 @@ impl Predicates {
 
     fn try_select(
         &mut self,
-        guard: Predicate,
-        yes: Predicate,
-        no: Predicate,
+        mut guard: Predicate,
+        mut yes: Predicate,
+        mut no: Predicate,
         remaining: &mut usize,
     ) -> Option<Predicate> {
         if guard == Predicate::TRUE || yes == no {
@@ -104,40 +183,59 @@ impl Predicates {
         if guard == Predicate::FALSE {
             return Some(no);
         }
-        if yes == Predicate::TRUE && no == Predicate::FALSE {
-            return Some(guard);
-        }
         if guard.negative() {
-            return self.try_select(!guard, no, yes, remaining);
+            guard = !guard;
+            std::mem::swap(&mut yes, &mut no);
         }
-        if yes.negative() {
-            return self.try_select(guard, !yes, !no, remaining).map(Not::not);
+        let negate = yes.negative();
+        if negate {
+            yes = !yes;
+            no = !no;
         }
-        let args = [guard, yes, no];
-        if let Some(&known) = self.selections.get(&args) {
-            return Some(known);
+        if yes == Predicate::TRUE && no == Predicate::FALSE {
+            return Some(guard.with_sign(negate));
+        }
+        let key = SelectKey(guard, yes, no);
+        if let Some(&known) = self.selections.get(&key) {
+            return Some(known.with_sign(negate));
         }
         *remaining = remaining.checked_sub(1)?;
-        let variable = args
-            .iter()
-            .filter_map(|&p| self.decision(p))
-            .map(|d| d.variable)
-            .min()?;
-        let [(gt, gf), (yt, yf), (nt, nf)] = args.map(|edge| {
-            self.decision(edge)
-                .filter(|d| d.variable == variable)
-                .map_or((edge, edge), |d| {
-                    (
-                        d.yes.with_sign(edge.negative()),
-                        d.no.with_sign(edge.negative()),
-                    )
-                })
-        });
+        let dg = self.decision(guard);
+        let dy = self.decision(yes);
+        let dn = self.decision(no);
+        let mut variable = u32::MAX;
+        if let Some(d) = dg {
+            variable = variable.min(d.variable);
+        }
+        if let Some(d) = dy {
+            variable = variable.min(d.variable);
+        }
+        if let Some(d) = dn {
+            variable = variable.min(d.variable);
+        }
+        if variable == u32::MAX {
+            return None;
+        }
+        let (gt, gf) = match dg {
+            Some(d) if d.variable == variable => (d.yes, d.no),
+            _ => (guard, guard),
+        };
+        let (yt, yf) = match dy {
+            Some(d) if d.variable == variable => (d.yes, d.no),
+            _ => (yes, yes),
+        };
+        let (nt, nf) = match dn {
+            Some(d) if d.variable == variable => {
+                let no_neg = no.negative();
+                (d.yes.with_sign(no_neg), d.no.with_sign(no_neg))
+            }
+            _ => (no, no),
+        };
         let high = self.try_select(gt, yt, nt, remaining)?;
         let low = self.try_select(gf, yf, nf, remaining)?;
         let result = self.intern(variable, high, low);
-        self.selections.insert(args, result);
-        Some(result)
+        self.selections.insert(key, result);
+        Some(result.with_sign(negate))
     }
 
     fn mask(&mut self, mask: u16) -> Predicate {
@@ -258,12 +356,13 @@ impl Predicates {
         let Some(decision) = self.decision(child) else {
             return child;
         };
-        if let Some(&known) = self.projected.get(&(key, child)) {
+        let proj_key = PairKey(key, child.0);
+        if let Some(&known) = self.projected.get(&proj_key) {
             return known;
         }
         let result = if let Some(rest) = remaining.checked_sub(1) {
             *remaining = rest;
-            let position = (key, decision.variable);
+            let position = PairKey(key, decision.variable);
             let variable = if let Some(&known) = self.child_variables.get(&position) {
                 known
             } else {
@@ -277,7 +376,7 @@ impl Predicates {
         } else {
             self.variable()
         };
-        self.projected.insert((key, child), result);
+        self.projected.insert(proj_key, result);
         result
     }
 }

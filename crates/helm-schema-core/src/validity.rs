@@ -14,7 +14,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -28,7 +28,7 @@ struct ValidityNode {
     key: u64,
     anchor: Option<Validity>,
     atoms: Vec<ValidityAtom>,
-    value_paths: BTreeSet<ValuesPath>,
+    value_paths: Arc<BTreeSet<ValuesPath>>,
 }
 
 /// One unknown effect's atom, `reach ⇒ ok`.
@@ -41,6 +41,7 @@ struct AtomNode {
     exact_reach: bool,
     ok: Option<Predicate>,
     lowered: LoweredEffect,
+    value_paths: Arc<BTreeSet<ValuesPath>>,
 }
 
 /// An atom's conditions as the seam lowers them. `None` is a condition the seam cannot encode:
@@ -90,13 +91,22 @@ impl ValidityAtom {
         reach.hash(&mut hasher);
         exact_reach.hash(&mut hasher);
         ok.hash(&mut hasher);
+        let mut value_paths = reach.value_paths();
+        if let Some(ok) = &ok {
+            value_paths.extend(ok.value_paths());
+        }
         Self(Arc::new(AtomNode {
             key: hasher.finish(),
             reach,
             exact_reach,
             ok,
             lowered,
+            value_paths: Arc::new(value_paths),
         }))
+    }
+
+    fn value_paths_arc(&self) -> &Arc<BTreeSet<ValuesPath>> {
+        &self.0.value_paths
     }
 
     /// The structural identity of the atom, stable across runs.
@@ -367,16 +377,7 @@ impl Validity {
         for atom in &atoms {
             atom.key().hash(&mut hasher);
         }
-        let mut value_paths = anchor
-            .as_ref()
-            .map(|anchor| anchor.value_paths_ref().clone())
-            .unwrap_or_default();
-        for atom in &atoms {
-            value_paths.extend(atom.reach().value_paths());
-            if let Some(ok) = atom.ok() {
-                value_paths.extend(ok.value_paths());
-            }
-        }
+        let value_paths = combine_value_paths(anchor.as_ref(), &atoms);
         Self(Arc::new(ValidityNode {
             key: hasher.finish(),
             anchor,
@@ -557,6 +558,49 @@ impl Validity {
     #[must_use]
     pub fn value_paths(&self) -> BTreeSet<ValuesPath> {
         self.value_paths_ref().clone()
+    }
+}
+
+fn empty_value_paths() -> Arc<BTreeSet<ValuesPath>> {
+    static EMPTY: LazyLock<Arc<BTreeSet<ValuesPath>>> = LazyLock::new(|| Arc::new(BTreeSet::new()));
+    Arc::clone(&EMPTY)
+}
+
+fn combine_value_paths(
+    anchor: Option<&Validity>,
+    atoms: &[ValidityAtom],
+) -> Arc<BTreeSet<ValuesPath>> {
+    match (anchor, atoms) {
+        (None, []) => empty_value_paths(),
+        (None, [only]) => Arc::clone(only.value_paths_arc()),
+        (Some(anchor), []) => Arc::clone(&anchor.0.value_paths),
+        (Some(anchor), atoms) => {
+            if atoms
+                .iter()
+                .all(|atom| atom.value_paths_arc().is_subset(&anchor.0.value_paths))
+            {
+                return Arc::clone(&anchor.0.value_paths);
+            }
+            let mut merged = BTreeSet::clone(&anchor.0.value_paths);
+            for atom in atoms {
+                merged.extend(atom.value_paths_arc().iter().cloned());
+            }
+            Arc::new(merged)
+        }
+        (None, atoms) => {
+            if let Some((first, rest)) = atoms.split_first()
+                && rest
+                    .iter()
+                    .all(|atom| atom.value_paths_arc().is_subset(first.value_paths_arc()))
+            {
+                return Arc::clone(first.value_paths_arc());
+            }
+            let mut merged = BTreeSet::new();
+            for atom in atoms {
+                merged.extend(atom.value_paths_arc().iter().cloned());
+            }
+            Arc::new(merged)
+        }
     }
 }
 

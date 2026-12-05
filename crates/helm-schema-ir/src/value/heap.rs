@@ -1212,19 +1212,129 @@ pub(super) fn value_references(
 
 /// The objects and input subtrees the values in `values` may reference.
 pub(super) fn values_reach<'a>(values: impl IntoIterator<Item = &'a Value>) -> super::Reach {
-    let mut pending: Vec<Value> = values.into_iter().cloned().collect();
+    let mut iter = values.into_iter();
+    let Some(first) = iter.next() else {
+        return super::Reach::empty();
+    };
+    let second = iter.next();
+    if second.is_none()
+        && let Some(fast) = single_value_reach_fast(first)
+    {
+        return fast;
+    }
+    let mut pending: Vec<Value> = Vec::new();
+    pending.push(first.clone());
+    if let Some(second) = second {
+        pending.push(second.clone());
+        pending.extend(iter.cloned());
+    }
     let mut targets = BTreeSet::new();
     let mut inputs = BTreeSet::new();
     let mut seen = AHashSet::new();
+    let mut seen_reach_sets = AHashSet::new();
+    let mut sole_reach: Option<Rc<super::ReachSet>> = None;
+    let mut has_direct_entries = false;
     while let Some(value) = pending.pop() {
         if !seen.insert(Rc::as_ptr(&value.node)) {
             continue;
         }
+        if let super::ValueNode::Leaf(super::Leaf {
+            datum: super::Datum::Unknown(super::UnknownValue { types, aliases }),
+            origin: _,
+        }) = value.node.as_ref()
+            && !matches!(types, super::TypeCoverage::Scalar(_))
+            && let super::Reach::Bounded(reach) = aliases
+        {
+            if !seen_reach_sets.insert(Rc::as_ptr(reach)) {
+                continue;
+            }
+            if !has_direct_entries
+                && sole_reach.is_none()
+                && targets.is_empty()
+                && inputs.is_empty()
+            {
+                sole_reach = Some(Rc::clone(reach));
+            } else {
+                if let Some(first_reach) = sole_reach.take() {
+                    targets.extend(first_reach.objects.iter().cloned());
+                    inputs.extend(first_reach.inputs.iter().cloned());
+                }
+                targets.extend(reach.objects.iter().cloned());
+                inputs.extend(reach.inputs.iter().cloned());
+                has_direct_entries = true;
+            }
+            continue;
+        }
+        let before_targets = targets.len();
+        let before_inputs = inputs.len();
         if !value_references(&value, &mut pending, &mut targets, &mut inputs) {
             return super::Reach::Top;
         }
+        if targets.len() != before_targets || inputs.len() != before_inputs {
+            if let Some(first_reach) = sole_reach.take() {
+                targets.extend(first_reach.objects.iter().cloned());
+                inputs.extend(first_reach.inputs.iter().cloned());
+            }
+            has_direct_entries = true;
+        }
+    }
+    if let Some(reach) = sole_reach {
+        return super::Reach::Bounded(reach);
     }
     super::Reach::bounded(targets, inputs)
+}
+
+fn single_value_reach_fast(value: &Value) -> Option<super::Reach> {
+    let super::ValueNode::Leaf(super::Leaf { datum, origin }) = value.node.as_ref() else {
+        return None;
+    };
+    match datum {
+        super::Datum::Text(_)
+        | super::Datum::Scalar {
+            go_type: _,
+            content: _,
+        }
+        | super::Datum::Map {
+            view: _,
+            target: None,
+        } => Some(super::Reach::empty()),
+        super::Datum::Map {
+            view: _,
+            target: Some(id),
+        }
+        | super::Datum::Slot {
+            backing: id,
+            index: _,
+        } => Some(super::Reach::objects(BTreeSet::from([id.clone()]))),
+        super::Datum::Strings(slice) => Some(super::Reach::objects(BTreeSet::from([slice
+            .backing
+            .clone()]))),
+        super::Datum::Sequence(_) => None,
+        super::Datum::Unknown(super::UnknownValue { types, aliases }) => {
+            if matches!(types, super::TypeCoverage::Scalar(_)) {
+                return Some(super::Reach::empty());
+            }
+            match aliases {
+                super::Reach::Bounded(reach) => Some(super::Reach::Bounded(Rc::clone(reach))),
+                super::Reach::Top => {
+                    if origin.derivation.is_none()
+                        && let Some(path) = &origin.identity
+                    {
+                        let prefix = literal_prefix(path);
+                        if prefix.segments().next().is_none() {
+                            return Some(super::Reach::Top);
+                        }
+                        Some(super::Reach::bounded(
+                            BTreeSet::new(),
+                            BTreeSet::from([prefix]),
+                        ))
+                    } else {
+                        Some(super::Reach::Top)
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn slots_reach(slots: &[Value]) -> super::Reach {
@@ -1242,21 +1352,33 @@ fn map_reach(fields: &super::ObjectFields, remainder: &Remainder) -> super::Reac
         return super::Reach::Top;
     }
     let mut values = Vec::new();
-    let mut pending: Vec<&Field> = fields.values().collect();
-    let mut seen = AHashSet::new();
-    while let Some(field) = pending.pop() {
-        if !seen.insert(std::ptr::from_ref(field)) {
-            continue;
-        }
+    let mut pending: Vec<&Field> = Vec::new();
+    for field in fields.values() {
         match field {
             Field::Absent | Field::Unknown => {}
             Field::Present(value) => values.push(value),
-            Field::Select {
-                decision: _,
-                yes,
-                no,
-            } => pending.extend([yes.as_ref(), no.as_ref()]),
+            Field::Select { .. } => pending.push(field),
         }
+    }
+    if !pending.is_empty() {
+        let mut seen = AHashSet::new();
+        while let Some(field) = pending.pop() {
+            if !seen.insert(std::ptr::from_ref(field)) {
+                continue;
+            }
+            match field {
+                Field::Absent | Field::Unknown => {}
+                Field::Present(value) => values.push(value),
+                Field::Select {
+                    decision: _,
+                    yes,
+                    no,
+                } => pending.extend([yes.as_ref(), no.as_ref()]),
+            }
+        }
+    }
+    if values.is_empty() {
+        return unwritten;
     }
     values_reach(values).union(&unwritten)
 }

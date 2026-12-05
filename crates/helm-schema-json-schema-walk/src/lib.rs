@@ -8,8 +8,100 @@ use std::convert::Infallible;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::OnceLock;
 
-const DIGEST_OFFSET: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
-const DIGEST_PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
+const DIGEST_SEED_LO: u64 = 0x6c62_272e_07bb_0142;
+const DIGEST_SEED_HI: u64 = 0x62b8_2175_6295_c58d;
+const MIX_A: u64 = 0x9e37_79b9_7f4a_7c15;
+const MIX_B: u64 = 0xbf58_476d_1ce4_e5b9;
+const MIX_C: u64 = 0x94d0_49bb_1331_11eb;
+
+/// Deterministic 128-bit streaming structural mixer processing 8 bytes per step.
+#[derive(Clone, Copy)]
+struct Digest128 {
+    lo: u64,
+    hi: u64,
+}
+
+impl Digest128 {
+    #[inline]
+    const fn new() -> Self {
+        Self {
+            lo: DIGEST_SEED_LO,
+            hi: DIGEST_SEED_HI,
+        }
+    }
+
+    #[inline]
+    fn finish(self) -> u128 {
+        let mut lo = self.lo ^ (self.hi >> 29);
+        let mut hi = self.hi ^ (self.lo >> 31);
+        lo = lo.wrapping_mul(MIX_B);
+        hi = hi.wrapping_mul(MIX_C);
+        lo ^= lo >> 31;
+        hi ^= hi >> 27;
+        (u128::from(hi) << 64) | u128::from(lo)
+    }
+
+    #[inline]
+    fn write_u64(&mut self, value: u64) {
+        self.lo = (self.lo ^ value).wrapping_mul(MIX_A);
+        self.hi = (self.hi ^ value.rotate_left(27)).wrapping_mul(MIX_B);
+    }
+
+    #[inline]
+    fn write_tag(&mut self, tag: u8) {
+        self.write_u64(u64::from(tag));
+    }
+
+    #[inline]
+    fn write_len(&mut self, len: usize) {
+        self.write_u64(u64::try_from(len).unwrap_or(u64::MAX));
+    }
+
+    #[inline]
+    fn write_u128(&mut self, value: u128) {
+        let [
+            b0,
+            b1,
+            b2,
+            b3,
+            b4,
+            b5,
+            b6,
+            b7,
+            b8,
+            b9,
+            b10,
+            b11,
+            b12,
+            b13,
+            b14,
+            b15,
+        ] = value.to_le_bytes();
+        self.write_u64(u64::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7]));
+        self.write_u64(u64::from_le_bytes([b8, b9, b10, b11, b12, b13, b14, b15]));
+    }
+
+    #[inline]
+    fn write_bytes(&mut self, bytes: &[u8]) {
+        let (chunks, rem) = bytes.as_chunks::<8>();
+        for &chunk in chunks {
+            self.write_u64(u64::from_le_bytes(chunk));
+        }
+        if !rem.is_empty() {
+            let mut buf = [0u8; 8];
+            if let Some(dst) = buf.get_mut(..rem.len()) {
+                dst.copy_from_slice(rem);
+            }
+            self.write_u64(u64::from_le_bytes(buf) ^ (u64::try_from(rem.len()).unwrap_or(0) << 56));
+        }
+    }
+
+    #[inline]
+    fn write_sized(&mut self, bytes: &[u8]) {
+        self.write_len(bytes.len());
+        self.write_bytes(bytes);
+    }
+}
 
 /// Fast non-cryptographic hasher for pointer-address (`usize`) keys inside
 /// transient per-document indices.
@@ -100,7 +192,28 @@ impl SchemaMetadataIndex {
     #[must_use]
     pub fn new(schema: &Value) -> Self {
         let mut values = PtrMap::default();
-        index_value(schema, SchemaTraversalContext::Schema, &mut values);
+        index_value(
+            schema,
+            SchemaTraversalContext::Schema,
+            true,
+            map_is_always_sorted(),
+            &mut values,
+        );
+        Self { values }
+    }
+
+    /// Indexes only JSON objects at schema positions while computing exact
+    /// post-order canonical metadata and reference-scope safety for them.
+    #[must_use]
+    pub fn new_schema_objects(schema: &Value) -> Self {
+        let mut values = PtrMap::default();
+        index_value(
+            schema,
+            SchemaTraversalContext::Schema,
+            false,
+            map_is_always_sorted(),
+            &mut values,
+        );
         Self { values }
     }
 
@@ -126,20 +239,23 @@ impl SchemaMetadataIndex {
                     count += 1;
                 }
             }
-            let mut digest = DIGEST_OFFSET;
-            update_digest(&mut digest, &[5]);
-            update_digest_len(&mut digest, count);
+            let mut digest = Digest128::new();
+            digest.write_tag(5);
+            digest.write_len(count);
             let mut byte_len = 2 + count.saturating_sub(1);
             for (key, value) in object {
                 if excluded(key) {
                     continue;
                 }
                 let child = self.get(value)?.canonical;
-                update_digest_sized(&mut digest, key.as_bytes());
-                update_digest(&mut digest, &child.digest.to_be_bytes());
+                digest.write_sized(key.as_bytes());
+                digest.write_u128(child.digest);
                 byte_len += json_string_len(key) + 1 + child.byte_len;
             }
-            return Some(CanonicalJsonMetadata { digest, byte_len });
+            return Some(CanonicalJsonMetadata {
+                digest: digest.finish(),
+                byte_len,
+            });
         }
         let mut entries = object
             .iter()
@@ -158,64 +274,93 @@ fn value_address(value: &Value) -> usize {
     std::ptr::from_ref(value).addr()
 }
 
+fn index_object(
+    object: &Map<String, Value>,
+    context: SchemaTraversalContext,
+    store_all: bool,
+    sorted_maps: bool,
+    values: &mut PtrMap<SchemaValueMetadata>,
+) -> SchemaValueMetadata {
+    let is_schema = matches!(
+        context,
+        SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray
+    );
+    let mut child_scope = false;
+    let mut own_scope = false;
+    let canonical = if sorted_maps {
+        let mut digest = Digest128::new();
+        digest.write_tag(5);
+        digest.write_len(object.len());
+        let mut byte_len = 2 + object.len().saturating_sub(1);
+        for (key, value) in object {
+            if is_schema && !own_scope {
+                own_scope = is_unsafe_scope_entry(key, value);
+            }
+            let child_context = match context {
+                SchemaTraversalContext::SchemaMapValues => SchemaTraversalContext::Schema,
+                SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray => {
+                    schema_child_context_for_keyword(key)
+                }
+                SchemaTraversalContext::Data | SchemaTraversalContext::Ref => {
+                    SchemaTraversalContext::Data
+                }
+            };
+            let child = index_value(value, child_context, store_all, sorted_maps, values);
+            child_scope |= child.contains_unsafe_reference_scope_keyword;
+            digest.write_sized(key.as_bytes());
+            digest.write_u128(child.canonical.digest);
+            byte_len += json_string_len(key) + 1 + child.canonical.byte_len;
+        }
+        CanonicalJsonMetadata {
+            digest: digest.finish(),
+            byte_len,
+        }
+    } else {
+        let mut children = Vec::with_capacity(object.len());
+        for (key, value) in object {
+            if is_schema && !own_scope {
+                own_scope = is_unsafe_scope_entry(key, value);
+            }
+            let child_context = match context {
+                SchemaTraversalContext::SchemaMapValues => SchemaTraversalContext::Schema,
+                SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray => {
+                    schema_child_context_for_keyword(key)
+                }
+                SchemaTraversalContext::Data | SchemaTraversalContext::Ref => {
+                    SchemaTraversalContext::Data
+                }
+            };
+            let child = index_value(value, child_context, store_all, sorted_maps, values);
+            child_scope |= child.contains_unsafe_reference_scope_keyword;
+            children.push((key.as_str(), child.canonical));
+        }
+        children.sort_unstable_by_key(|(key, _)| *key);
+        object_metadata(&children)
+    };
+    SchemaValueMetadata {
+        canonical,
+        contains_unsafe_reference_scope_keyword: own_scope || child_scope,
+    }
+}
+
 fn index_value(
     value: &Value,
     context: SchemaTraversalContext,
+    store_all: bool,
+    sorted_maps: bool,
     values: &mut PtrMap<SchemaValueMetadata>,
 ) -> SchemaValueMetadata {
     let metadata = match value {
         Value::Object(object) => {
-            let sorted_maps = map_is_always_sorted();
-            let mut child_scope = false;
-            let canonical = if sorted_maps {
-                let mut digest = DIGEST_OFFSET;
-                update_digest(&mut digest, &[5]);
-                update_digest_len(&mut digest, object.len());
-                let mut byte_len = 2 + object.len().saturating_sub(1);
-                for (key, value) in object {
-                    let child_context = match context {
-                        SchemaTraversalContext::SchemaMapValues => SchemaTraversalContext::Schema,
-                        SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray => {
-                            schema_child_context_for_keyword(key)
-                        }
-                        SchemaTraversalContext::Data | SchemaTraversalContext::Ref => {
-                            SchemaTraversalContext::Data
-                        }
-                    };
-                    let child = index_value(value, child_context, values);
-                    child_scope |= child.contains_unsafe_reference_scope_keyword;
-                    update_digest_sized(&mut digest, key.as_bytes());
-                    update_digest(&mut digest, &child.canonical.digest.to_be_bytes());
-                    byte_len += json_string_len(key) + 1 + child.canonical.byte_len;
-                }
-                CanonicalJsonMetadata { digest, byte_len }
-            } else {
-                let mut children = Vec::with_capacity(object.len());
-                for (key, value) in object {
-                    let child_context = match context {
-                        SchemaTraversalContext::SchemaMapValues => SchemaTraversalContext::Schema,
-                        SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray => {
-                            schema_child_context_for_keyword(key)
-                        }
-                        SchemaTraversalContext::Data | SchemaTraversalContext::Ref => {
-                            SchemaTraversalContext::Data
-                        }
-                    };
-                    let child = index_value(value, child_context, values);
-                    child_scope |= child.contains_unsafe_reference_scope_keyword;
-                    children.push((key.as_str(), child.canonical));
-                }
-                children.sort_unstable_by_key(|(key, _)| *key);
-                object_metadata(&children)
-            };
-            let own_scope = matches!(
+            let metadata = index_object(object, context, store_all, sorted_maps, values);
+            let is_schema = matches!(
                 context,
                 SchemaTraversalContext::Schema | SchemaTraversalContext::SchemaArray
-            ) && object_has_unsafe_reference_scope_keyword(object);
-            SchemaValueMetadata {
-                canonical,
-                contains_unsafe_reference_scope_keyword: own_scope || child_scope,
+            );
+            if store_all || is_schema {
+                values.insert(value_address(value), metadata);
             }
+            return metadata;
         }
         Value::Array(items) => {
             let child_context = match context {
@@ -227,19 +372,22 @@ fn index_value(
                 }
                 SchemaTraversalContext::SchemaMapValues => SchemaTraversalContext::SchemaMapValues,
             };
-            let mut digest = DIGEST_OFFSET;
-            update_digest(&mut digest, &[4]);
-            update_digest_len(&mut digest, items.len());
+            let mut digest = Digest128::new();
+            digest.write_tag(4);
+            digest.write_len(items.len());
             let mut byte_len = 2 + items.len().saturating_sub(1);
             let mut child_scope = false;
             for item in items {
-                let child = index_value(item, child_context, values);
+                let child = index_value(item, child_context, store_all, sorted_maps, values);
                 child_scope |= child.contains_unsafe_reference_scope_keyword;
-                update_digest(&mut digest, &child.canonical.digest.to_be_bytes());
+                digest.write_u128(child.canonical.digest);
                 byte_len += child.canonical.byte_len;
             }
             SchemaValueMetadata {
-                canonical: CanonicalJsonMetadata { digest, byte_len },
+                canonical: CanonicalJsonMetadata {
+                    digest: digest.finish(),
+                    byte_len,
+                },
                 contains_unsafe_reference_scope_keyword: child_scope,
             }
         }
@@ -248,66 +396,140 @@ fn index_value(
             contains_unsafe_reference_scope_keyword: false,
         },
     };
-    values.insert(value_address(value), metadata);
+    if store_all {
+        values.insert(value_address(value), metadata);
+    }
     metadata
 }
 
 fn object_metadata(entries: &[(&str, CanonicalJsonMetadata)]) -> CanonicalJsonMetadata {
-    let mut digest = DIGEST_OFFSET;
-    update_digest(&mut digest, &[5]);
-    update_digest_len(&mut digest, entries.len());
+    let mut digest = Digest128::new();
+    digest.write_tag(5);
+    digest.write_len(entries.len());
     let mut byte_len = 2 + entries.len().saturating_sub(1);
     for (key, child) in entries {
-        update_digest_sized(&mut digest, key.as_bytes());
-        update_digest(&mut digest, &child.digest.to_be_bytes());
+        digest.write_sized(key.as_bytes());
+        digest.write_u128(child.digest);
         byte_len += json_string_len(key) + 1 + child.byte_len;
     }
-    CanonicalJsonMetadata { digest, byte_len }
+    CanonicalJsonMetadata {
+        digest: digest.finish(),
+        byte_len,
+    }
 }
 
 fn scalar_metadata(value: &Value) -> CanonicalJsonMetadata {
-    let mut digest = DIGEST_OFFSET;
+    let mut digest = Digest128::new();
     let byte_len = match value {
         Value::Null => {
-            update_digest(&mut digest, &[0]);
+            digest.write_tag(0);
             4
         }
         Value::Bool(value) => {
-            update_digest(&mut digest, &[1, u8::from(*value)]);
+            digest.write_tag(1);
+            digest.write_tag(u8::from(*value));
             if *value { 4 } else { 5 }
         }
         Value::Number(value) => {
-            let value = value.to_string();
-            update_digest(&mut digest, &[2]);
-            update_digest_sized(&mut digest, value.as_bytes());
-            value.len()
+            digest.write_tag(2);
+            if let Some(n) = value.as_u64() {
+                let mut buf = [0u8; 24];
+                let bytes = format_u64_stack(n, &mut buf);
+                digest.write_sized(bytes);
+                bytes.len()
+            } else if let Some(n) = value.as_i64() {
+                let mut buf = [0u8; 24];
+                let bytes = format_i64_stack(n, &mut buf);
+                digest.write_sized(bytes);
+                bytes.len()
+            } else {
+                let text = value.to_string();
+                digest.write_sized(text.as_bytes());
+                text.len()
+            }
         }
         Value::String(value) => {
-            update_digest(&mut digest, &[3]);
-            update_digest_sized(&mut digest, value.as_bytes());
+            digest.write_tag(3);
+            digest.write_sized(value.as_bytes());
             json_string_len(value)
         }
         Value::Array(_) | Value::Object(_) => 0,
     };
-    CanonicalJsonMetadata { digest, byte_len }
+    CanonicalJsonMetadata {
+        digest: digest.finish(),
+        byte_len,
+    }
 }
 
-fn update_digest_len(digest: &mut u128, len: usize) {
-    update_digest(
-        digest,
-        &u64::try_from(len).unwrap_or(u64::MAX).to_be_bytes(),
-    );
+#[inline]
+fn format_u64_stack(mut value: u64, buf: &mut [u8; 24]) -> &[u8] {
+    let mut pos = buf.len();
+    loop {
+        pos -= 1;
+        if let Some(slot) = buf.get_mut(pos) {
+            *slot = b'0' + u8::try_from(value % 10).unwrap_or(0);
+        }
+        value /= 10;
+        if value == 0 {
+            break;
+        }
+    }
+    buf.get(pos..).unwrap_or(&[])
 }
 
-fn update_digest_sized(digest: &mut u128, bytes: &[u8]) {
-    update_digest_len(digest, bytes.len());
-    update_digest(digest, bytes);
+#[inline]
+fn format_i64_stack(value: i64, buf: &mut [u8; 24]) -> &[u8] {
+    let neg = value < 0;
+    let mut mag = value.unsigned_abs();
+    let mut pos = buf.len();
+    loop {
+        pos -= 1;
+        if let Some(slot) = buf.get_mut(pos) {
+            *slot = b'0' + u8::try_from(mag % 10).unwrap_or(0);
+        }
+        mag /= 10;
+        if mag == 0 {
+            break;
+        }
+    }
+    if neg {
+        pos -= 1;
+        if let Some(slot) = buf.get_mut(pos) {
+            *slot = b'-';
+        }
+    }
+    buf.get(pos..).unwrap_or(&[])
 }
 
-fn update_digest(digest: &mut u128, bytes: &[u8]) {
-    for byte in bytes {
-        *digest ^= u128::from(*byte);
-        *digest = digest.wrapping_mul(DIGEST_PRIME);
+/// Exact compact JSON byte length matching `serde_json::to_string` without allocating.
+#[must_use]
+pub fn compact_json_byte_len(value: &Value) -> usize {
+    match value {
+        Value::Null | Value::Bool(true) => 4,
+        Value::Bool(false) => 5,
+        Value::Number(value) => {
+            if let Some(n) = value.as_u64() {
+                let mut buf = [0u8; 24];
+                format_u64_stack(n, &mut buf).len()
+            } else if let Some(n) = value.as_i64() {
+                let mut buf = [0u8; 24];
+                format_i64_stack(n, &mut buf).len()
+            } else {
+                value.to_string().len()
+            }
+        }
+        Value::String(value) => json_string_len(value),
+        Value::Array(items) => {
+            2 + items.len().saturating_sub(1)
+                + items.iter().map(compact_json_byte_len).sum::<usize>()
+        }
+        Value::Object(object) => {
+            2 + object.len().saturating_sub(1)
+                + object
+                    .iter()
+                    .map(|(key, val)| json_string_len(key) + 1 + compact_json_byte_len(val))
+                    .sum::<usize>()
+        }
     }
 }
 
@@ -323,29 +545,32 @@ fn json_string_len(value: &str) -> usize {
     len
 }
 
-fn object_has_unsafe_reference_scope_keyword(object: &Map<String, Value>) -> bool {
-    if let Some(reference) = object.get("$ref")
-        && reference
-            .as_str()
-            .is_none_or(|reference| parse_definition_reference_parts(reference).is_none())
-    {
-        return true;
+#[inline]
+fn is_unsafe_scope_entry(key: &str, value: &Value) -> bool {
+    match key.as_bytes().first() {
+        Some(&b'$') => {
+            if key == "$ref" {
+                value
+                    .as_str()
+                    .is_none_or(|reference| parse_definition_reference_parts(reference).is_none())
+            } else {
+                matches!(
+                    key,
+                    "$id"
+                        | "$schema"
+                        | "$anchor"
+                        | "$dynamicRef"
+                        | "$dynamicAnchor"
+                        | "$recursiveRef"
+                        | "$recursiveAnchor"
+                        | "$defs"
+                )
+            }
+        }
+        Some(&b'i') => key == "id",
+        Some(&b'd') => key == "definitions",
+        _ => false,
     }
-    object.keys().any(|key| {
-        matches!(
-            key.as_str(),
-            "$id"
-                | "id"
-                | "$schema"
-                | "$anchor"
-                | "$dynamicRef"
-                | "$dynamicAnchor"
-                | "$recursiveRef"
-                | "$recursiveAnchor"
-                | "$defs"
-                | "definitions"
-        )
-    })
 }
 
 /// Serializes a JSON value after recursively sorting every object's keys.
@@ -503,9 +728,7 @@ pub fn parse_definition_reference_parts(reference: &str) -> Option<DefinitionRef
                 .strip_prefix("#/$defs/")
                 .map(|rest| (DefinitionsKeyword::Defs, rest))
         })
-        && rest
-            .bytes()
-            .all(|byte| is_unencoded_fragment_byte(byte) && byte != b'/' && byte != b'~')
+        && rest.bytes().all(is_plain_def_name_byte)
     {
         return Some(DefinitionReferenceParts {
             keyword,
@@ -577,10 +800,11 @@ fn decoded_local_reference_fragment(reference: &str) -> Option<Cow<'_, str>> {
     ))
 }
 
-/// Whether `byte` may appear unencoded in an RFC 3986 fragment: an
-/// unreserved or sub-delimiter character, `:`, `@`, `/` or `?`.
-fn is_unencoded_fragment_byte(byte: u8) -> bool {
-    matches!(
+const FRAGMENT_BIT: u8 = 1;
+const PLAIN_NAME_BIT: u8 = 2;
+
+const fn fragment_byte_flags(byte: u8) -> u8 {
+    let is_frag = matches!(
         byte,
         b'0'..=b'9'
             | b'A'..=b'Z'
@@ -604,7 +828,61 @@ fn is_unencoded_fragment_byte(byte: u8) -> bool {
             | b'@'
             | b'/'
             | b'?'
-    )
+    );
+    if is_frag {
+        if byte != b'/' && byte != b'~' {
+            FRAGMENT_BIT | PLAIN_NAME_BIT
+        } else {
+            FRAGMENT_BIT
+        }
+    } else {
+        0
+    }
+}
+
+macro_rules! fragment_lut_table {
+    ($($hi:expr),+ $(,)?) => {
+        [
+            $(
+                fragment_byte_flags($hi | 0x0),
+                fragment_byte_flags($hi | 0x1),
+                fragment_byte_flags($hi | 0x2),
+                fragment_byte_flags($hi | 0x3),
+                fragment_byte_flags($hi | 0x4),
+                fragment_byte_flags($hi | 0x5),
+                fragment_byte_flags($hi | 0x6),
+                fragment_byte_flags($hi | 0x7),
+                fragment_byte_flags($hi | 0x8),
+                fragment_byte_flags($hi | 0x9),
+                fragment_byte_flags($hi | 0xa),
+                fragment_byte_flags($hi | 0xb),
+                fragment_byte_flags($hi | 0xc),
+                fragment_byte_flags($hi | 0xd),
+                fragment_byte_flags($hi | 0xe),
+                fragment_byte_flags($hi | 0xf),
+            )+
+        ]
+    };
+}
+
+const FRAGMENT_BYTE_LUT: [u8; 256] = fragment_lut_table!(
+    0x00, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xa0, 0xb0, 0xc0, 0xd0, 0xe0, 0xf0,
+);
+
+/// Whether `byte` may appear unencoded in an RFC 3986 fragment: an
+/// unreserved or sub-delimiter character, `:`, `@`, `/` or `?`.
+#[inline]
+fn is_unencoded_fragment_byte(byte: u8) -> bool {
+    FRAGMENT_BYTE_LUT
+        .get(usize::from(byte))
+        .is_some_and(|&bits| bits & FRAGMENT_BIT != 0)
+}
+
+#[inline]
+fn is_plain_def_name_byte(byte: u8) -> bool {
+    FRAGMENT_BYTE_LUT
+        .get(usize::from(byte))
+        .is_some_and(|&bits| bits & PLAIN_NAME_BIT != 0)
 }
 
 /// Describes how a JSON value is interpreted while traversing a schema.
@@ -796,13 +1074,22 @@ pub fn visit_subschemas<'a>(
     reference_siblings: ReferenceSiblings,
     visitor: &mut impl FnMut(&'a Value),
 ) {
-    match reference_siblings {
-        ReferenceSiblings::Skip if schema.get("$ref").is_some() => return,
-        ReferenceSiblings::Skip | ReferenceSiblings::Visit => {}
-    }
     let Value::Object(object) = schema else {
         return;
     };
+    if object.is_empty() {
+        return;
+    }
+    if matches!(reference_siblings, ReferenceSiblings::Skip)
+        && (!map_is_always_sorted()
+            || object
+                .keys()
+                .next()
+                .is_some_and(|first| first.as_str() <= "$ref"))
+        && object.contains_key("$ref")
+    {
+        return;
+    }
 
     for (key, value) in object {
         match schema_child_context_for_keyword(key) {
@@ -862,13 +1149,22 @@ pub fn try_visit_subschemas_mut<E>(
     reference_siblings: ReferenceSiblings,
     visitor: &mut impl FnMut(&mut Value) -> Result<(), E>,
 ) -> Result<(), E> {
-    match reference_siblings {
-        ReferenceSiblings::Skip if schema.get("$ref").is_some() => return Ok(()),
-        ReferenceSiblings::Skip | ReferenceSiblings::Visit => {}
-    }
     let Value::Object(object) = schema else {
         return Ok(());
     };
+    if object.is_empty() {
+        return Ok(());
+    }
+    if matches!(reference_siblings, ReferenceSiblings::Skip)
+        && (!map_is_always_sorted()
+            || object
+                .keys()
+                .next()
+                .is_some_and(|first| first.as_str() <= "$ref"))
+        && object.contains_key("$ref")
+    {
+        return Ok(());
+    }
 
     for (key, value) in object {
         match schema_child_context_for_keyword(key) {

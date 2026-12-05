@@ -1,9 +1,11 @@
 //! Replace equivalent assertions by an earlier definition or a cheaper operand.
+use std::collections::hash_map::Entry;
+
 use ahash::AHashMap;
 use helm_schema_json_schema_walk::{ReferenceSiblings, visit_subschemas_mut};
 use serde_json::{Map, Value, json};
 
-use super::predicates::{Predicate, Predicates};
+use super::predicates::{FastIntMap, Predicate, Predicates};
 use crate::{assertion_keywords, compact_draft07::shortened_cost};
 
 #[derive(Default)]
@@ -11,8 +13,9 @@ pub(super) struct Equivalence {
     diagrams: Predicates,
     atoms: AHashMap<Value, Predicate>,
     references: AHashMap<String, Predicate>,
-    names: AHashMap<Predicate, String>,
-    leaves: AHashMap<Predicate, (Value, usize)>,
+    names: FastIntMap<Predicate, String>,
+    leaves: FastIntMap<Predicate, (Value, usize)>,
+    type_object_predicate: Option<Predicate>,
 }
 
 impl Equivalence {
@@ -103,23 +106,34 @@ impl Equivalence {
     }
 
     fn conjunction(&mut self, schema: &mut Value) -> Option<Predicate> {
-        let has_children = schema
-            .as_object()
-            .is_some_and(|object| object.contains_key("not") || object.contains_key("properties"));
-        if !has_children {
+        let object = schema.as_object()?;
+        let has_not = object.contains_key("not");
+        let has_props = object.contains_key("properties");
+        if !has_not && !has_props {
             return Some(self.atom(schema));
         }
-        let object = schema.as_object_mut()?;
-        let scalar = object
-            .iter()
-            .filter(|(k, _)| !matches!(k.as_str(), "not" | "properties"))
-            .map(|(k, v)| (k.clone(), v.clone()))
-            .collect::<Map<_, _>>();
-        let mut result = Some(if scalar.is_empty() {
+        let child_keys = usize::from(has_not) + usize::from(has_props);
+        let scalar_count = object.len().saturating_sub(child_keys);
+        let mut result = Some(if scalar_count == 0 {
             Predicate::TRUE
+        } else if scalar_count == 1 && object.get("type").and_then(Value::as_str) == Some("object")
+        {
+            if let Some(known) = self.type_object_predicate {
+                known
+            } else {
+                let pred = self.atom(&json!({"type": "object"}));
+                self.type_object_predicate = Some(pred);
+                pred
+            }
         } else {
+            let scalar = object
+                .iter()
+                .filter(|(k, _)| !matches!(k.as_str(), "not" | "properties"))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect::<Map<_, _>>();
             self.atom(&Value::Object(scalar))
         });
+        let object = schema.as_object_mut()?;
         if let Some(child) = object.get_mut("not") {
             let other = self.reduce(child, false);
             result = result
@@ -205,24 +219,35 @@ impl Equivalence {
             return;
         }
         let cost = shortened_cost(schema);
-        if cost < 19
-            && self
-                .leaves
-                .get(&value)
-                .is_none_or(|(_, old_cost)| *old_cost > cost)
-        {
-            self.leaves.insert(value, (schema.clone(), cost));
+        if cost < 19 {
+            match self.leaves.entry(value) {
+                Entry::Occupied(mut entry) => {
+                    let (leaf, leaf_cost) = entry.get_mut();
+                    if *leaf_cost > cost {
+                        *leaf = schema.clone();
+                        *leaf_cost = cost;
+                    } else if *leaf_cost < cost {
+                        schema.clone_from(leaf);
+                        return;
+                    }
+                }
+                Entry::Vacant(entry) => {
+                    entry.insert((schema.clone(), cost));
+                }
+            }
+            if defining && let Some(name) = self.names.get(&value) {
+                *schema = json!({"$ref": name});
+            }
+            return;
         }
         if let Some((leaf, leaf_cost)) = self.leaves.get(&value)
             && *leaf_cost < cost
         {
             schema.clone_from(leaf);
-        } else if let Some(name) = self.names.get(&value)
-            && (defining || cost > 18)
-        {
+        } else if let Some(name) = self.names.get(&value) {
             *schema = json!({"$ref": name});
-        } else if let Some(name) = self.names.get(&!value)
-            && cost > 27
+        } else if cost > 27
+            && let Some(name) = self.names.get(&!value)
         {
             *schema = json!({"not": {"$ref": name}});
         }

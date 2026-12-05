@@ -147,7 +147,7 @@ impl TextBuffer {
             arena: attached,
         }) = &mut self.counter
         {
-            *counts = counts.restrict(active, arena);
+            counts.restrict_in_place(active, arena);
             *attached = Some(std::rc::Rc::clone(arena));
         }
     }
@@ -1387,10 +1387,13 @@ impl BranchCounts {
     }
 
     fn restrict(&self, active: &super::guard::RuntimeGuard, arena: &super::Arena) -> Self {
-        if self.is_exhausted() {
+        if self.is_exhausted()
+            || self.domain == *active
+            || *active == super::guard::RuntimeGuard::True
+        {
             return self.clone();
         }
-        if active.is_impossible() {
+        if active.is_impossible() || self.domain.is_impossible() {
             return Self::empty();
         }
         let mut query = CountThreshold::default();
@@ -1415,6 +1418,16 @@ impl BranchCounts {
             }
             Err(_) => self.clone(),
         }
+    }
+
+    fn restrict_in_place(&mut self, active: &super::guard::RuntimeGuard, arena: &super::Arena) {
+        if self.is_exhausted()
+            || self.domain == *active
+            || *active == super::guard::RuntimeGuard::True
+        {
+            return;
+        }
+        *self = self.restrict(active, arena);
     }
 }
 
@@ -1656,9 +1669,8 @@ impl super::State {
             self.output_widened = true;
             return Vec::new();
         }
-        self.observation_count = self
-            .observation_count
-            .restrict(&self.heap.arena.path_guard(&self.active), &self.heap.arena);
+        self.observation_count
+            .restrict_in_place(&self.heap.arena.path_guard(&self.active), &self.heap.arena);
         let Ok((slots, rejected)) = self.reserve_count(
             &self.observation_count,
             self.sites.len() + self.text_sites.len(),
@@ -1684,9 +1696,8 @@ impl super::State {
             self.invocation_records_complete = false;
             return Vec::new();
         }
-        self.invocation_count = self
-            .invocation_count
-            .restrict(&self.heap.arena.path_guard(&self.active), &self.heap.arena);
+        self.invocation_count
+            .restrict_in_place(&self.heap.arena.path_guard(&self.active), &self.heap.arena);
         let Ok((slots, _)) = self.reserve_count(&self.invocation_count, self.invocations.len())
         else {
             self.invocation_count.exhaust();

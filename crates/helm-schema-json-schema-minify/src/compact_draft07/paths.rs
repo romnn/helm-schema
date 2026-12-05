@@ -11,10 +11,14 @@ use super::{
 };
 use crate::{assertion_keywords, has_reference_scope};
 
+#[cfg(test)]
 pub(super) fn compact(schema: &mut Value, pinned: &BTreeSet<String>) {
-    if has_scoped_child(schema) {
-        return;
+    if !has_scoped_child(schema) {
+        compact_unscoped(schema, pinned);
     }
+}
+
+pub(super) fn compact_unscoped(schema: &mut Value, pinned: &BTreeSet<String>) {
     let Some(root) = schema.as_object_mut() else {
         return;
     };
@@ -50,17 +54,26 @@ pub(super) fn has_scoped_child(schema: &Value) -> bool {
 }
 
 fn simplify_overlays(object: &mut Map<String, Value>) {
-    if ![
-        "properties",
-        "description",
-        "type",
-        "enum",
-        "const",
-        "pattern",
-    ]
-    .iter()
-    .any(|key| object.contains_key(*key))
-    {
+    if object.len() < 2 {
+        return;
+    }
+    let mut has_base = false;
+    let mut has_overlay = false;
+    for key in object.keys() {
+        match key.as_str() {
+            "properties" | "description" | "type" | "enum" | "const" | "pattern" => {
+                has_base = true;
+            }
+            "allOf" | "anyOf" | "oneOf" | "if" | "then" | "else" | "not" => {
+                has_overlay = true;
+            }
+            _ => {}
+        }
+        if has_base && has_overlay {
+            break;
+        }
+    }
+    if !has_base || !has_overlay {
         return;
     }
     for keyword in ["allOf", "anyOf", "oneOf", "if", "then", "else", "not"] {
@@ -130,40 +143,47 @@ fn simplify_with_base(schema: &mut Value, base: &Map<String, Value>) {
 
 /// An annotation collected through a reference must not move underneath a negation.
 fn annotated_definitions(definitions: &Map<String, Value>) -> AHashSet<String> {
-    fn inspect(node: &Value, targets: &mut AHashSet<String>) -> bool {
+    fn inspect<'a>(
+        node: &'a Value,
+        defs: &'a Map<String, Value>,
+        targets: &mut AHashSet<&'a str>,
+    ) -> bool {
         let Some(object) = node.as_object() else {
             return false;
         };
         if object.contains_key("$ref") {
             if let Some(name) = pure_def_ref_borrowed(node) {
-                targets.insert(name.into_owned());
+                if let Some((canonical, _)) = defs.get_key_value(name.as_ref()) {
+                    targets.insert(canonical.as_str());
+                }
                 return false;
             }
             return true;
         }
         let mut annotated = !assertion_keywords(object);
         visit_subschemas(node, ReferenceSiblings::Skip, &mut |child| {
-            annotated |= inspect(child, targets);
+            annotated |= inspect(child, defs, targets);
         });
         annotated
     }
     let mut annotated = AHashSet::new();
-    let mut users = AHashMap::<String, Vec<&str>>::new();
+    let mut users = AHashMap::<&str, Vec<&str>>::with_capacity(definitions.len());
     let mut pending = Vec::new();
+    let mut targets = AHashSet::new();
     for (key, body) in definitions {
-        let mut targets = AHashSet::new();
-        if inspect(body, &mut targets) {
+        targets.clear();
+        if inspect(body, definitions, &mut targets) {
             pending.push(key.as_str());
         }
-        for target in targets {
-            users.entry(target).or_default().push(key);
+        for target in targets.drain() {
+            users.entry(target).or_default().push(key.as_str());
         }
     }
     while let Some(key) = pending.pop() {
         if annotated.insert(key.to_owned())
             && let Some(referencing) = users.get(key)
         {
-            pending.extend(referencing);
+            pending.extend(referencing.iter().copied());
         }
     }
     annotated

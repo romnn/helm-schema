@@ -7,7 +7,7 @@ use super::super::{
 use helm_schema_core::{Predicate, PredicateMemo};
 use std::collections::BTreeMap;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum PayloadShape {
     Mapping,
     Scalar,

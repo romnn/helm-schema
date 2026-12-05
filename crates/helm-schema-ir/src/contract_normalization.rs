@@ -1,4 +1,6 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
+
+use ahash::{AHashMap, AHashSet};
 
 use crate::contract::ContractUse;
 use crate::{Guard, ResourceRef, ValueKind, YamlPath};
@@ -232,33 +234,189 @@ pub(crate) fn drop_default_guard_subsumed_duplicates(uses: &mut Vec<ContractUse>
 
 /// Clears the keep flag of every row in one render-site bucket that a
 /// strictly stronger row of the same bucket subsumes.
-///
+struct SubsumptionRow {
+    use_index: usize,
+    prov_id: Option<usize>,
+    can_wildcard_prov: bool,
+    has_self_default: bool,
+    has_self_truthy: bool,
+    ids: Vec<usize>,
+    non_truthy_ids: Vec<usize>,
+}
+
+#[derive(Default)]
+struct ProvenanceIndex {
+    self_truthy_rows: Vec<usize>,
+    self_truthy_postings: AHashMap<usize, Vec<usize>>,
+    by_non_truthy: AHashMap<Vec<usize>, Vec<usize>>,
+}
+
+impl ProvenanceIndex {
+    fn insert_candidate(&mut self, local_index: usize, row: &SubsumptionRow) {
+        if row.has_self_truthy {
+            self.self_truthy_rows.push(local_index);
+            for &id in &row.ids {
+                self.self_truthy_postings
+                    .entry(id)
+                    .or_default()
+                    .push(local_index);
+            }
+        }
+        self.by_non_truthy
+            .entry(row.non_truthy_ids.clone())
+            .or_default()
+            .push(local_index);
+    }
+
+    fn has_self_truthy_superset(&self, row: &SubsumptionRow, rows: &[SubsumptionRow]) -> bool {
+        if row.has_self_truthy || self.self_truthy_rows.is_empty() {
+            return false;
+        }
+        if row.ids.is_empty() {
+            return true;
+        }
+        let mut smallest: Option<&[usize]> = None;
+        for &id in &row.ids {
+            let Some(posting) = self.self_truthy_postings.get(&id) else {
+                return false;
+            };
+            if smallest.is_none_or(|best| posting.len() < best.len()) {
+                smallest = Some(posting.as_slice());
+            }
+        }
+        let Some(candidates) = smallest else {
+            return false;
+        };
+        candidates.iter().any(|&other_local| {
+            rows.get(other_local).is_some_and(|other| {
+                other.ids.len() > row.ids.len()
+                    && sorted_predicate_ids_are_subset(&row.ids, &other.ids)
+            })
+        })
+    }
+
+    fn has_truthy_parent_superset(
+        &self,
+        row: &SubsumptionRow,
+        allowed_ancestors: &[usize],
+        rows: &[SubsumptionRow],
+    ) -> bool {
+        if allowed_ancestors.is_empty() {
+            return false;
+        }
+        let Some(candidates) = self.by_non_truthy.get(&row.non_truthy_ids) else {
+            return false;
+        };
+        candidates.iter().any(|&other_local| {
+            rows.get(other_local).is_some_and(|other| {
+                other.ids.len() > row.ids.len()
+                    && sorted_extra_ids_all_allowed(&row.ids, &other.ids, allowed_ancestors)
+            })
+        })
+    }
+}
+
+struct SubsumptionBucket<'a> {
+    rows: Vec<SubsumptionRow>,
+    truthy_paths: Vec<Option<&'a helm_schema_core::ValuesPath>>,
+    truthy_path_to_id: AHashMap<&'a helm_schema_core::ValuesPath, usize>,
+    prov_count: usize,
+    needs_wildcard_prov: bool,
+}
+
+fn build_subsumption_bucket<'a>(
+    uses: &'a [ContractUse],
+    indices: &[usize],
+    source_path: &helm_schema_core::ValuesPath,
+) -> SubsumptionBucket<'a> {
+    let mut predicate_id_by_ref: AHashMap<&'a Predicate, usize> = AHashMap::new();
+    let mut truthy_paths: Vec<Option<&'a helm_schema_core::ValuesPath>> = Vec::new();
+    let mut truthy_path_to_id: AHashMap<&'a helm_schema_core::ValuesPath, usize> = AHashMap::new();
+    let mut prov_ids: AHashMap<&'a [crate::ContractProvenance], usize> = AHashMap::new();
+    let mut needs_wildcard_prov = false;
+    let mut rows = Vec::with_capacity(indices.len());
+
+    for &index in indices {
+        let Some(contract_use) = uses.get(index) else {
+            continue;
+        };
+        let prov_id = if contract_use.provenance.is_empty() {
+            None
+        } else {
+            let next = prov_ids.len();
+            Some(
+                *prov_ids
+                    .entry(contract_use.provenance.as_slice())
+                    .or_insert(next),
+            )
+        };
+        let can_wildcard_prov =
+            contract_use.provenance.is_empty() && contract_use.resource.is_some();
+        needs_wildcard_prov |= can_wildcard_prov;
+        let predicates = contract_predicates(contract_use);
+        let mut ids = Vec::with_capacity(predicates.map_or(0, BTreeSet::len));
+        let mut non_truthy_ids = Vec::new();
+        let mut has_self_default = false;
+        for predicate in predicates.into_iter().flatten() {
+            let id = if let Some(&existing) = predicate_id_by_ref.get(predicate) {
+                existing
+            } else {
+                let next = truthy_paths.len();
+                predicate_id_by_ref.insert(predicate, next);
+                let truthy_path = match predicate.kind() {
+                    helm_schema_core::PredicateKind::Guard(Guard::Truthy { path }) => {
+                        truthy_path_to_id.insert(path, next);
+                        Some(path)
+                    }
+                    _ => None,
+                };
+                truthy_paths.push(truthy_path);
+                next
+            };
+            if matches!(
+                predicate.kind(),
+                helm_schema_core::PredicateKind::Guard(Guard::Default { path })
+                    if path == source_path
+            ) {
+                has_self_default = true;
+            }
+            ids.push(id);
+            if truthy_paths.get(id).copied().flatten().is_none() {
+                non_truthy_ids.push(id);
+            }
+        }
+        ids.sort_unstable();
+        non_truthy_ids.sort_unstable();
+        rows.push(SubsumptionRow {
+            use_index: index,
+            prov_id,
+            can_wildcard_prov,
+            has_self_default,
+            has_self_truthy: false,
+            ids,
+            non_truthy_ids,
+        });
+    }
+
+    if let Some(target_id) = truthy_path_to_id.get(source_path).copied() {
+        for row in &mut rows {
+            row.has_self_truthy = row.ids.binary_search(&target_id).is_ok();
+        }
+    }
+
+    SubsumptionBucket {
+        rows,
+        truthy_paths,
+        truthy_path_to_id,
+        prov_count: prov_ids.len(),
+        needs_wildcard_prov,
+    }
+}
+
 /// A witness must carry provenance, agree on provenance with the row it
 /// subsumes, hold a superset of its predicates, and add either the source
 /// path's own truthiness or truthy parents of it.
-fn mark_bucket_subsumed_rows(
-    uses: &[ContractUse],
-    indices: &[usize],
-    predicates_by_index: &[Vec<usize>],
-    predicate_id_by_value: &HashMap<Predicate, usize>,
-    keep: &mut [bool],
-) {
-    let empty_predicates = BTreeSet::new();
-    // Posting lists stay immutable while rows are marked so a removed row
-    // remains available as a witness for later rows.
-    let postings = {
-        let mut postings: HashMap<usize, Vec<usize>> = HashMap::new();
-        for &index in indices {
-            for &predicate_id in predicates_by_index
-                .get(index)
-                .map(Vec::as_slice)
-                .unwrap_or_default()
-            {
-                postings.entry(predicate_id).or_default().push(index);
-            }
-        }
-        postings
-    };
+fn mark_bucket_subsumed_rows(uses: &[ContractUse], indices: &[usize], keep: &mut [bool]) {
     let Some(first_index) = indices.first().copied() else {
         return;
     };
@@ -268,61 +426,75 @@ fn mark_bucket_subsumed_rows(
     else {
         return;
     };
-    let self_truthy = Predicate::from(Guard::Truthy {
-        path: source_path.clone(),
-    });
-    let self_truthy_id = predicate_id_by_value.get(&self_truthy).copied();
+    if !indices.iter().any(|&index| {
+        uses.get(index)
+            .is_some_and(|row| !row.provenance.is_empty())
+    }) {
+        return;
+    }
 
-    for &index in indices {
-        let Some(contract_use) = uses.get(index) else {
+    let SubsumptionBucket {
+        rows,
+        truthy_paths,
+        truthy_path_to_id,
+        prov_count,
+        needs_wildcard_prov,
+    } = build_subsumption_bucket(uses, indices, source_path);
+
+    let mut per_prov: Vec<ProvenanceIndex> = (0..prov_count)
+        .map(|_| ProvenanceIndex::default())
+        .collect();
+    let mut all_prov = ProvenanceIndex::default();
+    for (local_index, row) in rows.iter().enumerate() {
+        let Some(prov_id) = row.prov_id else {
             continue;
         };
-        let predicates = contract_predicates(contract_use).unwrap_or(&empty_predicates);
-        let predicate_ids = predicates_by_index
-            .get(index)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
-        let has_self_truthy =
-            self_truthy_id.is_some_and(|id| predicate_ids.binary_search(&id).is_ok());
-        if predicates.iter().any(
-            |predicate| matches!(predicate.kind(), helm_schema_core::PredicateKind::Guard(Guard::Default { path }) if path == source_path),
-        ) {
+        if let Some(index) = per_prov.get_mut(prov_id) {
+            index.insert_candidate(local_index, row);
+        }
+        if needs_wildcard_prov {
+            all_prov.insert_candidate(local_index, row);
+        }
+    }
+
+    let mut allowed_ancestors: Vec<usize> = Vec::new();
+    let mut ancestor_seen: AHashSet<usize> = AHashSet::new();
+    for row in &rows {
+        if row.has_self_default {
             continue;
         }
-
-        let candidates = if predicate_ids.is_empty() {
-            self_truthy_id
-                .and_then(|id| postings.get(&id))
-                .map(Vec::as_slice)
-                .unwrap_or_default()
+        let target_index = if let Some(prov_id) = row.prov_id {
+            per_prov.get(prov_id)
+        } else if row.can_wildcard_prov {
+            Some(&all_prov)
         } else {
-            predicate_ids
-                .iter()
-                .filter_map(|id| postings.get(id))
-                .min_by_key(|posting| posting.len())
-                .map(Vec::as_slice)
-                .unwrap_or_default()
+            None
         };
-        let subsumed = candidates
-            .iter()
-            .filter_map(|&other_index| {
-                uses.get(other_index)
-                    .zip(predicates_by_index.get(other_index))
-            })
-            .filter(|(_, other_predicate_ids)| other_predicate_ids.len() > predicate_ids.len())
-            .any(|(other, other_predicate_ids)| {
-                !other.provenance.is_empty()
-                    && ((contract_use.provenance.is_empty() && contract_use.resource.is_some())
-                        || other.provenance == contract_use.provenance)
-                    && sorted_predicate_ids_are_subset(predicate_ids, other_predicate_ids)
-                    && ((!has_self_truthy
-                        && self_truthy_id
-                            .is_some_and(|id| other_predicate_ids.binary_search(&id).is_ok()))
-                        || contract_predicates(other).is_some_and(|other_predicates| {
-                            extra_predicates_are_truthy_parents(predicates, other_predicates)
-                        }))
-            });
-        if subsumed && let Some(flag) = keep.get_mut(index) {
+        let Some(target_index) = target_index else {
+            continue;
+        };
+        let mut subsumed = target_index.has_self_truthy_superset(row, &rows);
+        if !subsumed && !truthy_path_to_id.is_empty() {
+            allowed_ancestors.clear();
+            ancestor_seen.clear();
+            for &id in &row.ids {
+                let Some(child_path) = truthy_paths.get(id).copied().flatten() else {
+                    continue;
+                };
+                let mut cursor = child_path.parent();
+                while let Some(parent) = cursor {
+                    if let Some(&parent_id) = truthy_path_to_id.get(&parent)
+                        && ancestor_seen.insert(parent_id)
+                    {
+                        allowed_ancestors.push(parent_id);
+                    }
+                    cursor = parent.parent();
+                }
+            }
+            allowed_ancestors.sort_unstable();
+            subsumed = target_index.has_truthy_parent_superset(row, &allowed_ancestors, &rows);
+        }
+        if subsumed && let Some(flag) = keep.get_mut(row.use_index) {
             *flag = false;
         }
     }
@@ -340,36 +512,11 @@ pub(crate) fn drop_self_truthy_subsumed_duplicates(uses: &mut Vec<ContractUse>) 
     }
 
     let mut keep = vec![true; uses.len()];
-    let empty_predicates = BTreeSet::new();
-    let mut predicate_id_by_value: HashMap<Predicate, usize> = HashMap::new();
-    let predicates_by_index = uses
-        .iter()
-        .map(|contract_use| {
-            let mut predicate_ids = contract_predicates(contract_use)
-                .unwrap_or(&empty_predicates)
-                .iter()
-                .map(|predicate| {
-                    let next_id = predicate_id_by_value.len();
-                    *predicate_id_by_value
-                        .entry(predicate.clone())
-                        .or_insert(next_id)
-                })
-                .collect::<Vec<_>>();
-            predicate_ids.sort_unstable();
-            predicate_ids
-        })
-        .collect::<Vec<_>>();
     for indices in buckets.values() {
         if indices.len() < 2 {
             continue;
         }
-        mark_bucket_subsumed_rows(
-            uses,
-            indices,
-            &predicates_by_index,
-            &predicate_id_by_value,
-            &mut keep,
-        );
+        mark_bucket_subsumed_rows(uses, indices, &mut keep);
     }
 
     let mut index = 0;
@@ -381,11 +528,50 @@ pub(crate) fn drop_self_truthy_subsumed_duplicates(uses: &mut Vec<ContractUse>) 
 }
 
 fn sorted_predicate_ids_are_subset(predicates: &[usize], other_predicates: &[usize]) -> bool {
-    predicates
-        .iter()
-        .all(|predicate| other_predicates.binary_search(predicate).is_ok())
+    let mut other_iter = other_predicates.iter().copied();
+    for &needed in predicates {
+        loop {
+            match other_iter.next() {
+                Some(candidate) if candidate == needed => break,
+                Some(candidate) if candidate < needed => {}
+                Some(_) | None => return false,
+            }
+        }
+    }
+    true
 }
 
+fn sorted_extra_ids_all_allowed(
+    predicates: &[usize],
+    other_predicates: &[usize],
+    allowed_ancestors: &[usize],
+) -> bool {
+    let mut pred_index = 0_usize;
+    let mut allowed_index = 0_usize;
+    for &candidate in other_predicates {
+        if let Some(&needed) = predicates.get(pred_index) {
+            if candidate == needed {
+                pred_index += 1;
+                continue;
+            }
+            if candidate > needed {
+                return false;
+            }
+        }
+        while allowed_ancestors
+            .get(allowed_index)
+            .is_some_and(|&allowed| allowed < candidate)
+        {
+            allowed_index += 1;
+        }
+        if allowed_ancestors.get(allowed_index) != Some(&candidate) {
+            return false;
+        }
+    }
+    pred_index == predicates.len()
+}
+
+#[cfg(test)]
 fn extra_predicates_are_truthy_parents(
     predicates: &BTreeSet<Predicate>,
     other_predicates: &BTreeSet<Predicate>,

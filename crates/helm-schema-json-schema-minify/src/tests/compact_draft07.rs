@@ -354,7 +354,7 @@ fn an_accepting_alternative_keeps_inline_and_referenced_property_descriptions() 
     });
     let mut after = before.clone();
     super::compact_property_tests(&mut after);
-    super::simplify_document(&mut after, &BTreeSet::new());
+    super::simplify_document(&mut after, &BTreeSet::new(), true);
     let arms = after["anyOf"].as_array().expect("alternatives");
     assert!(
         arms.iter()

@@ -318,7 +318,10 @@ impl ReadSet {
         sets: impl IntoIterator<Item = &'a Self>,
         include: impl Fn(&Predicate) -> bool,
     ) -> RegionProjection<'a> {
-        let mut groups = BTreeMap::<_, Vec<_>>::new();
+        let mut slots: Vec<(RegionGroupKey<'a>, Vec<&'a super::HeapVersion>)> = Vec::new();
+        let mut by_node: AHashMap<(usize, u64, *const super::Arena), usize> = AHashMap::new();
+        let mut by_key: AHashMap<RegionGroupKey<'a>, usize> = AHashMap::new();
+        let mut include_cache: AHashMap<usize, bool> = AHashMap::new();
         let mut distinct_guard_nodes = AHashSet::new();
         let mut pending: Vec<_> = sets
             .into_iter()
@@ -340,20 +343,34 @@ impl ReadSet {
                     if let Some(parent) = parent {
                         pending.push(parent.as_ref());
                     }
-                    if !include(condition) {
+                    let node_id = condition.node_id();
+                    if !*include_cache
+                        .entry(node_id)
+                        .or_insert_with(|| include(condition))
+                    {
                         continue;
                     }
-                    match groups.entry((condition, heap.input_paths.id(), heap.arena.as_ptr())) {
-                        std::collections::btree_map::Entry::Vacant(group) => {
-                            group.insert(vec![heap.as_ref()]);
+                    let node_key = (node_id, heap.input_paths.id(), heap.arena.as_ptr());
+                    if let Some(&slot_index) = by_node.get(&node_key) {
+                        if let Some((_, heaps)) = slots.get_mut(slot_index) {
+                            heaps.push(heap.as_ref());
                         }
-                        std::collections::btree_map::Entry::Occupied(mut group) => {
-                            let (representative, _, _) = group.key();
-                            if representative.node_id() != condition.node_id() {
+                        continue;
+                    }
+                    let group_key = (condition, heap.input_paths.id(), heap.arena.as_ptr());
+                    if let Some(&slot_index) = by_key.get(&group_key) {
+                        if let Some(((representative, _, _), heaps)) = slots.get_mut(slot_index) {
+                            if representative.node_id() != node_id {
                                 distinct_guard_nodes.insert(condition);
                             }
-                            group.get_mut().push(heap.as_ref());
+                            heaps.push(heap.as_ref());
                         }
+                        by_node.insert(node_key, slot_index);
+                    } else {
+                        let slot_index = slots.len();
+                        slots.push((group_key, vec![heap.as_ref()]));
+                        by_key.insert(group_key, slot_index);
+                        by_node.insert(node_key, slot_index);
                     }
                 }
                 CoverageRequest::Union { yes, no } => {
@@ -362,7 +379,7 @@ impl ReadSet {
             }
         }
         RegionProjection {
-            groups,
+            groups: slots.into_iter().collect(),
             distinct_guard_nodes,
         }
     }
@@ -404,67 +421,82 @@ impl ReadSet {
         sets: impl IntoIterator<Item = &'a Self>,
         include_region: impl Fn(&Predicate) -> bool,
     ) -> Vec<Rc<RuntimeRead>> {
+        let sets: Vec<&'a Self> = sets.into_iter().collect();
+        if sets.is_empty() {
+            return Vec::new();
+        }
         let coverages = [
             ReadCoverage::ExactPath,
             ReadCoverage::UnknownRegion,
             ReadCoverage::DefaultFallback,
             ReadCoverage::SerializedInfluence,
         ];
-        let allowed = Some(coverage_mask(&coverages));
-        let mut indexed = AHashMap::<_, Box<[_]>>::new();
-        let mut ordinals = AHashMap::new();
-        let mut last_seen = Vec::new();
-        let mut seen_nodes = AHashSet::new();
+        let allowed_mask = coverage_mask(&coverages);
+        let has_any_coverage = sets.iter().any(|set| set.coverage.is_some());
+        let mut interner = ProjectionInterner::default();
+        let mut include_cache: AHashMap<usize, bool> = AHashMap::new();
+        let dag = ProjectionDag::build(
+            sets.iter().filter_map(|set| set.log.as_deref()),
+            allowed_mask,
+            &mut interner,
+            &mut |condition| {
+                has_any_coverage
+                    && *include_cache
+                        .entry(condition.node_id())
+                        .or_insert_with(|| include_region(condition))
+            },
+        );
+        let mut state = ProjectionWalk::new(
+            interner.structural_len(),
+            interner.node_len(),
+            dag.links.len(),
+        );
+        let mut seen_exit_pairs: AHashSet<(Option<usize>, usize)> = AHashSet::new();
+        let mut region_cache: AHashMap<usize, Box<[IndexedRead]>> = AHashMap::new();
         let mut witnesses = Vec::new();
         let mut ordered = Vec::new();
-        for (exit, set) in sets.into_iter().enumerate() {
-            let mut retain = |ordinal, read: &Rc<RuntimeRead>| {
-                if last_seen.len() <= ordinal {
-                    last_seen.resize(ordinal + 1, usize::MAX);
-                }
-                let Some(last_exit) = last_seen.get_mut(ordinal) else {
-                    return;
-                };
-                // The first structural match owns this exit's witness, even if an earlier exit used it.
-                let previous = std::mem::replace(last_exit, exit);
-                if previous != exit
-                    && seen_nodes.insert((
-                        read.coverage,
-                        read.path.clone(),
-                        read.condition.node_id(),
-                        read.validity.as_ref().map(Validity::key),
-                    ))
-                {
-                    ordered.push(Rc::clone(read));
-                }
-            };
-            for log in collect_log_order(set.log.as_deref(), allowed) {
-                let records = indexed.entry(std::ptr::from_ref(log)).or_insert_with(|| {
-                    let mut records = Vec::new();
-                    visit_log_reads(log, allowed, |read| {
-                        let next = ordinals.len();
-                        let ordinal = *ordinals.entry(Rc::clone(&read)).or_insert(next);
-                        records.push((ordinal, read));
+
+        for (exit, set) in sets.iter().enumerate() {
+            let root_log_id = set
+                .log
+                .as_deref()
+                .filter(|log| log.coverages() & allowed_mask != 0)
+                .and_then(|log| dag.ids.get(&std::ptr::from_ref(log)).copied());
+            let cov_ptr = set
+                .coverage
+                .as_deref()
+                .map_or(0, |cov| std::ptr::from_ref(cov) as usize);
+            if !seen_exit_pairs.insert((root_log_id, cov_ptr)) {
+                continue;
+            }
+            if let Some(root_id) = root_log_id {
+                state.walk_log(exit, root_id, &dag, &mut ordered);
+            }
+            if cov_ptr != 0 {
+                let entries = region_cache.entry(cov_ptr).or_insert_with(|| {
+                    let mut cached = Vec::new();
+                    Self::regions([*set], &include_region).visit(|condition, paths| {
+                        for path in paths {
+                            let read = Rc::new(RuntimeRead {
+                                coverage: ReadCoverage::UnknownRegion,
+                                path: path.clone(),
+                                condition: condition.clone(),
+                                validity: None,
+                            });
+                            let (ord, node_ord) = interner.intern(&read, &mut |_| false);
+                            cached.push(IndexedRead {
+                                ord,
+                                node_ord,
+                                read,
+                            });
+                        }
                     });
-                    records.into_boxed_slice()
+                    cached.into_boxed_slice()
                 });
-                for (ordinal, read) in records.iter() {
-                    retain(*ordinal, read);
+                for entry in entries.iter() {
+                    state.retain(exit, entry, &mut ordered);
                 }
             }
-            Self::regions([set], &include_region).visit(|condition, paths| {
-                for path in paths {
-                    let read = Rc::new(RuntimeRead {
-                        coverage: ReadCoverage::UnknownRegion,
-                        path: path.clone(),
-                        condition: condition.clone(),
-                        validity: None,
-                    });
-                    let next = ordinals.len();
-                    let ordinal = *ordinals.entry(Rc::clone(&read)).or_insert(next);
-                    retain(ordinal, &read);
-                }
-            });
             ordered.sort_unstable();
             witnesses.append(&mut ordered);
         }
@@ -599,6 +631,322 @@ fn collect_log_order<'a>(
         }
     }
     order
+}
+
+struct IndexedRead {
+    ord: usize,
+    node_ord: usize,
+    read: Rc<RuntimeRead>,
+}
+
+#[derive(Default)]
+struct ProjectionInterner {
+    pred_by_node: AHashMap<usize, u32>,
+    pred_ordinals: AHashMap<Predicate, u32>,
+    structural_ordinals: AHashMap<(ReadCoverage, ValuesPath, u32, Option<Validity>), usize>,
+    node_ordinals: AHashMap<(ReadCoverage, ValuesPath, usize, Option<u64>), usize>,
+    read_ptr_cache: AHashMap<*const RuntimeRead, (usize, usize)>,
+    ord_sole_node: Vec<Option<usize>>,
+    ord_is_multi: Vec<bool>,
+}
+
+impl ProjectionInterner {
+    fn structural_len(&self) -> usize {
+        self.structural_ordinals.len()
+    }
+
+    fn node_len(&self) -> usize {
+        self.node_ordinals.len()
+    }
+
+    fn intern(
+        &mut self,
+        read: &Rc<RuntimeRead>,
+        is_active_region: &mut impl FnMut(&Predicate) -> bool,
+    ) -> (usize, usize) {
+        let ptr = Rc::as_ptr(read);
+        if let Some(&pair) = self.read_ptr_cache.get(&ptr) {
+            return pair;
+        }
+        let cond_node = read.condition.node_id();
+        let pred_ord = *self.pred_by_node.entry(cond_node).or_insert_with(|| {
+            let next = u32::try_from(self.pred_ordinals.len()).unwrap_or(u32::MAX);
+            *self
+                .pred_ordinals
+                .entry(read.condition.clone())
+                .or_insert(next)
+        });
+        let next_ord = self.structural_ordinals.len();
+        let ord = *self
+            .structural_ordinals
+            .entry((
+                read.coverage,
+                read.path.clone(),
+                pred_ord,
+                read.validity.clone(),
+            ))
+            .or_insert(next_ord);
+        let next_node = self.node_ordinals.len();
+        let node_ord = *self
+            .node_ordinals
+            .entry((
+                read.coverage,
+                read.path.clone(),
+                cond_node,
+                read.validity.as_ref().map(Validity::key),
+            ))
+            .or_insert(next_node);
+        if ord >= self.ord_sole_node.len() {
+            self.ord_sole_node.resize(ord + 1, None);
+            self.ord_is_multi.resize(ord + 1, false);
+        }
+        if let Some(sole) = self.ord_sole_node.get_mut(ord) {
+            match *sole {
+                None => *sole = Some(node_ord),
+                Some(existing) if existing != node_ord => {
+                    if let Some(flag) = self.ord_is_multi.get_mut(ord) {
+                        *flag = true;
+                    }
+                }
+                Some(_) => {}
+            }
+        }
+        if read.coverage == ReadCoverage::UnknownRegion
+            && read.validity.is_none()
+            && is_active_region(&read.condition)
+            && let Some(flag) = self.ord_is_multi.get_mut(ord)
+        {
+            *flag = true;
+        }
+        self.read_ptr_cache.insert(ptr, (ord, node_ord));
+        (ord, node_ord)
+    }
+}
+
+#[derive(Clone, Copy)]
+enum ProjectionLogLink {
+    Leaf {
+        parent: Option<usize>,
+    },
+    Union {
+        left: Option<usize>,
+        right: Option<usize>,
+    },
+}
+
+struct ProjectionDag {
+    ids: AHashMap<*const ReadLog, usize>,
+    links: Vec<ProjectionLogLink>,
+    records: Vec<Box<[IndexedRead]>>,
+    has_multi: Vec<bool>,
+}
+
+impl ProjectionDag {
+    fn build<'a>(
+        roots: impl IntoIterator<Item = &'a ReadLog>,
+        allowed_mask: u16,
+        interner: &mut ProjectionInterner,
+        is_active_region: &mut impl FnMut(&Predicate) -> bool,
+    ) -> Self {
+        let mut stack: Vec<(&'a ReadLog, bool)> = roots
+            .into_iter()
+            .filter(|log| log.coverages() & allowed_mask != 0)
+            .map(|log| (log, false))
+            .collect();
+        stack.reverse();
+        let mut visited = AHashSet::new();
+        let mut ids: AHashMap<*const ReadLog, usize> = AHashMap::new();
+        let mut links = Vec::new();
+        let mut records = Vec::new();
+        while let Some((log, expanded)) = stack.pop() {
+            if expanded {
+                let id = links.len();
+                let link = match log {
+                    ReadLog::Empty => ProjectionLogLink::Leaf { parent: None },
+                    ReadLog::One { parent, .. } | ReadLog::Batch { parent, .. } => {
+                        let parent_id = parent
+                            .as_deref()
+                            .filter(|child| child.coverages() & allowed_mask != 0)
+                            .and_then(|child| ids.get(&std::ptr::from_ref(child)).copied());
+                        ProjectionLogLink::Leaf { parent: parent_id }
+                    }
+                    ReadLog::Union { left, right, .. } => {
+                        let left_id = (left.coverages() & allowed_mask != 0)
+                            .then(|| ids.get(&std::ptr::from_ref(left.as_ref())).copied())
+                            .flatten();
+                        let right_id = (right.coverages() & allowed_mask != 0)
+                            .then(|| ids.get(&std::ptr::from_ref(right.as_ref())).copied())
+                            .flatten();
+                        ProjectionLogLink::Union {
+                            left: left_id,
+                            right: right_id,
+                        }
+                    }
+                };
+                let mut node_records = Vec::new();
+                visit_log_reads(log, Some(allowed_mask), |read| {
+                    let (ord, node_ord) = interner.intern(&read, is_active_region);
+                    node_records.push(IndexedRead {
+                        ord,
+                        node_ord,
+                        read,
+                    });
+                });
+                links.push(link);
+                records.push(node_records.into_boxed_slice());
+                ids.insert(std::ptr::from_ref(log), id);
+                continue;
+            }
+            if log.coverages() & allowed_mask == 0 || !visited.insert(std::ptr::from_ref(log)) {
+                continue;
+            }
+            match log {
+                ReadLog::Empty => {}
+                ReadLog::One { parent, .. } | ReadLog::Batch { parent, .. } => {
+                    stack.push((log, true));
+                    if let Some(parent) = parent {
+                        stack.push((parent.as_ref(), false));
+                    }
+                }
+                ReadLog::Union { left, right, .. } => {
+                    stack.push((log, true));
+                    stack.push((right.as_ref(), false));
+                    stack.push((left.as_ref(), false));
+                }
+            }
+        }
+        let mut has_multi = vec![false; links.len()];
+        for (id, (link, node_records)) in links.iter().zip(records.iter()).enumerate() {
+            let child_multi = match *link {
+                ProjectionLogLink::Leaf { parent } => {
+                    parent.is_some_and(|child| has_multi.get(child).copied().unwrap_or(false))
+                }
+                ProjectionLogLink::Union { left, right } => {
+                    left.is_some_and(|child| has_multi.get(child).copied().unwrap_or(false))
+                        || right.is_some_and(|child| has_multi.get(child).copied().unwrap_or(false))
+                }
+            };
+            let own_multi = node_records.iter().any(|entry| {
+                interner
+                    .ord_is_multi
+                    .get(entry.ord)
+                    .copied()
+                    .unwrap_or(false)
+            });
+            if let Some(slot) = has_multi.get_mut(id) {
+                *slot = child_multi || own_multi;
+            }
+        }
+        Self {
+            ids,
+            links,
+            records,
+            has_multi,
+        }
+    }
+}
+
+struct ProjectionWalk {
+    last_seen: Vec<usize>,
+    emitted_node: Vec<bool>,
+    fully_emitted: Vec<bool>,
+    visit_stamp: Vec<usize>,
+    stack: Vec<(usize, bool)>,
+}
+
+impl ProjectionWalk {
+    fn new(structural_len: usize, node_len: usize, log_len: usize) -> Self {
+        Self {
+            last_seen: vec![usize::MAX; structural_len],
+            emitted_node: vec![false; node_len],
+            fully_emitted: vec![false; log_len],
+            visit_stamp: vec![usize::MAX; log_len],
+            stack: Vec::new(),
+        }
+    }
+
+    fn retain(&mut self, exit: usize, entry: &IndexedRead, ordered: &mut Vec<Rc<RuntimeRead>>) {
+        if self.last_seen.len() <= entry.ord {
+            self.last_seen.resize(entry.ord + 1, usize::MAX);
+        }
+        let Some(last_exit) = self.last_seen.get_mut(entry.ord) else {
+            return;
+        };
+        // The first structural match owns this exit's witness, even if an earlier exit used it.
+        let previous = std::mem::replace(last_exit, exit);
+        if previous == exit {
+            return;
+        }
+        if self.emitted_node.len() <= entry.node_ord {
+            self.emitted_node.resize(entry.node_ord + 1, false);
+        }
+        if let Some(emitted) = self.emitted_node.get_mut(entry.node_ord)
+            && !*emitted
+        {
+            *emitted = true;
+            ordered.push(Rc::clone(&entry.read));
+        }
+    }
+
+    fn walk_log(
+        &mut self,
+        exit: usize,
+        root_id: usize,
+        dag: &ProjectionDag,
+        ordered: &mut Vec<Rc<RuntimeRead>>,
+    ) {
+        if self.fully_emitted.get(root_id).copied().unwrap_or(false) {
+            return;
+        }
+        self.stack.clear();
+        self.stack.push((root_id, false));
+        while let Some((id, expanded)) = self.stack.pop() {
+            if expanded {
+                if let Some(records) = dag.records.get(id) {
+                    for entry in records {
+                        self.retain(exit, entry, ordered);
+                    }
+                }
+                if !dag.has_multi.get(id).copied().unwrap_or(true)
+                    && let Some(done) = self.fully_emitted.get_mut(id)
+                {
+                    *done = true;
+                }
+                continue;
+            }
+            if self.fully_emitted.get(id).copied().unwrap_or(false) {
+                continue;
+            }
+            if let Some(stamp) = self.visit_stamp.get_mut(id) {
+                if *stamp == exit {
+                    continue;
+                }
+                *stamp = exit;
+            }
+            let Some(&link) = dag.links.get(id) else {
+                continue;
+            };
+            match link {
+                ProjectionLogLink::Leaf { parent } => {
+                    self.stack.push((id, true));
+                    if let Some(parent_id) = parent {
+                        self.stack.push((parent_id, false));
+                    }
+                }
+                ProjectionLogLink::Union { left, right } => {
+                    if !dag.has_multi.get(id).copied().unwrap_or(true) {
+                        self.stack.push((id, true));
+                    }
+                    if let Some(right_id) = right {
+                        self.stack.push((right_id, false));
+                    }
+                    if let Some(left_id) = left {
+                        self.stack.push((left_id, false));
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn sort_materialized_entries(entries: &ReadEntries) -> MaterializedReads {

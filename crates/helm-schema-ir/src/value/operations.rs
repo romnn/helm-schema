@@ -4715,6 +4715,7 @@ fn reached_objects(targets: &[Value], state: &mut State, mode: ReachMode) -> Rea
     let mut pending_inputs: Vec<helm_schema_core::ValuesPath> = Vec::new();
     let mut expanded_inputs: BTreeSet<helm_schema_core::ValuesPath> = BTreeSet::new();
     let mut expanded_choices = ahash::AHashMap::new();
+    let mut seen_reach_sets = ahash::AHashMap::new();
     while !pending.items.is_empty() || !pending_inputs.is_empty() {
         let context = ReachContext {
             state,
@@ -4727,6 +4728,7 @@ fn reached_objects(targets: &[Value], state: &mut State, mode: ReachMode) -> Rea
             &mut pending,
             &mut pending_inputs,
             &mut expanded_choices,
+            &mut seen_reach_sets,
         ) {
             return reach;
         }
@@ -4748,6 +4750,7 @@ fn reached_objects(targets: &[Value], state: &mut State, mode: ReachMode) -> Rea
                     &mut reach,
                     &mut pending,
                     &mut pending_inputs,
+                    &mut seen_reach_sets,
                 );
                 if mode.requires_bounded() && !reach.bounded {
                     return reach;
@@ -4764,6 +4767,7 @@ fn drain_pending_values(
     pending: &mut ReachPending,
     pending_inputs: &mut Vec<helm_schema_core::ValuesPath>,
     expanded_choices: &mut ahash::AHashMap<*const ValueNode, Rc<ValueNode>>,
+    seen_reach_sets: &mut ahash::AHashMap<*const super::ReachSet, Rc<super::ReachSet>>,
 ) -> bool {
     let mut targets = Vec::new();
     let mut inputs = Vec::new();
@@ -4771,7 +4775,14 @@ fn drain_pending_values(
         let value = match item {
             ReachItem::Value(value) => value,
             ReachItem::Object(target) => {
-                expand_reached_object(&target, context, reach, pending, pending_inputs);
+                expand_reached_object(
+                    &target,
+                    context,
+                    reach,
+                    pending,
+                    pending_inputs,
+                    seen_reach_sets,
+                );
                 if context.mode.requires_bounded() && !reach.bounded {
                     return false;
                 }
@@ -4793,6 +4804,7 @@ fn drain_pending_values(
                 Some(false) => pending.extend([no.clone()]),
                 None => {
                     if context.mode == ReachMode::ProbeWrite
+                        && !Rc::ptr_eq(&yes.node, &no.node)
                         && super::heap::values_reach([yes]) != super::heap::values_reach([no])
                     {
                         reach.undecide(decision);
@@ -4800,6 +4812,23 @@ fn drain_pending_values(
                     pending.extend([yes.clone(), no.clone()]);
                 }
             }
+            continue;
+        }
+        if let ValueNode::Leaf(super::Leaf {
+            datum: super::Datum::Unknown(super::UnknownValue { types, aliases }),
+            origin: _,
+        }) = value.node.as_ref()
+            && !matches!(types, super::TypeCoverage::Scalar(_))
+            && matches!(aliases, super::Reach::Bounded(_))
+        {
+            let _ = enqueue_aliases(
+                aliases,
+                context.mode,
+                reach,
+                pending,
+                pending_inputs,
+                seen_reach_sets,
+            );
             continue;
         }
         let bounded = super::heap::value_references(&value, pending, &mut targets, &mut inputs);
@@ -4813,7 +4842,14 @@ fn drain_pending_values(
         }
         pending_inputs.append(&mut inputs);
         for target in targets.drain(..) {
-            expand_reached_object(&target, context, reach, pending, pending_inputs);
+            expand_reached_object(
+                &target,
+                context,
+                reach,
+                pending,
+                pending_inputs,
+                seen_reach_sets,
+            );
             if context.mode.requires_bounded() && !reach.bounded {
                 return false;
             }
@@ -4903,6 +4939,7 @@ fn expand_reached_object(
     reach: &mut Reached,
     pending: &mut ReachPending,
     pending_inputs: &mut Vec<helm_schema_core::ValuesPath>,
+    seen_reach_sets: &mut ahash::AHashMap<*const super::ReachSet, Rc<super::ReachSet>>,
 ) {
     if !reach.objects.insert(target.clone()) {
         return;
@@ -4917,6 +4954,7 @@ fn expand_reached_object(
         reach,
         pending,
         pending_inputs,
+        seen_reach_sets,
     );
     if reach.bounded && !bounded {
         tracing::debug!(target: "helm_schema_ir::top_reach", ?target, data = ?object.data, "unbounded object");
@@ -4926,6 +4964,11 @@ fn expand_reached_object(
 
 /// The objects a field's values may reference.
 pub(super) fn field_reach(field: &Field) -> super::Reach {
+    match field {
+        Field::Absent | Field::Unknown => return super::Reach::empty(),
+        Field::Present(value) => return super::heap::values_reach([value]),
+        Field::Select { .. } => {}
+    }
     let mut values = Vec::new();
     let mut pending = vec![field];
     let mut seen = ahash::AHashSet::new();
@@ -4955,16 +4998,30 @@ impl Reached {
 }
 
 fn enqueue_aliases(
-    reach: &super::Reach,
+    reach_set: &super::Reach,
+    mode: ReachMode,
+    reach: &Reached,
     pending: &mut ReachPending,
     pending_inputs: &mut Vec<ValuesPath>,
+    seen_reach_sets: &mut ahash::AHashMap<*const super::ReachSet, Rc<super::ReachSet>>,
 ) -> bool {
-    let super::Reach::Bounded(aliases) = reach else {
+    let super::Reach::Bounded(aliases) = reach_set else {
         return false;
     };
-    pending
-        .items
-        .extend(aliases.objects.iter().cloned().map(ReachItem::Object));
+    // ProbeWrite observes undecided-decision order via LIFO stack order; other modes only compute
+    // sets and boundedness, so each immutable ReachSet needs enqueueing at most once.
+    if mode != ReachMode::ProbeWrite
+        && seen_reach_sets
+            .insert(Rc::as_ptr(aliases), Rc::clone(aliases))
+            .is_some()
+    {
+        return true;
+    }
+    for object in &aliases.objects {
+        if !reach.objects.contains(object) {
+            pending.items.push(ReachItem::Object(object.clone()));
+        }
+    }
     pending_inputs.extend(aliases.inputs.iter().cloned());
     true
 }
@@ -4977,13 +5034,16 @@ fn reach_object(
     reach: &mut Reached,
     pending: &mut ReachPending,
     pending_inputs: &mut Vec<helm_schema_core::ValuesPath>,
+    seen_reach_sets: &mut ahash::AHashMap<*const super::ReachSet, Rc<super::ReachSet>>,
 ) -> bool {
     let ReachContext { state, guard, mode } = *context;
     let children = || {
         state
             .allocated_children(target)
             .into_iter()
-            .map(|(_, child)| ReachItem::Object(child))
+            .filter_map(|(_, child)| {
+                (!reach.objects.contains(&child)).then_some(ReachItem::Object(child))
+            })
     };
     match data {
         ObjectData::Map { fields, remainder } => {
@@ -5002,7 +5062,14 @@ fn reach_object(
                 }
                 // Unwritten keys of a layered map may alias what its layers reach.
                 Remainder::Layered(layers) => {
-                    bounded = enqueue_aliases(layers.aliases(), pending, pending_inputs);
+                    bounded = enqueue_aliases(
+                        layers.aliases(),
+                        mode,
+                        reach,
+                        pending,
+                        pending_inputs,
+                        seen_reach_sets,
+                    );
                     pending.items.extend(children());
                 }
                 Remainder::Unknown { inputs: _ } => {
@@ -5011,28 +5078,22 @@ fn reach_object(
                 }
                 Remainder::Closed | Remainder::Open => {}
             }
-            let mut fields: Vec<_> = fields.values().collect();
-            let mut seen = ahash::AHashSet::new();
-            while let Some(field) = fields.pop() {
-                if !seen.insert(std::ptr::from_ref(field)) {
-                    continue;
-                }
+            let mut select_fields: Vec<&Field> = Vec::new();
+            let mut has_select = false;
+            for field in fields.values().rev() {
                 match field {
                     Field::Absent | Field::Unknown => {}
-                    Field::Present(value) => pending.extend([value.clone()]),
-                    // A member the path selects holds only its own arm.
-                    Field::Select { decision, yes, no } => match guard.implies_test(decision) {
-                        Some(true) => fields.push(yes.as_ref()),
-                        Some(false) => fields.push(no.as_ref()),
-                        None => {
-                            if mode == ReachMode::ProbeWrite && field_reach(yes) != field_reach(no)
-                            {
-                                reach.undecide(decision);
-                            }
-                            fields.extend([yes.as_ref(), no.as_ref()]);
-                        }
-                    },
+                    Field::Present(value) if !has_select || mode != ReachMode::ProbeWrite => {
+                        pending.items.push(ReachItem::Value(value.clone()));
+                    }
+                    Field::Present(_) | Field::Select { .. } => {
+                        has_select = true;
+                        select_fields.push(field);
+                    }
                 }
+            }
+            if !select_fields.is_empty() {
+                reach_select_fields(select_fields, guard, mode, reach, pending);
             }
             bounded
         }
@@ -5040,14 +5101,62 @@ fn reach_object(
             pending.extend(slots.iter().cloned());
             true
         }
-        ObjectData::Opaque { reachable } => enqueue_aliases(reachable, pending, pending_inputs),
+        ObjectData::Opaque { reachable } => enqueue_aliases(
+            reachable,
+            mode,
+            reach,
+            pending,
+            pending_inputs,
+            seen_reach_sets,
+        ),
         // Unknown contents keep the references they may hold.
         ObjectData::Widened {
             inputs: _,
             reachable,
         } => {
             pending.items.extend(children());
-            enqueue_aliases(reachable, pending, pending_inputs)
+            enqueue_aliases(
+                reachable,
+                mode,
+                reach,
+                pending,
+                pending_inputs,
+                seen_reach_sets,
+            )
+        }
+    }
+}
+
+fn reach_select_fields(
+    mut select_fields: Vec<&Field>,
+    guard: &super::guard::RuntimeGuard,
+    mode: ReachMode,
+    reach: &mut Reached,
+    pending: &mut ReachPending,
+) {
+    select_fields.reverse();
+    let mut seen = ahash::AHashSet::new();
+    while let Some(field) = select_fields.pop() {
+        if !seen.insert(std::ptr::from_ref(field)) {
+            continue;
+        }
+        match field {
+            Field::Absent | Field::Unknown => {}
+            Field::Present(value) => pending.extend([value.clone()]),
+            // A member the path selects holds only its own arm.
+            Field::Select { decision, yes, no } => match guard.implies_test(decision) {
+                Some(true) => select_fields.push(yes.as_ref()),
+                Some(false) => select_fields.push(no.as_ref()),
+                None => {
+                    if mode == ReachMode::ProbeWrite
+                        && !Rc::ptr_eq(yes, no)
+                        && field_reach(yes) != field_reach(no)
+                    {
+                        reach.undecide(decision);
+                    }
+                    select_fields.extend([yes.as_ref(), no.as_ref()]);
+                }
+            },
         }
     }
 }

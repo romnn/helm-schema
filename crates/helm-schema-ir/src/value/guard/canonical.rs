@@ -401,6 +401,13 @@ struct WorkNode {
     children: [Option<WorkId>; 2],
     fast: Option<WorkSet>,
     cold: Option<std::num::NonZeroUsize>,
+    /// Sound tree-unfolding upper bound on the distinct cold work reachable from this node.
+    upper_bound: u32,
+}
+
+enum FastOutcome<T> {
+    Done(T),
+    NeedsExact,
 }
 
 #[derive(Clone, Copy)]
@@ -636,6 +643,62 @@ impl<K: Copy + Eq + std::hash::Hash, T: Copy> ProofMemo<K, T> {
         )
     }
 
+    fn child_upper_bound(&self, child: Option<WorkId>) -> u32 {
+        child
+            .and_then(|id| self.entries.get(id.index())?.work())
+            .map_or(0, |work| work.upper_bound)
+    }
+
+    fn upper_bound_for(
+        &self,
+        [first, second]: [Option<WorkId>; 2],
+        cold: Option<std::num::NonZeroUsize>,
+    ) -> u32 {
+        let tree_bound = 1_u32
+            .saturating_add(self.child_upper_bound(first))
+            .saturating_add(self.child_upper_bound(second));
+        match cold.and_then(|count| u32::try_from(count.get()).ok()) {
+            Some(exact) => exact.min(tree_bound),
+            None => tree_bound,
+        }
+    }
+
+    fn store_fast(
+        &mut self,
+        id: WorkId,
+        value: T,
+        mut children: [Option<WorkId>; 2],
+    ) -> Option<()> {
+        let [first, second] = children;
+        if first == second {
+            children = [first, None];
+        }
+        let previous = self.entries.get(id.index())?.work();
+        let cold = previous.and_then(|work| work.cold).or_else(|| {
+            let count = match children {
+                [None, None] => 1,
+                [Some(child), None] | [None, Some(child)] => {
+                    self.entries.get(child.index())?.work()?.cold?.get() + 1
+                }
+                [Some(_), Some(_)] => return None,
+            };
+            std::num::NonZeroUsize::new(count)
+        });
+        let upper_bound = self.upper_bound_for(children, cold);
+        let work = WorkNode {
+            children,
+            fast: None,
+            cold,
+            upper_bound,
+        };
+        *self.entries.get_mut(id.index())? = WorkEntry::Complete {
+            value: Some(value),
+            work,
+        };
+        self.completed.push(id);
+        Some(())
+    }
+
     fn store(
         &mut self,
         id: WorkId,
@@ -644,8 +707,9 @@ impl<K: Copy + Eq + std::hash::Hash, T: Copy> ProofMemo<K, T> {
         capacity: usize,
         query: &mut ProofQuery<'_, T>,
     ) -> Option<()> {
-        if children[0] == children[1] {
-            children[1] = None;
+        let [first, second] = children;
+        if first == second {
+            children = [first, None];
         }
         let previous = self.entries.get(id.index())?.work();
         let cold = previous.and_then(|work| work.cold);
@@ -669,10 +733,12 @@ impl<K: Copy + Eq + std::hash::Hash, T: Copy> ProofMemo<K, T> {
                 std::num::NonZeroUsize::new(count)
             })
         };
+        let upper_bound = self.upper_bound_for(children, cold);
         let work = WorkNode {
             children,
             fast,
             cold,
+            upper_bound,
         };
         if capacity == 0 {
             *self.entries.get_mut(id.index())? = WorkEntry::Complete { value: None, work };
@@ -706,6 +772,9 @@ impl<K: Copy + Eq + std::hash::Hash, T: Copy> ProofMemo<K, T> {
             && let Some(WorkEntry::Complete { value: _, work }) = self.entries.get_mut(id.index())
         {
             work.cold = std::num::NonZeroUsize::new(charge);
+            if let Ok(exact) = u32::try_from(charge) {
+                work.upper_bound = work.upper_bound.min(exact);
+            }
         }
     }
 
@@ -807,6 +876,132 @@ impl CanonicalGuards {
         None
     }
 
+    fn ite_bounded(&mut self, operands: [u32; 3], allowance: usize) -> Option<u32> {
+        if let Some(value) = Self::terminal_ite(operands) {
+            return Some(value);
+        }
+        self.composed.start_query(MAX_CANONICAL_GENERATION);
+        if let Some(entry) = self.composed.get(&operands)
+            && let Some(work) = entry.work()
+        {
+            if let Some(count) = work.cold {
+                return (count.get() <= allowance).then(|| entry.value()).flatten();
+            }
+            if usize::try_from(work.upper_bound).is_ok_and(|bound| bound <= allowance) {
+                return entry.value();
+            }
+        }
+        if self.memo_capacity == usize::MAX
+            && let FastOutcome::Done(value) = self.ite_fast(operands, allowance)
+        {
+            return Some(value);
+        }
+        self.ite_exact(operands, &mut { allowance })
+    }
+
+    fn ite_fast(&mut self, mut operands: [u32; 3], allowance: usize) -> FastOutcome<u32> {
+        struct IteFrame {
+            id: WorkId,
+            decision: u64,
+            low: [u32; 3],
+            high: Option<Completed<u32>>,
+        }
+        let mut pending: Vec<IteFrame> = Vec::new();
+        let mut used_upper: usize = 0;
+        loop {
+            let mut completed = if let Some(value) = Self::terminal_ite(operands) {
+                Completed::terminal(value)
+            } else {
+                let Some(Prepared { id, value }) = self.composed.prepare(operands) else {
+                    return FastOutcome::NeedsExact;
+                };
+                if let Some(value) = value {
+                    let Some(work) = self
+                        .composed
+                        .entries
+                        .get(id.index())
+                        .and_then(WorkEntry::work)
+                    else {
+                        return FastOutcome::NeedsExact;
+                    };
+                    let bound = usize::try_from(work.upper_bound).unwrap_or(usize::MAX);
+                    used_upper = used_upper.saturating_add(bound);
+                    if used_upper > allowance {
+                        return FastOutcome::NeedsExact;
+                    }
+                    Completed {
+                        value,
+                        id: Some(id),
+                    }
+                } else {
+                    used_upper = used_upper.saturating_add(1);
+                    if used_upper > allowance {
+                        return FastOutcome::NeedsExact;
+                    }
+                    let nodes = operands.map(|form| self.node(form));
+                    let Some(decision) = nodes.iter().flatten().map(|node| node.decision).max()
+                    else {
+                        return FastOutcome::NeedsExact;
+                    };
+                    let cofactors = |form, node: Option<FormNode>| match node {
+                        Some(node) if node.decision == decision => (node.no, node.yes),
+                        Some(_) | None => (form, form),
+                    };
+                    let [test, yes, no] = operands;
+                    let [test_node, yes_node, no_node] = nodes;
+                    let (test_no, test_yes) = cofactors(test, test_node);
+                    let (yes_no, yes_yes) = cofactors(yes, yes_node);
+                    let (no_no, no_yes) = cofactors(no, no_node);
+                    let low = [test_no, yes_no, no_no];
+                    let high = [test_yes, yes_yes, no_yes];
+                    if let Some((no, yes)) = Self::terminal_ite(low).zip(Self::terminal_ite(high)) {
+                        let value = self.make(decision, no, yes);
+                        if self.composed.store_fast(id, value, [None, None]).is_none() {
+                            return FastOutcome::NeedsExact;
+                        }
+                        Completed {
+                            value,
+                            id: Some(id),
+                        }
+                    } else {
+                        pending.push(IteFrame {
+                            id,
+                            decision,
+                            low,
+                            high: None,
+                        });
+                        operands = high;
+                        continue;
+                    }
+                }
+            };
+            loop {
+                let Some(mut frame) = pending.pop() else {
+                    return FastOutcome::Done(completed.value);
+                };
+                let Some(high) = frame.high else {
+                    frame.high = Some(completed);
+                    operands = frame.low;
+                    pending.push(frame);
+                    break;
+                };
+                let value = self.make(frame.decision, completed.value, high.value);
+                if self
+                    .composed
+                    .store_fast(frame.id, value, [high.id, completed.id])
+                    .is_none()
+                {
+                    return FastOutcome::NeedsExact;
+                }
+                completed = Completed {
+                    value,
+                    id: Some(frame.id),
+                };
+            }
+        }
+    }
+
+    #[cfg(test)]
     fn ite(&mut self, operands: [u32; 3], work: &mut usize) -> Option<u32> {
         if let Some(value) = Self::terminal_ite(operands) {
             return Some(value);
@@ -823,6 +1018,10 @@ impl CanonicalGuards {
             *work = remaining;
             return Some(value);
         }
+        self.ite_exact(operands, work)
+    }
+
+    fn ite_exact(&mut self, operands: [u32; 3], work: &mut usize) -> Option<u32> {
         let allowance = *work;
         let storage = Rc::clone(&self.composed.storage);
         let mut query = ProofQuery::new(*work, self.composed.certificate_allowance, &storage);
@@ -926,7 +1125,130 @@ impl CanonicalGuards {
         }
     }
 
+    /// Whether some assignment of the input decisions gives `left` and `right` their values,
+    /// using the sound upper-bound fast path before falling back to an exact work audit.
+    fn joint_bounded(&mut self, left: Polar, right: Polar, allowance: usize) -> Option<bool> {
+        if let Some(value) = Self::terminal_joint(left, right) {
+            return Some(value);
+        }
+        self.compatible.start_query(super::MAX_GUARD_MEMO_ENTRIES);
+        if let Some(entry) = self.compatible.get(&[left, right])
+            && let Some(work) = entry.work()
+        {
+            if let Some(count) = work.cold {
+                return (count.get() <= allowance).then(|| entry.value()).flatten();
+            }
+            if usize::try_from(work.upper_bound).is_ok_and(|bound| bound <= allowance) {
+                return entry.value();
+            }
+        }
+        if self.memo_capacity == usize::MAX
+            && let FastOutcome::Done(value) = self.joint_fast(left, right, allowance)
+        {
+            return Some(value);
+        }
+        self.joint_exact(left, right, &mut { allowance })
+    }
+
+    fn joint_fast(
+        &mut self,
+        mut left: Polar,
+        mut right: Polar,
+        allowance: usize,
+    ) -> FastOutcome<bool> {
+        struct JointFrame {
+            id: WorkId,
+            low: [Polar; 2],
+            high: Option<Completed<bool>>,
+        }
+        let mut pending: Vec<JointFrame> = Vec::new();
+        let mut used_upper: usize = 0;
+        loop {
+            let mut completed = if let Some(value) = Self::terminal_joint(left, right) {
+                Completed::terminal(value)
+            } else {
+                let Some(Prepared { id, value }) = self.compatible.prepare([left, right]) else {
+                    return FastOutcome::NeedsExact;
+                };
+                if let Some(value) = value {
+                    let Some(work) = self
+                        .compatible
+                        .entries
+                        .get(id.index())
+                        .and_then(WorkEntry::work)
+                    else {
+                        return FastOutcome::NeedsExact;
+                    };
+                    let bound = usize::try_from(work.upper_bound).unwrap_or(usize::MAX);
+                    used_upper = used_upper.saturating_add(bound);
+                    if used_upper > allowance {
+                        return FastOutcome::NeedsExact;
+                    }
+                    Completed {
+                        value,
+                        id: Some(id),
+                    }
+                } else {
+                    used_upper = used_upper.saturating_add(1);
+                    if used_upper > allowance {
+                        return FastOutcome::NeedsExact;
+                    }
+                    let Some(left_top) = self.top(left.form) else {
+                        return FastOutcome::NeedsExact;
+                    };
+                    let Some(right_top) = self.top(right.form) else {
+                        return FastOutcome::NeedsExact;
+                    };
+                    let decision = left_top.max(right_top);
+                    let (left_no, left_yes) = self.cofactors(left.form, decision);
+                    let (right_no, right_yes) = self.cofactors(right.form, decision);
+                    pending.push(JointFrame {
+                        id,
+                        low: [
+                            Polar {
+                                form: left_no,
+                                value: left.value,
+                            },
+                            Polar {
+                                form: right_no,
+                                value: right.value,
+                            },
+                        ],
+                        high: None,
+                    });
+                    left.form = left_yes;
+                    right.form = right_yes;
+                    continue;
+                }
+            };
+            loop {
+                let Some(mut frame) = pending.pop() else {
+                    return FastOutcome::Done(completed.value);
+                };
+                let children = if let Some(high) = frame.high {
+                    [high.id, completed.id]
+                } else if completed.value {
+                    [completed.id, None]
+                } else {
+                    frame.high = Some(completed);
+                    [left, right] = frame.low;
+                    pending.push(frame);
+                    break;
+                };
+                if self
+                    .compatible
+                    .store_fast(frame.id, completed.value, children)
+                    .is_none()
+                {
+                    return FastOutcome::NeedsExact;
+                }
+                completed.id = Some(frame.id);
+            }
+        }
+    }
+
     /// Whether some assignment of the input decisions gives `left` and `right` their values.
+    #[cfg(test)]
     fn joint(&mut self, left: Polar, right: Polar, work: &mut usize) -> Option<bool> {
         if let Some(value) = Self::terminal_joint(left, right) {
             return Some(value);
@@ -943,6 +1265,10 @@ impl CanonicalGuards {
             *work = remaining;
             return Some(value);
         }
+        self.joint_exact(left, right, work)
+    }
+
+    fn joint_exact(&mut self, left: Polar, right: Polar, work: &mut usize) -> Option<bool> {
         let allowance = *work;
         let storage = Rc::clone(&self.compatible.storage);
         let mut query = ProofQuery::new(*work, self.compatible.certificate_allowance, &storage);
@@ -1103,7 +1429,7 @@ impl CanonicalGuards {
                 self.make(decision, FALSE, TRUE)
             };
         }
-        self.ite(forms, &mut { MAX_CANONICAL_WORK })
+        self.ite_bounded(forms, MAX_CANONICAL_WORK)
     }
 
     /// Starts the tables over when they are full. Called once per query, before any of its
@@ -1169,7 +1495,7 @@ impl CanonicalGuards {
         self.start_query();
         let left = self.form(left, context)?;
         let right = self.form(right, context)?;
-        self.joint(
+        self.joint_bounded(
             Polar {
                 form: left,
                 value: left_value,
@@ -1178,7 +1504,7 @@ impl CanonicalGuards {
                 form: right,
                 value: right_value,
             },
-            &mut { MAX_CANONICAL_WORK },
+            MAX_CANONICAL_WORK,
         )
     }
 
@@ -1193,13 +1519,13 @@ impl CanonicalGuards {
         self.start_query();
         let form = self.form(guard, context)?;
         let decision = self.make(atom.decision, FALSE, TRUE);
-        self.joint(
+        self.joint_bounded(
             Polar { form, value },
             Polar {
                 form: decision,
                 value: atom.taken,
             },
-            &mut { MAX_CANONICAL_WORK },
+            MAX_CANONICAL_WORK,
         )
     }
 }

@@ -417,6 +417,76 @@ impl RetainedGuardNodes {
         Ok(Self { ranges, count })
     }
 
+    fn union_count(
+        left: &[GuardNodeRange],
+        right: &[GuardNodeRange],
+        limit: usize,
+    ) -> Result<usize, super::BoundReason> {
+        let mut left_index = 0_usize;
+        let mut right_index = 0_usize;
+        let mut current: Option<GuardNodeRange> = None;
+        let mut count = 0_usize;
+        let mut advance = |range: GuardNodeRange| -> Result<(), super::BoundReason> {
+            match current {
+                Some(prev)
+                    if prev.context == range.context
+                        && range.first <= prev.last.saturating_add(1) =>
+                {
+                    current = Some(GuardNodeRange {
+                        context: prev.context,
+                        first: prev.first,
+                        last: prev.last.max(range.last),
+                    });
+                }
+                Some(prev) => {
+                    let len = usize::try_from(prev.last - prev.first + 1)
+                        .map_err(|_| super::BoundReason::BudgetNodes)?;
+                    count = count
+                        .checked_add(len)
+                        .ok_or(super::BoundReason::BudgetNodes)?;
+                    if count > limit {
+                        return Err(super::BoundReason::BudgetNodes);
+                    }
+                    current = Some(range);
+                }
+                None => current = Some(range),
+            }
+            Ok(())
+        };
+        while let (Some(&left_range), Some(&right_range)) =
+            (left.get(left_index), right.get(right_index))
+        {
+            if left_range <= right_range {
+                advance(left_range)?;
+                left_index += 1;
+            } else {
+                advance(right_range)?;
+                right_index += 1;
+            }
+        }
+        if let Some(rest) = left.get(left_index..) {
+            for &range in rest {
+                advance(range)?;
+            }
+        }
+        if let Some(rest) = right.get(right_index..) {
+            for &range in rest {
+                advance(range)?;
+            }
+        }
+        if let Some(prev) = current {
+            let len = usize::try_from(prev.last - prev.first + 1)
+                .map_err(|_| super::BoundReason::BudgetNodes)?;
+            count = count
+                .checked_add(len)
+                .ok_or(super::BoundReason::BudgetNodes)?;
+            if count > limit {
+                return Err(super::BoundReason::BudgetNodes);
+            }
+        }
+        Ok(count)
+    }
+
     fn contains(&self, node: &DecisionNode) -> bool {
         let context = Rc::as_ptr(&node.queries) as usize;
         let index = self.ranges.partition_point(|range| {
@@ -567,8 +637,20 @@ impl GuardWorkBudget {
             let Some(second) = guards.next() else {
                 return Ok(first.count);
             };
+            let third = guards.next();
+            if third.is_none() {
+                if std::ptr::eq(root, second) {
+                    return Ok(first.count);
+                }
+                let second_nodes = second.retained_nodes(self.remaining)?;
+                return RetainedGuardNodes::union_count(
+                    &first.ranges,
+                    &second_nodes.ranges,
+                    self.remaining,
+                );
+            }
             let mut ranges = first.ranges.clone();
-            for node in std::iter::once(second).chain(guards) {
+            for node in std::iter::once(second).chain(third).chain(guards) {
                 ranges.extend_from_slice(&node.retained_nodes(self.remaining)?.ranges);
                 if ranges.len() > self.remaining.saturating_mul(2) {
                     ranges = RetainedGuardNodes::new(ranges, self.remaining)?.ranges;
@@ -626,41 +708,310 @@ enum GoalStep<'a> {
         node: &'a DecisionNode,
         yes: bool,
         no: bool,
-        expanded: GuardProofKey,
+        expanded: ExpandedSlot,
     },
 }
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct GuardProofKey {
     context: usize,
     id: u64,
     value: bool,
 }
+
+#[derive(Clone, Copy)]
+enum ExpandedSlot {
+    Direct(usize),
+    Overflow(GuardProofKey),
+}
+
+#[derive(Clone, Copy)]
+enum BoundSlot {
+    Direct(usize),
+    Overflow(GuardProofKey),
+}
+
 struct ProofAlternative<'a> {
-    pending: Vec<Goal<'a>>,
+    pending_start: usize,
     checkpoint: usize,
     node: &'a DecisionNode,
     value: bool,
 }
 
 enum ProofChange {
-    Expanded(GuardProofKey),
-    Bound(GuardProofKey),
+    Expanded(ExpandedSlot),
+    Bound(BoundSlot),
+}
+
+const DIRECT_SEARCH_LIMIT: usize = 65_536;
+
+struct DirectGenSet {
+    slots: Vec<u32>,
+    generation: u32,
+    len: usize,
+}
+
+impl Default for DirectGenSet {
+    fn default() -> Self {
+        Self {
+            slots: Vec::new(),
+            generation: 1,
+            len: 0,
+        }
+    }
+}
+
+impl DirectGenSet {
+    fn clear(&mut self) {
+        if self.len == 0 {
+            return;
+        }
+        self.len = 0;
+        let (next, wrapped) = self.generation.overflowing_add(1);
+        if wrapped || next == 0 {
+            self.slots.fill(0);
+            self.generation = 1;
+        } else {
+            self.generation = next;
+        }
+    }
+
+    #[inline]
+    fn insert(&mut self, index: usize) -> bool {
+        if index >= self.slots.len() {
+            let new_len = (index + 1)
+                .next_power_of_two()
+                .clamp(256, DIRECT_SEARCH_LIMIT * 2);
+            self.slots.resize(new_len, 0);
+        }
+        let Some(slot) = self.slots.get_mut(index) else {
+            return false;
+        };
+        if *slot == self.generation {
+            return false;
+        }
+        *slot = self.generation;
+        self.len += 1;
+        true
+    }
+
+    #[inline]
+    fn remove(&mut self, index: usize) {
+        if let Some(slot) = self.slots.get_mut(index)
+            && *slot == self.generation
+        {
+            *slot = 0;
+            self.len -= 1;
+        }
+    }
+}
+
+struct DirectGenBindings {
+    slots: Vec<u32>,
+    generation: u32,
+    len: usize,
+}
+
+impl Default for DirectGenBindings {
+    fn default() -> Self {
+        Self {
+            slots: Vec::new(),
+            generation: 1,
+            len: 0,
+        }
+    }
+}
+
+impl DirectGenBindings {
+    fn clear(&mut self) {
+        if self.len == 0 {
+            return;
+        }
+        self.len = 0;
+        let next = self.generation.wrapping_add(1) & 0x7fff_ffff;
+        if next == 0 {
+            self.slots.fill(0);
+            self.generation = 1;
+        } else {
+            self.generation = next;
+        }
+    }
+
+    #[inline]
+    fn get(&self, index: usize) -> Option<bool> {
+        let slot = *self.slots.get(index)?;
+        ((slot >> 1) == self.generation).then_some((slot & 1) != 0)
+    }
+
+    #[inline]
+    fn insert(&mut self, index: usize, value: bool) -> bool {
+        if index >= self.slots.len() {
+            let new_len = (index + 1)
+                .next_power_of_two()
+                .clamp(256, DIRECT_SEARCH_LIMIT);
+            self.slots.resize(new_len, 0);
+        }
+        let Some(slot) = self.slots.get_mut(index) else {
+            return false;
+        };
+        let was_absent = (*slot >> 1) != self.generation;
+        *slot = (self.generation << 1) | u32::from(value);
+        if was_absent {
+            self.len += 1;
+        }
+        was_absent
+    }
+
+    #[inline]
+    fn remove(&mut self, index: usize) {
+        if let Some(slot) = self.slots.get_mut(index)
+            && (*slot >> 1) == self.generation
+        {
+            *slot = 0;
+            self.len -= 1;
+        }
+    }
+}
+
+#[derive(Default)]
+struct SearchTables {
+    expanded_direct: DirectGenSet,
+    expanded_overflow: AHashSet<GuardProofKey>,
+    bindings_direct: DirectGenBindings,
+    bindings_overflow: AHashMap<GuardProofKey, bool>,
+    changes: Vec<ProofChange>,
+    bound_direct_ids: Vec<u64>,
+}
+
+thread_local! {
+    static SEARCH_SCRATCH: RefCell<SearchTables> = RefCell::default();
+}
+
+struct SearchScratchGuard {
+    tables: SearchTables,
+}
+
+impl SearchScratchGuard {
+    fn take() -> Self {
+        let tables = SEARCH_SCRATCH
+            .try_with(|cell| {
+                cell.try_borrow_mut()
+                    .map(|mut guard| std::mem::take(&mut *guard))
+                    .unwrap_or_default()
+            })
+            .unwrap_or_default();
+        Self { tables }
+    }
+}
+
+impl Drop for SearchScratchGuard {
+    fn drop(&mut self) {
+        let mut tables = std::mem::take(&mut self.tables);
+        tables.expanded_direct.clear();
+        if !tables.expanded_overflow.is_empty() {
+            tables.expanded_overflow.clear();
+        }
+        tables.bindings_direct.clear();
+        if !tables.bindings_overflow.is_empty() {
+            tables.bindings_overflow.clear();
+        }
+        tables.changes.clear();
+        tables.bound_direct_ids.clear();
+        if tables.changes.capacity() > 16_384 {
+            tables.changes = Vec::new();
+        }
+        if tables.bound_direct_ids.capacity() > 16_384 {
+            tables.bound_direct_ids = Vec::new();
+        }
+        let _ = SEARCH_SCRATCH.try_with(|cell| {
+            if let Ok(mut guard) = cell.try_borrow_mut() {
+                *guard = tables;
+            }
+        });
+    }
 }
 
 struct Search<'a> {
+    primary_context: usize,
+    track_direct_bindings: bool,
     pending: Vec<Goal<'a>>,
-    bindings: AHashMap<GuardProofKey, bool>,
-    expanded: AHashSet<GuardProofKey>,
+    scratch: SearchScratchGuard,
 }
 
 impl<'a> Search<'a> {
+    fn new(primary_context: usize, track_direct_bindings: bool, pending: Vec<Goal<'a>>) -> Self {
+        Self {
+            primary_context,
+            track_direct_bindings,
+            pending,
+            scratch: SearchScratchGuard::take(),
+        }
+    }
+
+    #[inline]
+    fn bindings_len(&self) -> usize {
+        self.scratch.tables.bindings_direct.len + self.scratch.tables.bindings_overflow.len()
+    }
+
+    #[inline]
+    fn expanded_len(&self) -> usize {
+        self.scratch.tables.expanded_direct.len + self.scratch.tables.expanded_overflow.len()
+    }
+
+    #[inline]
+    fn insert_binding(&mut self, context: usize, id: u64, taken: bool) -> Option<BoundSlot> {
+        if context == self.primary_context
+            && let Ok(index) = usize::try_from(id)
+            && index < DIRECT_SEARCH_LIMIT
+        {
+            let inserted = self.scratch.tables.bindings_direct.insert(index, taken);
+            if inserted {
+                if self.track_direct_bindings {
+                    self.scratch.tables.bound_direct_ids.push(id);
+                }
+                return Some(BoundSlot::Direct(index));
+            }
+            return None;
+        }
+        let key = GuardProofKey {
+            context,
+            id,
+            value: false,
+        };
+        self.scratch
+            .tables
+            .bindings_overflow
+            .insert(key, taken)
+            .is_none()
+            .then_some(BoundSlot::Overflow(key))
+    }
+
+    fn collect_true_bindings(&self, context: usize) -> AHashSet<u64> {
+        let mut out = AHashSet::new();
+        if context == self.primary_context {
+            for &id in &self.scratch.tables.bound_direct_ids {
+                if let Ok(index) = usize::try_from(id)
+                    && self.scratch.tables.bindings_direct.get(index) == Some(true)
+                {
+                    out.insert(id);
+                }
+            }
+        }
+        for (&key, &taken) in &self.scratch.tables.bindings_overflow {
+            if taken && key.context == context {
+                out.insert(key.id);
+            }
+        }
+        out
+    }
+
     fn solve(
         &mut self,
         work: &mut GuardWorkBudget,
         fork_work: impl Fn(&Self) -> usize,
     ) -> Option<bool> {
-        let mut alternatives = Vec::new();
-        let mut changes = Vec::new();
+        let mut alternatives: Vec<ProofAlternative<'a>> = Vec::new();
+        let mut saved_pending: Vec<Goal<'a>> = Vec::new();
         loop {
             loop {
                 let Some(goal) = self.pending.pop() else {
@@ -678,16 +1029,21 @@ impl<'a> Search<'a> {
                     } => (node, yes, no, expanded),
                 };
                 if !alternatives.is_empty() {
-                    changes.push(ProofChange::Expanded(expanded));
+                    self.scratch
+                        .tables
+                        .changes
+                        .push(ProofChange::Expanded(expanded));
                 }
                 if !yes && !no {
                     break;
                 }
                 if yes && no {
                     work.consume(fork_work(self)).ok()?;
+                    let pending_start = saved_pending.len();
+                    saved_pending.extend_from_slice(&self.pending);
                     alternatives.push(ProofAlternative {
-                        pending: self.pending.clone(),
-                        checkpoint: changes.len(),
+                        pending_start,
+                        checkpoint: self.scratch.tables.changes.len(),
                         node,
                         value: goal.value,
                     });
@@ -695,39 +1051,52 @@ impl<'a> Search<'a> {
                 if let Some(binding) = self.enter(node, goal.value, yes)
                     && !alternatives.is_empty()
                 {
-                    changes.push(ProofChange::Bound(binding));
+                    self.scratch
+                        .tables
+                        .changes
+                        .push(ProofChange::Bound(binding));
                 }
             }
             let Some(alternative) = alternatives.pop() else {
                 return Some(false);
             };
-            if let Some(binding) = self.restore(alternative, &mut changes)
+            if let Some(binding) = self.restore(&alternative, &mut saved_pending)
                 && !alternatives.is_empty()
             {
-                changes.push(ProofChange::Bound(binding));
+                self.scratch
+                    .tables
+                    .changes
+                    .push(ProofChange::Bound(binding));
             }
         }
     }
 
     fn restore(
         &mut self,
-        alternative: ProofAlternative<'a>,
-        changes: &mut Vec<ProofChange>,
-    ) -> Option<GuardProofKey> {
+        alternative: &ProofAlternative<'a>,
+        saved_pending: &mut Vec<Goal<'a>>,
+    ) -> Option<BoundSlot> {
         let ProofAlternative {
-            pending,
+            pending_start,
             checkpoint,
             node,
             value,
-        } = alternative;
-        self.pending = pending;
-        for change in changes.drain(checkpoint..).rev() {
+        } = *alternative;
+        self.pending.clear();
+        self.pending.extend(saved_pending.drain(pending_start..));
+        for change in self.scratch.tables.changes.drain(checkpoint..).rev() {
             match change {
-                ProofChange::Expanded(key) => {
-                    self.expanded.remove(&key);
+                ProofChange::Expanded(ExpandedSlot::Direct(index)) => {
+                    self.scratch.tables.expanded_direct.remove(index);
                 }
-                ProofChange::Bound(key) => {
-                    self.bindings.remove(&key);
+                ProofChange::Expanded(ExpandedSlot::Overflow(key)) => {
+                    self.scratch.tables.expanded_overflow.remove(&key);
+                }
+                ProofChange::Bound(BoundSlot::Direct(index)) => {
+                    self.scratch.tables.bindings_direct.remove(index);
+                }
+                ProofChange::Bound(BoundSlot::Overflow(key)) => {
+                    self.scratch.tables.bindings_overflow.remove(&key);
                 }
             }
         }
@@ -743,21 +1112,40 @@ impl<'a> Search<'a> {
             };
         };
         let context = Rc::as_ptr(&node.queries) as usize;
-        let expanded = GuardProofKey {
-            context,
-            id: node.id,
-            value,
-        };
-        if !self.expanded.insert(expanded) {
-            return GoalStep::Satisfied;
-        }
-        let atom = GuardProofKey {
-            context,
-            id: node.test.id,
-            value: false,
+        let expanded = if context == self.primary_context
+            && let Ok(id_index) = usize::try_from(node.id)
+            && id_index < DIRECT_SEARCH_LIMIT
+        {
+            let index = (id_index << 1) | usize::from(value);
+            if !self.scratch.tables.expanded_direct.insert(index) {
+                return GoalStep::Satisfied;
+            }
+            ExpandedSlot::Direct(index)
+        } else {
+            let key = GuardProofKey {
+                context,
+                id: node.id,
+                value,
+            };
+            if !self.scratch.tables.expanded_overflow.insert(key) {
+                return GoalStep::Satisfied;
+            }
+            ExpandedSlot::Overflow(key)
         };
         let fixed = if node.test.runtime.is_none() {
-            self.bindings.get(&atom).copied()
+            if context == self.primary_context
+                && let Ok(index) = usize::try_from(node.test.id)
+                && index < DIRECT_SEARCH_LIMIT
+            {
+                self.scratch.tables.bindings_direct.get(index)
+            } else {
+                let atom = GuardProofKey {
+                    context,
+                    id: node.test.id,
+                    value: false,
+                };
+                self.scratch.tables.bindings_overflow.get(&atom).copied()
+            }
         } else {
             None
         };
@@ -777,7 +1165,7 @@ impl<'a> Search<'a> {
         }
     }
 
-    fn enter(&mut self, node: &'a DecisionNode, value: bool, taken: bool) -> Option<GuardProofKey> {
+    fn enter(&mut self, node: &'a DecisionNode, value: bool, taken: bool) -> Option<BoundSlot> {
         let binding = if let Some(runtime) = &node.test.runtime {
             self.pending.push(Goal {
                 guard: runtime,
@@ -785,12 +1173,7 @@ impl<'a> Search<'a> {
             });
             None
         } else {
-            let key = GuardProofKey {
-                context: Rc::as_ptr(&node.queries) as usize,
-                id: node.test.id,
-                value: false,
-            };
-            self.bindings.insert(key, taken).is_none().then_some(key)
+            self.insert_binding(Rc::as_ptr(&node.queries) as usize, node.test.id, taken)
         };
         // A local contradiction can reject the branch before scanning ambient history.
         self.pending.push(Goal {
@@ -872,27 +1255,21 @@ impl RuntimeGuard {
         // Charge only the pending goals copied at a fork.
         // Only a concrete solution can settle the query here.
         let context = Rc::as_ptr(context) as usize;
-        let mut search = Search {
-            pending: vec![Goal {
+        let mut search = Search::new(
+            context,
+            true,
+            vec![Goal {
                 guard: self,
                 value: true,
             }],
-            bindings: AHashMap::new(),
-            expanded: AHashSet::new(),
-        };
+        );
         if search.solve(&mut GuardWorkBudget::new(MAX_PROJECTION_WORK), |search| {
             search.pending.len() + 1
         }) != Some(true)
         {
             return None;
         }
-        Some(
-            search
-                .bindings
-                .into_iter()
-                .filter_map(|(key, taken)| (taken && key.context == context).then_some(key.id))
-                .collect(),
-        )
+        Some(search.collect_true_bindings(context))
     }
 
     pub(super) fn implies_test(&self, test: &FrozenTest) -> Option<bool> {
@@ -1089,8 +1466,14 @@ impl RuntimeGuard {
         binding: Option<&DecisionEdgeKey>,
         work: &mut GuardWorkBudget,
     ) -> Option<bool> {
-        let mut search = Search {
-            pending: vec![
+        let primary_context = match (self, other) {
+            (Self::Branch(node), _) | (_, Self::Branch(node)) => Rc::as_ptr(&node.queries) as usize,
+            _ => 0,
+        };
+        let mut search = Search::new(
+            primary_context,
+            false,
+            vec![
                 Goal {
                     guard: self,
                     value: outcome,
@@ -1100,26 +1483,17 @@ impl RuntimeGuard {
                     value: other_outcome,
                 },
             ],
-            bindings: AHashMap::new(),
-            expanded: AHashSet::new(),
-        };
+        );
         if let Some(binding) = binding {
             let context = match self {
                 Self::Branch(node) => Rc::as_ptr(&node.queries) as usize,
                 Self::False | Self::True => 0,
             };
-            search.bindings.insert(
-                GuardProofKey {
-                    context,
-                    id: binding.decision,
-                    value: false,
-                },
-                binding.taken,
-            );
+            let _ = search.insert_binding(context, binding.decision, binding.taken);
         }
         // Preserve the work charged for a snapshot of the current proof.
         search.solve(work, |search| {
-            search.pending.len() + search.bindings.len() + search.expanded.len() + 1
+            search.pending.len() + search.bindings_len() + search.expanded_len() + 1
         })
     }
 }

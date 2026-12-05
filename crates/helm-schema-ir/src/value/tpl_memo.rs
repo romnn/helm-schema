@@ -555,23 +555,74 @@ fn replay_reads(
     let arena = &caller.heap.arena;
     let caller_path = caller.path_predicate();
     let caller_validity = caller.fact_validity();
+    let has_instance_scopes = caller.validity.has_instance_scopes();
+    let use_mask_cache = has_instance_scopes && caller.validity.len() <= 128;
+    let caller_instance = use_mask_cache
+        .then(|| super::operations::executing_values_path(caller))
+        .flatten();
+    let mut cond_cache: ahash::AHashMap<usize, Predicate> = ahash::AHashMap::new();
+    let mut cond_mask_cache: ahash::AHashMap<usize, u128> = ahash::AHashMap::new();
+    let mut path_mask_cache: ahash::AHashMap<&helm_schema_core::ValuesPath, u128> =
+        ahash::AHashMap::new();
+    let mut mask_validity_cache: ahash::AHashMap<u128, Option<helm_schema_core::Validity>> =
+        ahash::AHashMap::new();
+    let mut summary_validity_cache: ahash::AHashMap<u64, Option<helm_schema_core::Validity>> =
+        ahash::AHashMap::new();
+
     for read in reads {
-        let condition = arena.predicate_memo.normalize(Predicate::all(vec![
-            caller_path.clone(),
-            read.condition.clone(),
-        ]));
+        let condition = cond_cache
+            .entry(read.condition.node_id())
+            .or_insert_with(|| {
+                if caller_path == Predicate::True {
+                    arena.predicate_memo.normalize(read.condition.clone())
+                } else if read.condition == Predicate::True {
+                    arena.predicate_memo.normalize(caller_path.clone())
+                } else {
+                    arena.predicate_memo.normalize(Predicate::all(vec![
+                        caller_path.clone(),
+                        read.condition.clone(),
+                    ]))
+                }
+            })
+            .clone();
         if condition == Predicate::False {
             continue;
         }
-        let caller_read_validity = if caller.validity.has_instance_scopes() {
+        let caller_read_validity = if use_mask_cache {
+            let cond_mask = *cond_mask_cache
+                .entry(condition.node_id())
+                .or_insert_with(|| {
+                    let paths = condition.value_paths();
+                    arena.validity_scope_mask_for_paths(
+                        &caller.validity,
+                        &paths,
+                        caller_instance.as_ref(),
+                    )
+                });
+            let path_mask = *path_mask_cache.entry(&read.path).or_insert_with(|| {
+                super::Arena::validity_scope_mask_for_path(
+                    &caller.validity,
+                    &read.path,
+                    caller_instance.as_ref(),
+                )
+            });
+            mask_validity_cache
+                .entry(cond_mask | path_mask)
+                .or_insert_with(|| {
+                    arena.validity_for_scope_mask(&caller.validity, cond_mask | path_mask)
+                })
+                .clone()
+        } else if has_instance_scopes {
             caller.validity_reading(&condition, || BTreeSet::from([read.path.clone()]))
         } else {
             caller_validity.clone()
         };
-        let summary_validity = read
-            .validity
-            .as_ref()
-            .and_then(|validity| arena.reguard_validity(validity, caller_reach, caller_exact));
+        let summary_validity = read.validity.as_ref().and_then(|validity| {
+            summary_validity_cache
+                .entry(validity.key())
+                .or_insert_with(|| arena.reguard_validity(validity, caller_reach, caller_exact))
+                .clone()
+        });
         let validity = arena.conjoined_validity([caller_read_validity, summary_validity]);
         state.reads.insert(RuntimeRead {
             coverage: read.coverage,

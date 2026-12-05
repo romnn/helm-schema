@@ -3666,14 +3666,18 @@ fn captured_layout(
 
 #[derive(Default)]
 struct SyntaxContexts {
-    frozen: BTreeMap<(*const super::HeapVersion, *const ValueNode), FrozenSpelling>,
+    frozen: ahash::AHashMap<(*const super::HeapVersion, *const ValueNode), FrozenSpelling>,
     frozen_bytes: usize,
-    spellings:
-        BTreeMap<(*const super::HeapVersion, *const ValueNode, PayloadShape), CachedSpelling>,
+    spellings: ahash::AHashMap<
+        (*const super::HeapVersion, *const ValueNode, PayloadShape),
+        CachedSpelling,
+    >,
     spelling_bytes: usize,
     entries: ahash::AHashMap<Skeleton, SyntaxContext>,
     bytes: usize,
-    contributions: BTreeMap<String, BlockFragment>,
+    chunks: ahash::AHashMap<Skeleton, Option<Rc<YamlOwnership>>>,
+    chunk_bytes: usize,
+    contributions: ahash::AHashMap<String, BlockFragment>,
     contribution_bytes: usize,
 }
 
@@ -3682,8 +3686,13 @@ struct CachedSpelling {
     work: usize,
 }
 
+enum CachedDocuments {
+    Uncomputed,
+    Parsed(Option<ManifestChunks>),
+}
+
 struct SyntaxContext {
-    documents: Option<ManifestChunks>,
+    documents: CachedDocuments,
     hosts: Vec<ContributionHost>,
 }
 
@@ -3777,6 +3786,36 @@ impl SyntaxContexts {
         result
     }
 
+    fn parse_chunk(&mut self, document: Skeleton) -> Option<Rc<YamlOwnership>> {
+        if let Some(cached) = self.chunks.get(&document) {
+            return cached.clone();
+        }
+        let parsed = helm_schema_syntax::first_document_ownership(document.clone())
+            .ok()
+            .map(Rc::new);
+        let cost = document
+            .text
+            .len()
+            .saturating_mul(2)
+            .saturating_add(
+                document
+                    .segments
+                    .len()
+                    .saturating_mul(std::mem::size_of::<SkeletonSegment>()),
+            )
+            .saturating_add(parsed.as_ref().map_or(0, |ownership| {
+                ownership
+                    .nodes
+                    .len()
+                    .saturating_mul(std::mem::size_of::<helm_schema_syntax::YamlNode>())
+            }));
+        if self.chunks.len() < 4096 && self.chunk_bytes.saturating_add(cost) <= 16 * 1024 * 1024 {
+            self.chunk_bytes += cost;
+            self.chunks.insert(document, parsed.clone());
+        }
+        parsed
+    }
+
     fn contribution_host(
         &mut self,
         skeleton: &Skeleton,
@@ -3794,26 +3833,59 @@ impl SyntaxContexts {
             return host.destination;
         }
         let destination = if let Some(chunk) = indented_last_chunk(&skeleton.text) {
-            helm_schema_syntax::first_document_ownership(Skeleton {
+            self.parse_chunk(Skeleton {
                 text: chunk.to_owned(),
                 segments: Vec::new(),
             })
-            .ok()
             .and_then(|owned| contribution_host(&owned, contribution))
-        } else {
-            self.documents(skeleton, &[]).and_then(|documents| {
+        } else if let Some(CachedDocuments::Parsed(cached_documents)) =
+            self.entries.get(skeleton).map(|entry| &entry.documents)
+        {
+            cached_documents.as_ref().and_then(|documents| {
                 contribution_host(&documents.owned.last()?.ownership, contribution)
             })
+        } else {
+            self.last_owned_chunk(skeleton)
+                .and_then(|owned| contribution_host(&owned, contribution))
         };
-        if let Some(entry) = self.entries.get_mut(skeleton)
-            && entry.hosts.len() < 32
-        {
-            entry.hosts.push(ContributionHost {
-                contribution,
-                destination,
-            });
+        if let Some(entry) = self.entries.get_mut(skeleton) {
+            if entry.hosts.len() < 32 {
+                entry.hosts.push(ContributionHost {
+                    contribution,
+                    destination,
+                });
+            }
+        } else {
+            let key_cost = skeleton_key_cost(skeleton);
+            if self.entries.len() < 2048 && self.bytes.saturating_add(key_cost) <= 16 * 1024 * 1024
+            {
+                self.bytes += key_cost;
+                self.entries.insert(
+                    skeleton.clone(),
+                    SyntaxContext {
+                        documents: CachedDocuments::Uncomputed,
+                        hosts: vec![ContributionHost {
+                            contribution,
+                            destination,
+                        }],
+                    },
+                );
+            }
         }
         destination
+    }
+
+    fn last_owned_chunk(&mut self, skeleton: &Skeleton) -> Option<Rc<YamlOwnership>> {
+        let ranges = manifest_chunk_ranges(&skeleton.text)?;
+        for Span { start, end } in ranges.into_iter().rev() {
+            let Some((_, document)) = chunk_skeleton(skeleton, start, end) else {
+                continue;
+            };
+            if let Some(owned) = self.parse_chunk(document) {
+                return Some(owned);
+            }
+        }
+        None
     }
 
     #[tracing::instrument(skip_all, name = "syntax_context", fields(cache_hit = tracing::field::Empty))]
@@ -3823,128 +3895,154 @@ impl SyntaxContexts {
         } else {
             Cow::Owned(stripped_skeleton(skeleton, removed))
         };
-        if let Some(entry) = self.entries.get(skeleton.as_ref()) {
+        if let Some(entry) = self.entries.get(skeleton.as_ref())
+            && let CachedDocuments::Parsed(cached) = &entry.documents
+        {
             tracing::Span::current().record("cache_hit", true);
-            return entry.documents.clone();
+            return cached.clone();
         }
         tracing::Span::current().record("cache_hit", false);
-        let documents = documents(&skeleton);
-        let cost = skeleton
-            .text
-            .len()
-            .saturating_mul(3)
-            .saturating_add(
-                skeleton
-                    .segments
-                    .len()
-                    .saturating_mul(std::mem::size_of::<SkeletonSegment>()),
-            )
-            .saturating_add(
-                documents
-                    .as_ref()
-                    .map_or(0, |chunks| chunks.rejected.len())
-                    .saturating_mul(std::mem::size_of::<Span>()),
-            )
-            .saturating_add(
-                documents
-                    .as_ref()
-                    .into_iter()
-                    .flat_map(|chunks| &chunks.owned)
-                    .map(|document| {
-                        document.ownership.nodes.len().saturating_mul(
-                            std::mem::size_of::<helm_schema_syntax::YamlNode>()
-                                + std::mem::size_of::<IndexedNode>(),
-                        )
-                    })
-                    .sum::<usize>(),
-            );
+        let documents = self.parse_documents(&skeleton);
+        let doc_cost = documents_cache_cost(documents.as_ref());
         // Cache only syntax; execution guards and lexical boundaries remain with each layout.
-        if self.entries.len() < 2048 && self.bytes.saturating_add(cost) <= 16 * 1024 * 1024 {
-            self.bytes += cost;
-            self.entries.insert(
-                skeleton.into_owned(),
-                SyntaxContext {
-                    documents: documents.clone(),
-                    hosts: Vec::new(),
-                },
-            );
+        if let Some(entry) = self.entries.get_mut(skeleton.as_ref()) {
+            if self.bytes.saturating_add(doc_cost) <= 16 * 1024 * 1024 {
+                self.bytes += doc_cost;
+                entry.documents = CachedDocuments::Parsed(documents.clone());
+            }
+        } else {
+            let cost = skeleton_key_cost(&skeleton).saturating_add(doc_cost);
+            if self.entries.len() < 2048 && self.bytes.saturating_add(cost) <= 16 * 1024 * 1024 {
+                self.bytes += cost;
+                self.entries.insert(
+                    skeleton.into_owned(),
+                    SyntaxContext {
+                        documents: CachedDocuments::Parsed(documents.clone()),
+                        hosts: Vec::new(),
+                    },
+                );
+            }
         }
         documents
     }
+
+    #[tracing::instrument(skip_all)]
+    fn parse_documents(&mut self, skeleton: &Skeleton) -> Option<ManifestChunks> {
+        let ranges = manifest_chunk_ranges(&skeleton.text)?;
+        let mut chunks = ManifestChunks::default();
+        for scope @ Span { start, end } in ranges {
+            let Some((chunk_start, document)) = chunk_skeleton(skeleton, start, end) else {
+                continue;
+            };
+            // A hole can change an earlier separator's greedy whitespace match and all later
+            // boundaries, even when this chunk contains only literal bytes.
+            let exact_prefix = skeleton
+                .segments
+                .iter()
+                .all(|segment| !segment.placeholder || segment.range.start >= end);
+            let Some(ownership) = self.parse_chunk(document) else {
+                if exact_prefix
+                    && let Some(text) = skeleton.text.get(chunk_start..end)
+                    && helm_schema_syntax::manifest_chunk_rejection(text) == Some(true)
+                {
+                    chunks.rejected.push(scope);
+                }
+                continue;
+            };
+            chunks.owned.push(DocumentLayout {
+                ownership,
+                node_index: Rc::default(),
+                offset: chunk_start,
+                scope,
+                condition: Predicate::True,
+                boundaries: Vec::new(),
+                selections: Vec::new(),
+                serializations: Vec::new(),
+                local_unknowns: Vec::new(),
+            });
+        }
+        Some(chunks)
+    }
 }
 
-#[tracing::instrument(skip_all)]
-fn documents(skeleton: &Skeleton) -> Option<ManifestChunks> {
+fn skeleton_key_cost(skeleton: &Skeleton) -> usize {
+    skeleton.text.len().saturating_mul(3).saturating_add(
+        skeleton
+            .segments
+            .len()
+            .saturating_mul(std::mem::size_of::<SkeletonSegment>()),
+    )
+}
+
+fn documents_cache_cost(documents: Option<&ManifestChunks>) -> usize {
+    documents
+        .map_or(0, |chunks| chunks.rejected.len())
+        .saturating_mul(std::mem::size_of::<Span>())
+        .saturating_add(
+            documents
+                .into_iter()
+                .flat_map(|chunks| &chunks.owned)
+                .map(|document| {
+                    document.ownership.nodes.len().saturating_mul(
+                        std::mem::size_of::<helm_schema_syntax::YamlNode>()
+                            + std::mem::size_of::<IndexedNode>(),
+                    )
+                })
+                .sum::<usize>(),
+        )
+}
+
+fn manifest_chunk_ranges(text: &str) -> Option<Vec<Span>> {
     let Ok(splitter) = &*SPLITTER else {
         return None;
     };
     let mut ranges = Vec::new();
     let mut start = 0;
-    let trimmed = skeleton.text.trim_start_matches(char::is_whitespace);
-    let trim = skeleton.text.len() - trimmed.len();
+    let trimmed = text.trim_start_matches(char::is_whitespace);
+    let trim = text.len() - trimmed.len();
     for separator in splitter.find_iter(trimmed) {
         ranges.push(Span::new(start, trim + separator.start()));
         start = trim + separator.end();
     }
-    ranges.push(Span::new(start, skeleton.text.len()));
-    let mut chunks = ManifestChunks::default();
-    for scope @ Span { start, end } in ranges {
-        let text = skeleton
-            .text
-            .get(start..end)?
-            .trim_start_matches(char::is_whitespace);
-        let start = end - text.len();
-        if text.is_empty() {
-            continue;
-        }
-        let document = Skeleton {
-            text: text.to_owned(),
-            segments: skeleton
-                .segments
-                .iter()
-                .filter_map(|segment| {
-                    let SkeletonSegment {
-                        range,
-                        piece,
-                        placeholder,
-                    } = *segment;
-                    let from = range.start.max(start);
-                    let to = range.end.min(end);
-                    (from < to
-                        || (zero_width_hole(segment) && (start..=end).contains(&range.start)))
-                    .then(|| SkeletonSegment {
-                        range: Span::new(from - start, to - start),
-                        piece,
-                        placeholder,
-                    })
-                })
-                .collect(),
-        };
-        // A hole can change an earlier separator's greedy whitespace match and all later
-        // boundaries, even when this chunk contains only literal bytes.
-        let exact_prefix = skeleton
-            .segments
-            .iter()
-            .all(|segment| !segment.placeholder || segment.range.start >= end);
-        let Ok(ownership) = helm_schema_syntax::first_document_ownership(document) else {
-            if exact_prefix && helm_schema_syntax::manifest_chunk_rejection(text) == Some(true) {
-                chunks.rejected.push(scope);
-            }
-            continue;
-        };
-        chunks.owned.push(DocumentLayout {
-            ownership: Rc::new(ownership),
-            node_index: Rc::default(),
-            offset: start,
-            scope,
-            condition: Predicate::True,
-            boundaries: Vec::new(),
-            selections: Vec::new(),
-            serializations: Vec::new(),
-            local_unknowns: Vec::new(),
-        });
+    ranges.push(Span::new(start, text.len()));
+    Some(ranges)
+}
+
+fn chunk_skeleton(skeleton: &Skeleton, start: usize, end: usize) -> Option<(usize, Skeleton)> {
+    let text = skeleton
+        .text
+        .get(start..end)?
+        .trim_start_matches(char::is_whitespace);
+    let chunk_start = end - text.len();
+    if text.is_empty() {
+        return None;
     }
-    Some(chunks)
+    let segments = skeleton
+        .segments
+        .iter()
+        .filter_map(|segment| {
+            let SkeletonSegment {
+                range,
+                piece,
+                placeholder,
+            } = *segment;
+            let from = range.start.max(chunk_start);
+            let to = range.end.min(end);
+            (from < to || (zero_width_hole(segment) && (chunk_start..=end).contains(&range.start)))
+                .then(|| SkeletonSegment {
+                    range: Span::new(from - chunk_start, to - chunk_start),
+                    piece,
+                    placeholder,
+                })
+        })
+        .collect();
+    Some((
+        chunk_start,
+        Skeleton {
+            text: text.to_owned(),
+            segments,
+        },
+    ))
 }
 
 fn combined_skeleton(outer: &Skeleton, inner: &Skeleton) -> Skeleton {

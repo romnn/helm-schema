@@ -3,12 +3,19 @@
 //! The original scanner is Copyright 2006 Kirill Simonov and Copyright 2011-2016
 //! Canonical Ltd, distributed under the MIT and Apache 2.0 licenses.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::VecDeque;
 
 use crate::types::{Error, ErrorKind, Mark, Token, TokenKind};
 
 mod scalar;
 mod tag;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Step {
+    Continue,
+    Suspend,
+    Done,
+}
 
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 struct SimpleKey {
@@ -33,22 +40,22 @@ enum At {
         alias: bool,
         value: String,
     },
-    Tag(tag::Tag),
-    Directive(tag::Directive),
+    Tag(Box<tag::Tag>),
+    Directive(Box<tag::Directive>),
 }
 
-/// The scanner's complete suspended control state.
+/// Scanner state independent of the active token-position enum, enabling in-place
+/// mutation of `Scanner::at` without copying its payload on every character.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
-pub struct Scanner {
-    at: At,
+pub(super) struct ScannerCore {
     look: VecDeque<char>,
-    mark: Mark,
-    flow_level: usize,
-    indent: i32,
+    pub(super) mark: Mark,
+    pub(super) flow_level: usize,
+    pub(super) indent: i32,
     indents: Vec<i32>,
-    simple_key_allowed: bool,
+    pub(super) simple_key_allowed: bool,
     simple_keys: Vec<SimpleKey>,
-    simple_keys_by_tok: BTreeMap<usize, usize>,
+    simple_keys_by_tok: Vec<(usize, usize)>,
     held: VecDeque<Token>,
     parsed: usize,
     started: bool,
@@ -61,6 +68,13 @@ pub struct Scanner {
     cache_wait: Option<usize>,
 }
 
+/// The scanner's complete suspended control state.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct Scanner {
+    at: At,
+    core: ScannerCore,
+}
+
 /// Scanner control with scalar, anchor and token payloads kept outside equality.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct ScannerControl(Scanner);
@@ -69,24 +83,26 @@ impl Default for Scanner {
     fn default() -> Self {
         Self {
             at: At::Between,
-            look: VecDeque::new(),
-            mark: Mark::default(),
-            flow_level: 0,
-            indent: -1,
-            indents: Vec::new(),
-            simple_key_allowed: true,
-            simple_keys: vec![SimpleKey::default()],
-            simple_keys_by_tok: BTreeMap::new(),
-            held: VecDeque::new(),
-            parsed: 0,
-            started: false,
-            ended: false,
-            eof: false,
-            fetching: false,
-            buffer_head: None,
-            buffer_end: 0,
-            buffer_open: true,
-            cache_wait: None,
+            core: ScannerCore {
+                look: VecDeque::new(),
+                mark: Mark::default(),
+                flow_level: 0,
+                indent: -1,
+                indents: Vec::new(),
+                simple_key_allowed: true,
+                simple_keys: vec![SimpleKey::default()],
+                simple_keys_by_tok: Vec::new(),
+                held: VecDeque::new(),
+                parsed: 0,
+                started: false,
+                ended: false,
+                eof: false,
+                fetching: false,
+                buffer_head: None,
+                buffer_end: 0,
+                buffer_open: true,
+                cache_wait: None,
+            },
         }
     }
 }
@@ -109,23 +125,29 @@ impl Scanner {
             At::Directive(directive) => directive.clear_payload(),
             At::Between | At::Dispatch | At::Comment | At::TriviaBreak => {}
         }
-        for token in &mut scanner.held {
+        for token in &mut scanner.core.held {
             token.start = Mark::default();
             token.end = Mark::default();
             clear_token_payload(&mut token.kind);
         }
-        for key in &mut scanner.simple_keys {
+        for key in &mut scanner.core.simple_keys {
             if key.possible {
-                key.mark.line = usize::from(key.mark.line == self.mark.line);
-                key.mark.index = 1025 - self.mark.index.saturating_sub(key.mark.index).min(1025);
+                key.mark.line = usize::from(key.mark.line == self.core.mark.line);
+                key.mark.index = 1025
+                    - self
+                        .core
+                        .mark
+                        .index
+                        .saturating_sub(key.mark.index)
+                        .min(1025);
                 key.number = key
                     .number
-                    .checked_sub(self.parsed)
+                    .checked_sub(self.core.parsed)
                     .map_or(0, |number| 1025 + number);
             } else {
                 let number = key
                     .number
-                    .checked_sub(self.parsed)
+                    .checked_sub(self.core.parsed)
                     .map_or(0, |number| 1025 + number);
                 *key = SimpleKey {
                     number,
@@ -133,54 +155,58 @@ impl Scanner {
                 };
             }
         }
-        scanner.simple_keys_by_tok = scanner
+        scanner.core.simple_keys_by_tok = scanner
+            .core
             .simple_keys_by_tok
             .into_iter()
             .filter_map(|(number, level)| {
                 number
-                    .checked_sub(self.parsed)
+                    .checked_sub(self.core.parsed)
                     .map(|number| (1025 + number, level))
             })
             .collect();
-        scanner.mark.line = 1;
-        scanner.mark.index = 1025;
-        scanner.buffer_end = if self.buffer_open {
+        scanner.core.mark.line = 1;
+        scanner.core.mark.index = 1025;
+        scanner.core.buffer_end = if self.core.buffer_open {
             0
         } else {
-            1025 + self.buffer_end.saturating_sub(self.mark.index)
+            1025 + self.core.buffer_end.saturating_sub(self.core.mark.index)
         };
-        if scanner.buffer_head.is_some() && scanner.buffer_head != Some('\u{feff}') {
-            scanner.buffer_head = Some('a');
+        if scanner.core.buffer_head.is_some() && scanner.core.buffer_head != Some('\u{feff}') {
+            scanner.core.buffer_head = Some('a');
         }
-        scanner.parsed = 1025;
+        scanner.core.parsed = 1025;
         ScannerControl(scanner)
     }
 
     /// Supplies one decoded character without scanning past a parser's demand.
     pub fn push_input(&mut self, character: char) {
-        if !self.eof && !self.ended {
-            if self.buffer_head.is_none() {
-                self.buffer_head = Some(character);
+        if !self.core.eof && !self.core.ended {
+            if self.core.buffer_head.is_none() {
+                self.core.buffer_head = Some(character);
             }
-            self.look.push_back(character);
-            self.buffer_end = self.buffer_end.max(self.mark.index + self.look.len());
+            self.core.look.push_back(character);
+            self.core.buffer_end = self
+                .core
+                .buffer_end
+                .max(self.core.mark.index + self.core.look.len());
         }
     }
 
     /// Records a completed raw window before resuming Go's decoded-cache refill.
     pub fn close_buffer(&mut self, decoded_end: usize) {
-        self.buffer_end = decoded_end;
-        self.buffer_open = false;
+        self.core.buffer_end = decoded_end;
+        self.core.buffer_open = false;
     }
 
     /// Allows another raw window to supply the characters requested by `cache`.
     pub fn open_buffer(&mut self) {
-        self.buffer_open = true;
+        self.core.buffer_open = true;
     }
 
     /// Marks the end of the decoded stream.
     pub fn finish_input(&mut self) {
-        self.eof = true;
+        self.core.eof = true;
     }
 
     /// Returns the next token, or suspends until another character arrives.
@@ -193,30 +219,442 @@ impl Scanner {
     /// Returns the pinned scanner's syntax or depth error.
     pub fn next_token(&mut self) -> Result<Option<Token>, Error> {
         loop {
-            if !self.fetching && !self.held.is_empty() {
-                let blocked =
-                    if let Some(level) = self.simple_keys_by_tok.get(&self.parsed).copied() {
-                        self.valid_key(level)?
-                    } else {
-                        false
-                    };
+            if !self.core.fetching && !self.core.held.is_empty() {
+                let blocked = if let Some(level) = self.core.simple_key_get(self.core.parsed) {
+                    self.core.valid_key(level)?
+                } else {
+                    false
+                };
                 if !blocked {
-                    self.parsed += 1;
-                    return Ok(self.held.pop_front());
+                    self.core.parsed += 1;
+                    return Ok(self.core.held.pop_front());
                 }
             }
-            if self.ended {
+            if self.core.ended {
                 return Ok(None);
             }
-            self.fetching = true;
+            self.core.fetching = true;
             if !self.advance()? {
                 return Ok(None);
             }
         }
     }
 
+    /// Ports `yaml_parser_fetch_next_token`, `scannerc.go:652`.
+    fn advance(&mut self) -> Result<bool, Error> {
+        if !self.core.started {
+            self.core.started = true;
+            let mark = self.core.mark;
+            self.core.token(TokenKind::StreamStart, mark, mark);
+            return Ok(true);
+        }
+        match &mut self.at {
+            At::Between => self.between(),
+            At::Dispatch => self.dispatch(),
+            At::TriviaBreak => self.trivia_break(),
+            At::Comment => loop {
+                if !self.core.available(1) {
+                    return Ok(false);
+                }
+                if is_breakz(self.core.peek(0)) {
+                    self.at = At::Between;
+                    return self.trivia_break();
+                }
+                self.core.skip();
+            },
+            At::Plain(scalar) => match self.core.plain(scalar)? {
+                Step::Continue => Ok(true),
+                Step::Suspend => Ok(false),
+                Step::Done => {
+                    self.at = At::Between;
+                    Ok(true)
+                }
+            },
+            At::Quoted(scalar) => match self.core.quoted(scalar)? {
+                Step::Continue => Ok(true),
+                Step::Suspend => Ok(false),
+                Step::Done => {
+                    self.at = At::Between;
+                    Ok(true)
+                }
+            },
+            At::Block(scalar) => match self.core.block(scalar)? {
+                Step::Continue => Ok(true),
+                Step::Suspend => Ok(false),
+                Step::Done => {
+                    self.at = At::Between;
+                    Ok(true)
+                }
+            },
+            At::Anchor {
+                start,
+                alias,
+                value,
+            } => loop {
+                if !self.core.available(1) {
+                    return Ok(false);
+                }
+                let character = self.core.peek(0);
+                if is_alpha(character) {
+                    value.push(self.core.skip());
+                } else {
+                    if value.is_empty()
+                        || !(is_blankz(character)
+                            || matches!(character, '?' | ':' | ',' | ']' | '}' | '%' | '@' | '`'))
+                    {
+                        return Err(self
+                            .core
+                            .error("did not find expected alphabetic or numeric character"));
+                    }
+                    let start = *start;
+                    let alias = *alias;
+                    let name = std::mem::take(value);
+                    let kind = if alias {
+                        TokenKind::Alias(name)
+                    } else {
+                        TokenKind::Anchor(name)
+                    };
+                    let end = self.core.mark;
+                    self.core.token(kind, start, end);
+                    self.at = At::Between;
+                    return Ok(true);
+                }
+            },
+            At::Tag(tag) => match self.core.tag(tag)? {
+                Step::Continue => Ok(true),
+                Step::Suspend => Ok(false),
+                Step::Done => {
+                    self.at = At::Between;
+                    Ok(true)
+                }
+            },
+            At::Directive(directive) => match self.core.directive(directive)? {
+                Step::Continue => Ok(true),
+                Step::Suspend => Ok(false),
+                Step::Done => {
+                    self.at = At::Between;
+                    Ok(true)
+                }
+            },
+        }
+    }
+
+    /// Ports `yaml_parser_scan_to_next_token`, `scannerc.go:1443`.
+    fn between(&mut self) -> Result<bool, Error> {
+        loop {
+            if !self.core.available(1) {
+                return Ok(false);
+            }
+            let character = self.core.peek(0);
+            if self.core.mark.column == 0 && self.core.buffer_head == Some('\u{feff}') {
+                self.core.skip();
+                continue;
+            }
+            if character == ' '
+                || character == '\t' && (self.core.flow_level > 0 || !self.core.simple_key_allowed)
+            {
+                self.core.skip();
+                continue;
+            }
+            if character == '#' {
+                self.at = At::Comment;
+                return Ok(true);
+            }
+            return self.trivia_break();
+        }
+    }
+
+    /// Ports the trailing break branch of `yaml_parser_scan_to_next_token`, `scannerc.go:1443`.
+    fn trivia_break(&mut self) -> Result<bool, Error> {
+        let character = self.core.peek(0);
+        if is_break(character) {
+            if !self.core.available(2) {
+                self.at = At::TriviaBreak;
+                return Ok(false);
+            }
+            self.core.line();
+            if self.core.flow_level == 0 {
+                self.core.simple_key_allowed = true;
+            }
+            self.at = At::Between;
+            return Ok(true);
+        }
+        let column = i32::try_from(self.core.mark.column)
+            .map_err(|_| self.core.error("exceeded max depth of 10000"))?;
+        self.core.unroll_indent(column);
+        self.dispatch()
+    }
+
+    /// Ports the indicator dispatch of `yaml_parser_fetch_next_token`, `scannerc.go:652`.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "The ordered dispatch follows scannerc.go exactly; splitting its overlapping indicator cases obscures their precedence."
+    )]
+    fn dispatch(&mut self) -> Result<bool, Error> {
+        if !self.core.available(4) {
+            self.at = At::Dispatch;
+            return Ok(false);
+        }
+        self.at = At::Between;
+        let character = self.core.peek(0);
+        let start = self.core.mark;
+        if character == '\0' {
+            if self.core.mark.column != 0 {
+                self.core.mark.column = 0;
+                self.core.mark.line += 1;
+            }
+            self.core.unroll_indent(-1);
+            self.core.remove_key()?;
+            self.core.simple_key_allowed = false;
+            let mark = self.core.mark;
+            self.core.token(TokenKind::StreamEnd, mark, mark);
+            self.core.ended = true;
+            return Ok(true);
+        }
+        if self.core.mark.column == 0 && character == '%' {
+            self.core.unroll_indent(-1);
+            self.core.remove_key()?;
+            self.core.simple_key_allowed = false;
+            self.core.skip();
+            self.at = At::Directive(Box::new(tag::Directive::new(start)));
+            return Ok(true);
+        }
+        if self.core.document_indicator() {
+            self.core.unroll_indent(-1);
+            self.core.remove_key()?;
+            self.core.simple_key_allowed = false;
+            for _ in 0..3 {
+                self.core.skip();
+            }
+            let end = self.core.mark;
+            self.core.token(
+                if character == '-' {
+                    TokenKind::DocumentStart
+                } else {
+                    TokenKind::DocumentEnd
+                },
+                start,
+                end,
+            );
+            return Ok(true);
+        }
+        match character {
+            '[' | '{' => {
+                self.core.save_key()?;
+                self.core.flow_level += 1;
+                self.core.simple_keys.push(SimpleKey {
+                    mark: self.core.mark,
+                    number: self.core.parsed + self.core.held.len(),
+                    ..SimpleKey::default()
+                });
+                if self.core.flow_level > 10000 {
+                    return Err(self.core.error("exceeded max depth of 10000"));
+                }
+                self.core.simple_key_allowed = true;
+                self.core.skip();
+                let end = self.core.mark;
+                self.core.token(
+                    if character == '[' {
+                        TokenKind::FlowSequenceStart
+                    } else {
+                        TokenKind::FlowMappingStart
+                    },
+                    start,
+                    end,
+                );
+            }
+            ']' | '}' => {
+                self.core.remove_key()?;
+                if self.core.flow_level > 0 {
+                    self.core.flow_level -= 1;
+                    if let Some(key) = self.core.simple_keys.pop() {
+                        self.core.simple_key_remove(key.number);
+                    }
+                }
+                self.core.simple_key_allowed = false;
+                self.core.skip();
+                let end = self.core.mark;
+                self.core.token(
+                    if character == ']' {
+                        TokenKind::FlowSequenceEnd
+                    } else {
+                        TokenKind::FlowMappingEnd
+                    },
+                    start,
+                    end,
+                );
+            }
+            ',' => {
+                self.core.remove_key()?;
+                self.core.simple_key_allowed = true;
+                self.core.skip();
+                let end = self.core.mark;
+                self.core.token(TokenKind::FlowEntry, start, end);
+            }
+            '-' if is_blankz(self.core.peek(1)) => {
+                if self.core.flow_level == 0 {
+                    if !self.core.simple_key_allowed {
+                        return Err(self
+                            .core
+                            .error("block sequence entries are not allowed in this context"));
+                    }
+                    self.core.roll_indent(
+                        start.column,
+                        None,
+                        TokenKind::BlockSequenceStart,
+                        start,
+                    )?;
+                }
+                self.core.remove_key()?;
+                self.core.simple_key_allowed = true;
+                self.core.skip();
+                let end = self.core.mark;
+                self.core.token(TokenKind::BlockEntry, start, end);
+            }
+            '?' if self.core.flow_level > 0 || is_blankz(self.core.peek(1)) => {
+                if self.core.flow_level == 0 {
+                    if !self.core.simple_key_allowed {
+                        return Err(self
+                            .core
+                            .error("mapping keys are not allowed in this context"));
+                    }
+                    self.core.roll_indent(
+                        start.column,
+                        None,
+                        TokenKind::BlockMappingStart,
+                        start,
+                    )?;
+                }
+                self.core.remove_key()?;
+                self.core.simple_key_allowed = self.core.flow_level == 0;
+                self.core.skip();
+                let end = self.core.mark;
+                self.core.token(TokenKind::Key, start, end);
+            }
+            ':' if self.core.flow_level > 0 || is_blankz(self.core.peek(1)) => {
+                self.core.value()?;
+            }
+            '*' | '&' => {
+                self.core.save_key()?;
+                self.core.simple_key_allowed = false;
+                self.core.skip();
+                self.at = At::Anchor {
+                    start,
+                    alias: character == '*',
+                    value: String::new(),
+                };
+            }
+            '!' => {
+                self.core.save_key()?;
+                self.core.simple_key_allowed = false;
+                self.at = At::Tag(Box::new(tag::Tag::new(start)));
+            }
+            '|' | '>' if self.core.flow_level == 0 => {
+                self.core.remove_key()?;
+                self.core.simple_key_allowed = true;
+                self.core.skip();
+                self.at = At::Block(scalar::Block::new(start, character == '|'));
+            }
+            '\'' | '"' => {
+                self.core.save_key()?;
+                self.core.simple_key_allowed = false;
+                self.core.skip();
+                self.at = At::Quoted(scalar::Quoted::new(start, character == '\''));
+            }
+            _ => {
+                let allowed = !is_blankz(character)
+                    && !matches!(
+                        character,
+                        '-' | '?'
+                            | ':'
+                            | ','
+                            | '['
+                            | ']'
+                            | '{'
+                            | '}'
+                            | '#'
+                            | '&'
+                            | '*'
+                            | '!'
+                            | '|'
+                            | '>'
+                            | '\''
+                            | '"'
+                            | '%'
+                            | '@'
+                            | '`'
+                    )
+                    || character == '-' && !is_blank(self.core.peek(1))
+                    || self.core.flow_level == 0
+                        && matches!(character, '?' | ':')
+                        && !is_blankz(self.core.peek(1));
+                if !allowed {
+                    return Err(self
+                        .core
+                        .error("found character that cannot start any token"));
+                }
+                self.core.save_key()?;
+                self.core.simple_key_allowed = false;
+                self.at = At::Plain(scalar::Plain::new(start, self.core.indent + 1));
+            }
+        }
+        Ok(true)
+    }
+}
+
+impl ScannerCore {
+    fn simple_key_get(&self, number: usize) -> Option<usize> {
+        for &(key_number, level) in &self.simple_keys_by_tok {
+            if key_number == number {
+                return Some(level);
+            }
+            if key_number > number {
+                return None;
+            }
+        }
+        None
+    }
+
+    fn simple_key_insert(&mut self, number: usize, level: usize) {
+        if let Some(&(last_number, _)) = self.simple_keys_by_tok.last() {
+            if number > last_number {
+                self.simple_keys_by_tok.push((number, level));
+                return;
+            }
+            if number == last_number
+                && let Some((_, slot)) = self.simple_keys_by_tok.last_mut()
+            {
+                *slot = level;
+                return;
+            }
+        } else {
+            self.simple_keys_by_tok.push((number, level));
+            return;
+        }
+        match self
+            .simple_keys_by_tok
+            .binary_search_by_key(&number, |&(key_number, _)| key_number)
+        {
+            Ok(index) => {
+                if let Some((_, slot)) = self.simple_keys_by_tok.get_mut(index) {
+                    *slot = level;
+                }
+            }
+            Err(index) => self.simple_keys_by_tok.insert(index, (number, level)),
+        }
+    }
+
+    fn simple_key_remove(&mut self, number: usize) {
+        if let Ok(index) = self
+            .simple_keys_by_tok
+            .binary_search_by_key(&number, |&(key_number, _)| key_number)
+        {
+            self.simple_keys_by_tok.remove(index);
+        }
+    }
+
     /// Ports `cache` (`scannerc.go:485`) and decoded-buffer refill (`readerc.go:91`).
-    fn available(&mut self, count: usize) -> bool {
+    pub(super) fn available(&mut self, count: usize) -> bool {
         let remaining = self.buffer_end.saturating_sub(self.mark.index);
         if let Some(wait) = self.cache_wait {
             if self.buffer_open || remaining >= wait {
@@ -235,12 +673,13 @@ impl Scanner {
         }
         self.eof || self.look.len() >= count
     }
-    fn peek(&self, offset: usize) -> char {
+
+    pub(super) fn peek(&self, offset: usize) -> char {
         self.look.get(offset).copied().unwrap_or('\0')
     }
 
     /// Ports `skip`, `scannerc.go:491`.
-    fn skip(&mut self) -> char {
+    pub(super) fn skip(&mut self) -> char {
         let character = self.look.pop_front().unwrap_or('\0');
         self.mark.index += 1;
         self.mark.column += 1;
@@ -248,7 +687,7 @@ impl Scanner {
     }
 
     /// Ports `read_line` (`scannerc.go:538`) and `skip_line` (`scannerc.go:498`).
-    fn line(&mut self) -> char {
+    pub(super) fn line(&mut self) -> char {
         let character = self.look.pop_front().unwrap_or('\0');
         self.mark.index += 1;
         if character == '\r' && self.peek(0) == '\n' {
@@ -265,7 +704,7 @@ impl Scanner {
     }
 
     /// Ports `yaml_parser_set_scanner_error`, `scannerc.go:600`.
-    fn error(&self, message: &str) -> Error {
+    pub(super) fn error(&self, message: &str) -> Error {
         Error {
             kind: ErrorKind::Scanner,
             line: if self.mark.line == 0 {
@@ -277,7 +716,7 @@ impl Scanner {
         }
     }
 
-    fn token(&mut self, kind: TokenKind, start: Mark, end: Mark) {
+    pub(super) fn token(&mut self, kind: TokenKind, start: Mark, end: Mark) {
         if !matches!(
             kind,
             TokenKind::BlockEnd | TokenKind::BlockMappingStart | TokenKind::BlockSequenceStart
@@ -322,8 +761,8 @@ impl Scanner {
                     mark: self.mark,
                 };
             }
-            self.simple_keys_by_tok
-                .insert(number, self.simple_keys.len().saturating_sub(1));
+            let level = self.simple_keys.len().saturating_sub(1);
+            self.simple_key_insert(number, level);
         }
         Ok(())
     }
@@ -341,7 +780,8 @@ impl Scanner {
             && key.possible
         {
             key.possible = false;
-            self.simple_keys_by_tok.remove(&key.number);
+            let number = key.number;
+            self.simple_key_remove(number);
         }
         Ok(())
     }
@@ -386,314 +826,10 @@ impl Scanner {
             return;
         }
         while self.indent > column {
-            self.token(TokenKind::BlockEnd, self.mark, self.mark);
+            let mark = self.mark;
+            self.token(TokenKind::BlockEnd, mark, mark);
             self.indent = self.indents.pop().unwrap_or(-1);
         }
-    }
-
-    /// Ports `yaml_parser_fetch_next_token`, `scannerc.go:652`.
-    fn advance(&mut self) -> Result<bool, Error> {
-        if !self.started {
-            self.started = true;
-            self.token(TokenKind::StreamStart, self.mark, self.mark);
-            return Ok(true);
-        }
-        match std::mem::take(&mut self.at) {
-            At::Between => self.between(),
-            At::Dispatch => self.dispatch(),
-            At::TriviaBreak => self.trivia_break(),
-            At::Comment => {
-                if !self.available(1) {
-                    self.at = At::Comment;
-                    return Ok(false);
-                }
-                if is_breakz(self.peek(0)) {
-                    return self.trivia_break();
-                }
-                self.skip();
-                self.at = At::Comment;
-                Ok(true)
-            }
-            At::Plain(state) => self.plain(state),
-            At::Quoted(state) => self.quoted(state),
-            At::Block(state) => self.block(state),
-            At::Anchor {
-                start,
-                alias,
-                mut value,
-            } => {
-                if !self.available(1) {
-                    self.at = At::Anchor {
-                        start,
-                        alias,
-                        value,
-                    };
-                    return Ok(false);
-                }
-                let character = self.peek(0);
-                if is_alpha(character) {
-                    value.push(self.skip());
-                    self.at = At::Anchor {
-                        start,
-                        alias,
-                        value,
-                    };
-                } else {
-                    if value.is_empty()
-                        || !(is_blankz(character)
-                            || matches!(character, '?' | ':' | ',' | ']' | '}' | '%' | '@' | '`'))
-                    {
-                        return Err(
-                            self.error("did not find expected alphabetic or numeric character")
-                        );
-                    }
-                    let kind = if alias {
-                        TokenKind::Alias(value)
-                    } else {
-                        TokenKind::Anchor(value)
-                    };
-                    self.token(kind, start, self.mark);
-                }
-                Ok(true)
-            }
-            At::Tag(state) => self.tag(state),
-            At::Directive(state) => self.directive(state),
-        }
-    }
-
-    /// Ports `yaml_parser_scan_to_next_token`, `scannerc.go:1443`.
-    fn between(&mut self) -> Result<bool, Error> {
-        if !self.available(1) {
-            return Ok(false);
-        }
-        let character = self.peek(0);
-        if self.mark.column == 0 && self.buffer_head == Some('\u{feff}') {
-            self.skip();
-            return Ok(true);
-        }
-        if character == ' '
-            || character == '\t' && (self.flow_level > 0 || !self.simple_key_allowed)
-        {
-            self.skip();
-            return Ok(true);
-        }
-        if character == '#' {
-            self.at = At::Comment;
-            return Ok(true);
-        }
-        self.trivia_break()
-    }
-
-    /// Ports the trailing break branch of `yaml_parser_scan_to_next_token`, `scannerc.go:1443`.
-    fn trivia_break(&mut self) -> Result<bool, Error> {
-        let character = self.peek(0);
-        if is_break(character) {
-            if !self.available(2) {
-                self.at = At::TriviaBreak;
-                return Ok(false);
-            }
-            self.line();
-            if self.flow_level == 0 {
-                self.simple_key_allowed = true;
-            }
-            return Ok(true);
-        }
-        let column = i32::try_from(self.mark.column)
-            .map_err(|_| self.error("exceeded max depth of 10000"))?;
-        self.unroll_indent(column);
-        self.dispatch()
-    }
-
-    /// Ports the indicator dispatch of `yaml_parser_fetch_next_token`, `scannerc.go:652`.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "The ordered dispatch follows scannerc.go exactly; splitting its overlapping indicator cases obscures their precedence."
-    )]
-    fn dispatch(&mut self) -> Result<bool, Error> {
-        if !self.available(4) {
-            self.at = At::Dispatch;
-            return Ok(false);
-        }
-        let character = self.peek(0);
-        let start = self.mark;
-        if character == '\0' {
-            if self.mark.column != 0 {
-                self.mark.column = 0;
-                self.mark.line += 1;
-            }
-            self.unroll_indent(-1);
-            self.remove_key()?;
-            self.simple_key_allowed = false;
-            self.token(TokenKind::StreamEnd, self.mark, self.mark);
-            self.ended = true;
-            return Ok(true);
-        }
-        if self.mark.column == 0 && character == '%' {
-            self.unroll_indent(-1);
-            self.remove_key()?;
-            self.simple_key_allowed = false;
-            self.skip();
-            self.at = At::Directive(tag::Directive::new(start));
-            return Ok(true);
-        }
-        if self.document_indicator() {
-            self.unroll_indent(-1);
-            self.remove_key()?;
-            self.simple_key_allowed = false;
-            for _ in 0..3 {
-                self.skip();
-            }
-            self.token(
-                if character == '-' {
-                    TokenKind::DocumentStart
-                } else {
-                    TokenKind::DocumentEnd
-                },
-                start,
-                self.mark,
-            );
-            return Ok(true);
-        }
-        match character {
-            '[' | '{' => {
-                self.save_key()?;
-                self.flow_level += 1;
-                self.simple_keys.push(SimpleKey {
-                    mark: self.mark,
-                    number: self.parsed + self.held.len(),
-                    ..SimpleKey::default()
-                });
-                if self.flow_level > 10000 {
-                    return Err(self.error("exceeded max depth of 10000"));
-                }
-                self.simple_key_allowed = true;
-                self.skip();
-                self.token(
-                    if character == '[' {
-                        TokenKind::FlowSequenceStart
-                    } else {
-                        TokenKind::FlowMappingStart
-                    },
-                    start,
-                    self.mark,
-                );
-            }
-            ']' | '}' => {
-                self.remove_key()?;
-                if self.flow_level > 0 {
-                    self.flow_level -= 1;
-                    if let Some(key) = self.simple_keys.pop() {
-                        self.simple_keys_by_tok.remove(&key.number);
-                    }
-                }
-                self.simple_key_allowed = false;
-                self.skip();
-                self.token(
-                    if character == ']' {
-                        TokenKind::FlowSequenceEnd
-                    } else {
-                        TokenKind::FlowMappingEnd
-                    },
-                    start,
-                    self.mark,
-                );
-            }
-            ',' => {
-                self.remove_key()?;
-                self.simple_key_allowed = true;
-                self.skip();
-                self.token(TokenKind::FlowEntry, start, self.mark);
-            }
-            '-' if is_blankz(self.peek(1)) => {
-                if self.flow_level == 0 {
-                    if !self.simple_key_allowed {
-                        return Err(
-                            self.error("block sequence entries are not allowed in this context")
-                        );
-                    }
-                    self.roll_indent(start.column, None, TokenKind::BlockSequenceStart, start)?;
-                }
-                self.remove_key()?;
-                self.simple_key_allowed = true;
-                self.skip();
-                self.token(TokenKind::BlockEntry, start, self.mark);
-            }
-            '?' if self.flow_level > 0 || is_blankz(self.peek(1)) => {
-                if self.flow_level == 0 {
-                    if !self.simple_key_allowed {
-                        return Err(self.error("mapping keys are not allowed in this context"));
-                    }
-                    self.roll_indent(start.column, None, TokenKind::BlockMappingStart, start)?;
-                }
-                self.remove_key()?;
-                self.simple_key_allowed = self.flow_level == 0;
-                self.skip();
-                self.token(TokenKind::Key, start, self.mark);
-            }
-            ':' if self.flow_level > 0 || is_blankz(self.peek(1)) => self.value()?,
-            '*' | '&' => {
-                self.save_key()?;
-                self.simple_key_allowed = false;
-                self.skip();
-                self.at = At::Anchor {
-                    start,
-                    alias: character == '*',
-                    value: String::new(),
-                };
-            }
-            '!' => {
-                self.save_key()?;
-                self.simple_key_allowed = false;
-                self.at = At::Tag(tag::Tag::new(start));
-            }
-            '|' | '>' if self.flow_level == 0 => {
-                self.remove_key()?;
-                self.simple_key_allowed = true;
-                self.skip();
-                self.at = At::Block(scalar::Block::new(start, character == '|'));
-            }
-            '\'' | '"' => {
-                self.save_key()?;
-                self.simple_key_allowed = false;
-                self.skip();
-                self.at = At::Quoted(scalar::Quoted::new(start, character == '\''));
-            }
-            _ => {
-                let allowed = !is_blankz(character)
-                    && !matches!(
-                        character,
-                        '-' | '?'
-                            | ':'
-                            | ','
-                            | '['
-                            | ']'
-                            | '{'
-                            | '}'
-                            | '#'
-                            | '&'
-                            | '*'
-                            | '!'
-                            | '|'
-                            | '>'
-                            | '\''
-                            | '"'
-                            | '%'
-                            | '@'
-                            | '`'
-                    )
-                    || character == '-' && !is_blank(self.peek(1))
-                    || self.flow_level == 0
-                        && matches!(character, '?' | ':')
-                        && !is_blankz(self.peek(1));
-                if !allowed {
-                    return Err(self.error("found character that cannot start any token"));
-                }
-                self.save_key()?;
-                self.simple_key_allowed = false;
-                self.at = At::Plain(scalar::Plain::new(start, self.indent + 1));
-            }
-        }
-        Ok(true)
     }
 
     /// Ports `yaml_parser_fetch_value`, `scannerc.go:1278`.
@@ -723,7 +859,7 @@ impl Scanner {
                 if let Some(key) = self.simple_keys.get_mut(level) {
                     key.possible = false;
                 }
-                self.simple_keys_by_tok.remove(&key.number);
+                self.simple_key_remove(key.number);
             }
             self.simple_key_allowed = false;
         } else {
@@ -742,11 +878,12 @@ impl Scanner {
         }
         let start = self.mark;
         self.skip();
-        self.token(TokenKind::Value, start, self.mark);
+        let end = self.mark;
+        self.token(TokenKind::Value, start, end);
         Ok(())
     }
 
-    fn document_indicator(&self) -> bool {
+    pub(super) fn document_indicator(&self) -> bool {
         self.mark.column == 0
             && ((self.peek(0) == '-' && self.peek(1) == '-' && self.peek(2) == '-')
                 || (self.peek(0) == '.' && self.peek(1) == '.' && self.peek(2) == '.'))

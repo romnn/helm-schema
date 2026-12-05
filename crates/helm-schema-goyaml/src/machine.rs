@@ -138,6 +138,78 @@ impl Reader {
         self.push_bytes_syntax(character.encode_utf8(&mut encoded).as_bytes(), observer)
     }
 
+    /// Supplies a UTF-8 string slice, batching valid characters within each 512-byte
+    /// raw validation window before draining tokens and events.
+    ///
+    /// Produces the exact same tokens, events, diagnostics, and control state as calling
+    /// [`Self::step_syntax`] for every character in `text`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the pinned diagnostic once its raw window or EOF commits the outcome.
+    pub fn push_str_syntax(
+        &mut self,
+        text: &str,
+        observer: &mut impl FnMut(Syntax<'_>) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        if self.validator.committed.is_some() {
+            return self.validator.result();
+        }
+        let mut rest = text;
+        if !self.input_seen && !rest.is_empty() {
+            self.bytes.assume_utf8();
+            if let Some(after_bom) = rest.strip_prefix('\u{feff}') {
+                self.input_seen = true;
+                self.bytes.skip_utf8_bom();
+                self.validator.phase = 3;
+                rest = after_bom;
+            }
+        }
+        while !rest.is_empty() {
+            if self.validator.committed.is_some() {
+                return self.validator.result();
+            }
+            if self.validator.active() && self.bytes.utf8_ready() && self.validator.phase < 511 {
+                let max_bytes = 511 - self.validator.phase;
+                let mut consumed = 0_usize;
+                let mut invalid_err = None;
+                for character in rest.chars() {
+                    let width = character.len_utf8();
+                    if consumed + width > max_bytes {
+                        break;
+                    }
+                    self.input_seen = true;
+                    self.validator.phase += width;
+                    consumed += width;
+                    match self.bytes.accept_utf8(character) {
+                        Ok(()) => {
+                            self.decoded_seen += 1;
+                            self.scanner.push_input(character);
+                        }
+                        Err(err) => {
+                            invalid_err = Some(err);
+                            break;
+                        }
+                    }
+                }
+                if consumed > 0 {
+                    rest = rest.get(consumed..).unwrap_or_default();
+                    self.drain(observer);
+                    if let Some(err) = invalid_err {
+                        self.validator.invalid = Some(err);
+                    }
+                    continue;
+                }
+            }
+            let Some(character) = rest.chars().next() else {
+                break;
+            };
+            rest = rest.get(character.len_utf8()..).unwrap_or_default();
+            self.step_syntax(character, observer)?;
+        }
+        Ok(())
+    }
+
     /// Supplies bytes in any partition, retaining only an incomplete UTF prefix.
     ///
     /// Port of `readerc.go:56` (`yaml_parser_update_raw_buffer`).

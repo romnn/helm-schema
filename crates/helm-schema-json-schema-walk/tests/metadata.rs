@@ -128,3 +128,40 @@ fn canonical_json_sorts_nested_objects_and_preserves_array_order() -> Result<(),
     }
     Ok(())
 }
+
+#[test]
+fn schema_objects_index_and_compact_byte_len_match_full_index() {
+    let schema = json!({
+        "allOf": [
+            { "const": "quote: \"; control: \n; unicode: π" },
+            { "enum": [null, true, false, -12.5, 0, 42, -999_999_999] }
+        ],
+        "properties": {
+            "nested": {
+                "items": { "type": ["string", "null"] },
+                "type": "array"
+            },
+            "ref_leaf": { "$ref": "#/definitions/foo" }
+        }
+    });
+    let full = SchemaMetadataIndex::new(&schema);
+    let objects_only = SchemaMetadataIndex::new_schema_objects(&schema);
+    for ptr in [
+        "",
+        "/allOf/0",
+        "/allOf/1",
+        "/properties/nested",
+        "/properties/nested/items",
+        "/properties/ref_leaf",
+    ] {
+        let node = schema.pointer(ptr);
+        sim_assert_eq!(
+            have: node.and_then(|v| objects_only.get(v)),
+            want: node.and_then(|v| full.get(v))
+        );
+        sim_assert_eq!(
+            have: node.map(helm_schema_json_schema_walk::compact_json_byte_len),
+            want: node.map(|v| canonical_json_string(v).len())
+        );
+    }
+}

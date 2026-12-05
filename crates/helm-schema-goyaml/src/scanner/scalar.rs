@@ -1,6 +1,6 @@
 //! Scalar loop positions from go-yaml v2.4.3's `scannerc.go`.
 
-use super::{At, Scanner, is_blank, is_blankz, is_break, is_breakz};
+use super::{ScannerCore, Step, is_blank, is_blankz, is_break, is_breakz};
 use crate::types::{Error, Mark, ScalarStyle, TokenKind};
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
@@ -153,106 +153,118 @@ impl Block {
     }
 }
 
-impl Scanner {
+impl ScannerCore {
     /// Ports `yaml_parser_scan_plain_scalar`, `scannerc.go:2570`.
-    pub(super) fn plain(&mut self, mut scalar: Plain) -> Result<bool, Error> {
-        let needed = match scalar.at {
-            PlainAt::Check => 4,
-            PlainAt::Text => 2,
-            PlainAt::White | PlainAt::Indent => 1,
-        };
-        if !self.available(needed) {
-            self.at = At::Plain(scalar);
-            return Ok(false);
-        }
-        let character = self.peek(0);
-        match scalar.at {
-            PlainAt::Check => {
-                if self.document_indicator() || character == '#' {
-                    self.end_plain(scalar);
-                    return Ok(true);
-                }
-                scalar.at = PlainAt::Text;
+    pub(super) fn plain(&mut self, scalar: &mut Plain) -> Result<Step, Error> {
+        loop {
+            let needed = match scalar.at {
+                PlainAt::Check => 4,
+                PlainAt::Text => 2,
+                PlainAt::White | PlainAt::Indent => 1,
+            };
+            if !self.available(needed) {
+                return Ok(Step::Suspend);
             }
-            PlainAt::Text => {
-                if !is_blankz(character) {
-                    if character == ':' && is_blankz(self.peek(1))
-                        || self.flow_level > 0
-                            && matches!(character, ',' | '?' | '[' | ']' | '{' | '}')
+            let character = self.peek(0);
+            match scalar.at {
+                PlainAt::Check => {
+                    if self.document_indicator() || character == '#' {
+                        self.end_plain(scalar);
+                        return Ok(Step::Done);
+                    }
+                    scalar.at = PlainAt::Text;
+                }
+                PlainAt::Text => {
+                    if !is_blankz(character) {
+                        if character == ':' && is_blankz(self.peek(1))
+                            || self.flow_level > 0
+                                && matches!(character, ',' | '?' | '[' | ']' | '{' | '}')
+                        {
+                            self.end_plain(scalar);
+                            return Ok(Step::Done);
+                        }
+                        if scalar.leading_blanks {
+                            fold(
+                                &mut scalar.text,
+                                &mut scalar.leading_break,
+                                &mut scalar.trailing_breaks,
+                            );
+                            scalar.leading_blanks = false;
+                        } else if !scalar.whitespaces.is_empty() {
+                            scalar.text.push_str(&scalar.whitespaces);
+                            scalar.whitespaces.clear();
+                        }
+                        scalar.text.push(self.skip());
+                        // Consume contiguous non-blank plain characters in a tight inner loop.
+                        while self.available(2) {
+                            let next = self.peek(0);
+                            if is_blankz(next)
+                                || next == ':' && is_blankz(self.peek(1))
+                                || self.flow_level > 0
+                                    && matches!(next, ',' | '?' | '[' | ']' | '{' | '}')
+                            {
+                                break;
+                            }
+                            scalar.text.push(self.skip());
+                        }
+                        scalar.end = self.mark;
+                    } else if is_blank(character) || is_break(character) {
+                        scalar.at = PlainAt::White;
+                    } else {
+                        self.end_plain(scalar);
+                        return Ok(Step::Done);
+                    }
+                }
+                PlainAt::White => {
+                    if is_blank(character) {
+                        if scalar.leading_blanks
+                            && i32::try_from(self.mark.column).unwrap_or(i32::MAX) < scalar.indent
+                            && character == '\t'
+                        {
+                            return Err(
+                                self.error("found a tab character that violates indentation")
+                            );
+                        }
+                        if scalar.leading_blanks {
+                            self.skip();
+                        } else {
+                            scalar.whitespaces.push(self.skip());
+                        }
+                    } else if is_break(character) {
+                        if !self.available(2) {
+                            return Ok(Step::Suspend);
+                        }
+                        if scalar.leading_blanks {
+                            scalar.trailing_breaks.push(self.line());
+                        } else {
+                            scalar.whitespaces.clear();
+                            scalar.leading_break.push(self.line());
+                            scalar.leading_blanks = true;
+                        }
+                    } else {
+                        scalar.at = PlainAt::Indent;
+                    }
+                }
+                PlainAt::Indent => {
+                    if self.flow_level == 0
+                        && i32::try_from(self.mark.column).unwrap_or(i32::MAX) < scalar.indent
                     {
                         self.end_plain(scalar);
-                        return Ok(true);
+                        return Ok(Step::Done);
                     }
-                    if scalar.leading_blanks {
-                        fold(
-                            &mut scalar.text,
-                            &mut scalar.leading_break,
-                            &mut scalar.trailing_breaks,
-                        );
-                        scalar.leading_blanks = false;
-                    } else {
-                        scalar.text.push_str(&scalar.whitespaces);
-                        scalar.whitespaces.clear();
-                    }
-                    scalar.text.push(self.skip());
-                    scalar.end = self.mark;
-                } else if is_blank(character) || is_break(character) {
-                    scalar.at = PlainAt::White;
-                } else {
-                    self.end_plain(scalar);
-                    return Ok(true);
+                    scalar.at = PlainAt::Check;
                 }
-            }
-            PlainAt::White => {
-                if is_blank(character) {
-                    if scalar.leading_blanks
-                        && i32::try_from(self.mark.column).unwrap_or(i32::MAX) < scalar.indent
-                        && character == '\t'
-                    {
-                        return Err(self.error("found a tab character that violates indentation"));
-                    }
-                    if scalar.leading_blanks {
-                        self.skip();
-                    } else {
-                        scalar.whitespaces.push(self.skip());
-                    }
-                } else if is_break(character) {
-                    if !self.available(2) {
-                        self.at = At::Plain(scalar);
-                        return Ok(false);
-                    }
-                    if scalar.leading_blanks {
-                        scalar.trailing_breaks.push(self.line());
-                    } else {
-                        scalar.whitespaces.clear();
-                        scalar.leading_break.push(self.line());
-                        scalar.leading_blanks = true;
-                    }
-                } else {
-                    scalar.at = PlainAt::Indent;
-                }
-            }
-            PlainAt::Indent => {
-                if self.flow_level == 0
-                    && i32::try_from(self.mark.column).unwrap_or(i32::MAX) < scalar.indent
-                {
-                    self.end_plain(scalar);
-                    return Ok(true);
-                }
-                scalar.at = PlainAt::Check;
             }
         }
-        self.at = At::Plain(scalar);
-        Ok(true)
     }
 
-    fn end_plain(&mut self, scalar: Plain) {
+    fn end_plain(&mut self, scalar: &mut Plain) {
         if scalar.leading_blanks {
             self.simple_key_allowed = true;
         }
         self.token(
             TokenKind::Scalar {
-                value: scalar.text,
+                value: std::mem::take(&mut scalar.text),
                 style: ScalarStyle::Plain,
             },
             scalar.start,
@@ -265,159 +277,169 @@ impl Scanner {
         clippy::too_many_lines,
         reason = "One match keeps every suspended position of Go's quoted-scalar loop auditable against scannerc.go."
     )]
-    pub(super) fn quoted(&mut self, mut scalar: Quoted) -> Result<bool, Error> {
-        let needed = match scalar.at {
-            QuotedAt::Check => 4,
-            QuotedAt::Text => 2,
-            QuotedAt::White => 1,
-            QuotedAt::Hex { left, .. } => usize::from(left),
-        };
-        if !self.available(needed) {
-            self.at = At::Quoted(scalar);
-            return Ok(false);
-        }
-        let character = self.peek(0);
-        match scalar.at {
-            QuotedAt::Check => {
-                if self.document_indicator() {
-                    return Err(self.error("found unexpected document indicator"));
-                }
-                if character == '\0' {
-                    return Err(self.error("found unexpected end of stream"));
-                }
-                scalar.leading_blanks = false;
-                scalar.at = QuotedAt::Text;
+    pub(super) fn quoted(&mut self, scalar: &mut Quoted) -> Result<Step, Error> {
+        loop {
+            let needed = match scalar.at {
+                QuotedAt::Check => 4,
+                QuotedAt::Text => 2,
+                QuotedAt::White => 1,
+                QuotedAt::Hex { left, .. } => usize::from(left),
+            };
+            if !self.available(needed) {
+                return Ok(Step::Suspend);
             }
-            QuotedAt::Text => {
-                if scalar.single && character == '\'' && self.peek(1) == '\'' {
-                    self.skip();
-                    self.skip();
-                    scalar.text.push('\'');
-                } else if scalar.single && character == '\'' || !scalar.single && character == '"' {
-                    self.skip();
-                    let style = if scalar.single {
-                        ScalarStyle::SingleQuoted
-                    } else {
-                        ScalarStyle::DoubleQuoted
-                    };
-                    self.token(
-                        TokenKind::Scalar {
-                            value: scalar.text,
-                            style,
-                        },
-                        scalar.start,
-                        self.mark,
-                    );
-                    return Ok(true);
-                } else if !scalar.single && character == '\\' {
-                    if is_break(self.peek(1)) {
-                        if !self.available(3) {
-                            self.at = At::Quoted(scalar);
-                            return Ok(false);
-                        }
+            let character = self.peek(0);
+            match scalar.at {
+                QuotedAt::Check => {
+                    if self.document_indicator() {
+                        return Err(self.error("found unexpected document indicator"));
+                    }
+                    if character == '\0' {
+                        return Err(self.error("found unexpected end of stream"));
+                    }
+                    scalar.leading_blanks = false;
+                    scalar.at = QuotedAt::Text;
+                }
+                QuotedAt::Text => {
+                    if scalar.single && character == '\'' && self.peek(1) == '\'' {
                         self.skip();
-                        self.line();
-                        scalar.leading_blanks = true;
+                        self.skip();
+                        scalar.text.push('\'');
+                    } else if scalar.single && character == '\''
+                        || !scalar.single && character == '"'
+                    {
+                        self.skip();
+                        let style = if scalar.single {
+                            ScalarStyle::SingleQuoted
+                        } else {
+                            ScalarStyle::DoubleQuoted
+                        };
+                        let end = self.mark;
+                        self.token(
+                            TokenKind::Scalar {
+                                value: std::mem::take(&mut scalar.text),
+                                style,
+                            },
+                            scalar.start,
+                            end,
+                        );
+                        return Ok(Step::Done);
+                    } else if !scalar.single && character == '\\' {
+                        if is_break(self.peek(1)) {
+                            if !self.available(3) {
+                                return Ok(Step::Suspend);
+                            }
+                            self.skip();
+                            self.line();
+                            scalar.leading_blanks = true;
+                            scalar.at = QuotedAt::White;
+                        } else {
+                            let escape = self.peek(1);
+                            let value = match escape {
+                                '0' => Some('\0'),
+                                'a' => Some('\u{7}'),
+                                'b' => Some('\u{8}'),
+                                't' | '\t' => Some('\t'),
+                                'n' => Some('\n'),
+                                'v' => Some('\u{b}'),
+                                'f' => Some('\u{c}'),
+                                'r' => Some('\r'),
+                                'e' => Some('\u{1b}'),
+                                ' ' => Some(' '),
+                                '"' => Some('"'),
+                                '\'' => Some('\''),
+                                '\\' => Some('\\'),
+                                'N' => Some('\u{85}'),
+                                '_' => Some('\u{a0}'),
+                                'L' => Some('\u{2028}'),
+                                'P' => Some('\u{2029}'),
+                                'x' | 'u' | 'U' => None,
+                                _ => return Err(self.error("found unknown escape character")),
+                            };
+                            self.skip();
+                            self.skip();
+                            if let Some(value) = value {
+                                scalar.text.push(value);
+                            } else {
+                                scalar.at = QuotedAt::Hex {
+                                    left: match escape {
+                                        'x' => 2,
+                                        'u' => 4,
+                                        _ => 8,
+                                    },
+                                    value: 0,
+                                };
+                            }
+                        }
+                    } else if is_blankz(character) {
                         scalar.at = QuotedAt::White;
                     } else {
-                        let escape = self.peek(1);
-                        let value = match escape {
-                            '0' => Some('\0'),
-                            'a' => Some('\u{7}'),
-                            'b' => Some('\u{8}'),
-                            't' | '\t' => Some('\t'),
-                            'n' => Some('\n'),
-                            'v' => Some('\u{b}'),
-                            'f' => Some('\u{c}'),
-                            'r' => Some('\r'),
-                            'e' => Some('\u{1b}'),
-                            ' ' => Some(' '),
-                            '"' => Some('"'),
-                            '\'' => Some('\''),
-                            '\\' => Some('\\'),
-                            'N' => Some('\u{85}'),
-                            '_' => Some('\u{a0}'),
-                            'L' => Some('\u{2028}'),
-                            'P' => Some('\u{2029}'),
-                            'x' | 'u' | 'U' => None,
-                            _ => return Err(self.error("found unknown escape character")),
-                        };
-                        self.skip();
-                        self.skip();
-                        if let Some(value) = value {
-                            scalar.text.push(value);
-                        } else {
-                            scalar.at = QuotedAt::Hex {
-                                left: match escape {
-                                    'x' => 2,
-                                    'u' => 4,
-                                    _ => 8,
-                                },
-                                value: 0,
-                            };
+                        scalar.text.push(self.skip());
+                        while self.available(2) {
+                            let next = self.peek(0);
+                            if is_blankz(next)
+                                || scalar.single && next == '\''
+                                || !scalar.single && matches!(next, '"' | '\\')
+                            {
+                                break;
+                            }
+                            scalar.text.push(self.skip());
                         }
                     }
-                } else if is_blankz(character) {
-                    scalar.at = QuotedAt::White;
-                } else {
-                    scalar.text.push(self.skip());
                 }
-            }
-            QuotedAt::Hex { left, value } => {
-                let Some(digit) = character.to_digit(16) else {
-                    return Err(self.error("did not find expected hexdecimal number"));
-                };
-                self.skip();
-                let value = (value << 4) + digit;
-                if left == 1 {
-                    let Some(character) = char::from_u32(value) else {
-                        return Err(self.error("found invalid Unicode character escape code"));
+                QuotedAt::Hex { left, value } => {
+                    let Some(digit) = character.to_digit(16) else {
+                        return Err(self.error("did not find expected hexdecimal number"));
                     };
-                    scalar.text.push(character);
-                    scalar.at = QuotedAt::Text;
-                } else {
-                    scalar.at = QuotedAt::Hex {
-                        left: left - 1,
-                        value,
-                    };
+                    self.skip();
+                    let value = (value << 4) + digit;
+                    if left == 1 {
+                        let Some(character) = char::from_u32(value) else {
+                            return Err(self.error("found invalid Unicode character escape code"));
+                        };
+                        scalar.text.push(character);
+                        scalar.at = QuotedAt::Text;
+                    } else {
+                        scalar.at = QuotedAt::Hex {
+                            left: left - 1,
+                            value,
+                        };
+                    }
                 }
-            }
-            QuotedAt::White => {
-                if is_blank(character) {
-                    if scalar.leading_blanks {
-                        self.skip();
+                QuotedAt::White => {
+                    if is_blank(character) {
+                        if scalar.leading_blanks {
+                            self.skip();
+                        } else {
+                            scalar.whitespaces.push(self.skip());
+                        }
+                    } else if is_break(character) {
+                        if !self.available(2) {
+                            return Ok(Step::Suspend);
+                        }
+                        if scalar.leading_blanks {
+                            scalar.trailing_breaks.push(self.line());
+                        } else {
+                            scalar.whitespaces.clear();
+                            scalar.leading_break.push(self.line());
+                            scalar.leading_blanks = true;
+                        }
                     } else {
-                        scalar.whitespaces.push(self.skip());
+                        if scalar.leading_blanks {
+                            fold(
+                                &mut scalar.text,
+                                &mut scalar.leading_break,
+                                &mut scalar.trailing_breaks,
+                            );
+                        } else if !scalar.whitespaces.is_empty() {
+                            scalar.text.push_str(&scalar.whitespaces);
+                            scalar.whitespaces.clear();
+                        }
+                        scalar.at = QuotedAt::Check;
                     }
-                } else if is_break(character) {
-                    if !self.available(2) {
-                        self.at = At::Quoted(scalar);
-                        return Ok(false);
-                    }
-                    if scalar.leading_blanks {
-                        scalar.trailing_breaks.push(self.line());
-                    } else {
-                        scalar.whitespaces.clear();
-                        scalar.leading_break.push(self.line());
-                        scalar.leading_blanks = true;
-                    }
-                } else {
-                    if scalar.leading_blanks {
-                        fold(
-                            &mut scalar.text,
-                            &mut scalar.leading_break,
-                            &mut scalar.trailing_breaks,
-                        );
-                    } else {
-                        scalar.text.push_str(&scalar.whitespaces);
-                        scalar.whitespaces.clear();
-                    }
-                    scalar.at = QuotedAt::Check;
                 }
             }
         }
-        self.at = At::Quoted(scalar);
-        Ok(true)
     }
 
     /// Ports `yaml_parser_scan_block_scalar` (`scannerc.go:2072`) and
@@ -426,175 +448,183 @@ impl Scanner {
         clippy::too_many_lines,
         reason = "One match keeps the block-scalar header, indentation and chomping registers in Go's transition order."
     )]
-    pub(super) fn block(&mut self, mut scalar: Block) -> Result<bool, Error> {
-        let needed = if scalar.at == BlockAt::ContentBreak {
-            2
-        } else {
-            1
-        };
-        if !self.available(needed) {
-            self.at = At::Block(scalar);
-            return Ok(false);
-        }
-        let character = self.peek(0);
-        match scalar.at {
-            BlockAt::HeaderFirst => {
-                if matches!(character, '+' | '-') {
-                    scalar.chomping = if character == '+' { 1 } else { -1 };
-                    self.skip();
-                    scalar.at = BlockAt::HeaderAfterChomp;
-                } else if character.is_ascii_digit() {
-                    scalar.increment = self.block_increment(character)?;
-                    self.skip();
-                    scalar.at = BlockAt::HeaderAfterIndent;
-                } else {
+    pub(super) fn block(&mut self, scalar: &mut Block) -> Result<Step, Error> {
+        loop {
+            let needed = if scalar.at == BlockAt::ContentBreak {
+                2
+            } else {
+                1
+            };
+            if !self.available(needed) {
+                return Ok(Step::Suspend);
+            }
+            let character = self.peek(0);
+            match scalar.at {
+                BlockAt::HeaderFirst => {
+                    if matches!(character, '+' | '-') {
+                        scalar.chomping = if character == '+' { 1 } else { -1 };
+                        self.skip();
+                        scalar.at = BlockAt::HeaderAfterChomp;
+                    } else if character.is_ascii_digit() {
+                        scalar.increment = self.block_increment(character)?;
+                        self.skip();
+                        scalar.at = BlockAt::HeaderAfterIndent;
+                    } else {
+                        scalar.at = BlockAt::HeaderWhite;
+                    }
+                }
+                BlockAt::HeaderAfterChomp => {
+                    if character.is_ascii_digit() {
+                        scalar.increment = self.block_increment(character)?;
+                        self.skip();
+                    }
                     scalar.at = BlockAt::HeaderWhite;
                 }
-            }
-            BlockAt::HeaderAfterChomp => {
-                if character.is_ascii_digit() {
-                    scalar.increment = self.block_increment(character)?;
-                    self.skip();
-                }
-                scalar.at = BlockAt::HeaderWhite;
-            }
-            BlockAt::HeaderAfterIndent => {
-                if matches!(character, '+' | '-') {
-                    scalar.chomping = if character == '+' { 1 } else { -1 };
-                    self.skip();
-                }
-                scalar.at = BlockAt::HeaderWhite;
-            }
-            BlockAt::HeaderWhite => {
-                if is_blank(character) {
-                    self.skip();
-                } else if character == '#' {
-                    scalar.at = BlockAt::HeaderComment;
-                } else {
-                    scalar.at = BlockAt::HeaderEnd;
-                }
-            }
-            BlockAt::HeaderComment => {
-                if is_breakz(character) {
-                    scalar.at = BlockAt::HeaderEnd;
-                } else {
-                    self.skip();
-                }
-            }
-            BlockAt::HeaderEnd => {
-                if !is_breakz(character) {
-                    return Err(self.error("did not find expected comment or line break"));
-                }
-                if is_break(character) {
-                    if !self.available(2) {
-                        self.at = At::Block(scalar);
-                        return Ok(false);
+                BlockAt::HeaderAfterIndent => {
+                    if matches!(character, '+' | '-') {
+                        scalar.chomping = if character == '+' { 1 } else { -1 };
+                        self.skip();
                     }
-                    self.line();
+                    scalar.at = BlockAt::HeaderWhite;
                 }
-                scalar.end = self.mark;
-                if scalar.increment > 0 {
-                    scalar.indent = usize::try_from(if self.indent >= 0 {
-                        self.indent + scalar.increment
+                BlockAt::HeaderWhite => {
+                    if is_blank(character) {
+                        self.skip();
+                    } else if character == '#' {
+                        scalar.at = BlockAt::HeaderComment;
                     } else {
-                        scalar.increment
-                    })
-                    .unwrap_or(0);
-                }
-                scalar.at = BlockAt::BreakSpaces;
-            }
-            BlockAt::BreakSpaces => {
-                if (scalar.indent == 0 || self.mark.column < scalar.indent) && character == ' ' {
-                    self.skip();
-                } else {
-                    scalar.max_indent = scalar.max_indent.max(self.mark.column);
-                    if (scalar.indent == 0 || self.mark.column < scalar.indent) && character == '\t'
-                    {
-                        return Err(self.error(
-                            "found a tab character where an indentation space is expected",
-                        ));
+                        scalar.at = BlockAt::HeaderEnd;
                     }
-                    scalar.at = BlockAt::BreakNext;
                 }
-            }
-            BlockAt::BreakNext => {
-                if is_break(character) {
-                    if !self.available(2) {
-                        self.at = At::Block(scalar);
-                        return Ok(false);
+                BlockAt::HeaderComment => {
+                    if is_breakz(character) {
+                        scalar.at = BlockAt::HeaderEnd;
+                    } else {
+                        self.skip();
                     }
-                    scalar.trailing_breaks.push(self.line());
+                }
+                BlockAt::HeaderEnd => {
+                    if !is_breakz(character) {
+                        return Err(self.error("did not find expected comment or line break"));
+                    }
+                    if is_break(character) {
+                        if !self.available(2) {
+                            return Ok(Step::Suspend);
+                        }
+                        self.line();
+                    }
                     scalar.end = self.mark;
-                    scalar.at = BlockAt::BreakSpaces;
-                } else {
-                    if scalar.indent == 0 {
-                        scalar.indent = scalar
-                            .max_indent
-                            .max(usize::try_from(self.indent + 1).unwrap_or(0))
-                            .max(1);
+                    if scalar.increment > 0 {
+                        scalar.indent = usize::try_from(if self.indent >= 0 {
+                            self.indent + scalar.increment
+                        } else {
+                            scalar.increment
+                        })
+                        .unwrap_or(0);
                     }
-                    scalar.at = BlockAt::ContentStart;
+                    scalar.at = BlockAt::BreakSpaces;
                 }
-            }
-            BlockAt::ContentStart => {
-                if self.mark.column != scalar.indent || character == '\0' {
-                    if scalar.chomping != -1 {
+                BlockAt::BreakSpaces => {
+                    if (scalar.indent == 0 || self.mark.column < scalar.indent) && character == ' '
+                    {
+                        self.skip();
+                        while self.available(1)
+                            && (scalar.indent == 0 || self.mark.column < scalar.indent)
+                            && self.peek(0) == ' '
+                        {
+                            self.skip();
+                        }
+                    } else {
+                        scalar.max_indent = scalar.max_indent.max(self.mark.column);
+                        if (scalar.indent == 0 || self.mark.column < scalar.indent)
+                            && character == '\t'
+                        {
+                            return Err(self.error(
+                                "found a tab character where an indentation space is expected",
+                            ));
+                        }
+                        scalar.at = BlockAt::BreakNext;
+                    }
+                }
+                BlockAt::BreakNext => {
+                    if is_break(character) {
+                        if !self.available(2) {
+                            return Ok(Step::Suspend);
+                        }
+                        scalar.trailing_breaks.push(self.line());
+                        scalar.end = self.mark;
+                        scalar.at = BlockAt::BreakSpaces;
+                    } else {
+                        if scalar.indent == 0 {
+                            scalar.indent = scalar
+                                .max_indent
+                                .max(usize::try_from(self.indent + 1).unwrap_or(0))
+                                .max(1);
+                        }
+                        scalar.at = BlockAt::ContentStart;
+                    }
+                }
+                BlockAt::ContentStart => {
+                    if self.mark.column != scalar.indent || character == '\0' {
+                        if scalar.chomping != -1 {
+                            scalar.text.push_str(&scalar.leading_break);
+                        }
+                        if scalar.chomping == 1 {
+                            scalar.text.push_str(&scalar.trailing_breaks);
+                        }
+                        let style = if scalar.literal {
+                            ScalarStyle::Literal
+                        } else {
+                            ScalarStyle::Folded
+                        };
+                        self.token(
+                            TokenKind::Scalar {
+                                value: std::mem::take(&mut scalar.text),
+                                style,
+                            },
+                            scalar.start,
+                            scalar.end,
+                        );
+                        return Ok(Step::Done);
+                    }
+                    let trailing_blank = is_blank(character);
+                    if !scalar.literal
+                        && !scalar.leading_blank
+                        && !trailing_blank
+                        && scalar.leading_break.starts_with('\n')
+                    {
+                        if scalar.trailing_breaks.is_empty() {
+                            scalar.text.push(' ');
+                        }
+                    } else {
                         scalar.text.push_str(&scalar.leading_break);
                     }
-                    if scalar.chomping == 1 {
-                        scalar.text.push_str(&scalar.trailing_breaks);
-                    }
-                    let style = if scalar.literal {
-                        ScalarStyle::Literal
+                    scalar.leading_break.clear();
+                    scalar.text.push_str(&scalar.trailing_breaks);
+                    scalar.trailing_breaks.clear();
+                    scalar.leading_blank = is_blank(character);
+                    scalar.at = BlockAt::Content;
+                }
+                BlockAt::Content => {
+                    if is_breakz(character) {
+                        scalar.at = BlockAt::ContentBreak;
                     } else {
-                        ScalarStyle::Folded
-                    };
-                    self.token(
-                        TokenKind::Scalar {
-                            value: scalar.text,
-                            style,
-                        },
-                        scalar.start,
-                        scalar.end,
-                    );
-                    return Ok(true);
-                }
-                let trailing_blank = is_blank(character);
-                if !scalar.literal
-                    && !scalar.leading_blank
-                    && !trailing_blank
-                    && scalar.leading_break.starts_with('\n')
-                {
-                    if scalar.trailing_breaks.is_empty() {
-                        scalar.text.push(' ');
+                        scalar.text.push(self.skip());
+                        while self.available(1) && !is_breakz(self.peek(0)) {
+                            scalar.text.push(self.skip());
+                        }
                     }
-                } else {
-                    scalar.text.push_str(&scalar.leading_break);
                 }
-                scalar.leading_break.clear();
-                scalar.text.push_str(&scalar.trailing_breaks);
-                scalar.trailing_breaks.clear();
-                scalar.leading_blank = is_blank(character);
-                scalar.at = BlockAt::Content;
-            }
-            BlockAt::Content => {
-                if is_breakz(character) {
-                    scalar.at = BlockAt::ContentBreak;
-                } else {
-                    scalar.text.push(self.skip());
+                BlockAt::ContentBreak => {
+                    if is_break(character) {
+                        scalar.leading_break.push(self.line());
+                    }
+                    scalar.end = self.mark;
+                    scalar.max_indent = 0;
+                    scalar.at = BlockAt::BreakSpaces;
                 }
-            }
-            BlockAt::ContentBreak => {
-                if is_break(character) {
-                    scalar.leading_break.push(self.line());
-                }
-                scalar.end = self.mark;
-                scalar.max_indent = 0;
-                scalar.at = BlockAt::BreakSpaces;
             }
         }
-        self.at = At::Block(scalar);
-        Ok(true)
     }
 
     /// Ports the indentation indicator in `yaml_parser_scan_block_scalar`, `scannerc.go:2072`.

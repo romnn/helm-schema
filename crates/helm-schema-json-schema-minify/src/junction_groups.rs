@@ -8,7 +8,7 @@ use helm_schema_json_schema_walk::{
 };
 use serde_json::{Value, json};
 
-use crate::{has_reference_scope, protected_reference_targets, value_address};
+use crate::{has_reference_scope, is_pure_ref_object, protected_reference_targets, value_address};
 
 #[cfg(test)]
 #[path = "tests/junction_groups.rs"]
@@ -161,10 +161,23 @@ fn splice_junctions(
 
 #[tracing::instrument(skip_all)]
 pub(crate) fn share_reference_groups(schema: &mut Value) {
-    share_groups(schema, MIN_GROUPED_REFERENCES);
+    share_groups_with_mode(schema, MIN_GROUPED_REFERENCES, false, true);
 }
 
+#[allow(
+    dead_code,
+    reason = "entry point retained for tests and non-plain callers"
+)]
 pub(crate) fn share_groups(schema: &mut Value, minimum: usize) -> Vec<String> {
+    share_groups_with_mode(schema, minimum, false, true)
+}
+
+pub(crate) fn share_groups_with_mode(
+    schema: &mut Value,
+    minimum: usize,
+    plain_refs_only: bool,
+    has_scoped: bool,
+) -> Vec<String> {
     if !draft_07(schema) {
         return Vec::new();
     }
@@ -174,7 +187,7 @@ pub(crate) fn share_groups(schema: &mut Value, minimum: usize) -> Vec<String> {
     };
     let prefix = GENERATED_DEFINITIONS.reference("");
     let mut demand = AHashMap::<String, usize>::new();
-    visit_junctions(schema, minimum, &mut |_, _, items| {
+    visit_junctions(schema, minimum, has_scoped, &mut |_, _, items| {
         for reference in items
             .iter()
             .filter_map(|item| pure_reference(item, &prefix))
@@ -189,8 +202,13 @@ pub(crate) fn share_groups(schema: &mut Value, minimum: usize) -> Vec<String> {
     if !demand.values().any(|count| *count > 1) {
         return Vec::new();
     }
-    let Some(protected) = protected_reference_targets(schema) else {
-        return Vec::new();
+    let protected = if plain_refs_only {
+        None
+    } else {
+        let Some(protected) = protected_reference_targets(schema) else {
+            return Vec::new();
+        };
+        Some(protected)
     };
     let mut demand = demand.into_iter().collect::<Vec<_>>();
     // Adjacent ranks put the most widely reused operands in the same intervals.
@@ -208,9 +226,9 @@ pub(crate) fn share_groups(schema: &mut Value, minimum: usize) -> Vec<String> {
         .collect::<AHashMap<_, _>>();
     let mut groups = ReferenceGroups::default();
     let mut roots = AHashMap::new();
-    visit_junctions(schema, minimum, &mut |node, keyword, items| {
+    visit_junctions(schema, minimum, has_scoped, &mut |node, keyword, items| {
         let address = value_address(node);
-        if protected.contains(&address) {
+        if protected.as_ref().is_some_and(|set| set.contains(&address)) {
             return;
         }
         let mut operands = items
@@ -236,7 +254,7 @@ pub(crate) fn share_groups(schema: &mut Value, minimum: usize) -> Vec<String> {
         return Vec::new();
     }
 
-    groups.rewrite_junctions(schema, &roots, &references, &names, &prefix);
+    groups.rewrite_junctions(schema, &roots, &references, &names, &prefix, has_scoped);
     let Some(definitions) = schema.get_mut(keyword).and_then(Value::as_object_mut) else {
         return Vec::new();
     };
@@ -257,8 +275,12 @@ pub(crate) fn share_groups(schema: &mut Value, minimum: usize) -> Vec<String> {
 fn visit_junctions(
     node: &Value,
     minimum: usize,
+    has_scoped: bool,
     visit: &mut impl FnMut(&Value, &'static str, &[Value]),
 ) {
+    if is_pure_ref_object(node) {
+        return;
+    }
     if let Some(keyword) = junction_keyword(node)
         && let Some(items) = node.get(keyword).and_then(Value::as_array)
         && items.len() >= minimum
@@ -266,8 +288,8 @@ fn visit_junctions(
         visit(node, keyword, items);
     }
     visit_subschemas(node, ReferenceSiblings::Visit, &mut |child| {
-        if !has_reference_scope(child) {
-            visit_junctions(child, minimum, visit);
+        if !has_scoped || !has_reference_scope(child) {
+            visit_junctions(child, minimum, has_scoped, visit);
         }
     });
 }
@@ -399,12 +421,16 @@ impl ReferenceGroups {
         references: &[String],
         names: &[Option<String>],
         prefix: &str,
+        has_scoped: bool,
     ) {
+        if is_pure_ref_object(node) {
+            return;
+        }
         let address = value_address(node);
         // Descendant positions must be processed before a parent moves its arms.
         visit_subschemas_mut(node, ReferenceSiblings::Visit, &mut |child| {
-            if !has_reference_scope(child) {
-                self.rewrite_junctions(child, roots, references, names, prefix);
+            if !has_scoped || !has_reference_scope(child) {
+                self.rewrite_junctions(child, roots, references, names, prefix, has_scoped);
             }
         });
         let Some(&(keyword, root)) = roots.get(&address) else {

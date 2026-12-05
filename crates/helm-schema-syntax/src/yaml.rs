@@ -529,11 +529,9 @@ fn read_first_document(text: &str) -> Result<(Vec<Token>, Vec<Event>), LayoutUnc
         }
         Ok(())
     };
-    for character in text.chars() {
-        reader
-            .step_syntax(character, &mut observe)
-            .map_err(|_| LayoutUncertainty::Parse)?;
-    }
+    reader
+        .push_str_syntax(text, &mut observe)
+        .map_err(|_| LayoutUncertainty::Parse)?;
     reader
         .finish_syntax(&mut observe)
         .map_err(|_| LayoutUncertainty::Parse)?;

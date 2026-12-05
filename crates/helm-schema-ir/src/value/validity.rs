@@ -15,6 +15,43 @@ use std::rc::Rc;
 use ahash::AHashMap;
 use helm_schema_core::{ConditionalGuard, Predicate, Validity, ValidityAtom, ValuesPath};
 
+/// Precomputed `BTreeSet` probes for one non-root instance scope so `validity_reading` never
+/// allocates parent or descendant-bound `ValuesPath` keys on hot queries.
+#[derive(Debug)]
+struct ScopeBounds {
+    ancestors: Box<[ValuesPath]>,
+    first_child: ValuesPath,
+}
+
+impl ScopeBounds {
+    fn new(scope: &ValuesPath) -> Self {
+        let mut ancestors = Vec::new();
+        let mut ancestor = scope.parent();
+        while let Some(parent) = ancestor {
+            ancestor = parent.parent();
+            ancestors.push(parent);
+        }
+        let mut first_child = scope.clone();
+        first_child.push("\0");
+        Self {
+            ancestors: ancestors.into_boxed_slice(),
+            first_child,
+        }
+    }
+
+    fn overlaps(&self, paths: &BTreeSet<ValuesPath>, scope: &ValuesPath) -> bool {
+        paths.contains(scope)
+            || self
+                .ancestors
+                .iter()
+                .any(|ancestor| paths.contains(ancestor))
+            || paths
+                .range(&self.first_child..)
+                .next()
+                .is_some_and(|path| path.is_descendant_of(scope))
+    }
+}
+
 /// The chain nodes and atoms of one analysis, and the atoms each node holds with its anchors'.
 #[derive(Debug, Default)]
 pub(super) struct Chain {
@@ -24,6 +61,7 @@ pub(super) struct Chain {
     atom_ids: AHashMap<(Predicate, bool, Option<Predicate>), u32>,
     atoms: Vec<ValidityAtom>,
     conditions: AHashMap<Predicate, Option<ConditionalGuard>>,
+    scope_bounds: AHashMap<ValuesPath, ScopeBounds>,
 }
 
 impl Chain {
@@ -177,6 +215,10 @@ impl Heads {
         self.0.is_empty()
     }
 
+    pub(super) fn len(&self) -> usize {
+        self.0.len()
+    }
+
     /// Whether an effect ran in a chart instance below the root.
     pub(super) fn has_instance_scopes(&self) -> bool {
         self.0.keys().any(|scope| scope.segments().next().is_some())
@@ -275,21 +317,95 @@ impl super::Arena {
         paths: &BTreeSet<ValuesPath>,
         instance: Option<&ValuesPath>,
     ) -> Option<Validity> {
-        let reads_global = paths.iter().any(|path| {
-            path.segments()
-                .next()
-                .and_then(helm_schema_core::Segment::literal)
-                == Some("global")
-        });
-        self.validity_of(heads, |scope| {
-            scope.segments().next().is_none()
+        if heads.is_empty() {
+            return None;
+        }
+        if !heads.has_instance_scopes() {
+            return heads.0.values().next().cloned();
+        }
+        let reads_global = !paths.is_empty() && paths_contain_global(paths);
+        let mut chain = self.validity.borrow_mut();
+        let mut conjoined: Option<Validity> = None;
+        for (scope, head) in heads.0.iter() {
+            let selected = scope.segments().next().is_none()
                 || (reads_global
                     && instance
                         .is_some_and(|owner| owner == scope || owner.is_descendant_of(scope)))
-                || paths.iter().any(|path| {
-                    path == scope || path.is_descendant_of(scope) || scope.is_descendant_of(path)
-                })
-        })
+                || chain.paths_overlap_scope(paths, scope);
+            if !selected {
+                continue;
+            }
+            conjoined = Some(match conjoined {
+                Some(existing) => chain.both(&existing, head),
+                None => head.clone(),
+            });
+        }
+        conjoined
+    }
+
+    /// Bitmask of scopes in `heads` selected by `paths` (for `heads.len() <= 128`).
+    pub(super) fn validity_scope_mask_for_paths(
+        &self,
+        heads: &Heads,
+        paths: &BTreeSet<ValuesPath>,
+        instance: Option<&ValuesPath>,
+    ) -> u128 {
+        let reads_global = !paths.is_empty() && paths_contain_global(paths);
+        let mut chain = self.validity.borrow_mut();
+        let mut mask = 0_u128;
+        for (bit, scope) in heads.0.keys().enumerate() {
+            let selected = scope.segments().next().is_none()
+                || (reads_global
+                    && instance
+                        .is_some_and(|owner| owner == scope || owner.is_descendant_of(scope)))
+                || chain.paths_overlap_scope(paths, scope);
+            if selected && bit < 128 {
+                mask |= 1_u128 << bit;
+            }
+        }
+        mask
+    }
+
+    /// Bitmask of scopes in `heads` selected by a single `path` (for `heads.len() <= 128`).
+    pub(super) fn validity_scope_mask_for_path(
+        heads: &Heads,
+        path: &ValuesPath,
+        instance: Option<&ValuesPath>,
+    ) -> u128 {
+        let reads_global = path_is_global(path);
+        let mut mask = 0_u128;
+        for (bit, scope) in heads.0.keys().enumerate() {
+            let selected = scope.segments().next().is_none()
+                || (reads_global
+                    && instance
+                        .is_some_and(|owner| owner == scope || owner.is_descendant_of(scope)))
+                || path == scope
+                || path.is_descendant_of(scope)
+                || scope.is_descendant_of(path);
+            if selected && bit < 128 {
+                mask |= 1_u128 << bit;
+            }
+        }
+        mask
+    }
+
+    /// Conjoins the heads whose bit is set in `mask`, in `heads` key order.
+    pub(super) fn validity_for_scope_mask(&self, heads: &Heads, mask: u128) -> Option<Validity> {
+        if mask == 0 {
+            return None;
+        }
+        let mut chain = self.validity.borrow_mut();
+        let mut conjoined: Option<Validity> = None;
+        for (bit, head) in heads.0.values().enumerate() {
+            if bit >= 128 || (mask & (1_u128 << bit)) == 0 {
+                continue;
+            }
+            conjoined = Some(match conjoined {
+                Some(existing) => chain.both(&existing, head),
+                None => head.clone(),
+            });
+        }
+        conjoined
     }
 
     /// The conjunction of the heads of `instance` and its enclosing ancestors (always including the
@@ -327,6 +443,48 @@ impl super::Arena {
             });
         }
         conjoined
+    }
+}
+
+fn path_is_global(path: &ValuesPath) -> bool {
+    matches!(
+        path.segments().next(),
+        Some(helm_schema_core::Segment::Literal(segment)) if segment == "global"
+    )
+}
+
+fn paths_contain_global(paths: &BTreeSet<ValuesPath>) -> bool {
+    static GLOBAL: std::sync::LazyLock<ValuesPath> =
+        std::sync::LazyLock::new(|| ValuesPath::from_segments(["global"]));
+    static GLOBAL_FIRST_CHILD: std::sync::LazyLock<ValuesPath> = std::sync::LazyLock::new(|| {
+        let mut path = ValuesPath::from_segments(["global"]);
+        path.push("\0");
+        path
+    });
+    paths.contains(&*GLOBAL)
+        || paths
+            .range(&*GLOBAL_FIRST_CHILD..)
+            .next()
+            .is_some_and(|path| path.is_descendant_of(&GLOBAL))
+}
+
+impl Chain {
+    fn paths_overlap_scope(&mut self, paths: &BTreeSet<ValuesPath>, scope: &ValuesPath) -> bool {
+        if paths.is_empty() {
+            return false;
+        }
+        if paths.len() <= 8 {
+            return paths.iter().any(|path| {
+                path == scope || path.is_descendant_of(scope) || scope.is_descendant_of(path)
+            });
+        }
+        if let Some(bounds) = self.scope_bounds.get(scope) {
+            return bounds.overlaps(paths, scope);
+        }
+        let bounds = ScopeBounds::new(scope);
+        let overlaps = bounds.overlaps(paths, scope);
+        self.scope_bounds.insert(scope.clone(), bounds);
+        overlaps
     }
 }
 

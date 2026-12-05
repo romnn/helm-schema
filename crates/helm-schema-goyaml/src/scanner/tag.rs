@@ -1,6 +1,6 @@
 //! Directive, anchor and tag loops from go-yaml v2.4.3's `scannerc.go`.
 
-use super::{At, Scanner, is_alpha, is_blank, is_blankz, is_break, is_breakz};
+use super::{ScannerCore, Step, is_alpha, is_blank, is_blankz, is_break, is_breakz};
 use crate::types::{Error, Mark, TokenKind};
 
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
@@ -96,18 +96,17 @@ impl Directive {
     }
 }
 
-impl Scanner {
+impl ScannerCore {
     /// Ports `yaml_parser_scan_tag` (`scannerc.go:1838`) and
     /// `yaml_parser_scan_tag_handle` (`scannerc.go:1923`).
-    pub(super) fn tag(&mut self, mut tag: Tag) -> Result<bool, Error> {
+    pub(super) fn tag(&mut self, tag: &mut Tag) -> Result<Step, Error> {
         let needed = match tag.at {
             TagAt::Start => 2,
             TagAt::Uri if tag.uri.escaped_left != 0 || self.peek(0) == '%' => 3,
             TagAt::Handle | TagAt::Uri | TagAt::CanonicalEnd | TagAt::End => 1,
         };
         if !self.available(needed) {
-            self.at = At::Tag(tag);
-            return Ok(false);
+            return Ok(Step::Suspend);
         }
         let character = self.peek(0);
         match tag.at {
@@ -139,8 +138,7 @@ impl Scanner {
             }
             TagAt::Uri => {
                 if self.uri(&mut tag.uri)? {
-                    self.at = At::Tag(tag);
-                    return Ok(true);
+                    return Ok(Step::Continue);
                 }
                 if !tag.uri.has_tag {
                     return Err(self.error("did not find expected tag URI"));
@@ -167,12 +165,16 @@ impl Scanner {
                     tag.handle.clear();
                     suffix.push('!');
                 }
-                self.token(TokenKind::Tag(tag.handle, suffix), tag.start, self.mark);
-                return Ok(true);
+                let end = self.mark;
+                self.token(
+                    TokenKind::Tag(std::mem::take(&mut tag.handle), suffix),
+                    tag.start,
+                    end,
+                );
+                return Ok(Step::Done);
             }
         }
-        self.at = At::Tag(tag);
-        Ok(true)
+        Ok(Step::Continue)
     }
 
     /// Ports `yaml_parser_scan_tag_uri` (`scannerc.go:1968`) and
@@ -253,7 +255,7 @@ impl Scanner {
         clippy::too_many_lines,
         reason = "The directive match directly records the suspended positions of Go's mutually dependent scanning loops."
     )]
-    pub(super) fn directive(&mut self, mut directive: Directive) -> Result<bool, Error> {
+    pub(super) fn directive(&mut self, directive: &mut Directive) -> Result<Step, Error> {
         let needed = if directive.at == DirectiveAt::TagUri
             && (directive.uri.escaped_left != 0 || self.peek(0) == '%')
         {
@@ -262,8 +264,7 @@ impl Scanner {
             1
         };
         if !self.available(needed) {
-            self.at = At::Directive(directive);
-            return Ok(false);
+            return Ok(Step::Suspend);
         }
         let character = self.peek(0);
         match directive.at {
@@ -363,8 +364,7 @@ impl Scanner {
             }
             DirectiveAt::TagUri => {
                 if self.uri(&mut directive.uri)? {
-                    self.at = At::Directive(directive);
-                    return Ok(true);
+                    return Ok(Step::Continue);
                 }
                 if !directive.uri.has_tag {
                     return Err(self.error("did not find expected tag URI"));
@@ -401,18 +401,16 @@ impl Scanner {
                 }
                 if is_break(character) {
                     if !self.available(2) {
-                        self.at = At::Directive(directive);
-                        return Ok(false);
+                        return Ok(Step::Suspend);
                     }
                     self.line();
                 }
-                if let Some(kind) = directive.kind {
+                if let Some(kind) = directive.kind.take() {
                     self.token(kind, directive.start, directive.end);
                 }
-                return Ok(true);
+                return Ok(Step::Done);
             }
         }
-        self.at = At::Directive(directive);
-        Ok(true)
+        Ok(Step::Continue)
     }
 }
