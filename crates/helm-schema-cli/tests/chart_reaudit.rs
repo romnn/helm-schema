@@ -4053,7 +4053,7 @@ fn flux2_labels_require_a_string_map_alongside_eligible_sequence_layouts() -> ey
             ),
             SemanticCase::rejected(
                 "boolean notification controller label",
-                "",
+                "/notificationController/labels/unknown",
                 json!({ "notificationController": { "labels": { "unknown": true } } }),
             ),
             SemanticCase::accepted(

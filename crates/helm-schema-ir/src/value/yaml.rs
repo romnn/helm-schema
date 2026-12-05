@@ -1758,7 +1758,8 @@ impl LayoutBuilder<'_> {
         let (payload, shape) =
             self.payload_for(value, &contexts.known, enclosing, following, indentation);
         if (payload.known.is_empty() || payload.unknown != Predicate::False)
-            && let Some(capture) = captured_layout(value, &mut 128)
+            && let Some(capture) =
+                captured_layout(value, following != Continuation::Opaque, &mut 128)
         {
             return (
                 self.capture(&capture, node, ambient, following, contexts, enclosing),
@@ -3421,7 +3422,7 @@ struct CapturedLayout {
     indentation: usize,
 }
 
-fn has_captured_yaml_block(value: &super::Value, remaining: &mut usize) -> bool {
+fn has_captured_yaml_block(value: &super::Value, boundary: bool, remaining: &mut usize) -> bool {
     let Some(next) = remaining.checked_sub(1) else {
         return false;
     };
@@ -3431,7 +3432,10 @@ fn has_captured_yaml_block(value: &super::Value, remaining: &mut usize) -> bool 
             decision: _,
             yes,
             no,
-        } => has_captured_yaml_block(yes, remaining) || has_captured_yaml_block(no, remaining),
+        } => {
+            has_captured_yaml_block(yes, boundary, remaining)
+                || has_captured_yaml_block(no, boundary, remaining)
+        }
         ValueNode::Leaf(Leaf {
             datum: Datum::Text(text),
             origin: _,
@@ -3439,27 +3443,32 @@ fn has_captured_yaml_block(value: &super::Value, remaining: &mut usize) -> bool 
             super::text::TextTerm::Capture {
                 graph,
                 strip_marker: false,
-            } => starts_yaml_block(graph, remaining),
+            } => starts_yaml_block(graph, boundary, remaining),
             super::text::TextTerm::Indent {
                 value,
                 width: _,
                 newline: _,
-            } => has_captured_yaml_block(&value.value, remaining),
+            } => has_captured_yaml_block(&value.value, boundary, remaining),
             _ => false,
         },
         ValueNode::Leaf(_) => false,
     }
 }
 
-fn starts_yaml_block(graph: &TextBuffer, remaining: &mut usize) -> bool {
-    let mut parts = graph.parts.iter().peekable();
+fn starts_yaml_block(graph: &TextBuffer, boundary: bool, remaining: &mut usize) -> bool {
+    let mut parts = graph.parts.iter();
     while let Some(part) = parts.next() {
         let Some(next) = remaining.checked_sub(1) else {
             return false;
         };
         *remaining = next;
-        match part.content() {
-            TextPart::Bytes(bytes) if bytes.trim().is_empty() => {}
+        if matches!(part.content(), TextPart::Bytes(bytes) if bytes.trim().is_empty()) {
+            continue;
+        }
+        let boundary = parts
+            .find_map(|part| leading_line_break(part, remaining))
+            .unwrap_or(boundary);
+        return match part.content() {
             TextPart::Bytes(bytes) => {
                 let prefix = SPLITTER
                     .as_ref()
@@ -3468,58 +3477,63 @@ fn starts_yaml_block(graph: &TextBuffer, remaining: &mut usize) -> bool {
                         splitter.split(bytes).find(|chunk| !chunk.trim().is_empty())
                     })
                     .unwrap_or(bytes);
-                let delimiter = if parts
-                    .peek()
-                    .is_some_and(|part| starts_with_line_break(part, remaining))
-                {
-                    "\n"
-                } else {
-                    ""
-                };
-                return helm_schema_syntax::yaml_block_start(
-                    &format!("{prefix}{delimiter}00000000"),
-                    true,
-                )
-                .is_some();
+                let delimiter = if boundary { "\n" } else { "" };
+                helm_schema_syntax::yaml_block_start(&format!("{prefix}{delimiter}00000000"), true)
+                    .is_some()
             }
             TextPart::Select {
                 decision: _,
                 yes,
                 no,
             } => {
-                return starts_yaml_block(yes, remaining) || starts_yaml_block(no, remaining);
+                starts_yaml_block(yes, boundary, remaining)
+                    || starts_yaml_block(no, boundary, remaining)
             }
-            TextPart::Frozen(value) => return has_captured_yaml_block(&value.value, remaining),
-            TextPart::Unknown(_) | TextPart::Repeat(_) => return false,
-        }
+            TextPart::Frozen(value) => has_captured_yaml_block(&value.value, boundary, remaining),
+            TextPart::Unknown(_) | TextPart::Repeat(_) => false,
+        };
     }
     false
 }
 
-fn starts_with_line_break(part: &OutputNode, remaining: &mut usize) -> bool {
+// None means the fragment can be empty, and every nonempty alternative starts with a line break.
+fn leading_line_break(part: &OutputNode, remaining: &mut usize) -> Option<bool> {
     let Some(next) = remaining.checked_sub(1) else {
-        return false;
+        return Some(false);
     };
     *remaining = next;
     match part.content() {
-        TextPart::Bytes(bytes) => bytes.starts_with('\n'),
-        TextPart::Frozen(value) => {
-            Continuation::Opaque.after_value(&value.value, 0, remaining) == Continuation::LineBreak
-        }
+        TextPart::Bytes(bytes) => (!bytes.is_empty()).then(|| bytes.starts_with('\n')),
+        TextPart::Frozen(value) => Some(
+            Continuation::Opaque.after_value(&value.value, 0, remaining) == Continuation::LineBreak,
+        ),
         TextPart::Select {
             decision: _,
             yes,
             no,
-        } => [yes, no].into_iter().all(|arm| {
-            arm.parts
-                .get(0)
-                .is_some_and(|first| starts_with_line_break(first, remaining))
-        }),
-        TextPart::Unknown(_) | TextPart::Repeat(_) => false,
+        } => {
+            let arms = [yes, no].map(|arm| {
+                arm.parts
+                    .iter()
+                    .find_map(|part| leading_line_break(part, remaining))
+            });
+            if arms.contains(&Some(false)) {
+                Some(false)
+            } else if arms.contains(&None) {
+                None
+            } else {
+                Some(true)
+            }
+        }
+        TextPart::Unknown(_) | TextPart::Repeat(_) => Some(false),
     }
 }
 
-fn captured_layout(value: &FrozenValue, remaining: &mut usize) -> Option<CapturedLayout> {
+fn captured_layout(
+    value: &FrozenValue,
+    boundary: bool,
+    remaining: &mut usize,
+) -> Option<CapturedLayout> {
     *remaining = remaining.checked_sub(1)?;
     let text = match value.value.node.as_ref() {
         ValueNode::Leaf(Leaf {
@@ -3544,7 +3558,9 @@ fn captured_layout(value: &FrozenValue, remaining: &mut usize) -> Option<Capture
         }) => return None,
         ValueNode::Select { decision, yes, no } => {
             // A scalar capture retains its lexical transfer through the caller's hole.
-            if !has_captured_yaml_block(yes, remaining) && !has_captured_yaml_block(no, remaining) {
+            if !has_captured_yaml_block(yes, boundary, remaining)
+                && !has_captured_yaml_block(no, boundary, remaining)
+            {
                 return None;
             }
             let [yes, no] = [yes, no].map(|branch| {
@@ -3581,7 +3597,7 @@ fn captured_layout(value: &FrozenValue, remaining: &mut usize) -> Option<Capture
             width,
             newline,
         } => {
-            let mut capture = captured_layout(value, remaining)?;
+            let mut capture = captured_layout(value, boundary, remaining)?;
             capture.prefix = super::text::indent(&capture.prefix, *width, *newline);
             capture.indentation = capture.indentation.checked_add(*width)?;
             (capture.prefix.len() <= 64 * 1024 && capture.indentation <= 64 * 1024)

@@ -386,7 +386,7 @@ fn captured_key_uses_a_line_break_shared_by_the_selected_outputs() {
                 TextPart::Bytes(prefix.to_owned()).into(),
                 term.into(),
             ]);
-            sim_assert_eq!(have: super::starts_yaml_block(&capture, &mut 128), want: block);
+            sim_assert_eq!(have: super::starts_yaml_block(&capture, false, &mut 128), want: block);
         }
     }
 }

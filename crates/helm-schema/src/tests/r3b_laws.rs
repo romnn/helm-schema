@@ -2861,6 +2861,50 @@ fn provider_law_schema(files: &[(&str, &str)]) -> eyre::Result<Value> {
 }
 
 #[test]
+fn captured_sequence_member_keeps_its_render_guard_and_destination() -> eyre::Result<()> {
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                enabled: true
+                name: worker
+            "},
+        ),
+        (
+            "templates/_helpers.tpl",
+            indoc! {r#"
+                {{- define "accountName" -}}fixed{{- end }}
+                {{- define "pullSecrets" -}}
+                imagePullSecrets:
+                {{- if .Values.enabled }}
+                  - name: {{ .Values.name }}
+                {{- end }}
+                {{- end }}
+            "#},
+        ),
+        (
+            "templates/account.yaml",
+            indoc! {r#"
+                apiVersion: v1
+                kind: ServiceAccount
+                metadata:
+                  name: {{ include "accountName" . }}
+                {{ include "pullSecrets" . }}
+            "#},
+        ),
+    ])?;
+    let validator = jsonschema::validator_for(&schema)?;
+    for enabled in [false, true] {
+        for name in [json!(true), json!("worker")] {
+            let values = json!({ "enabled": enabled, "name": name });
+            sim_assert_eq!(have: validator.is_valid(&values), want: !enabled || name.is_string(), "{values}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn guarded_placement_reads_its_prior_effects_at_their_shared_ancestor() -> eyre::Result<()> {
     let schema = provider_law_schema(&[
         ("Chart.yaml", CHART),
