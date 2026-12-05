@@ -1067,6 +1067,42 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1config+config:helm-no-template-actions+config=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1affinity+affinity:t+affinity=null+config+config:helm-no-template-actions+4more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1affinity+affinity:t+affinity=null+config+config:helm-no-template-actions+4more@2"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "snapshotPersistence": {
+                "description": "If you use snapshots or the snapshot shard transfer mechanism, we recommend\ncreating a separate volume of the same size as your main volume so that your\ncluster won't crash if the snapshot is too big.",
+                "type": "object"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "persistence": {
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "properties": {
@@ -1497,42 +1533,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1config+config:helm-no-template-actions+config=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1affinity+affinity:t+affinity=null+config+config:helm-no-template-actions+4more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1affinity+affinity:t+affinity=null+config+config:helm-no-template-actions+4more@2"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "snapshotPersistence": {
-                "description": "If you use snapshots or the snapshot shard transfer mechanism, we recommend\ncreating a separate volume of the same size as your main volume so that your\ncluster won't crash if the snapshot is too big.",
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "persistence": {
-                "type": "object"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1affinity+affinity:t+affinity=null+config+config=null+metrics+15more"
@@ -1808,6 +1808,30 @@
                 "$ref": "#/definitions/values~1anyOf~1not~1:t+2more"
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1config+config:helm-no-template-actions+config=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1affinity+affinity:t+affinity=null+config+config=null+metrics+15more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1affinity+affinity:t+affinity=null+config+config:helm-no-template-actions+16more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "description": "checks - Readiness and liveness checks can only be enabled for either http (REST) or grpc (multiple checks not supported)\ngrpc checks are only available from k8s 1.24+ so as of per default we check http",
+            "type": "object"
           }
         }
       }
@@ -3920,30 +3944,6 @@
         "properties": {
           "config": {
             "description": "modification example for configuration to overwrite defaults",
-            "type": "object"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1config+config:helm-no-template-actions+config=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1affinity+affinity:t+affinity=null+config+config=null+metrics+15more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1affinity+affinity:t+affinity=null+config+config:helm-no-template-actions+16more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "description": "checks - Readiness and liveness checks can only be enabled for either http (REST) or grpc (multiple checks not supported)\ngrpc checks are only available from k8s 1.24+ so as of per default we check http",
             "type": "object"
           }
         }

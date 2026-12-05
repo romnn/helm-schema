@@ -4,6 +4,474 @@
   "allOf": [
     {
       "if": {
+        "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod=rclone+mcbackup.backupMethod=restic+6more"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minecraftServer": {
+                "additionalProperties": {},
+                "properties": {
+                  "extraPorts": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "type": "object"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "items": {
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minecraftServer": {
+                "additionalProperties": {},
+                "properties": {
+                  "extraPorts": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1ingress+ingress=null~1then~1ingress@2"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1ingress+ingress=null~1then~1ingress@2"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "extraDeploy": {
+                "description": "Array of extra objects to deploy with the release\nextraDeploy:\n- |\napiVersion: v1\nkind: ConfigMap\nmetadata:\nname: {{ template \"minecraft.fullname\" . }}-extra-cm\ndata:\nkey: |-\n{\n\"key\": \"value\"\n}",
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minecraftServer": {
+                "additionalProperties": {},
+                "properties": {
+                  "extraPorts": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress=null~1then~1ingress.hosts@2"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress=null~1then~1ingress.hosts@2"
+                        },
+                        "type": "array"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minecraftServer": {
+                "additionalProperties": {},
+                "properties": {
+                  "extraPorts": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null~1then~1ingress.tls"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null~1then~1ingress.tls"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minecraftServer": {
+                "additionalProperties": {},
+                "properties": {
+                  "extraPorts": {
+                    "anyOf": [
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1ingress+ingress=null~1then~1ingress"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1ingress+ingress=null~1then~1ingress"
+                        },
+                        "type": "object"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minecraftServer": {
+                "additionalProperties": {},
+                "properties": {
+                  "extraPorts": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null~1then~1ingress.tls@2"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null~1then~1ingress.tls@2"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minecraftServer": {
+                "additionalProperties": {},
+                "properties": {
+                  "extraPorts": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress=null~1then~1service"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress=null~1then~1service"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minecraftServer": {
+                "additionalProperties": {},
+                "properties": {
+                  "extraPorts": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress=null~1then~1ingress.hosts@3"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress=null~1then~1ingress.hosts@3"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minecraftServer": {
+                "additionalProperties": {},
+                "properties": {
+                  "extraPorts": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null~1then~1ingress.tls@3"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null~1then~1ingress.tls@3"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minecraftServer": {
+                "additionalProperties": {},
+                "properties": {
+                  "extraPorts": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress=null~1then~1service@2"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress=null~1then~1service@2"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minecraftServer": {
+                "additionalProperties": {},
+                "properties": {
+                  "extraPorts": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "properties": {
+                            "service": {
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "service"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "additionalProperties": {
+                          "properties": {
+                            "service": {
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "service"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minecraftServer": {
+                "additionalProperties": {},
+                "properties": {
+                  "extraPorts": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null~1then~1ingress.tls@*.hosts"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null~1then~1ingress.tls@*.hosts"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "minecraftServer": {
+                "additionalProperties": {},
+                "properties": {
+                  "extraPorts": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress=null~1then~1ingress.hosts"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "additionalProperties": {
+                          "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress=null~1then~1ingress.hosts"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "maximum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -458,111 +926,6 @@
             ]
           }
         }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1mcbackup+mcbackup.backupMethod=rclone+mcbackup.backupMethod=restic+6more"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "minecraftServer": {
-                "additionalProperties": {},
-                "properties": {
-                  "extraPorts": {
-                    "anyOf": [
-                      {
-                        "additionalProperties": {
-                          "type": "object"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "items": {
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "extraDeploy": {
-                "description": "Array of extra objects to deploy with the release\nextraDeploy:\n- |\napiVersion: v1\nkind: ConfigMap\nmetadata:\nname: {{ template \"minecraft.fullname\" . }}-extra-cm\ndata:\nkey: |-\n{\n\"key\": \"value\"\n}",
-                "type": [
-                  "array",
-                  "integer",
-                  "null",
-                  "object"
-                ]
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "minecraftServer": {
-                "additionalProperties": {},
-                "properties": {
-                  "extraPorts": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "properties": {
-                            "service": {
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "service"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "additionalProperties": {
-                          "properties": {
-                            "service": {
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "service"
-                          ],
-                          "type": "object"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        ]
       }
     },
     {
@@ -1263,7 +1626,7 @@
             "allOf": [
               {
                 "not": {
-                  "$ref": "#/definitions/constrains~1minecraftServer.serviceType@4"
+                  "$ref": "#/definitions/constrains~1minecraftServer.serviceType@6"
                 }
               },
               {
@@ -1778,7 +2141,7 @@
     "constrains/clusterIP": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20-x25"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20"
         }
       },
       "required": [
@@ -2782,7 +3145,7 @@
     "constrains/clusterIP@10": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1anyOf~1array"
+          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@2"
         }
       },
       "required": [
@@ -2793,7 +3156,7 @@
     "constrains/clusterIP@11": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@4"
+          "$ref": "#/definitions/constrains~1clusterIP~1anyOf~1array"
         }
       },
       "required": [
@@ -2804,7 +3167,7 @@
     "constrains/clusterIP@12": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20-x5b"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@4"
         }
       },
       "required": [
@@ -2815,7 +3178,7 @@
     "constrains/clusterIP@13": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@2"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@3"
         }
       },
       "required": [
@@ -2826,7 +3189,7 @@
     "constrains/clusterIP@14": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20-x5b"
         }
       },
       "required": [
@@ -2837,7 +3200,7 @@
     "constrains/clusterIP@15": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@3"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@2"
         }
       },
       "required": [
@@ -2882,7 +3245,7 @@
     "constrains/clusterIP@2": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@5"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20-x25"
         }
       },
       "required": [
@@ -2893,7 +3256,7 @@
     "constrains/clusterIP@3": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1anyOf~1array@2"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@5"
         }
       },
       "required": [
@@ -2904,7 +3267,7 @@
     "constrains/clusterIP@4": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@3"
+          "$ref": "#/definitions/constrains~1clusterIP~1anyOf~1array@2"
         }
       },
       "required": [
@@ -2915,7 +3278,7 @@
     "constrains/clusterIP@5": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@5"
+          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@3"
         }
       },
       "required": [
@@ -2926,7 +3289,7 @@
     "constrains/clusterIP@6": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object"
+          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@5"
         }
       },
       "required": [
@@ -2937,7 +3300,7 @@
     "constrains/clusterIP@7": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1object"
+          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object"
         }
       },
       "required": [
@@ -2948,7 +3311,7 @@
     "constrains/clusterIP@8": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1object@2"
+          "$ref": "#/definitions/constrains~1clusterIP~1object"
         }
       },
       "required": [
@@ -2959,7 +3322,7 @@
     "constrains/clusterIP@9": {
       "properties": {
         "clusterIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@2"
+          "$ref": "#/definitions/constrains~1clusterIP~1object@2"
         }
       },
       "required": [
@@ -3053,7 +3416,7 @@
     "constrains/externalTrafficPolicy@10": {
       "properties": {
         "externalTrafficPolicy": {
-          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@2"
+          "$ref": "#/definitions/constrains~1clusterIP~1object@2"
         }
       },
       "required": [
@@ -3064,7 +3427,7 @@
     "constrains/externalTrafficPolicy@11": {
       "properties": {
         "externalTrafficPolicy": {
-          "$ref": "#/definitions/constrains~1clusterIP~1anyOf~1array"
+          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@2"
         }
       },
       "required": [
@@ -3173,7 +3536,7 @@
     "constrains/externalTrafficPolicy@3": {
       "properties": {
         "externalTrafficPolicy": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@5"
+          "$ref": "#/definitions/constrains~1clusterIP~1anyOf~1array"
         }
       },
       "required": [
@@ -3184,7 +3547,7 @@
     "constrains/externalTrafficPolicy@4": {
       "properties": {
         "externalTrafficPolicy": {
-          "$ref": "#/definitions/constrains~1clusterIP~1anyOf~1array@2"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@5"
         }
       },
       "required": [
@@ -3195,7 +3558,7 @@
     "constrains/externalTrafficPolicy@5": {
       "properties": {
         "externalTrafficPolicy": {
-          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@3"
+          "$ref": "#/definitions/constrains~1clusterIP~1anyOf~1array@2"
         }
       },
       "required": [
@@ -3206,7 +3569,7 @@
     "constrains/externalTrafficPolicy@6": {
       "properties": {
         "externalTrafficPolicy": {
-          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@5"
+          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@3"
         }
       },
       "required": [
@@ -3217,7 +3580,7 @@
     "constrains/externalTrafficPolicy@7": {
       "properties": {
         "externalTrafficPolicy": {
-          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object"
+          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@5"
         }
       },
       "required": [
@@ -3228,7 +3591,7 @@
     "constrains/externalTrafficPolicy@8": {
       "properties": {
         "externalTrafficPolicy": {
-          "$ref": "#/definitions/constrains~1clusterIP~1object"
+          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object"
         }
       },
       "required": [
@@ -3239,7 +3602,7 @@
     "constrains/externalTrafficPolicy@9": {
       "properties": {
         "externalTrafficPolicy": {
-          "$ref": "#/definitions/constrains~1clusterIP~1object@2"
+          "$ref": "#/definitions/constrains~1clusterIP~1object"
         }
       },
       "required": [
@@ -4786,13 +5149,13 @@
           "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@3"
         },
         {
-          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@5"
+          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@4"
         },
         {
           "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@6"
         },
         {
-          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@7"
+          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@8"
         },
         {
           "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@9"
@@ -5613,10 +5976,103 @@
         }
       ]
     },
+    "constrains/hosts": {
+      "properties": {
+        "hosts": {
+          "type": [
+            "array",
+            "integer",
+            "null",
+            "object"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "constrains/ingress+ingress.enabled:t+ingress.tls:t+ingress=null": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1ingress+ingress=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.enabled:t"
+        },
+        {
+          "properties": {
+            "ingress": {
+              "properties": {
+                "tls": {
+                  "$ref": "#/definitions/t"
+                }
+              },
+              "required": [
+                "tls"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ingress"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "constrains/ingress+ingress.enabled:t+ingress=null": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1ingress+ingress=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.enabled:t"
+        }
+      ]
+    },
+    "constrains/ingress+ingress=null": {
+      "not": {
+        "anyOf": [
+          {
+            "not": {
+              "properties": {
+                "ingress": {}
+              },
+              "required": [
+                "ingress"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "properties": {
+              "ingress": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "ingress"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "constrains/ingress.enabled:t": {
+      "properties": {
+        "ingress": {
+          "$ref": "#/definitions/constrains~1enabled:t"
+        }
+      },
+      "required": [
+        "ingress"
+      ],
+      "type": "object"
+    },
     "constrains/loadBalancerClass": {
       "properties": {
         "loadBalancerClass": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@4"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20-x25"
         }
       },
       "required": [
@@ -5786,7 +6242,7 @@
     "constrains/loadBalancerClass@2": {
       "properties": {
         "loadBalancerClass": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20-x25"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@4"
         }
       },
       "required": [
@@ -5957,7 +6413,7 @@
     "constrains/loadBalancerIP@12": {
       "properties": {
         "loadBalancerIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@2"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20-x5b"
         }
       },
       "required": [
@@ -5968,7 +6424,7 @@
     "constrains/loadBalancerIP@13": {
       "properties": {
         "loadBalancerIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@2"
         }
       },
       "required": [
@@ -5979,7 +6435,7 @@
     "constrains/loadBalancerIP@14": {
       "properties": {
         "loadBalancerIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@3"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20"
         }
       },
       "required": [
@@ -5990,7 +6446,7 @@
     "constrains/loadBalancerIP@15": {
       "properties": {
         "loadBalancerIP": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20-x5b"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@3"
         }
       },
       "required": [
@@ -6744,7 +7200,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1clusterIP@4"
+              "$ref": "#/definitions/constrains~1clusterIP@5"
             }
           },
           "required": [
@@ -6895,7 +7351,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1clusterIP@14"
+              "$ref": "#/definitions/constrains~1clusterIP"
             }
           },
           "required": [
@@ -6906,7 +7362,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1clusterIP@13"
+              "$ref": "#/definitions/constrains~1clusterIP@15"
             }
           },
           "required": [
@@ -6928,7 +7384,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1clusterIP@7"
+              "$ref": "#/definitions/constrains~1clusterIP@8"
             }
           },
           "required": [
@@ -6964,7 +7420,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1clusterIP@2"
+              "$ref": "#/definitions/constrains~1clusterIP@3"
             }
           },
           "required": [
@@ -7004,7 +7460,7 @@
             {
               "properties": {
                 "minecraftServer": {
-                  "$ref": "#/definitions/constrains~1clusterIP@8"
+                  "$ref": "#/definitions/constrains~1clusterIP@9"
                 }
               },
               "required": [
@@ -7152,7 +7608,43 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1clusterIP@10"
+              "$ref": "#/definitions/constrains~1clusterIP@11"
+            }
+          },
+          "required": [
+            "minecraftServer"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "minecraftServer": {
+              "$ref": "#/definitions/constrains~1clusterIP@14"
+            }
+          },
+          "required": [
+            "minecraftServer"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "minecraftServer": {
+              "$ref": "#/definitions/constrains~1clusterIP@13"
+            }
+          },
+          "required": [
+            "minecraftServer"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1minecraftServer.clusterIP@2"
+        },
+        {
+          "properties": {
+            "minecraftServer": {
+              "$ref": "#/definitions/constrains~1clusterIP@2"
             }
           },
           "required": [
@@ -7174,21 +7666,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1clusterIP@15"
-            }
-          },
-          "required": [
-            "minecraftServer"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1minecraftServer.clusterIP@2"
-        },
-        {
-          "properties": {
-            "minecraftServer": {
-              "$ref": "#/definitions/constrains~1clusterIP"
+              "$ref": "#/definitions/constrains~1clusterIP@4"
             }
           },
           "required": [
@@ -7199,29 +7677,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1clusterIP@11"
-            }
-          },
-          "required": [
-            "minecraftServer"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "minecraftServer": {
-              "$ref": "#/definitions/constrains~1clusterIP@3"
-            }
-          },
-          "required": [
-            "minecraftServer"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "minecraftServer": {
-              "$ref": "#/definitions/constrains~1clusterIP@9"
+              "$ref": "#/definitions/constrains~1clusterIP@10"
             }
           },
           "required": [
@@ -7234,7 +7690,7 @@
             {
               "properties": {
                 "minecraftServer": {
-                  "$ref": "#/definitions/constrains~1clusterIP@5"
+                  "$ref": "#/definitions/constrains~1clusterIP@6"
                 }
               },
               "required": [
@@ -7257,7 +7713,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1externalTrafficPolicy@5"
+              "$ref": "#/definitions/constrains~1externalTrafficPolicy@6"
             }
           },
           "required": [
@@ -7289,7 +7745,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1externalTrafficPolicy@3"
+              "$ref": "#/definitions/constrains~1externalTrafficPolicy@4"
             }
           },
           "required": [
@@ -7368,7 +7824,7 @@
             {
               "properties": {
                 "minecraftServer": {
-                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@9"
+                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@10"
                 }
               },
               "required": [
@@ -7389,7 +7845,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1externalTrafficPolicy@8"
+              "$ref": "#/definitions/constrains~1externalTrafficPolicy@9"
             }
           },
           "required": [
@@ -7428,7 +7884,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1externalTrafficPolicy@10"
+              "$ref": "#/definitions/constrains~1externalTrafficPolicy@11"
             }
           },
           "required": [
@@ -7450,7 +7906,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1externalTrafficPolicy@11"
+              "$ref": "#/definitions/constrains~1externalTrafficPolicy@3"
             }
           },
           "required": [
@@ -7461,7 +7917,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1externalTrafficPolicy@4"
+              "$ref": "#/definitions/constrains~1externalTrafficPolicy@5"
             }
           },
           "required": [
@@ -7499,7 +7955,7 @@
             {
               "properties": {
                 "minecraftServer": {
-                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@6"
+                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@7"
                 }
               },
               "required": [
@@ -8290,7 +8746,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1loadBalancerClass@2"
+              "$ref": "#/definitions/constrains~1loadBalancerClass"
             }
           },
           "required": [
@@ -8301,7 +8757,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1loadBalancerClass"
+              "$ref": "#/definitions/constrains~1loadBalancerClass@2"
             }
           },
           "required": [
@@ -8358,7 +8814,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1loadBalancerIP@12"
+              "$ref": "#/definitions/constrains~1loadBalancerIP@13"
             }
           },
           "required": [
@@ -8402,7 +8858,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1loadBalancerIP@13"
+              "$ref": "#/definitions/constrains~1loadBalancerIP@14"
             }
           },
           "required": [
@@ -8533,7 +8989,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1loadBalancerIP@14"
+              "$ref": "#/definitions/constrains~1loadBalancerIP@15"
             }
           },
           "required": [
@@ -8577,7 +9033,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1loadBalancerIP@15"
+              "$ref": "#/definitions/constrains~1loadBalancerIP@12"
             }
           },
           "required": [
@@ -8936,7 +9392,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1nodePort@10"
+              "$ref": "#/definitions/constrains~1nodePort@9"
             }
           },
           "required": [
@@ -8958,7 +9414,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1nodePort@9"
+              "$ref": "#/definitions/constrains~1nodePort@10"
             }
           },
           "required": [
@@ -9021,7 +9477,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1clusterIP@4"
+                  "$ref": "#/definitions/constrains~1clusterIP@5"
                 }
               },
               "required": [
@@ -9375,7 +9831,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1clusterIP@2"
+                  "$ref": "#/definitions/constrains~1clusterIP@3"
                 }
               },
               "required": [
@@ -9413,7 +9869,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1clusterIP@7"
+                  "$ref": "#/definitions/constrains~1clusterIP@8"
                 }
               },
               "required": [
@@ -9432,7 +9888,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1clusterIP@13"
+                  "$ref": "#/definitions/constrains~1clusterIP@15"
                 }
               },
               "required": [
@@ -9473,7 +9929,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1clusterIP@14"
+                  "$ref": "#/definitions/constrains~1clusterIP"
                 }
               },
               "required": [
@@ -9537,7 +9993,7 @@
                 "minecraftServer": {
                   "properties": {
                     "rcon": {
-                      "$ref": "#/definitions/constrains~1clusterIP@8"
+                      "$ref": "#/definitions/constrains~1clusterIP@9"
                     }
                   },
                   "required": [
@@ -9575,48 +10031,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1clusterIP@15"
-                }
-              },
-              "required": [
-                "rcon"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "minecraftServer"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "minecraftServer": {
-              "properties": {
-                "rcon": {
-                  "$ref": "#/definitions/constrains~1clusterIP@11"
-                }
-              },
-              "required": [
-                "rcon"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "minecraftServer"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1minecraftServer.rcon.clusterIP@2"
-        },
-        {
-          "properties": {
-            "minecraftServer": {
-              "properties": {
-                "rcon": {
-                  "$ref": "#/definitions/constrains~1clusterIP"
+                  "$ref": "#/definitions/constrains~1clusterIP@13"
                 }
               },
               "required": [
@@ -9650,11 +10065,14 @@
           "type": "object"
         },
         {
+          "$ref": "#/definitions/constrains~1minecraftServer.rcon.clusterIP@2"
+        },
+        {
           "properties": {
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1clusterIP@3"
+                  "$ref": "#/definitions/constrains~1clusterIP@2"
                 }
               },
               "required": [
@@ -9673,7 +10091,45 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1clusterIP@9"
+                  "$ref": "#/definitions/constrains~1clusterIP@14"
+                }
+              },
+              "required": [
+                "rcon"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "minecraftServer"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "minecraftServer": {
+              "properties": {
+                "rcon": {
+                  "$ref": "#/definitions/constrains~1clusterIP@4"
+                }
+              },
+              "required": [
+                "rcon"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "minecraftServer"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "minecraftServer": {
+              "properties": {
+                "rcon": {
+                  "$ref": "#/definitions/constrains~1clusterIP@10"
                 }
               },
               "required": [
@@ -9697,7 +10153,7 @@
                 "minecraftServer": {
                   "properties": {
                     "rcon": {
-                      "$ref": "#/definitions/constrains~1clusterIP@5"
+                      "$ref": "#/definitions/constrains~1clusterIP@6"
                     }
                   },
                   "required": [
@@ -9721,7 +10177,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1clusterIP@10"
+                  "$ref": "#/definitions/constrains~1clusterIP@11"
                 }
               },
               "required": [
@@ -9744,7 +10200,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@5"
+                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@6"
                 }
               },
               "required": [
@@ -9808,7 +10264,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@8"
+                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@9"
                 }
               },
               "required": [
@@ -9886,7 +10342,7 @@
                 "minecraftServer": {
                   "properties": {
                     "rcon": {
-                      "$ref": "#/definitions/constrains~1externalTrafficPolicy@9"
+                      "$ref": "#/definitions/constrains~1externalTrafficPolicy@10"
                     }
                   },
                   "required": [
@@ -9918,7 +10374,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@3"
+                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@4"
                 }
               },
               "required": [
@@ -9989,7 +10445,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@4"
+                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@5"
                 }
               },
               "required": [
@@ -10068,7 +10524,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@10"
+                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@11"
                 }
               },
               "required": [
@@ -10111,7 +10567,7 @@
                 "minecraftServer": {
                   "properties": {
                     "rcon": {
-                      "$ref": "#/definitions/constrains~1externalTrafficPolicy@6"
+                      "$ref": "#/definitions/constrains~1externalTrafficPolicy@7"
                     }
                   },
                   "required": [
@@ -10135,7 +10591,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@11"
+                  "$ref": "#/definitions/constrains~1externalTrafficPolicy@3"
                 }
               },
               "required": [
@@ -10534,7 +10990,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1loadBalancerClass@2"
+                  "$ref": "#/definitions/constrains~1loadBalancerClass"
                 }
               },
               "required": [
@@ -10591,7 +11047,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1loadBalancerClass"
+                  "$ref": "#/definitions/constrains~1loadBalancerClass@2"
                 }
               },
               "required": [
@@ -10691,7 +11147,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1loadBalancerIP@13"
+                  "$ref": "#/definitions/constrains~1loadBalancerIP@14"
                 }
               },
               "required": [
@@ -10767,7 +11223,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1loadBalancerIP@12"
+                  "$ref": "#/definitions/constrains~1loadBalancerIP@13"
                 }
               },
               "required": [
@@ -10942,7 +11398,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1loadBalancerIP@14"
+                  "$ref": "#/definitions/constrains~1loadBalancerIP@15"
                 }
               },
               "required": [
@@ -11021,7 +11477,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1loadBalancerIP@15"
+                  "$ref": "#/definitions/constrains~1loadBalancerIP@12"
                 }
               },
               "required": [
@@ -11166,7 +11622,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1nodePort@10"
+                  "$ref": "#/definitions/constrains~1nodePort@9"
                 }
               },
               "required": [
@@ -11207,7 +11663,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1nodePort@9"
+                  "$ref": "#/definitions/constrains~1nodePort@10"
                 }
               },
               "required": [
@@ -11867,7 +12323,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1serviceType@4"
+                  "$ref": "#/definitions/constrains~1serviceType@6"
                 }
               },
               "required": [
@@ -12086,7 +12542,7 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
-                  "$ref": "#/definitions/constrains~1serviceType@8"
+                  "$ref": "#/definitions/constrains~1serviceType@10"
                 }
               },
               "required": [
@@ -12108,7 +12564,7 @@
     "constrains/minecraftServer+minecraftServer.rcon+minecraftServer.rcon.serviceType@3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@8"
+          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@5"
         },
         {
           "$ref": "#/definitions/constrains~1minecraftServer+minecraftServer.rcon+minecraftServer.rcon.serviceType"
@@ -12118,26 +12574,7 @@
     "constrains/minecraftServer+minecraftServer.rcon+minecraftServer.rcon.serviceType@4": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@8"
-        },
-        {
-          "properties": {
-            "minecraftServer": {
-              "properties": {
-                "rcon": {
-                  "$ref": "#/definitions/constrains~1serviceType"
-                }
-              },
-              "required": [
-                "rcon"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "minecraftServer"
-          ],
-          "type": "object"
+          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@5"
         },
         {
           "properties": {
@@ -12145,25 +12582,6 @@
               "properties": {
                 "rcon": {
                   "$ref": "#/definitions/constrains~1serviceType@2"
-                }
-              },
-              "required": [
-                "rcon"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "minecraftServer"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "minecraftServer": {
-              "properties": {
-                "rcon": {
-                  "$ref": "#/definitions/constrains~1serviceType@9"
                 }
               },
               "required": [
@@ -12201,45 +12619,83 @@
             "minecraftServer": {
               "properties": {
                 "rcon": {
+                  "$ref": "#/definitions/constrains~1serviceType@11"
+                }
+              },
+              "required": [
+                "rcon"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "minecraftServer"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "minecraftServer": {
+              "properties": {
+                "rcon": {
+                  "$ref": "#/definitions/constrains~1serviceType@5"
+                }
+              },
+              "required": [
+                "rcon"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "minecraftServer"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "minecraftServer": {
+              "properties": {
+                "rcon": {
+                  "$ref": "#/definitions/constrains~1serviceType@13"
+                }
+              },
+              "required": [
+                "rcon"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "minecraftServer"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "minecraftServer": {
+              "properties": {
+                "rcon": {
+                  "$ref": "#/definitions/constrains~1serviceType@12"
+                }
+              },
+              "required": [
+                "rcon"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "minecraftServer"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "minecraftServer": {
+              "properties": {
+                "rcon": {
                   "$ref": "#/definitions/constrains~1serviceType@14"
-                }
-              },
-              "required": [
-                "rcon"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "minecraftServer"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "minecraftServer": {
-              "properties": {
-                "rcon": {
-                  "$ref": "#/definitions/constrains~1serviceType@10"
-                }
-              },
-              "required": [
-                "rcon"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "minecraftServer"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "minecraftServer": {
-              "properties": {
-                "rcon": {
-                  "$ref": "#/definitions/constrains~1serviceType@15"
                 }
               },
               "required": [
@@ -12266,7 +12722,7 @@
                 "minecraftServer": {
                   "properties": {
                     "rcon": {
-                      "$ref": "#/definitions/constrains~1serviceType@5"
+                      "$ref": "#/definitions/constrains~1serviceType@7"
                     }
                   },
                   "required": [
@@ -12821,7 +13277,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1serviceType@8"
+              "$ref": "#/definitions/constrains~1serviceType@10"
             }
           },
           "required": [
@@ -12966,7 +13422,7 @@
           "$ref": "#/definitions/constrains~1minecraftServer.serviceType=null"
         },
         {
-          "$ref": "#/definitions/constrains~1minecraftServer.serviceType@4"
+          "$ref": "#/definitions/constrains~1minecraftServer.serviceType@6"
         },
         {
           "$ref": "#/definitions/constrains~1minecraftServer.serviceType"
@@ -12978,7 +13434,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1serviceType@4"
+              "$ref": "#/definitions/constrains~1serviceType@6"
             }
           },
           "required": [
@@ -12994,7 +13450,7 @@
     "constrains/minecraftServer+minecraftServer.serviceType@3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1minecraftServer.serviceType@6"
+          "$ref": "#/definitions/constrains~1minecraftServer.serviceType@4"
         },
         {
           "$ref": "#/definitions/constrains~1minecraftServer+minecraftServer.serviceType@2"
@@ -13024,7 +13480,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1serviceType@10"
+              "$ref": "#/definitions/constrains~1serviceType@12"
             }
           },
           "required": [
@@ -13035,7 +13491,18 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1serviceType@14"
+              "$ref": "#/definitions/constrains~1serviceType@13"
+            }
+          },
+          "required": [
+            "minecraftServer"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "minecraftServer": {
+              "$ref": "#/definitions/constrains~1serviceType@3"
             }
           },
           "required": [
@@ -13057,7 +13524,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1serviceType"
+              "$ref": "#/definitions/constrains~1serviceType@14"
             }
           },
           "required": [
@@ -13068,7 +13535,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1serviceType@15"
+              "$ref": "#/definitions/constrains~1serviceType@11"
             }
           },
           "required": [
@@ -13077,18 +13544,7 @@
           "type": "object"
         },
         {
-          "properties": {
-            "minecraftServer": {
-              "$ref": "#/definitions/constrains~1serviceType@9"
-            }
-          },
-          "required": [
-            "minecraftServer"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1minecraftServer.serviceType@6"
+          "$ref": "#/definitions/constrains~1minecraftServer.serviceType@4"
         },
         {
           "$ref": "#/definitions/constrains~1minecraftServer+minecraftServer.serviceType@2"
@@ -13098,7 +13554,7 @@
             {
               "properties": {
                 "minecraftServer": {
-                  "$ref": "#/definitions/constrains~1serviceType@5"
+                  "$ref": "#/definitions/constrains~1serviceType@7"
                 }
               },
               "required": [
@@ -13114,7 +13570,7 @@
         {
           "properties": {
             "minecraftServer": {
-              "$ref": "#/definitions/constrains~1serviceType@3"
+              "$ref": "#/definitions/constrains~1serviceType@5"
             }
           },
           "required": [
@@ -13298,7 +13754,7 @@
     "constrains/minecraftServer.clusterIP@2": {
       "properties": {
         "minecraftServer": {
-          "$ref": "#/definitions/constrains~1clusterIP@6"
+          "$ref": "#/definitions/constrains~1clusterIP@7"
         }
       },
       "required": [
@@ -13357,7 +13813,7 @@
     "constrains/minecraftServer.externalTrafficPolicy@2": {
       "properties": {
         "minecraftServer": {
-          "$ref": "#/definitions/constrains~1externalTrafficPolicy@7"
+          "$ref": "#/definitions/constrains~1externalTrafficPolicy@8"
         }
       },
       "required": [
@@ -13876,7 +14332,7 @@
     "constrains/minecraftServer.rcon+minecraftServer.rcon.serviceType+1more@3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@4"
+          "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@7"
         },
         {
           "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType=null"
@@ -13942,7 +14398,7 @@
         "minecraftServer": {
           "properties": {
             "rcon": {
-              "$ref": "#/definitions/constrains~1clusterIP@6"
+              "$ref": "#/definitions/constrains~1clusterIP@7"
             }
           },
           "required": [
@@ -14049,7 +14505,7 @@
         "minecraftServer": {
           "properties": {
             "rcon": {
-              "$ref": "#/definitions/constrains~1externalTrafficPolicy@7"
+              "$ref": "#/definitions/constrains~1externalTrafficPolicy@8"
             }
           },
           "required": [
@@ -14340,7 +14796,7 @@
     },
     "constrains/minecraftServer.rcon.serviceType": {
       "not": {
-        "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@4"
+        "$ref": "#/definitions/constrains~1minecraftServer.rcon.serviceType@7"
       }
     },
     "constrains/minecraftServer.rcon.serviceType+minecraftServer.rcon.serviceType=null": {
@@ -14479,7 +14935,7 @@
         "minecraftServer": {
           "properties": {
             "rcon": {
-              "$ref": "#/definitions/constrains~1serviceType@13"
+              "$ref": "#/definitions/constrains~1serviceType"
             }
           },
           "required": [
@@ -14525,7 +14981,7 @@
         "minecraftServer": {
           "properties": {
             "rcon": {
-              "$ref": "#/definitions/constrains~1serviceType@18"
+              "$ref": "#/definitions/constrains~1serviceType@4"
             }
           },
           "required": [
@@ -14544,7 +15000,7 @@
         "minecraftServer": {
           "properties": {
             "rcon": {
-              "$ref": "#/definitions/constrains~1serviceType@19"
+              "$ref": "#/definitions/constrains~1serviceType@8"
             }
           },
           "required": [
@@ -14563,7 +15019,7 @@
         "minecraftServer": {
           "properties": {
             "rcon": {
-              "$ref": "#/definitions/constrains~1serviceType@17"
+              "$ref": "#/definitions/constrains~1serviceType@9"
             }
           },
           "required": [
@@ -14582,7 +15038,7 @@
         "minecraftServer": {
           "properties": {
             "rcon": {
-              "$ref": "#/definitions/constrains~1serviceType@11"
+              "$ref": "#/definitions/constrains~1serviceType@18"
             }
           },
           "required": [
@@ -14601,7 +15057,7 @@
         "minecraftServer": {
           "properties": {
             "rcon": {
-              "$ref": "#/definitions/constrains~1serviceType@6"
+              "$ref": "#/definitions/constrains~1serviceType@19"
             }
           },
           "required": [
@@ -14620,7 +15076,7 @@
         "minecraftServer": {
           "properties": {
             "rcon": {
-              "$ref": "#/definitions/constrains~1serviceType@7"
+              "$ref": "#/definitions/constrains~1serviceType@17"
             }
           },
           "required": [
@@ -14639,7 +15095,7 @@
         "minecraftServer": {
           "properties": {
             "rcon": {
-              "$ref": "#/definitions/constrains~1serviceType@12"
+              "$ref": "#/definitions/constrains~1serviceType@15"
             }
           },
           "required": [
@@ -14805,7 +15261,7 @@
     "constrains/minecraftServer.serviceType@2": {
       "properties": {
         "minecraftServer": {
-          "$ref": "#/definitions/constrains~1serviceType@11"
+          "$ref": "#/definitions/constrains~1serviceType@4"
         }
       },
       "required": [
@@ -14816,7 +15272,7 @@
     "constrains/minecraftServer.serviceType@3": {
       "properties": {
         "minecraftServer": {
-          "$ref": "#/definitions/constrains~1serviceType@18"
+          "$ref": "#/definitions/constrains~1serviceType@8"
         }
       },
       "required": [
@@ -14827,7 +15283,7 @@
     "constrains/minecraftServer.serviceType@4": {
       "properties": {
         "minecraftServer": {
-          "$ref": "#/definitions/constrains~1serviceType@19"
+          "$ref": "#/definitions/constrains~1serviceType@9"
         }
       },
       "required": [
@@ -14838,7 +15294,7 @@
     "constrains/minecraftServer.serviceType@5": {
       "properties": {
         "minecraftServer": {
-          "$ref": "#/definitions/constrains~1serviceType@6"
+          "$ref": "#/definitions/constrains~1serviceType@18"
         }
       },
       "required": [
@@ -14849,7 +15305,7 @@
     "constrains/minecraftServer.serviceType@6": {
       "properties": {
         "minecraftServer": {
-          "$ref": "#/definitions/constrains~1serviceType@7"
+          "$ref": "#/definitions/constrains~1serviceType@19"
         }
       },
       "required": [
@@ -14871,7 +15327,7 @@
     "constrains/minecraftServer.serviceType@8": {
       "properties": {
         "minecraftServer": {
-          "$ref": "#/definitions/constrains~1serviceType@12"
+          "$ref": "#/definitions/constrains~1serviceType@15"
         }
       },
       "required": [
@@ -14882,7 +15338,7 @@
     "constrains/minecraftServer.serviceType@9": {
       "properties": {
         "minecraftServer": {
-          "$ref": "#/definitions/constrains~1serviceType@13"
+          "$ref": "#/definitions/constrains~1serviceType"
         }
       },
       "required": [
@@ -15228,7 +15684,7 @@
     "constrains/nodePort@10": {
       "properties": {
         "nodePort": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@3"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20-x5b"
         }
       },
       "required": [
@@ -15328,7 +15784,7 @@
     "constrains/nodePort@9": {
       "properties": {
         "nodePort": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20-x5b"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@3"
         }
       },
       "required": [
@@ -15914,7 +16370,7 @@
     "constrains/serviceType": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20-x25"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20"
         }
       },
       "required": [
@@ -16001,7 +16457,7 @@
     "constrains/serviceType@10": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1anyOf~1array"
+          "$ref": "#/definitions/constrains~1clusterIP~1object@2"
         }
       },
       "required": [
@@ -16012,7 +16468,7 @@
     "constrains/serviceType@11": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@5"
+          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@2"
         }
       },
       "required": [
@@ -16023,7 +16479,7 @@
     "constrains/serviceType@12": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@2"
+          "$ref": "#/definitions/constrains~1clusterIP~1anyOf~1array"
         }
       },
       "required": [
@@ -16034,7 +16490,7 @@
     "constrains/serviceType@13": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@3"
         }
       },
       "required": [
@@ -16045,7 +16501,7 @@
     "constrains/serviceType@14": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@3"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20-x5b"
         }
       },
       "required": [
@@ -16056,7 +16512,7 @@
     "constrains/serviceType@15": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20-x5b"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@2"
         }
       },
       "required": [
@@ -16112,7 +16568,7 @@
     "constrains/serviceType@2": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@4"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20-x25"
         }
       },
       "required": [
@@ -16123,7 +16579,7 @@
     "constrains/serviceType@3": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1anyOf~1array@2"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@4"
         }
       },
       "required": [
@@ -16134,7 +16590,7 @@
     "constrains/serviceType@4": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@3"
+          "$ref": "#/definitions/constrains~1clusterIP~1string;pattern-x20@5"
         }
       },
       "required": [
@@ -16145,7 +16601,7 @@
     "constrains/serviceType@5": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@5"
+          "$ref": "#/definitions/constrains~1clusterIP~1anyOf~1array@2"
         }
       },
       "required": [
@@ -16156,7 +16612,7 @@
     "constrains/serviceType@6": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1object"
+          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@3"
         }
       },
       "required": [
@@ -16167,7 +16623,7 @@
     "constrains/serviceType@7": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object"
+          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@5"
         }
       },
       "required": [
@@ -16178,7 +16634,7 @@
     "constrains/serviceType@8": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1object@2"
+          "$ref": "#/definitions/constrains~1clusterIP~1object"
         }
       },
       "required": [
@@ -16189,7 +16645,7 @@
     "constrains/serviceType@9": {
       "properties": {
         "serviceType": {
-          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object@2"
+          "$ref": "#/definitions/constrains~1clusterIP~1allOf~1not~1object+object"
         }
       },
       "required": [
@@ -16258,6 +16714,290 @@
     },
     "values/minecraftServer.externalIPs": {
       "description": "loadBalancerSourceRanges: []\nSet the externalTrafficPolicy in the Service to either Cluster or Local\nexternalTrafficPolicy: Cluster"
+    },
+    "when/ingress+ingress.enabled:t+ingress.tls:t+ingress=null/then/ingress.tls": {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null"
+      },
+      "then": {
+        "properties": {
+          "ingress": {
+            "properties": {
+              "tls": {
+                "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null~1then~1ingress.tls~1anyOf~1array+integer+null+object@2"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "ingress"
+        ],
+        "type": "object"
+      }
+    },
+    "when/ingress+ingress.enabled:t+ingress.tls:t+ingress=null/then/ingress.tls/anyOf/array+integer+null+object": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "type": "object"
+          },
+          "type": "object"
+        },
+        {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "when/ingress+ingress.enabled:t+ingress.tls:t+ingress=null/then/ingress.tls/anyOf/array+integer+null+object@2": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "items": {
+            "not": {
+              "type": "null"
+            }
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "not": {
+              "type": "null"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "when/ingress+ingress.enabled:t+ingress.tls:t+ingress=null/then/ingress.tls@*.hosts": {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null"
+      },
+      "then": {
+        "properties": {
+          "ingress": {
+            "properties": {
+              "tls": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1hosts"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "items": {
+                      "$ref": "#/definitions/constrains~1hosts"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "ingress"
+        ],
+        "type": "object"
+      }
+    },
+    "when/ingress+ingress.enabled:t+ingress.tls:t+ingress=null/then/ingress.tls@2": {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null"
+      },
+      "then": {
+        "properties": {
+          "ingress": {
+            "properties": {
+              "tls": {
+                "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null~1then~1ingress.tls~1anyOf~1array+integer+null+object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "ingress"
+        ],
+        "type": "object"
+      }
+    },
+    "when/ingress+ingress.enabled:t+ingress.tls:t+ingress=null/then/ingress.tls@3": {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null"
+      },
+      "then": {
+        "properties": {
+          "ingress": {
+            "properties": {
+              "tls": {
+                "type": [
+                  "array",
+                  "integer",
+                  "null",
+                  "object"
+                ]
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "ingress"
+        ],
+        "type": "object"
+      }
+    },
+    "when/ingress+ingress.enabled:t+ingress=null/then/ingress.hosts": {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress=null"
+      },
+      "then": {
+        "properties": {
+          "ingress": {
+            "$ref": "#/definitions/constrains~1hosts"
+          }
+        },
+        "required": [
+          "ingress"
+        ],
+        "type": "object"
+      }
+    },
+    "when/ingress+ingress.enabled:t+ingress=null/then/ingress.hosts@2": {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress=null"
+      },
+      "then": {
+        "properties": {
+          "ingress": {
+            "properties": {
+              "hosts": {
+                "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null~1then~1ingress.tls~1anyOf~1array+integer+null+object@2"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "ingress"
+        ],
+        "type": "object"
+      }
+    },
+    "when/ingress+ingress.enabled:t+ingress=null/then/ingress.hosts@3": {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress=null"
+      },
+      "then": {
+        "properties": {
+          "ingress": {
+            "properties": {
+              "hosts": {
+                "$ref": "#/definitions/when~1ingress+ingress.enabled:t+ingress.tls:t+ingress=null~1then~1ingress.tls~1anyOf~1array+integer+null+object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "ingress"
+        ],
+        "type": "object"
+      }
+    },
+    "when/ingress+ingress.enabled:t+ingress=null/then/service": {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress=null"
+      },
+      "then": {
+        "properties": {
+          "service": {
+            "not": {
+              "type": "null"
+            }
+          }
+        },
+        "required": [
+          "service"
+        ],
+        "type": "object"
+      }
+    },
+    "when/ingress+ingress.enabled:t+ingress=null/then/service@2": {
+      "if": {
+        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress=null"
+      },
+      "then": {
+        "properties": {
+          "service": {
+            "type": "object"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "when/ingress+ingress=null/then/ingress": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1ingress+ingress=null"
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "ingress": {
+            "not": {
+              "type": "null"
+            }
+          }
+        },
+        "required": [
+          "ingress"
+        ],
+        "type": "object"
+      }
+    },
+    "when/ingress+ingress=null/then/ingress@2": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1ingress+ingress=null"
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "ingress": {
+            "type": "object"
+          }
+        },
+        "type": "object"
+      }
     }
   },
   "properties": {

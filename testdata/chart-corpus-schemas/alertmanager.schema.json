@@ -862,6 +862,25 @@
               {
                 "allOf": [
                   {
+                    "properties": {
+                      "service": {
+                        "properties": {
+                          "nodePort": {
+                            "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object@2"
+                          }
+                        },
+                        "required": [
+                          "nodePort"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "service"
+                    ],
+                    "type": "object"
+                  },
+                  {
                     "anyOf": [
                       {
                         "$ref": "#/definitions/constrains~1service.nodePort"
@@ -886,25 +905,6 @@
                         "type": "object"
                       }
                     ]
-                  },
-                  {
-                    "properties": {
-                      "service": {
-                        "properties": {
-                          "nodePort": {
-                            "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object@2"
-                          }
-                        },
-                        "required": [
-                          "nodePort"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "service"
-                    ],
-                    "type": "object"
                   }
                 ]
               },
@@ -954,6 +954,25 @@
                   "service": {
                     "properties": {
                       "nodePort": {
+                        "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
+                      }
+                    },
+                    "required": [
+                      "nodePort"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "service"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "service": {
+                    "properties": {
+                      "nodePort": {
                         "type": "null"
                       }
                     },
@@ -976,25 +995,6 @@
                         "enum": [
                           true
                         ]
-                      }
-                    },
-                    "required": [
-                      "nodePort"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "service"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "service": {
-                    "properties": {
-                      "nodePort": {
-                        "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
                       }
                     },
                     "required": [
@@ -1166,7 +1166,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1config.enabled:t+fullnameOverride+fullnameOverride:t+ingressPerReplica+7more"
+        "$ref": "#/definitions/constrains~1config.enabled:t+fullnameOverride+fullnameOverride:t+ingressPerReplica+8more"
       },
       "then": {
         "additionalProperties": {},
@@ -1260,7 +1260,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:t+servicePerReplica"
+                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1ingress.enabled:t"
@@ -1555,7 +1555,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:t+servicePerReplica"
+                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more"
               },
               {
                 "else": {
@@ -1856,7 +1856,7 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride@3"
               },
               {
-                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:t+servicePerReplica"
+                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1namespaceOverride@15"
@@ -2412,7 +2412,7 @@
                 "$ref": "#/definitions/constrains~1config.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:t+servicePerReplica"
+                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more"
               }
             ]
           }
@@ -2537,7 +2537,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:t+servicePerReplica"
+            "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more"
           },
           {
             "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
@@ -3247,7 +3247,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:t+servicePerReplica"
+                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1config.enabled:t"
@@ -3439,7 +3439,7 @@
             "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+servicePerReplica"
           },
           {
-            "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:t+servicePerReplica"
+            "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more"
           },
           {}
         ]
@@ -3750,7 +3750,7 @@
                 "$ref": "#/definitions/constrains~1namespaceOverride@16"
               },
               {
-                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:t+servicePerReplica"
+                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more"
               }
             ]
           },
@@ -4012,7 +4012,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:t+servicePerReplica"
+                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more"
               }
             ]
           },
@@ -4134,7 +4134,7 @@
                     "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+servicePerReplica"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:t+servicePerReplica"
+                    "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more"
                   }
                 ]
               }
@@ -4599,7 +4599,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:t+servicePerReplica"
+                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1service.type+service.type=null"
@@ -4801,7 +4801,7 @@
                 "$ref": "#/definitions/constrains~1ingress+ingress=null"
               },
               {
-                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:t+servicePerReplica"
+                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more"
               }
             ]
           },
@@ -5024,7 +5024,7 @@
             "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+ingress+ingress.labels+7more"
           },
           {
-            "$ref": "#/definitions/constrains~1config.enabled:t+fullnameOverride+fullnameOverride:t+ingressPerReplica+7more"
+            "$ref": "#/definitions/constrains~1config.enabled:t+fullnameOverride+fullnameOverride:t+ingressPerReplica+8more"
           },
           {
             "allOf": [
@@ -5445,7 +5445,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:t+servicePerReplica"
+                "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more"
               },
               {
                 "else": {
@@ -6391,7 +6391,7 @@
       ],
       "type": "object"
     },
-    "constrains/config.enabled:t+fullnameOverride+fullnameOverride:t+ingressPerReplica+7more": {
+    "constrains/config.enabled:t+fullnameOverride+fullnameOverride:t+ingressPerReplica+8more": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1fullnameOverride:t@3"
@@ -6409,7 +6409,7 @@
           "$ref": "#/definitions/constrains~1fullnameOverride@3"
         },
         {
-          "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:t+servicePerReplica"
+          "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more"
         }
       ]
     },
@@ -6511,17 +6511,6 @@
           "type": "object"
         },
         {
-          "properties": {
-            "containerPortName": {
-              "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
-            }
-          },
-          "required": [
-            "containerPortName"
-          ],
-          "type": "object"
-        },
-        {
           "$ref": "#/definitions/constrains~1containerPortName"
         },
         {
@@ -6541,6 +6530,17 @@
           "properties": {
             "containerPortName": {
               "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1string;pattern-x20@3"
+            }
+          },
+          "required": [
+            "containerPortName"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "containerPortName": {
+              "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
             }
           },
           "required": [
@@ -6588,6 +6588,22 @@
     "constrains/containerPortName+containerPortName=false+containerPortName=null+1more/anyOf/array+null,boolean,number+object+string;pattern-x20-x2d": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1array@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1null,boolean,number"
+        },
+        {
+          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1string;pattern-x20-x2d@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object@5"
+        }
+      ]
+    },
+    "constrains/containerPortName+containerPortName=false+containerPortName=null+1more/anyOf/array+null,boolean,number+object+string;pattern-x20-x2d@2": {
+      "anyOf": [
+        {
           "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1null,boolean,number"
         },
         {
@@ -6601,32 +6617,16 @@
         }
       ]
     },
-    "constrains/containerPortName+containerPortName=false+containerPortName=null+1more/anyOf/array+null,boolean,number+object+string;pattern-x20-x2d@2": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1null,boolean,number"
-        },
-        {
-          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1array@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1string;pattern-x20-x2d@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object@5"
-        }
-      ]
-    },
     "constrains/containerPortName+containerPortName=false+containerPortName=null+1more/anyOf/array+null,boolean,number+object+string;pattern-x3a-x2d": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1string;pattern-x3a-x2d"
         },
         {
-          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1null,boolean,number"
+          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1array@3"
         },
         {
-          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1array@3"
+          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1null,boolean,number"
         },
         {
           "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object@5"
@@ -6698,13 +6698,13 @@
     },
     "constrains/containerPortName+containerPortName=false+containerPortName=null+1more/array": {
       "items": {
-        "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d@2"
+        "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d"
       },
       "type": "array"
     },
     "constrains/containerPortName+containerPortName=false+containerPortName=null+1more/array@2": {
       "items": {
-        "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d"
+        "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d@2"
       },
       "type": "array"
     },
@@ -7007,6 +7007,25 @@
                     "serviceAccount": {
                       "properties": {
                         "name": {
+                          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "serviceAccount"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "properties": {
+                    "serviceAccount": {
+                      "properties": {
+                        "name": {
                           "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1string;pattern-x20"
                         }
                       },
@@ -7083,45 +7102,7 @@
                   "type": "object"
                 },
                 {
-                  "properties": {
-                    "serviceAccount": {
-                      "properties": {
-                        "name": {
-                          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
-                        }
-                      },
-                      "required": [
-                        "name"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "serviceAccount"
-                  ],
-                  "type": "object"
-                },
-                {
                   "allOf": [
-                    {
-                      "properties": {
-                        "serviceAccount": {
-                          "properties": {
-                            "name": {
-                              "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object@2"
-                            }
-                          },
-                          "required": [
-                            "name"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "serviceAccount"
-                      ],
-                      "type": "object"
-                    },
                     {
                       "anyOf": [
                         {
@@ -7147,6 +7128,25 @@
                           "type": "object"
                         }
                       ]
+                    },
+                    {
+                      "properties": {
+                        "serviceAccount": {
+                          "properties": {
+                            "name": {
+                              "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object@2"
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "serviceAccount"
+                      ],
+                      "type": "object"
                     }
                   ]
                 }
@@ -7268,6 +7268,9 @@
                                                   "type": "object"
                                                 },
                                                 {
+                                                  "$ref": "#/definitions/constrains~1nameOverride@5"
+                                                },
+                                                {
                                                   "properties": {
                                                     "nameOverride": {
                                                       "enum": [
@@ -7285,9 +7288,6 @@
                                                 },
                                                 {
                                                   "$ref": "#/definitions/constrains~1nameOverride@6"
-                                                },
-                                                {
-                                                  "$ref": "#/definitions/constrains~1nameOverride@5"
                                                 },
                                                 {
                                                   "$ref": "#/definitions/constrains~1nameOverride@7"
@@ -7552,7 +7552,7 @@
           "$ref": "#/definitions/constrains~1namespaceOverride"
         },
         {
-          "$ref": "#/definitions/constrains~1namespaceOverride@5"
+          "$ref": "#/definitions/constrains~1namespaceOverride@6"
         },
         {
           "$ref": "#/definitions/constrains~1namespaceOverride@7"
@@ -7580,7 +7580,7 @@
           "$ref": "#/definitions/constrains~1namespaceOverride@14"
         },
         {
-          "$ref": "#/definitions/constrains~1namespaceOverride@6"
+          "$ref": "#/definitions/constrains~1namespaceOverride@5"
         },
         {
           "$ref": "#/definitions/constrains~1namespaceOverride@8"
@@ -7829,6 +7829,33 @@
       ],
       "type": "object"
     },
+    "constrains/ingressPerReplica.enabled:t+route+route:helm-no-template-actions+route:t+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+servicePerReplica"
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "route": {
+                  "$ref": "#/definitions/helm-no-template-actions"
+                }
+              },
+              "required": [
+                "route"
+              ],
+              "type": "object"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1route+route:t"
+              }
+            }
+          ]
+        }
+      ]
+    },
     "constrains/ingressPerReplica.enabled:t+route+route:t+route@items.hostnames:t+1more": {
       "allOf": [
         {
@@ -7860,18 +7887,6 @@
                 "$ref": "#/definitions/constrains~1route@items.enabled:t"
               }
             ]
-          }
-        }
-      ]
-    },
-    "constrains/ingressPerReplica.enabled:t+route+route:t+servicePerReplica": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1ingressPerReplica.enabled:t+servicePerReplica"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1route+route:t"
           }
         }
       ]
@@ -8370,26 +8385,26 @@
             {
               "anyOf": [
                 {
-                  "properties": {
-                    "serviceMonitor": {
+                  "allOf": [
+                    {
                       "properties": {
-                        "namespace": {
-                          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
+                        "serviceMonitor": {
+                          "properties": {
+                            "namespace": {
+                              "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object@2"
+                            }
+                          },
+                          "required": [
+                            "namespace"
+                          ],
+                          "type": "object"
                         }
                       },
                       "required": [
-                        "namespace"
+                        "serviceMonitor"
                       ],
                       "type": "object"
-                    }
-                  },
-                  "required": [
-                    "serviceMonitor"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "allOf": [
+                    },
                     {
                       "anyOf": [
                         {
@@ -8415,27 +8430,27 @@
                           "$ref": "#/definitions/constrains~1serviceMonitor.namespace"
                         }
                       ]
-                    },
-                    {
+                    }
+                  ]
+                },
+                {
+                  "properties": {
+                    "serviceMonitor": {
                       "properties": {
-                        "serviceMonitor": {
-                          "properties": {
-                            "namespace": {
-                              "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object@2"
-                            }
-                          },
-                          "required": [
-                            "namespace"
-                          ],
-                          "type": "object"
+                        "namespace": {
+                          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
                         }
                       },
                       "required": [
-                        "serviceMonitor"
+                        "namespace"
                       ],
                       "type": "object"
                     }
-                  ]
+                  },
+                  "required": [
+                    "serviceMonitor"
+                  ],
+                  "type": "object"
                 },
                 {
                   "properties": {
@@ -8674,9 +8689,6 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d@2"
-              },
-              {
                 "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1array+not~1array@2"
               },
               {
@@ -8684,6 +8696,9 @@
               },
               {
                 "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d"
+              },
+              {
+                "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d"
               }
             ]
           },
@@ -8777,10 +8792,10 @@
               "items": {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d@2"
+                    "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object@2"
+                    "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d"
                   }
                 ]
               },
@@ -8790,6 +8805,9 @@
         },
         {
           "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1namespaceOverride~1not~1object@3"
+            },
             {
               "additionalProperties": {
                 "anyOf": [
@@ -8805,9 +8823,6 @@
                 "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x2d@2"
               },
               "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1namespaceOverride~1not~1object@3"
             }
           ]
         }
@@ -8984,13 +8999,73 @@
                   "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
                 },
                 {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
+                },
+                true
+              ],
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "additionalItems": false,
+              "items": [
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
+                }
+              ],
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "additionalItems": true,
+              "items": [
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
+                },
+                true
+              ],
+              "minItems": 4,
+              "type": "array"
+            },
+            {
+              "additionalItems": false,
+              "items": [
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
+                }
+              ],
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "additionalItems": true,
+              "items": [
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
+                },
+                {
                   "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
                 },
                 {
                   "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
                 },
                 true
               ],
@@ -8998,23 +9073,6 @@
               "type": "array"
             },
             {
-              "additionalItems": true,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
-                },
-                true
-              ],
-              "minItems": 4,
-              "type": "array"
-            },
-            {
               "additionalItems": false,
               "items": [
                 {
@@ -9027,7 +9085,7 @@
                   "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
                 }
               ],
               "minItems": 4,
@@ -9037,37 +9095,7 @@
               "additionalItems": true,
               "items": [
                 {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
-                },
-                true
-              ],
-              "minItems": 3,
-              "type": "array"
-            },
-            {
-              "additionalItems": false,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
-                }
-              ],
-              "minItems": 3,
-              "type": "array"
-            },
-            {
-              "additionalItems": true,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
                 },
                 true
               ],
@@ -9078,20 +9106,7 @@
               "additionalItems": false,
               "items": [
                 {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
-                }
-              ],
-              "minItems": 2,
-              "type": "array"
-            },
-            {
-              "additionalItems": false,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
                 }
               ],
               "minItems": 1,
@@ -9213,35 +9228,6 @@
         "namespaceOverride": {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1namespaceOverride~1not~1object"
-            },
-            {
-              "additionalProperties": {
-                "anyOf": [
-                  false,
-                  {
-                    "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1null,boolean,number+string;pattern-x3a"
-                  }
-                ]
-              },
-              "propertyNames": {
-                "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x2d@2"
-              },
-              "type": "object"
-            }
-          ]
-        }
-      },
-      "required": [
-        "namespaceOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/namespaceOverride@6": {
-      "properties": {
-        "namespaceOverride": {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1namespaceOverride~1not~1object@5"
             },
             {
@@ -9252,32 +9238,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d@3"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1namespaceOverride~1not~1array@3"
-                      },
-                      {
-                        "items": {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1array+not~1array"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1not~1object+object"
-                            }
-                          ]
-                        },
-                        "type": "array"
-                      }
-                    ]
                   },
                   {
                     "allOf": [
@@ -9307,6 +9267,32 @@
                         "type": "object"
                       }
                     ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1namespaceOverride~1not~1array@3"
+                      },
+                      {
+                        "items": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1array+not~1array"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride~1string;pattern-x20-x2d"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d@2"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1namespaceOverride~1allOf~1not~1object+object"
+                            }
+                          ]
+                        },
+                        "type": "array"
+                      }
+                    ]
                   }
                 ]
               },
@@ -9314,6 +9300,35 @@
                 "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x2d"
               },
               "type": "object"
+            }
+          ]
+        }
+      },
+      "required": [
+        "namespaceOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/namespaceOverride@6": {
+      "properties": {
+        "namespaceOverride": {
+          "allOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  false,
+                  {
+                    "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1null,boolean,number+string;pattern-x3a"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x2d@2"
+              },
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1namespaceOverride~1not~1object"
             }
           ]
         }
@@ -9364,6 +9379,9 @@
                   {
                     "allOf": [
                       {
+                        "$ref": "#/definitions/constrains~1namespaceOverride~1not~1object@4"
+                      },
+                      {
                         "additionalProperties": {
                           "anyOf": [
                             {
@@ -9378,9 +9396,6 @@
                           "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x20-x2d@2"
                         },
                         "type": "object"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1namespaceOverride~1not~1object@4"
                       }
                     ]
                   },
@@ -9396,7 +9411,7 @@
                               "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
                             },
                             {
-                              "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d"
+                              "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d@2"
                             }
                           ]
                         },
@@ -9436,56 +9451,13 @@
                   "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
-                }
-              ],
-              "minItems": 2,
-              "type": "array"
-            },
-            {
-              "additionalItems": false,
-              "items": [
-                {
                   "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
                 },
                 {
                   "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
-                }
-              ],
-              "minItems": 3,
-              "type": "array"
-            },
-            {
-              "additionalItems": true,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
-                },
-                true
-              ],
-              "minItems": 3,
-              "type": "array"
-            },
-            {
-              "additionalItems": false,
-              "items": [
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
                 }
               ],
               "minItems": 4,
@@ -9501,27 +9473,10 @@
                   "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
-                },
-                true
-              ],
-              "minItems": 4,
-              "type": "array"
-            },
-            {
-              "additionalItems": true,
-              "items": [
-                {
                   "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
                 },
                 true
               ],
@@ -9529,24 +9484,84 @@
               "type": "array"
             },
             {
+              "additionalItems": false,
+              "items": [
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
+                }
+              ],
+              "minItems": 3,
+              "type": "array"
+            },
+            {
               "additionalItems": true,
               "items": [
                 {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
                 },
                 true
               ],
-              "minItems": 2,
+              "minItems": 4,
               "type": "array"
             },
             {
               "additionalItems": false,
               "items": [
                 {
-                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d"
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
+                }
+              ],
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "additionalItems": true,
+              "items": [
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1string;pattern-x0a-x0d@2"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
+                },
+                true
+              ],
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "additionalItems": false,
+              "items": [
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
                 }
               ],
               "minItems": 1,
+              "type": "array"
+            },
+            {
+              "additionalItems": true,
+              "items": [
+                {
+                  "$ref": "#/definitions/constrains~1namespaceOverride~1anyOf~1object+string;pattern-x0a-x0d"
+                },
+                true
+              ],
+              "minItems": 2,
               "type": "array"
             }
           ]
@@ -9907,6 +9922,33 @@
         {
           "allOf": [
             {
+              "properties": {
+                "service": {
+                  "properties": {
+                    "ipDualStack": {
+                      "properties": {
+                        "ipFamilyPolicy": {
+                          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object@2"
+                        }
+                      },
+                      "required": [
+                        "ipFamilyPolicy"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "ipDualStack"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "service"
+              ],
+              "type": "object"
+            },
+            {
               "anyOf": [
                 {
                   "properties": {
@@ -9939,33 +9981,6 @@
                   "$ref": "#/definitions/constrains~1service.ipDualStack.ipFamilyPolicy"
                 }
               ]
-            },
-            {
-              "properties": {
-                "service": {
-                  "properties": {
-                    "ipDualStack": {
-                      "properties": {
-                        "ipFamilyPolicy": {
-                          "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object@2"
-                        }
-                      },
-                      "required": [
-                        "ipFamilyPolicy"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "ipDualStack"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "service"
-              ],
-              "type": "object"
             }
           ]
         },
@@ -10350,45 +10365,7 @@
           "type": "object"
         },
         {
-          "properties": {
-            "service": {
-              "properties": {
-                "loadBalancerIP": {
-                  "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
-                }
-              },
-              "required": [
-                "loadBalancerIP"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "service"
-          ],
-          "type": "object"
-        },
-        {
           "allOf": [
-            {
-              "properties": {
-                "service": {
-                  "properties": {
-                    "loadBalancerIP": {
-                      "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object@2"
-                    }
-                  },
-                  "required": [
-                    "loadBalancerIP"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "service"
-              ],
-              "type": "object"
-            },
             {
               "anyOf": [
                 {
@@ -10414,6 +10391,25 @@
                   "$ref": "#/definitions/constrains~1service.loadBalancerIP"
                 }
               ]
+            },
+            {
+              "properties": {
+                "service": {
+                  "properties": {
+                    "loadBalancerIP": {
+                      "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object@2"
+                    }
+                  },
+                  "required": [
+                    "loadBalancerIP"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "service"
+              ],
+              "type": "object"
             }
           ]
         },
@@ -10543,6 +10539,25 @@
                   "enum": [
                     null
                   ]
+                }
+              },
+              "required": [
+                "loadBalancerIP"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "service"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "service": {
+              "properties": {
+                "loadBalancerIP": {
+                  "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
                 }
               },
               "required": [
@@ -11843,25 +11858,6 @@
             "serviceMonitor": {
               "properties": {
                 "honorLabels": {
-                  "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
-                }
-              },
-              "required": [
-                "honorLabels"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "serviceMonitor"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "serviceMonitor": {
-              "properties": {
-                "honorLabels": {
                   "enum": [
                     false
                   ]
@@ -11976,6 +11972,25 @@
                   "enum": [
                     true
                   ]
+                }
+              },
+              "required": [
+                "honorLabels"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "serviceMonitor"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "serviceMonitor": {
+              "properties": {
+                "honorLabels": {
+                  "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
                 }
               },
               "required": [
@@ -12127,25 +12142,6 @@
             "serviceMonitor": {
               "properties": {
                 "interval": {
-                  "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
-                }
-              },
-              "required": [
-                "interval"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "serviceMonitor"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "serviceMonitor": {
-              "properties": {
-                "interval": {
                   "enum": [
                     null
                   ]
@@ -12170,6 +12166,25 @@
                   "enum": [
                     false
                   ]
+                }
+              },
+              "required": [
+                "interval"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "serviceMonitor"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "serviceMonitor": {
+              "properties": {
+                "interval": {
+                  "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
                 }
               },
               "required": [
@@ -12272,6 +12287,25 @@
               "properties": {
                 "path": {
                   "type": "null"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "serviceMonitor"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "serviceMonitor": {
+              "properties": {
+                "path": {
+                  "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
                 }
               },
               "required": [
@@ -12414,25 +12448,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1serviceMonitor.path"
-        },
-        {
-          "properties": {
-            "serviceMonitor": {
-              "properties": {
-                "path": {
-                  "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
-                }
-              },
-              "required": [
-                "path"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "serviceMonitor"
-          ],
-          "type": "object"
         },
         {
           "properties": {
@@ -12595,7 +12610,9 @@
             "serviceMonitor": {
               "properties": {
                 "scheme": {
-                  "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
+                  "enum": [
+                    true
+                  ]
                 }
               },
               "required": [
@@ -12614,9 +12631,7 @@
             "serviceMonitor": {
               "properties": {
                 "scheme": {
-                  "enum": [
-                    true
-                  ]
+                  "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
                 }
               },
               "required": [
@@ -12779,6 +12794,25 @@
             "serviceMonitor": {
               "properties": {
                 "scrapeTimeout": {
+                  "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
+                }
+              },
+              "required": [
+                "scrapeTimeout"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "serviceMonitor"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "serviceMonitor": {
+              "properties": {
+                "scrapeTimeout": {
                   "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1string;pattern-x20@2"
                 }
               },
@@ -12862,25 +12896,6 @@
             ],
             "type": "object"
           }
-        },
-        {
-          "properties": {
-            "serviceMonitor": {
-              "properties": {
-                "scrapeTimeout": {
-                  "$ref": "#/definitions/constrains~1containerPortName+containerPortName=false+containerPortName=null+1more~1object"
-                }
-              },
-              "required": [
-                "scrapeTimeout"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "serviceMonitor"
-          ],
-          "type": "object"
         },
         {
           "properties": {
@@ -13308,6 +13323,40 @@
             "pattern": "<no value>"
           },
           "type": "string"
+        }
+      ]
+    },
+    "helm-no-template-actions": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          },
+          "propertyNames": {
+            "not": {
+              "pattern": "\\{\\{"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "not": {
+            "pattern": "\\{\\{"
+          },
+          "type": "string"
+        },
+        {
+          "type": [
+            "null",
+            "boolean",
+            "number"
+          ]
+        },
+        {
+          "items": {
+            "$ref": "#/definitions/helm-no-template-actions"
+          },
+          "type": "array"
         }
       ]
     },

@@ -43,10 +43,10 @@
                             "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+27more@2"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
+                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@21"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@2"
+                            "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@3"
                           },
                           {
                             "$ref": "#/definitions/constrains~1auth+auth.client+commonAnnotations+commonAnnotations!=null+27more"
@@ -234,7 +234,7 @@
                             "$ref": "#/definitions/constrains~1auth.client+auth.client.clientPassword+auth.client.enabled+30more"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@14"
+                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@16"
                           },
                           {
                             "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+32more@4"
@@ -623,7 +623,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
+                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@21"
               },
               {
                 "not": {
@@ -723,6 +723,107 @@
                     }
                   ]
                 }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+73more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+76more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+71more@4"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+79more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+81more@4"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1dataLogDir+persistence.dataLogDir.existingClaim+persistence.enabled:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+81more@2"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+81more"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+80more@2"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+42more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1volumePermissions.enabled:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1persistence.enabled:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+81more@3"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1persistence.existingClaim:t@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+79more@3"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "persistence": {}
+                      },
+                      "required": [
+                        "persistence"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "persistence": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "persistence"
+                    ]
+                  }
+                ]
               }
             ]
           },
@@ -1283,6 +1384,12 @@
                     ]
                   },
                   {
+                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+27more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+auth.client.enabled+91more@3"
+                  },
+                  {
                     "allOf": [
                       {
                         "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+55more@2"
@@ -1293,22 +1400,22 @@
                     ]
                   },
                   {
-                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+auth.client.enabled+91more@3"
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@13"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+32more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@14"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+31more@3"
                   },
                   {
                     "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+71more@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@11"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@12"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-1"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+27more@2"
+                    "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+32more@2"
                   }
                 ]
               }
@@ -1607,6 +1714,105 @@
                   {
                     "not": {
                       "properties": {
+                        "persistence": {
+                          "not": {
+                            "properties": {
+                              "dataLogDir": false
+                            }
+                          }
+                        }
+                      },
+                      "required": [
+                        "persistence"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "persistence": {
+                        "not": {
+                          "properties": {
+                            "dataLogDir": {
+                              "not": {
+                                "type": "null"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "persistence"
+                    ]
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+80more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+76more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+81more@4"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+81more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1dataLogDir+persistence.dataLogDir.existingClaim+persistence.enabled:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1persistence.enabled:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+76more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1persistence.existingClaim:t"
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+73more"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+80more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1persistence+persistence.dataLogDir.existingClaim:t"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
                         "auth": {
                           "not": {
                             "properties": {
@@ -1790,31 +1996,43 @@
                     "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+auth.client.enabled+91more@3"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+71more@2"
-                  },
-                  {
                     "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+92more@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@11"
+                    "$ref": "#/definitions/constrains~1auth+auth.client+commonAnnotations+commonAnnotations!=null+27more@3"
                   },
                   {
                     "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@12"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1group-1"
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@11"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+auth+auth.client+65more"
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@13"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+32more"
                   },
                   {
                     "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+auth+auth.client+67more@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+93more"
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@14"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1auth+auth.client+commonAnnotations+commonAnnotations!=null+27more@3"
+                    "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+31more@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+auth+auth.client+65more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+71more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+32more@2"
                   }
                 ]
               }
@@ -2495,7 +2713,7 @@
                             "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+90more@2"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
+                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@21"
                           }
                         ]
                       }
@@ -2975,7 +3193,7 @@
                                 "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
                               },
                               {
-                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@17"
+                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
                               },
                               {
                                 "not": {
@@ -3026,107 +3244,6 @@
                           "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t+tags.bitnami-common!=false"
                         }
                       }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+73more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+76more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+71more@4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+79more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+81more@4"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1dataLogDir+persistence.dataLogDir.existingClaim+persistence.enabled:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+81more@2"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+81more"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+80more@2"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+42more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1volumePermissions.enabled:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1persistence.enabled:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+81more@3"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1persistence.existingClaim:t@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+79more@3"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "persistence": {}
-                      },
-                      "required": [
-                        "persistence"
-                      ]
-                    }
-                  },
-                  {
-                    "properties": {
-                      "persistence": {
-                        "type": "null"
-                      }
-                    },
-                    "required": [
-                      "persistence"
                     ]
                   }
                 ]
@@ -3982,6 +4099,27 @@
               {
                 "anyOf": [
                   {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+92more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1auth+auth.client+commonAnnotations+commonAnnotations!=null+27more@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@12"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@11"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+auth+auth.client+67more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+auth+auth.client+65more"
+                  },
+                  {
                     "allOf": [
                       {
                         "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+54more"
@@ -3990,21 +4128,6 @@
                         "$ref": "#/definitions/constrains~1auth.client.enabled:t"
                       }
                     ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+92more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+93more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1auth+auth.client+commonAnnotations+commonAnnotations!=null+27more@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+auth+auth.client+67more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+auth+auth.client+65more"
                   }
                 ]
               }
@@ -4567,105 +4690,6 @@
           {
             "allOf": [
               {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "persistence": {
-                          "not": {
-                            "properties": {
-                              "dataLogDir": false
-                            }
-                          }
-                        }
-                      },
-                      "required": [
-                        "persistence"
-                      ]
-                    }
-                  },
-                  {
-                    "properties": {
-                      "persistence": {
-                        "not": {
-                          "properties": {
-                            "dataLogDir": {
-                              "not": {
-                                "type": "null"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "required": [
-                      "persistence"
-                    ]
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+80more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+76more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+81more@4"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+81more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1dataLogDir+persistence.dataLogDir.existingClaim+persistence.enabled:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1persistence.enabled:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+76more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1persistence.existingClaim:t"
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+73more"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+80more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1persistence+persistence.dataLogDir.existingClaim:t"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1tags.bitnami-common!=false+tls.client.enabled:t+tls.client.passwordsSecretName@2"
               },
               {
@@ -4677,7 +4701,7 @@
                     "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+34more"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@13"
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@15"
                   }
                 ]
               }
@@ -4694,7 +4718,7 @@
                     "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+34more@4"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@17"
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
                   },
                   {
                     "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+34more@2"
@@ -6503,7 +6527,7 @@
                             "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+27more@2"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@2"
+                            "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@3"
                           }
                         ]
                       }
@@ -6632,10 +6656,10 @@
                                     "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@4"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@15"
+                                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@17"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
+                                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@21"
                                   }
                                 ]
                               }
@@ -6658,10 +6682,10 @@
                                     "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@5"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@16"
+                                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@18"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@14"
+                                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@16"
                                   }
                                 ]
                               },
@@ -6684,10 +6708,7 @@
                     "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@8"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+34more@6"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+34more@7"
+                    "$ref": "#/definitions/constrains~1group-1"
                   },
                   {
                     "$ref": "#/definitions/constrains~1group-0"
@@ -7306,10 +7327,10 @@
             "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+95more@4"
           },
           {
-            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+auth.quorum.existingSecret+80more@2"
+            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+auth.quorum.existingSecret+81more@3"
           },
           {
-            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+auth.quorum.existingSecret+81more@3"
+            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+auth.quorum.existingSecret+80more@2"
           },
           {
             "allOf": [
@@ -7317,7 +7338,7 @@
                 "$ref": "#/definitions/constrains~1metrics.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@22"
+                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@24"
               }
             ]
           }
@@ -7365,7 +7386,7 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+71more@2"
+            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+69more"
           },
           {
             "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+72more@2"
@@ -7438,13 +7459,13 @@
             "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.quorum+auth.quorum.existingSecret+command+89more"
           },
           {
-            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+auth.quorum.existingSecret+80more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+71more@2"
+            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+69more"
           },
           {
             "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+auth.quorum.existingSecret+81more@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+auth.quorum.existingSecret+80more@2"
           },
           {
             "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+72more@2"
@@ -7552,7 +7573,7 @@
                           {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@21"
+                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@23"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1auth.quorum.enabled+auth.quorum.existingSecret:t"
@@ -7562,7 +7583,7 @@
                           {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@20"
+                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@22"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret"
@@ -7576,7 +7597,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@2"
+                        "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@3"
                       },
                       {
                         "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret"
@@ -7662,7 +7683,7 @@
                           {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
+                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@21"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret"
@@ -7678,7 +7699,7 @@
                           {
                             "allOf": [
                               {
-                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@14"
+                                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@16"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1auth.quorum.enabled+auth.quorum.existingSecret:t"
@@ -7863,10 +7884,7 @@
                     "$ref": "#/definitions/constrains~1affinity:t+auth+auth.client+auth.client.clientPassword+39more"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+34more@6"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+34more@7"
+                    "$ref": "#/definitions/constrains~1group-1"
                   },
                   {
                     "$ref": "#/definitions/constrains~1group-0"
@@ -8015,7 +8033,7 @@
                   {
                     "anyOf": [
                       {
-                        "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@2"
+                        "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@3"
                       },
                       {
                         "allOf": [
@@ -8023,7 +8041,7 @@
                             "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@20"
+                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@22"
                           }
                         ]
                       }
@@ -8047,7 +8065,7 @@
                             "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@21"
+                            "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@23"
                           }
                         ]
                       }
@@ -8795,7 +8813,7 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.existingSecret+auth.quorum+48more@2"
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.existingSecret+auth.quorum+49more"
                   },
                   {
                     "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+64more@2"
@@ -9005,7 +9023,7 @@
                     "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+90more@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
+                    "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@21"
                   },
                   {
                     "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+74more"
@@ -9555,7 +9573,7 @@
                 "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
               },
               {
-                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@22"
+                "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@24"
               }
             ]
           },
@@ -9884,10 +9902,10 @@
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+52more"
         },
         {
-          "$ref": "#/definitions/constrains~1zooServers+zooServers:helm-no-template-actions+zooServers:t"
+          "$ref": "#/definitions/constrains~1zooServers+zooServers:helm-no-template-actions+zooServers:t+zooServers=null"
         },
         {
-          "$ref": "#/definitions/constrains~1zooServers+zooServers:helm-no-template-actions+zooServers:t+zooServers=null"
+          "$ref": "#/definitions/constrains~1zooServers+zooServers:helm-no-template-actions+zooServers:t"
         }
       ]
     },
@@ -10099,10 +10117,10 @@
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+60more"
         },
         {
-          "$ref": "#/definitions/constrains~1customReadinessProbe+customReadinessProbe:helm-no-template-actions+2more"
+          "$ref": "#/definitions/constrains~1customReadinessProbe+customReadinessProbe:helm-no-template-actions+2more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1customReadinessProbe+customReadinessProbe:helm-no-template-actions+2more@2"
+          "$ref": "#/definitions/constrains~1customReadinessProbe+customReadinessProbe:helm-no-template-actions+2more"
         },
         {
           "$ref": "#/definitions/constrains~1customReadinessProbe+diagnosticMode+readinessProbe+readinessProbe!=null+2more"
@@ -10151,10 +10169,10 @@
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+64more"
         },
         {
-          "$ref": "#/definitions/constrains~1lifecycleHooks+lifecycleHooks:helm-no-template-actions+lifecycleHooks:t+1more"
+          "$ref": "#/definitions/constrains~1lifecycleHooks+lifecycleHooks:helm-no-template-actions+lifecycleHooks:t"
         },
         {
-          "$ref": "#/definitions/constrains~1lifecycleHooks+lifecycleHooks:helm-no-template-actions+lifecycleHooks:t"
+          "$ref": "#/definitions/constrains~1lifecycleHooks+lifecycleHooks:helm-no-template-actions+lifecycleHooks:t+1more"
         }
       ]
     },
@@ -10454,10 +10472,10 @@
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+76more"
         },
         {
-          "$ref": "#/definitions/constrains~1persistence+persistence.annotations+persistence.annotations!=null+4more"
+          "$ref": "#/definitions/constrains~1persistence+persistence.annotations+4more"
         },
         {
-          "$ref": "#/definitions/constrains~1persistence+persistence.annotations+4more"
+          "$ref": "#/definitions/constrains~1persistence+persistence.annotations+persistence.annotations!=null+4more"
         }
       ]
     },
@@ -10536,10 +10554,10 @@
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+81more"
         },
         {
-          "$ref": "#/definitions/constrains~1dataLogDir+persistence+persistence.dataLogDir.existingClaim+persistence.enabled+5more"
+          "$ref": "#/definitions/constrains~1dataLogDir+persistence+persistence.dataLogDir.existingClaim+persistence.enabled+4more"
         },
         {
-          "$ref": "#/definitions/constrains~1dataLogDir+persistence+persistence.dataLogDir.existingClaim+persistence.enabled+4more"
+          "$ref": "#/definitions/constrains~1dataLogDir+persistence+persistence.dataLogDir.existingClaim+persistence.enabled+5more"
         }
       ]
     },
@@ -10593,10 +10611,10 @@
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+81more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1dataLogDir+persistence.dataLogDir+persistence.dataLogDir.existingClaim+5more"
+          "$ref": "#/definitions/constrains~1dataLogDir+persistence.dataLogDir+persistence.dataLogDir.existingClaim+5more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1dataLogDir+persistence.dataLogDir+persistence.dataLogDir.existingClaim+5more@2"
+          "$ref": "#/definitions/constrains~1dataLogDir+persistence.dataLogDir+persistence.dataLogDir.existingClaim+5more"
         }
       ]
     },
@@ -10618,10 +10636,10 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+metrics.enabled:t+2more"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more@5"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+metrics.enabled:t+2more"
         }
       ]
     },
@@ -10640,7 +10658,7 @@
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+8more"
         },
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@17"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
         }
       ]
     },
@@ -10656,7 +10674,7 @@
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+53more"
         },
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@21"
         },
         {
           "allOf": [
@@ -10671,7 +10689,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@20"
+              "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@22"
             },
             {
               "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret+tags.bitnami-common!=false"
@@ -10681,7 +10699,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@2"
+              "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@3"
             },
             {
               "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret"
@@ -10757,7 +10775,7 @@
               "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+serviceAccount+serviceAccount.name+2more"
             },
             {
-              "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@18"
+              "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@20"
             }
           ]
         },
@@ -11215,10 +11233,10 @@
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+85more"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+metrics.serviceMonitor.selector+2more"
+          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+metrics.serviceMonitor.selector+2more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+metrics.serviceMonitor.selector+2more@2"
+          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+metrics.serviceMonitor.selector+2more"
         }
       ]
     },
@@ -11241,10 +11259,10 @@
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+87more"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+3more@4"
+          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+3more"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+3more"
+          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+3more@4"
         }
       ]
     },
@@ -11338,21 +11356,41 @@
           "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
         },
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@18"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@20"
         }
       ]
     },
     "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@11": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@16"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@17"
+        },
+        {
+          "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret+tags.bitnami-common!=false"
+        }
+      ]
+    },
+    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@12": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@4"
+        },
+        {
+          "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret+tags.bitnami-common!=false"
+        }
+      ]
+    },
+    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@13": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@18"
         },
         {
           "$ref": "#/definitions/constrains~1auth.quorum.enabled+auth.quorum.existingSecret:t+tags.bitnami-common!=false"
         }
       ]
     },
-    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@12": {
+    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@14": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@5"
@@ -11362,10 +11400,10 @@
         }
       ]
     },
-    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@13": {
+    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@15": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@16"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@18"
         },
         {
           "anyOf": [
@@ -11390,10 +11428,10 @@
         }
       ]
     },
-    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@14": {
+    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@16": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@15"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@17"
         },
         {
           "anyOf": [
@@ -11418,7 +11456,7 @@
         }
       ]
     },
-    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@15": {
+    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@17": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@4"
@@ -11446,7 +11484,7 @@
         }
       ]
     },
-    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@16": {
+    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@18": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@5"
@@ -11474,7 +11512,7 @@
         }
       ]
     },
-    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@17": {
+    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+commonLabels+commonLabels!=null+4more"
@@ -11492,38 +11530,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@13"
-        }
-      ]
-    },
-    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@18": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
-        },
-        {
-          "properties": {
-            "serviceAccount": {
-              "not": {
-                "$ref": "#/definitions/constrains~1create:t"
-              }
-            }
-          },
-          "required": [
-            "serviceAccount"
-          ]
-        }
-      ]
-    },
-    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19": {
-      "allOf": [
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1commonAnnotations+serviceAccount.annotations+serviceAccount.create:t"
-          }
-        },
-        {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@2"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@15"
         }
       ]
     },
@@ -11541,26 +11548,57 @@
       ]
     },
     "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@20": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@21"
+        },
+        {
+          "properties": {
+            "serviceAccount": {
+              "not": {
+                "$ref": "#/definitions/constrains~1create:t"
+              }
+            }
+          },
+          "required": [
+            "serviceAccount"
+          ]
+        }
+      ]
+    },
+    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@21": {
+      "allOf": [
+        {
+          "not": {
+            "$ref": "#/definitions/constrains~1commonAnnotations+serviceAccount.annotations+serviceAccount.create:t"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@2"
+        }
+      ]
+    },
+    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@22": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@15"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@17"
         }
       ]
     },
-    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@21": {
+    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@23": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@16"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@18"
         }
       ]
     },
-    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@22": {
+    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@24": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@3"
@@ -11576,17 +11614,17 @@
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+1more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+3more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+3more@6"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+1more@2"
         }
       ]
     },
     "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@4": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@21"
         },
         {
           "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret+commonAnnotations+5more"
@@ -11608,7 +11646,7 @@
     "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@5": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@14"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@16"
         },
         {
           "$ref": "#/definitions/constrains~1auth.quorum.enabled+auth.quorum.existingSecret:t+commonAnnotations+5more"
@@ -11630,7 +11668,7 @@
     "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@6": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@17"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
         },
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+7more"
@@ -11655,14 +11693,14 @@
           "$ref": "#/definitions/constrains~1tags.bitnami-common!=false+tls.client.enabled:t+tls.client.passwordsSecretName"
         },
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@13"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@15"
         }
       ]
     },
     "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@8": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@17"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
         },
         {
           "$ref": "#/definitions/constrains~1tags.bitnami-common!=false+tls.quorum.enabled:t+tls.quorum.passwordsSecretName"
@@ -11717,20 +11755,20 @@
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+94more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.prometheusRule+3more"
+          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.prometheusRule+3more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.prometheusRule+3more@2"
+          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.prometheusRule+3more"
         }
       ]
     },
     "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+95more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+2more@3"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+1more"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+2more@3"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+95more@7"
@@ -11740,10 +11778,10 @@
     "constrains/affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+95more@3": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@6"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+metrics.enabled:t+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+metrics.enabled:t+2more"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@6"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+95more"
@@ -11826,10 +11864,10 @@
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+95more@3"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+1more@2"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+pdb.create:t"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+pdb.create:t"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+1more@2"
         }
       ]
     },
@@ -11839,10 +11877,10 @@
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+96more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1pdb.create:t+podLabels+podLabels!=null+podLabels:helm-no-template-actions"
+          "$ref": "#/definitions/constrains~1pdb.create:t+podLabels+podLabels:helm-no-template-actions"
         },
         {
-          "$ref": "#/definitions/constrains~1pdb.create:t+podLabels+podLabels:helm-no-template-actions"
+          "$ref": "#/definitions/constrains~1pdb.create:t+podLabels+podLabels!=null+podLabels:helm-no-template-actions"
         }
       ]
     },
@@ -11960,13 +11998,13 @@
         }
       ]
     },
-    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.existingSecret+auth.quorum+48more@2": {
+    "constrains/affinity+args+args!=null+auth+auth.client+auth.client.existingSecret+auth.quorum+49more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1customReadinessProbe+customReadinessProbe:helm-no-template-actions+2more"
+          "$ref": "#/definitions/constrains~1customReadinessProbe+customReadinessProbe:helm-no-template-actions+2more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1customReadinessProbe+customReadinessProbe:helm-no-template-actions+2more@2"
+          "$ref": "#/definitions/constrains~1customReadinessProbe+customReadinessProbe:helm-no-template-actions+2more"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.existingSecret+auth.quorum+48more"
@@ -11979,16 +12017,16 @@
           "$ref": "#/definitions/constrains~1customStartupProbe+customStartupProbe:helm-no-template-actions+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1lifecycleHooks+lifecycleHooks:helm-no-template-actions+lifecycleHooks:t+1more"
+          "$ref": "#/definitions/constrains~1lifecycleHooks+lifecycleHooks:helm-no-template-actions+lifecycleHooks:t"
         },
         {
           "$ref": "#/definitions/constrains~1customStartupProbe+customStartupProbe:helm-no-template-actions+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1lifecycleHooks+lifecycleHooks:helm-no-template-actions+lifecycleHooks:t"
+          "$ref": "#/definitions/constrains~1lifecycleHooks+lifecycleHooks:helm-no-template-actions+lifecycleHooks:t+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.existingSecret+auth.quorum+48more@2"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.existingSecret+auth.quorum+49more"
         }
       ]
     },
@@ -12124,10 +12162,10 @@
     "constrains/affinity+args+args!=null+auth+auth.client+auth.quorum+auth.quorum.existingSecret+79more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+1more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+3more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+3more@6"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+1more@2"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+auth.quorum.existingSecret+79more@2"
@@ -12170,16 +12208,16 @@
     "constrains/affinity+args+args!=null+auth+auth.client+auth.quorum+auth.quorum.existingSecret+81more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.prometheusRule+3more"
-        },
-        {
           "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.prometheusRule+3more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@6"
+          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.prometheusRule+3more"
         },
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+metrics.enabled:t+2more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@6"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+auth.quorum.existingSecret+80more"
@@ -12189,10 +12227,10 @@
     "constrains/affinity+args+args!=null+auth+auth.client+auth.quorum+auth.quorum.existingSecret+81more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+1more@2"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+pdb.create:t"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+pdb.create:t"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+1more@2"
         },
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+1more"
@@ -12218,10 +12256,10 @@
     "constrains/affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+42more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1zooServers+zooServers:helm-no-template-actions+zooServers:t"
+          "$ref": "#/definitions/constrains~1zooServers+zooServers:helm-no-template-actions+zooServers:t+zooServers=null"
         },
         {
-          "$ref": "#/definitions/constrains~1zooServers+zooServers:helm-no-template-actions+zooServers:t+zooServers=null"
+          "$ref": "#/definitions/constrains~1zooServers+zooServers:helm-no-template-actions+zooServers:t"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+42more"
@@ -12247,10 +12285,10 @@
     "constrains/affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+62more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1persistence+persistence.annotations+persistence.annotations!=null+4more"
+          "$ref": "#/definitions/constrains~1persistence+persistence.annotations+4more"
         },
         {
-          "$ref": "#/definitions/constrains~1persistence+persistence.annotations+4more"
+          "$ref": "#/definitions/constrains~1persistence+persistence.annotations+persistence.annotations!=null+4more"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+61more"
@@ -12309,10 +12347,10 @@
     "constrains/affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+66more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1dataLogDir+persistence+persistence.dataLogDir.existingClaim+persistence.enabled+5more"
+          "$ref": "#/definitions/constrains~1dataLogDir+persistence+persistence.dataLogDir.existingClaim+persistence.enabled+4more"
         },
         {
-          "$ref": "#/definitions/constrains~1dataLogDir+persistence+persistence.dataLogDir.existingClaim+persistence.enabled+4more"
+          "$ref": "#/definitions/constrains~1dataLogDir+persistence+persistence.dataLogDir.existingClaim+persistence.enabled+5more"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+66more"
@@ -12322,10 +12360,10 @@
     "constrains/affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+67more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1dataLogDir+persistence.dataLogDir+persistence.dataLogDir.existingClaim+5more"
+          "$ref": "#/definitions/constrains~1dataLogDir+persistence.dataLogDir+persistence.dataLogDir.existingClaim+5more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1dataLogDir+persistence.dataLogDir+persistence.dataLogDir.existingClaim+5more@2"
+          "$ref": "#/definitions/constrains~1dataLogDir+persistence.dataLogDir+persistence.dataLogDir.existingClaim+5more"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+66more@2"
@@ -12335,10 +12373,10 @@
     "constrains/affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+67more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+metrics.enabled:t+2more"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more@5"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+metrics.enabled:t+2more"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+67more"
@@ -12346,6 +12384,16 @@
       ]
     },
     "constrains/affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+69more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1metrics.enabled:t+metrics.serviceMonitor+tags.bitnami-common!=false"
+        },
+        {
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+69more@2"
+        }
+      ]
+    },
+    "constrains/affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+69more@2": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+metrics+metrics.enabled:t+4more"
@@ -12358,13 +12406,13 @@
     "constrains/affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+70more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+metrics.serviceMonitor.selector+2more"
-        },
-        {
           "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+metrics.serviceMonitor.selector+2more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+69more"
+          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+metrics.serviceMonitor.selector+2more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+69more@2"
         }
       ]
     },
@@ -12381,23 +12429,13 @@
         }
       ]
     },
-    "constrains/affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+71more@2": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1metrics.enabled:t+metrics.serviceMonitor+tags.bitnami-common!=false"
-        },
-        {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+71more"
-        }
-      ]
-    },
     "constrains/affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+72more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+3more@4"
+          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+3more"
         },
         {
-          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+3more"
+          "$ref": "#/definitions/constrains~1metrics+metrics.enabled:t+metrics.serviceMonitor+3more@4"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+71more"
@@ -12407,12 +12445,15 @@
     "constrains/affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+72more@2": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1metrics.enabled:t+metrics.serviceMonitor+tags.bitnami-common!=false"
+        },
+        {
           "anyOf": [
             {
-              "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+72more"
+              "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+71more"
             },
             {
-              "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+69more"
+              "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+72more"
             },
             {
               "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+70more"
@@ -12421,9 +12462,6 @@
               "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+command+commonAnnotations+67more@2"
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1metrics.enabled:t+metrics.serviceMonitor+tags.bitnami-common!=false"
         }
       ]
     },
@@ -12583,10 +12621,10 @@
           "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.client.clientPassword+103more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+1more@5"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+metrics.enabled:t"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+metrics.enabled:t"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+1more@5"
         }
       ]
     },
@@ -12809,47 +12847,13 @@
         }
       ]
     },
-    "constrains/affinity+args+auth+auth.client+auth.client.clientPassword+93more": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@4"
-            },
-            {
-              "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret+tags.bitnami-common!=false"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@15"
-            },
-            {
-              "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret+tags.bitnami-common!=false"
-            }
-          ]
-        }
-      ]
-    },
     "constrains/affinity+args+auth+auth.client+auth.client.clientPassword+95more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+podLabels+podLabels:helm-no-template-actions"
+          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+podLabels+podLabels!=null+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+podLabels+podLabels!=null+1more"
+          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+podLabels+podLabels:helm-no-template-actions"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+95more@2"
@@ -12919,7 +12923,7 @@
               "$ref": "#/definitions/constrains~1tags.bitnami-common!=false"
             },
             {
-              "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@17"
+              "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@19"
             }
           ]
         }
@@ -12941,7 +12945,7 @@
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+args:helm-no-template-actions+args:t+auth+auth.client+54more"
         },
         {
-          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@14"
+          "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@16"
         },
         {
           "allOf": [
@@ -12966,7 +12970,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@21"
+              "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.client.clientPassword+92more@23"
             },
             {
               "$ref": "#/definitions/constrains~1auth.quorum.enabled+auth.quorum.existingSecret:t+tags.bitnami-common!=false"
@@ -12978,13 +12982,13 @@
     "constrains/affinity+args+auth+auth.client+auth.quorum+auth.quorum.existingSecret+command+80more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+podLabels+podLabels:helm-no-template-actions"
-        },
-        {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+2more@3"
+          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+podLabels+podLabels!=null+1more"
         },
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+1more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+2more@3"
         },
         {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+networkPolicy.enabled:t"
@@ -12993,7 +12997,7 @@
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+1more@3"
         },
         {
-          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+podLabels+podLabels!=null+1more"
+          "$ref": "#/definitions/constrains~1networkPolicy.enabled:t+podLabels+podLabels:helm-no-template-actions"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.quorum+auth.quorum.existingSecret+command+80more@2"
@@ -13003,10 +13007,10 @@
     "constrains/affinity+args+auth+auth.client+auth.quorum+auth.quorum.existingSecret+command+80more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1pdb.create:t+podLabels+podLabels!=null+podLabels:helm-no-template-actions"
+          "$ref": "#/definitions/constrains~1pdb.create:t+podLabels+podLabels:helm-no-template-actions"
         },
         {
-          "$ref": "#/definitions/constrains~1pdb.create:t+podLabels+podLabels:helm-no-template-actions"
+          "$ref": "#/definitions/constrains~1pdb.create:t+podLabels+podLabels!=null+podLabels:helm-no-template-actions"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+args!=null+auth+auth.client+auth.quorum+auth.quorum.existingSecret+81more@2"
@@ -13078,10 +13082,10 @@
     "constrains/affinity+args+auth+auth.client+auth.quorum+auth.quorum.existingSecret+command+88more@2": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+1more@5"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+metrics.enabled:t"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+metrics.enabled:t"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+1more@5"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+args+auth+auth.client+auth.quorum+auth.quorum.existingSecret+command+88more"
@@ -13233,7 +13237,17 @@
         }
       ]
     },
-    "constrains/affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+35more": {
+    "constrains/affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+36more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+36more@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more"
+        }
+      ]
+    },
+    "constrains/affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+36more@2": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+34more"
@@ -13250,15 +13264,14 @@
                     "$ref": "#/definitions/constrains~1affinity:t"
                   },
                   {
+                    "$ref": "#/definitions/constrains~1podAffinityPreset!=soft"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1podAffinityPreset!=hard"
+                  },
+                  {
                     "not": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1podAffinityPreset!=soft"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more"
-                        }
-                      ]
+                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more"
                     }
                   }
                 ]
@@ -13268,20 +13281,10 @@
         }
       ]
     },
-    "constrains/affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+36more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+35more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+5more"
-        }
-      ]
-    },
     "constrains/affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+38more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+35more"
+          "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+36more@2"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+affinity:helm-no-template-actions+affinity:t+affinity=null"
@@ -13290,13 +13293,13 @@
           "$ref": "#/definitions/constrains~1affinity+affinity:helm-no-template-actions+affinity:t"
         },
         {
-          "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+5more@2"
+          "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more@2"
         },
         {
           "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+5more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more"
         }
       ]
     },
@@ -13306,10 +13309,10 @@
           "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+36more"
         },
         {
-          "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+5more@2"
+          "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more"
+          "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+5more"
         }
       ]
     },
@@ -13319,10 +13322,10 @@
           "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+38more"
         },
         {
-          "$ref": "#/definitions/constrains~1nodeSelector+nodeSelector:helm-no-template-actions+nodeSelector:t"
+          "$ref": "#/definitions/constrains~1nodeSelector+nodeSelector:helm-no-template-actions+nodeSelector:t+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1nodeSelector+nodeSelector:helm-no-template-actions+nodeSelector:t+1more"
+          "$ref": "#/definitions/constrains~1nodeSelector+nodeSelector:helm-no-template-actions+nodeSelector:t"
         }
       ]
     },
@@ -13332,10 +13335,10 @@
           "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+39more"
         },
         {
-          "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-no-template-actions+tolerations:t+tolerations=null"
+          "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-no-template-actions+tolerations:t"
         },
         {
-          "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-no-template-actions+tolerations:t"
+          "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-no-template-actions+tolerations:t+tolerations=null"
         }
       ]
     },
@@ -13345,10 +13348,10 @@
           "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+40more"
         },
         {
-          "$ref": "#/definitions/constrains~1topologySpreadConstraints+topologySpreadConstraints:helm-no-template-actions+1more"
+          "$ref": "#/definitions/constrains~1topologySpreadConstraints+topologySpreadConstraints:helm-no-template-actions+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1topologySpreadConstraints+topologySpreadConstraints:helm-no-template-actions+2more"
+          "$ref": "#/definitions/constrains~1topologySpreadConstraints+topologySpreadConstraints:helm-no-template-actions+1more"
         }
       ]
     },
@@ -13471,10 +13474,10 @@
           "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+45more"
         },
         {
-          "$ref": "#/definitions/constrains~1initContainers+initContainers:helm-no-template-actions+initContainers:t+1more"
+          "$ref": "#/definitions/constrains~1initContainers+initContainers:helm-no-template-actions+initContainers:t"
         },
         {
-          "$ref": "#/definitions/constrains~1initContainers+initContainers:helm-no-template-actions+initContainers:t"
+          "$ref": "#/definitions/constrains~1initContainers+initContainers:helm-no-template-actions+initContainers:t+1more"
         }
       ]
     },
@@ -13800,6 +13803,55 @@
         {
           "anyOf": [
             {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+tags.bitnami-common!=false+tls.quorum+3more"
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1tls.quorum.truststorePassword"
+                  }
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1tls.quorum.truststorePassword"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1tls.quorum.truststorePassword:t"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+tags.bitnami-common!=false+tls.quorum+3more"
+                        }
+                      ]
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1tls.quorum.truststorePassword:t"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1tls.quorum.enabled:t+tls.quorum.passwordsSecretName"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
               "$ref": "#/definitions/constrains~1global.compatibility+global.compatibility.openshift+1more"
             },
             {
@@ -14048,6 +14100,55 @@
         {
           "anyOf": [
             {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1tls.client.truststorePassword"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1tls.client.truststorePassword:t"
+                        },
+                        {
+                          "not": {
+                            "$ref": "#/definitions/constrains~1tls.client.enabled:t+tls.client.passwordsSecretName@2"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1tls.client.truststorePassword:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+tags.bitnami-common!=false+tls.client.enabled+3more"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+tags.bitnami-common!=false+tls.client.enabled+3more"
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1tls.client.truststorePassword"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
               "not": {
                 "anyOf": [
                   {
@@ -14179,104 +14280,6 @@
               "$ref": "#/definitions/constrains~1metrics.serviceMonitor.enabled:t"
             }
           ]
-        },
-        {
-          "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+tags.bitnami-common!=false+tls.quorum+3more"
-                },
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1tls.quorum.truststorePassword"
-                  }
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1tls.quorum.truststorePassword"
-                },
-                {
-                  "anyOf": [
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1tls.quorum.truststorePassword:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+tags.bitnami-common!=false+tls.quorum+3more"
-                        }
-                      ]
-                    },
-                    {
-                      "not": {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1tls.quorum.truststorePassword:t"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1tls.quorum.enabled:t+tls.quorum.passwordsSecretName"
-                          }
-                        ]
-                      }
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1tls.client.truststorePassword"
-                },
-                {
-                  "anyOf": [
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1tls.client.truststorePassword:t"
-                        },
-                        {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1tls.client.enabled:t+tls.client.passwordsSecretName@2"
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1tls.client.truststorePassword:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+tags.bitnami-common!=false+tls.client.enabled+3more"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+tags.bitnami-common!=false+tls.client.enabled+3more"
-                },
-                {
-                  "not": {
-                    "$ref": "#/definitions/constrains~1tls.client.truststorePassword"
-                  }
-                }
-              ]
-            }
-          ]
         }
       ]
     },
@@ -14296,22 +14299,22 @@
           "$ref": "#/definitions/constrains~1auth+auth.client+auth.quorum+commonAnnotations+commonAnnotations!=null+25more"
         },
         {
-          "$ref": "#/definitions/constrains~1nodeSelector+nodeSelector:helm-no-template-actions+nodeSelector:t"
-        },
-        {
           "$ref": "#/definitions/constrains~1nodeSelector+nodeSelector:helm-no-template-actions+nodeSelector:t+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-no-template-actions+tolerations:t+tolerations=null"
+          "$ref": "#/definitions/constrains~1nodeSelector+nodeSelector:helm-no-template-actions+nodeSelector:t"
         },
         {
           "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-no-template-actions+tolerations:t"
         },
         {
-          "$ref": "#/definitions/constrains~1topologySpreadConstraints+topologySpreadConstraints:helm-no-template-actions+1more"
+          "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-no-template-actions+tolerations:t+tolerations=null"
         },
         {
           "$ref": "#/definitions/constrains~1topologySpreadConstraints+topologySpreadConstraints:helm-no-template-actions+2more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1topologySpreadConstraints+topologySpreadConstraints:helm-no-template-actions+1more"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+affinity:helm-no-template-actions+affinity:t+affinity=null"
@@ -14373,10 +14376,10 @@
     "constrains/affinity+auth+auth.client+auth.quorum+commonAnnotations+commonAnnotations!=null+35more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1initContainers+initContainers:helm-no-template-actions+initContainers:t+1more"
+          "$ref": "#/definitions/constrains~1initContainers+initContainers:helm-no-template-actions+initContainers:t"
         },
         {
-          "$ref": "#/definitions/constrains~1initContainers+initContainers:helm-no-template-actions+initContainers:t"
+          "$ref": "#/definitions/constrains~1initContainers+initContainers:helm-no-template-actions+initContainers:t+1more"
         },
         {
           "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.quorum+commonAnnotations+commonAnnotations!=null+33more"
@@ -14400,12 +14403,28 @@
             {
               "allOf": [
                 {
-                  "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+35more"
+                  "$ref": "#/definitions/constrains~1podAffinityPreset!=soft"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1podAffinityPreset!=hard"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1affinity+auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+36more@2"
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+34more"
                 },
                 {
                   "not": {
                     "$ref": "#/definitions/constrains~1podAffinityPreset!=soft"
                   }
+                },
+                {
+                  "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more"
                 }
               ]
             },
@@ -14425,7 +14444,7 @@
                           "$ref": "#/definitions/constrains~1podAntiAffinityPreset!=hard"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+5more@2"
+                          "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+5more"
                         }
                       ]
                     },
@@ -14437,27 +14456,11 @@
                           }
                         },
                         {
-                          "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more"
+                          "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more@2"
                         }
                       ]
                     }
                   ]
-                }
-              ]
-            },
-            {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1podAffinityPreset!=soft"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1podAffinityPreset!=hard"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+34more"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+5more"
                 }
               ]
             }
@@ -14466,6 +14469,34 @@
       ]
     },
     "constrains/affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more"
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1affinity:t"
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1podAffinityPreset!=soft"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+4more@2": {
       "anyOf": [
         {
           "not": {
@@ -14494,33 +14525,6 @@
       ]
     },
     "constrains/affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+5more": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more"
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1affinity:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1podAffinityPreset!=soft"
-              },
-              {
-                "$ref": "#/definitions/constrains~1podAffinityPreset!=hard"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more"
-                }
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "constrains/affinity:t+commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+5more@2": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more"
@@ -14812,10 +14816,10 @@
           "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+31more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1auth.quorum.enabled+auth.quorum.existingSecret+commonAnnotations+2more"
+          "$ref": "#/definitions/constrains~1auth.quorum.enabled+auth.quorum.existingSecret+commonAnnotations+3more"
         },
         {
-          "$ref": "#/definitions/constrains~1auth.quorum.enabled+auth.quorum.existingSecret+commonAnnotations+3more"
+          "$ref": "#/definitions/constrains~1auth.quorum.enabled+auth.quorum.existingSecret+commonAnnotations+2more"
         }
       ]
     },
@@ -14953,10 +14957,10 @@
           "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+34more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+tls.quorum.enabled:t+1more"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+2more@3"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+2more@3"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+tls.quorum.enabled:t+1more"
         }
       ]
     },
@@ -14966,10 +14970,10 @@
           "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+34more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+tls.client.autoGenerated:t+2more"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more@2"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+tls.client.autoGenerated:t+2more"
         }
       ]
     },
@@ -14979,10 +14983,10 @@
           "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+34more@8"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+2more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+2more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@2"
         }
       ]
     },
@@ -15089,10 +15093,10 @@
           "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.serverPasswords+33more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+3more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@5"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+3more@2"
         }
       ]
     },
@@ -15184,6 +15188,16 @@
     "constrains/auth+auth.client+auth.client.clientPassword+commonAnnotations+28more": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret"
+        }
+      ]
+    },
+    "constrains/auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@2": {
+      "allOf": [
+        {
           "$ref": "#/definitions/constrains~1auth+auth.client+commonAnnotations+commonAnnotations!=null+27more@2"
         },
         {
@@ -15209,13 +15223,13 @@
         }
       ]
     },
-    "constrains/auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@2": {
+    "constrains/auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@3": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1auth+auth.client+commonAnnotations+commonAnnotations!=null+27more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more"
+          "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@2"
         }
       ]
     },
@@ -15228,10 +15242,10 @@
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+2more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+2more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+2more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@2"
         },
         {
           "$ref": "#/definitions/constrains~1auth+auth.client+auth.quorum.enabled+auth.quorum.existingSecret+26more"
@@ -15247,10 +15261,10 @@
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@3"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+tls.quorum.enabled:t+1more"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+2more@3"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+2more@3"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+tls.quorum.enabled:t+1more"
         },
         {
           "$ref": "#/definitions/constrains~1auth+auth.client+auth.quorum+auth.quorum.existingSecret+commonAnnotations+26more"
@@ -15260,10 +15274,10 @@
     "constrains/auth+auth.client+auth.quorum+commonAnnotations+commonAnnotations!=null+25more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+3more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@5"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@5"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+3more@2"
         },
         {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+tls.quorum.autoGenerated:t+2more"
@@ -15285,10 +15299,10 @@
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+tls.client.autoGenerated:t+2more"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more@2"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+tls.client.autoGenerated:t+2more"
         },
         {
           "$ref": "#/definitions/constrains~1auth+auth.client+auth.quorum+auth.quorum.existingSecret+commonAnnotations+27more"
@@ -15298,10 +15312,10 @@
     "constrains/auth+auth.client+auth.quorum.enabled+auth.quorum.existingSecret+26more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1auth.quorum.enabled+auth.quorum.existingSecret+commonAnnotations+2more"
+          "$ref": "#/definitions/constrains~1auth.quorum.enabled+auth.quorum.existingSecret+commonAnnotations+3more"
         },
         {
-          "$ref": "#/definitions/constrains~1auth.quorum.enabled+auth.quorum.existingSecret+commonAnnotations+3more"
+          "$ref": "#/definitions/constrains~1auth.quorum.enabled+auth.quorum.existingSecret+commonAnnotations+2more"
         },
         {
           "$ref": "#/definitions/constrains~1auth.quorum.enabled+auth.quorum.existingSecret:t+commonLabels+commonLabels!=null+1more"
@@ -15320,10 +15334,10 @@
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+27more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret+commonLabels+1more"
+          "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret+commonLabels+commonLabels!=null+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret+commonLabels+commonLabels!=null+1more"
+          "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret+commonLabels+1more"
         }
       ]
     },
@@ -15375,10 +15389,10 @@
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+commonLabels+commonLabels!=null+23more"
         },
         {
-          "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret+commonLabels+1more"
+          "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret+commonLabels+commonLabels!=null+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret+commonLabels+commonLabels!=null+1more"
+          "$ref": "#/definitions/constrains~1auth.client.enabled:t+auth.client.existingSecret+commonLabels+1more"
         },
         {
           "$ref": "#/definitions/constrains~1auth.client.enabled+auth.client.existingSecret+commonAnnotations+2more"
@@ -15513,7 +15527,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more"
+          "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+commonAnnotations+28more@2"
         }
       ]
     },
@@ -17074,16 +17088,16 @@
     "constrains/commonAnnotations+commonAnnotations!=null+21more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+2more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1podLabels+podLabels!=null+podLabels:helm-no-template-actions@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t@3"
         },
         {
           "$ref": "#/definitions/constrains~1podLabels+podLabels:helm-no-template-actions@2"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t@3"
+          "$ref": "#/definitions/constrains~1podLabels+podLabels!=null+podLabels:helm-no-template-actions@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+2more@2"
         },
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+commonAnnotations:t+commonLabels+19more"
@@ -17099,10 +17113,10 @@
           "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions@2"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions@3"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions@3"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions@2"
         }
       ]
     },
@@ -17146,10 +17160,10 @@
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more"
         },
         {
-          "$ref": "#/definitions/constrains~1podLabels+podLabels!=null+podLabels:helm-no-template-actions@2"
+          "$ref": "#/definitions/constrains~1podLabels+podLabels:helm-no-template-actions@2"
         },
         {
-          "$ref": "#/definitions/constrains~1podLabels+podLabels:helm-no-template-actions@2"
+          "$ref": "#/definitions/constrains~1podLabels+podLabels!=null+podLabels:helm-no-template-actions@2"
         }
       ]
     },
@@ -17185,10 +17199,10 @@
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+23more"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+2more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t@3"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t@3"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+2more@2"
         }
       ]
     },
@@ -17249,10 +17263,10 @@
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+23more@4"
         },
         {
-          "$ref": "#/definitions/constrains~1podAnnotations+podAnnotations:helm-no-template-actions+podAnnotations:t"
+          "$ref": "#/definitions/constrains~1podAnnotations+podAnnotations:helm-no-template-actions+podAnnotations:t+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1podAnnotations+podAnnotations:helm-no-template-actions+podAnnotations:t+1more"
+          "$ref": "#/definitions/constrains~1podAnnotations+podAnnotations:helm-no-template-actions+podAnnotations:t"
         }
       ]
     },
@@ -17294,10 +17308,10 @@
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+25more"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+2more"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+configuration:t+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+configuration:t+1more"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+2more"
         }
       ]
     },
@@ -17307,10 +17321,10 @@
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+26more"
         },
         {
-          "$ref": "#/definitions/constrains~1configuration+configuration:helm-no-template-actions+configuration:t+2more"
+          "$ref": "#/definitions/constrains~1configuration+configuration:helm-no-template-actions+configuration:t+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1configuration+configuration:helm-no-template-actions+configuration:t+1more"
+          "$ref": "#/definitions/constrains~1configuration+configuration:helm-no-template-actions+configuration:t+2more"
         }
       ]
     },
@@ -17408,7 +17422,7 @@
     "constrains/commonAnnotations+commonAnnotations!=null+3more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@2"
         },
         {
           "not": {
@@ -17417,7 +17431,7 @@
                 "$ref": "#/definitions/constrains~1commonAnnotations:t+service.headless.annotations"
               },
               {
-                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@3"
+                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more"
               }
             ]
           }
@@ -17427,13 +17441,32 @@
     "constrains/commonAnnotations+commonAnnotations!=null+3more@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations"
         },
         {
           "not": {
             "allOf": [
               {
                 "$ref": "#/definitions/constrains~1commonAnnotations:t+service.headless.annotations"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@3"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/commonAnnotations+commonAnnotations!=null+3more@3": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@2"
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations+serviceAccount.annotations+serviceAccount.create:t"
               },
               {
                 "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more"
@@ -17443,7 +17476,7 @@
         }
       ]
     },
-    "constrains/commonAnnotations+commonAnnotations!=null+3more@3": {
+    "constrains/commonAnnotations+commonAnnotations!=null+3more@4": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1commonAnnotations"
@@ -17456,25 +17489,6 @@
               },
               {
                 "$ref": "#/definitions/constrains~1commonAnnotations+serviceAccount.annotations+serviceAccount.create:t"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "constrains/commonAnnotations+commonAnnotations!=null+3more@4": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more@2"
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1commonAnnotations+serviceAccount.annotations+serviceAccount.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+1more"
               }
             ]
           }
@@ -17667,30 +17681,6 @@
         {
           "anyOf": [
             {
-              "$ref": "#/definitions/constrains~1service.annotations+service.annotations!=null+1more"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1service.annotations"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1commonAnnotations:t+service.annotations+tags.bitnami-common!=false"
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1service.annotations+service.annotations!=null+1more"
-                    }
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "anyOf": [
-            {
               "not": {
                 "allOf": [
                   {
@@ -17716,6 +17706,30 @@
                 "service": {
                   "$ref": "#/definitions/constrains~1annotations"
                 }
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1service.annotations+service.annotations!=null+1more"
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1service.annotations"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1commonAnnotations:t+service.annotations+tags.bitnami-common!=false"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1service.annotations+service.annotations!=null+1more"
+                    }
+                  }
+                ]
               }
             }
           ]
@@ -18035,10 +18049,10 @@
     "constrains/commonAnnotations+commonAnnotations!=null+commonLabels+commonLabels!=null+17more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions@2"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions@3"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions@3"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions@2"
         },
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+commonLabels+commonLabels!=null+17more@2"
@@ -18071,13 +18085,13 @@
     "constrains/commonAnnotations+commonAnnotations!=null+commonLabels+commonLabels!=null+23more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1podAnnotations+podAnnotations:helm-no-template-actions+podAnnotations:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1configuration+configuration:helm-no-template-actions+configuration:t+2more"
+          "$ref": "#/definitions/constrains~1podAnnotations+podAnnotations:helm-no-template-actions+podAnnotations:t+1more"
         },
         {
           "$ref": "#/definitions/constrains~1configuration+configuration:helm-no-template-actions+configuration:t+1more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1configuration+configuration:helm-no-template-actions+configuration:t+2more"
         },
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+4more"
@@ -18086,13 +18100,13 @@
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+commonAnnotations:t+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+2more"
-        },
-        {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+configuration:t+1more"
         },
         {
-          "$ref": "#/definitions/constrains~1podAnnotations+podAnnotations:helm-no-template-actions+podAnnotations:t+1more"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+2more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1podAnnotations+podAnnotations:helm-no-template-actions+podAnnotations:t"
         },
         {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+21more"
@@ -19095,9 +19109,6 @@
     "constrains/commonLabels+commonLabels!=null+commonLabels:helm-no-template-actions+3more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1podLabels@2"
-        },
-        {
           "not": {
             "allOf": [
               {
@@ -19171,6 +19182,15 @@
               }
             }
           ]
+        },
+        {
+          "properties": {
+            "podLabels": {
+              "not": {
+                "type": "string"
+              }
+            }
+          }
         }
       ]
     },
@@ -22486,12 +22506,6 @@
     "constrains/group-0": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+11more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+23more"
-        },
-        {
           "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+23more@7"
         },
         {
@@ -22505,13 +22519,16 @@
     "constrains/group-1": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+31more@3"
+          "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+34more@6"
         },
         {
-          "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+32more"
+          "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+34more@7"
         },
         {
-          "$ref": "#/definitions/constrains~1auth+auth.client+auth.client.clientPassword+auth.client.enabled+32more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+11more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations!=null+23more"
         }
       ]
     },
@@ -25909,9 +25926,6 @@
     "constrains/podLabels+podLabels!=null+podLabels:helm-no-template-actions": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1podLabels@2"
-        },
-        {
           "not": {
             "$ref": "#/definitions/constrains~1podLabels+podLabels!=null"
           }
@@ -25919,7 +25933,16 @@
         {
           "properties": {
             "podLabels": {
-              "$ref": "#/definitions/constrains~1affinity+affinity:helm-no-template-actions+affinity:t~1not~1:helm-no-template-actions"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1affinity+affinity:helm-no-template-actions+affinity:t~1not~1:helm-no-template-actions"
+                },
+                {
+                  "not": {
+                    "type": "string"
+                  }
+                }
+              ]
             }
           }
         }
@@ -26090,7 +26113,13 @@
       "allOf": [
         {
           "not": {
-            "$ref": "#/definitions/constrains~1podLabels@2"
+            "properties": {
+              "podLabels": {
+                "not": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         {
@@ -26113,15 +26142,6 @@
           }
         }
       ]
-    },
-    "constrains/podLabels@2": {
-      "properties": {
-        "podLabels": {
-          "not": {
-            "type": "string"
-          }
-        }
-      }
     },
     "constrains/podSecurityContext+podSecurityContext=null": {
       "anyOf": [

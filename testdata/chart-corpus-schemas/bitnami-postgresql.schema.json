@@ -682,19 +682,19 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
+                    "$ref": "#/definitions/constrains~1commonLabels@2"
                   },
                   {
                     "not": {
                       "allOf": [
                         {
-                          "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
-                        },
-                        {
                           "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1commonLabels"
+                          "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1commonLabels@4"
                         }
                       ]
                     }
@@ -704,19 +704,19 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1commonLabels@2"
+                    "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
                   },
                   {
                     "not": {
                       "allOf": [
                         {
-                          "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+                          "$ref": "#/definitions/constrains~1commonLabels"
                         },
                         {
                           "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1commonLabels@4"
+                          "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
                         }
                       ]
                     }
@@ -2216,7 +2216,7 @@
     "constrains/commonAnnotations+commonAnnotations:helm-no-template-actions+11more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+5more"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+5more@2"
         },
         {
           "anyOf": [
@@ -2273,7 +2273,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+5more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+5more"
         }
       ]
     },
@@ -2299,10 +2299,10 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1commonAnnotations"
+              "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null"
             },
             {
-              "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null"
+              "$ref": "#/definitions/constrains~1commonAnnotations"
             },
             {
               "properties": {
@@ -2363,13 +2363,13 @@
                 "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.postgresPassword:t"
               },
               {
-                "$ref": "#/definitions/constrains~1commonAnnotations"
-              },
-              {
                 "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations=null"
               },
               {
                 "$ref": "#/definitions/constrains~1commonAnnotations:helm-no-template-actions"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonAnnotations"
               },
               {
                 "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t@2"
@@ -2416,7 +2416,7 @@
     "constrains/commonAnnotations+commonAnnotations:helm-no-template-actions+7more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+5more"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+5more@2"
         },
         {
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+4more"
@@ -2425,7 +2425,7 @@
           "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+4more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+5more@2"
+          "$ref": "#/definitions/constrains~1commonAnnotations+commonAnnotations:helm-no-template-actions+5more"
         }
       ]
     },
@@ -2530,13 +2530,13 @@
     "constrains/commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+4more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1commonLabels@2"
+          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
         },
         {
           "not": {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+                "$ref": "#/definitions/constrains~1commonLabels"
               },
               {
                 "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
@@ -2548,13 +2548,13 @@
                 "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t"
               },
               {
+                "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
+              },
+              {
                 "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.postgresPassword:t"
               },
               {
                 "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1commonLabels@4"
               }
             ]
           }
@@ -2564,14 +2564,11 @@
     "constrains/commonLabels+commonLabels:helm-no-template-actions+commonLabels=null+4more@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-no-template-actions+commonLabels=null"
+          "$ref": "#/definitions/constrains~1commonLabels@2"
         },
         {
           "not": {
             "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
-              },
               {
                 "$ref": "#/definitions/constrains~1commonLabels+commonLabels=null"
               },
@@ -2582,13 +2579,16 @@
                 "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.existingSecret:t"
               },
               {
-                "$ref": "#/definitions/constrains~1commonLabels"
+                "$ref": "#/definitions/constrains~1commonLabels:helm-no-template-actions"
               },
               {
                 "$ref": "#/definitions/constrains~1passwordUpdateJob.previousPasswords.postgresPassword:t"
               },
               {
                 "$ref": "#/definitions/constrains~1passwordUpdateJob.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1commonLabels@4"
               }
             ]
           }

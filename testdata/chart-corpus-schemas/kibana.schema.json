@@ -115,7 +115,7 @@
                 "$ref": "#/definitions/constrains~1labels+labels:helm-marker-free+labels:t+labels=null"
               },
               {
-                "$ref": "#/definitions/constrains~1extraContainers+extraContainers:t+extraInitContainers+extraInitContainers:t+2more"
+                "$ref": "#/definitions/constrains~1extraContainers+extraContainers:t+extraInitContainers+extraInitContainers:t+3more"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more@2"
@@ -678,7 +678,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:t"
+                "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:helm-no-template-actions+kibanaConfig:t"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
@@ -1683,15 +1683,7 @@
       "if": {
         "allOf": [
           {
-            "properties": {
-              "kibanaConfig": {
-                "$ref": "#/definitions/helm-no-template-actions"
-              }
-            },
-            "required": [
-              "kibanaConfig"
-            ],
-            "type": "object"
+            "$ref": "#/definitions/constrains~1kibanaConfig:helm-no-template-actions"
           },
           {
             "$ref": "#/definitions/constrains~1kibanaConfig:t@2"
@@ -1732,10 +1724,10 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:t"
+            "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:helm-no-template-actions+kibanaConfig:t"
           },
           {
-            "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:t+kibanaConfig+kibanaConfig:t"
+            "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:t+kibanaConfig+2more"
           }
         ]
       },
@@ -1832,7 +1824,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1extraContainers+extraContainers:t+extraInitContainers+extraInitContainers:t+2more"
+        "$ref": "#/definitions/constrains~1extraContainers+extraContainers:t+extraInitContainers+extraInitContainers:t+3more"
       },
       "then": {
         "additionalProperties": {},
@@ -2034,7 +2026,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1extraContainers+extraContainers:t+extraInitContainers+extraInitContainers:t+2more"
+                "$ref": "#/definitions/constrains~1extraContainers+extraContainers:t+extraInitContainers+extraInitContainers:t+3more"
               },
               {
                 "anyOf": [
@@ -2053,7 +2045,7 @@
                                     "$ref": "#/definitions/constrains~1kibanaConfig:t@2"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:t@3"
+                                    "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:t@2"
                                   },
                                   {
                                     "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+labels:helm-marker-free+labels:t+6more@3"
@@ -2071,7 +2063,7 @@
                         }
                       },
                       {
-                        "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:t@3"
+                        "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:t@2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+labels:helm-marker-free+labels:t+6more@3"
@@ -2551,7 +2543,7 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:t+kibanaConfig+kibanaConfig:t"
+            "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:t+kibanaConfig+2more"
           },
           {
             "$ref": "#/definitions/constrains~1kibanaConfig:t"
@@ -9875,7 +9867,7 @@
       ],
       "type": "object"
     },
-    "constrains/extraContainers+extraContainers:t+extraInitContainers+extraInitContainers:t+2more": {
+    "constrains/extraContainers+extraContainers:t+extraInitContainers+extraInitContainers:t+3more": {
       "allOf": [
         {
           "anyOf": [
@@ -9909,11 +9901,11 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:t+kibanaConfig+kibanaConfig:t"
+          "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:t+kibanaConfig+2more"
         }
       ]
     },
-    "constrains/extraInitContainers+extraInitContainers:t+kibanaConfig+kibanaConfig:t": {
+    "constrains/extraInitContainers+extraInitContainers:t+kibanaConfig+2more": {
       "allOf": [
         {
           "anyOf": [
@@ -9947,7 +9939,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:t"
+          "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:helm-no-template-actions+kibanaConfig:t"
         }
       ]
     },
@@ -11671,7 +11663,7 @@
                 "$ref": "#/definitions/constrains~1kibanaConfig:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:t@2"
+                "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:t"
               }
             ]
           },
@@ -11681,7 +11673,7 @@
                 "$ref": "#/definitions/constrains~1kibanaConfig:t@2"
               },
               {
-                "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:t@3"
+                "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:t@2"
               },
               {
                 "not": {
@@ -13208,37 +13200,44 @@
         }
       ]
     },
-    "constrains/kibanaConfig+kibanaConfig:t": {
+    "constrains/kibanaConfig+kibanaConfig:helm-no-template-actions+kibanaConfig:t": {
       "allOf": [
         {
-          "not": {
-            "allOf": [
-              {
-                "anyOf": [
+          "anyOf": [
+            {
+              "$ref": "#/definitions/constrains~1kibanaConfig:helm-no-template-actions"
+            },
+            {
+              "not": {
+                "allOf": [
                   {
-                    "allOf": [
+                    "anyOf": [
                       {
-                        "$ref": "#/definitions/constrains~1kibanaConfig"
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1kibanaConfig"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1kibanaConfig:t@2"
+                          }
+                        ]
                       },
                       {
-                        "$ref": "#/definitions/constrains~1kibanaConfig:t@2"
+                        "$ref": "#/definitions/constrains~1kibanaConfig@2"
                       }
                     ]
                   },
                   {
-                    "$ref": "#/definitions/constrains~1kibanaConfig@2"
+                    "$ref": "#/definitions/constrains~1kibanaConfig:t@2"
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1kibanaConfig:t@2"
               }
-            ]
-          }
+            }
+          ]
         }
       ]
     },
-    "constrains/kibanaConfig+kibanaConfig:t@2": {
+    "constrains/kibanaConfig+kibanaConfig:t": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1kibanaConfig@2"
@@ -13255,10 +13254,21 @@
         }
       ]
     },
-    "constrains/kibanaConfig+kibanaConfig:t@3": {
+    "constrains/kibanaConfig+kibanaConfig:t@2": {
       "not": {
-        "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:t@2"
+        "$ref": "#/definitions/constrains~1kibanaConfig+kibanaConfig:t"
       }
+    },
+    "constrains/kibanaConfig:helm-no-template-actions": {
+      "properties": {
+        "kibanaConfig": {
+          "$ref": "#/definitions/helm-no-template-actions"
+        }
+      },
+      "required": [
+        "kibanaConfig"
+      ],
+      "type": "object"
     },
     "constrains/kibanaConfig:t": {
       "$ref": "#/definitions/constrains~1kibanaConfig:t@2"

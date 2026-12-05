@@ -64,231 +64,21 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary+1more"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "else": {
-                  "$ref": "#/definitions/constrains~1service.type=LoadBalancer+tempo.receivers.jaeger.protocols.thrift_binary+1more"
+                  "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http+tempo.receivers.otlp.protocols.http=null"
                 },
                 "if": {
                   "$ref": "#/definitions/constrains~1service.protocol:t@2"
                 },
                 "then": {
-                  "$ref": "#/definitions/when~1service.type=LoadBalancer~1then~1service.protocol+tempo.receivers.jaeger.protocols.thrift_binary+1more~1else~1any"
+                  "$ref": "#/definitions/when~1service.type=LoadBalancer~1then~1service.protocol+tempo.receivers.otlp.protocols.http+1more~1else~1any"
                 }
               },
               {
                 "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
               }
             ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tempo": {
-            "additionalProperties": {},
-            "properties": {
-              "receivers": {
-                "additionalProperties": {},
-                "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
-                "properties": {
-                  "jaeger": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "protocols": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "thrift_binary": {
-                            "type": "object"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service+service.protocol+service.protocol:t+service.type=LoadBalancer"
-              }
-            ]
           },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-              },
-              {
-                "$ref": "#/definitions/when~1service.protocol:t~1then~1service+service.protocol+service.type=LoadBalancer~1else~1any"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "tempo": {
-                "additionalProperties": {},
-                "properties": {
-                  "receivers": {
-                    "additionalProperties": {},
-                    "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
-                    "properties": {
-                      "jaeger": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "protocols": {
-                            "type": "object"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "tempo": {
-                "additionalProperties": {},
-                "properties": {
-                  "receivers": {
-                    "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "tempo": {
-                "additionalProperties": {},
-                "properties": {
-                  "receivers": {
-                    "additionalProperties": {},
-                    "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
-                    "properties": {
-                      "jaeger": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+3more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery.ingress.enabled:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery.ingress.enabled:t+4more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tempoQuery": {
-            "additionalProperties": {},
-            "properties": {
-              "ingress": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
           {
             "allOf": [
               {
@@ -302,7 +92,7 @@
                         "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more@4"
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http+tempo.receivers.otlp.protocols.http=null@4"
                       }
                     ]
                   },
@@ -312,7 +102,76 @@
                         "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more@3"
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http+tempo.receivers.otlp.protocols.http=null@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tempo": {
+            "additionalProperties": {},
+            "properties": {
+              "receivers": {
+                "additionalProperties": {},
+                "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
+                "properties": {
+                  "otlp": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "protocols": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "http": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc+tempo.receivers.otlp.protocols.grpc=null@4"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc+tempo.receivers.otlp.protocols.grpc=null@3"
                       },
                       {
                         "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
@@ -327,13 +186,13 @@
             "allOf": [
               {
                 "else": {
-                  "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more"
+                  "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc+tempo.receivers.otlp.protocols.grpc=null"
                 },
                 "if": {
                   "$ref": "#/definitions/constrains~1service.protocol:t@2"
                 },
                 "then": {
-                  "$ref": "#/definitions/when~1service.type=LoadBalancer~1then~1service.protocol+tempo.receivers.jaeger.protocols.thrift_http+1more~1else~1any"
+                  "$ref": "#/definitions/when~1service.type=LoadBalancer~1then~1service.protocol+tempo.receivers.otlp.protocols.grpc+1more~1else~1any"
                 }
               },
               {
@@ -353,18 +212,8 @@
                 "additionalProperties": {},
                 "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
                 "properties": {
-                  "jaeger": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "protocols": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "thrift_http": {
-                            "type": "object"
-                          }
-                        }
-                      }
-                    }
+                  "otlp": {
+                    "$ref": "#/definitions/constrains~1protocols.grpc"
                   }
                 }
               }
@@ -526,46 +375,14 @@
                 "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
               },
               {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc+tempo.receivers.otlp.protocols.grpc=null@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc+tempo.receivers.otlp.protocols.grpc=null@4"
-                      }
-                    ]
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t+service.type=LoadBalancer@2"
               }
             ]
           },
           {
             "allOf": [
               {
-                "else": {
-                  "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc+tempo.receivers.otlp.protocols.grpc=null"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1service.protocol:t@2"
-                },
-                "then": {
-                  "$ref": "#/definitions/when~1service.type=LoadBalancer~1then~1service.protocol+tempo.receivers.otlp.protocols.grpc+1more~1else~1any"
-                }
+                "$ref": "#/definitions/when~1service.protocol:t~1then~1service.protocol+service.type=LoadBalancer~1else~1any"
               },
               {
                 "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
@@ -575,23 +392,51 @@
         ]
       },
       "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tempo": {
+        "allOf": [
+          {
             "additionalProperties": {},
             "properties": {
-              "receivers": {
+              "tempo": {
                 "additionalProperties": {},
-                "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
                 "properties": {
-                  "otlp": {
-                    "$ref": "#/definitions/constrains~1protocols.grpc"
+                  "receivers": {
+                    "additionalProperties": {},
+                    "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
+                    "properties": {
+                      "otlp": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "protocols": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "tempo": {
+                "additionalProperties": {},
+                "properties": {
+                  "receivers": {
+                    "additionalProperties": {},
+                    "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
+                    "properties": {
+                      "otlp": {
+                        "type": "object"
+                      }
+                    }
                   }
                 }
               }
             }
           }
-        }
+        ]
       }
     },
     {
@@ -663,44 +508,6 @@
           "nameOverride": {
             "description": "Overrides the chart's name",
             "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config='memberlist:(a)(20)(20)cluste...'"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery.ingress.enabled:t+4more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config='memberlist:(a)(20)(20)cluste...'"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tempo": {
-            "additionalProperties": {},
-            "properties": {
-              "metricsGenerator": {
-                "type": "object"
-              }
-            }
           }
         }
       }
@@ -825,15 +632,204 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1config='memberlist:(a)(20)(20)cluste...'+tempo.metricsGenerator.enabled:t"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary+1more"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery.ingress.enabled:t+4more@2"
+                "else": {
+                  "$ref": "#/definitions/constrains~1service.type=LoadBalancer+tempo.receivers.jaeger.protocols.thrift_binary+1more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1service.protocol:t@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1service.type=LoadBalancer~1then~1service.protocol+tempo.receivers.jaeger.protocols.thrift_binary+1more~1else~1any"
+                }
               },
               {
-                "$ref": "#/definitions/constrains~1tempo.metricsGenerator.enabled:t"
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tempo": {
+            "additionalProperties": {},
+            "properties": {
+              "receivers": {
+                "additionalProperties": {},
+                "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
+                "properties": {
+                  "jaeger": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "protocols": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "thrift_binary": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "additionalProperties": {},
+      "properties": {
+        "config": {
+          "description": "Tempo configuration file contents",
+          "type": "string"
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more@4"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "else": {
+                  "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1service.protocol:t@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1service.type=LoadBalancer~1then~1service.protocol+tempo.receivers.jaeger.protocols.thrift_http+1more~1else~1any"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tempo": {
+            "additionalProperties": {},
+            "properties": {
+              "receivers": {
+                "additionalProperties": {},
+                "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
+                "properties": {
+                  "jaeger": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "protocols": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "thrift_http": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config='memberlist:(a)(20)(20)cluste...'"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more@4"
               },
               {
                 "$ref": "#/definitions/constrains~1config='memberlist:(a)(20)(20)cluste...'"
@@ -843,54 +839,16 @@
         ]
       },
       "then": {
-        "allOf": [
-          {
+        "additionalProperties": {},
+        "properties": {
+          "tempo": {
             "additionalProperties": {},
             "properties": {
-              "tempo": {
-                "additionalProperties": {},
-                "properties": {
-                  "metricsGenerator": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "storage": {
-                        "description": "Storage configuration for metrics generator\nThis section configures the storage path and remote write endpoints",
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "tempo": {
-                "additionalProperties": {},
-                "properties": {
-                  "metricsGenerator": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "traces_storage": {
-                        "description": "Traces storage (WAL) configuration for metrics generator\nThis configures the Write Ahead Log for traces used by the metrics generator",
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
+              "metricsGenerator": {
+                "type": "object"
               }
             }
           }
-        ]
-      }
-    },
-    {
-      "additionalProperties": {},
-      "properties": {
-        "config": {
-          "description": "Tempo configuration file contents",
-          "type": "string"
         }
       }
     },
@@ -971,93 +929,6 @@
                         "additionalProperties": {},
                         "properties": {
                           "thrift_compact": {
-                            "type": "object"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "else": {
-                  "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http+tempo.receivers.otlp.protocols.http=null"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1service.protocol:t@2"
-                },
-                "then": {
-                  "$ref": "#/definitions/when~1service.type=LoadBalancer~1then~1service.protocol+tempo.receivers.otlp.protocols.http+1more~1else~1any"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http+tempo.receivers.otlp.protocols.http=null@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http+tempo.receivers.otlp.protocols.http=null@4"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tempo": {
-            "additionalProperties": {},
-            "properties": {
-              "receivers": {
-                "additionalProperties": {},
-                "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
-                "properties": {
-                  "otlp": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "protocols": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "http": {
                             "type": "object"
                           }
                         }
@@ -1314,31 +1185,7 @@
             "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t@2"
           },
           {
-            "properties": {
-              "tempoQuery": {
-                "properties": {
-                  "ingress": {
-                    "properties": {
-                      "annotations": {
-                        "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t+tempoQuery.ingress.tls+3more~1:helm-no-template-actions"
-                      }
-                    },
-                    "required": [
-                      "annotations"
-                    ],
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "ingress"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "tempoQuery"
-            ],
-            "type": "object"
+            "$ref": "#/definitions/constrains~1tempoQuery.ingress.annotations:helm-no-template-actions"
           }
         ]
       },
@@ -1377,6 +1224,157 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+              },
+              {
+                "$ref": "#/definitions/constrains~1service+service.protocol+service.protocol:t+service.type=LoadBalancer"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+              },
+              {
+                "$ref": "#/definitions/when~1service.protocol:t~1then~1service+service.protocol+service.type=LoadBalancer~1else~1any"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "tempo": {
+                "additionalProperties": {},
+                "properties": {
+                  "receivers": {
+                    "additionalProperties": {},
+                    "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
+                    "properties": {
+                      "jaeger": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "protocols": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "tempo": {
+                "additionalProperties": {},
+                "properties": {
+                  "receivers": {
+                    "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "tempo": {
+                "additionalProperties": {},
+                "properties": {
+                  "receivers": {
+                    "additionalProperties": {},
+                    "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
+                    "properties": {
+                      "jaeger": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1config='memberlist:(a)(20)(20)cluste...'+tempo.metricsGenerator.enabled:t"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tempo.metricsGenerator.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config='memberlist:(a)(20)(20)cluste...'"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "tempo": {
+                "additionalProperties": {},
+                "properties": {
+                  "metricsGenerator": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "storage": {
+                        "description": "Storage configuration for metrics generator\nThis section configures the storage path and remote write endpoints",
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "tempo": {
+                "additionalProperties": {},
+                "properties": {
+                  "metricsGenerator": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "traces_storage": {
+                        "description": "Traces storage (WAL) configuration for metrics generator\nThis configures the Write Ahead Log for traces used by the metrics generator",
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -1533,58 +1531,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+3more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+8more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery.ingress.enabled:t+4more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery.ingress.enabled:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery.ingress.enabled:t+4more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tempoQuery": {
-            "type": "object"
           }
         }
       }
@@ -1759,10 +1705,390 @@
                 "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t"
               },
               {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more@3"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tempoQuery": {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "else": {
+              "$ref": "#/definitions/constrains~1tempoQuery.enabled:t+tempoQuery.pullSecrets:t"
+            },
+            "if": {
+              "properties": {
+                "tempo": {
+                  "$ref": "#/definitions/constrains~1pullSecrets:t"
+                }
+              },
+              "required": [
+                "tempo"
+              ],
+              "type": "object"
+            },
+            "then": true
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tempo": {
+            "$ref": "#/definitions/constrains~1pullSecrets"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+          },
+          {
+            "properties": {
+              "serviceAccount": {
+                "properties": {
+                  "name": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "serviceAccount"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "additionalProperties": {},
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "additionalProperties": {
+                        "not": {
+                          "pattern": "[^A-Za-z0-9_.$/+: \t-]"
+                        },
+                        "pattern": "^[A-Za-z0-9_.$/+-]+:[ \t]+[A-Za-z0-9_.$/+-]+$",
+                        "type": "string"
+                      },
+                      "maxProperties": 1,
+                      "minProperties": 1,
+                      "propertyNames": {
+                        "minLength": 1,
+                        "not": {
+                          "pattern": "[^A-Za-z0-9_.$/+-]"
+                        },
+                        "type": "string"
+                      },
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/t"
+                    }
+                  }
+                ],
+                "description": "The name of the ServiceAccount to use.\nIf not set and create is true, a name is generated using the fullname template"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "else": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http.endpoint:t"
+                }
+              ]
+            },
+            "if": {
+              "$ref": "#/definitions/constrains~1service.protocol:t@2"
+            },
+            "then": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/when~1service.type=LoadBalancer~1then~1service.protocol+tempo.receivers.jaeger.protocols.thrift_http+1more~1else~1any"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http.endpoint:t"
+                }
+              ]
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tempo": {
+            "additionalProperties": {},
+            "properties": {
+              "receivers": {
+                "additionalProperties": {},
+                "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
+                "properties": {
+                  "jaeger": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "protocols": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "thrift_http": {
+                            "$ref": "#/definitions/constrains~1endpoint"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+8more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more@4"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more@3"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tempoQuery": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tempoQuery.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+8more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "description": "Overrides the chart's computed fullname",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "else": {
+                  "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc+tempo.receivers.jaeger.protocols.grpc=null"
+                },
+                "if": {
+                  "$ref": "#/definitions/constrains~1service.protocol:t@2"
+                },
+                "then": {
+                  "$ref": "#/definitions/when~1service.type=LoadBalancer~1then~1service.protocol+tempo.receivers.jaeger.protocols.grpc+1more~1else~1any"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc+tempo.receivers.jaeger.protocols.grpc=null@4"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc+tempo.receivers.jaeger.protocols.grpc=null@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tempo": {
+            "additionalProperties": {},
+            "properties": {
+              "receivers": {
+                "additionalProperties": {},
+                "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
+                "properties": {
+                  "jaeger": {
+                    "$ref": "#/definitions/constrains~1protocols.grpc"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t"
+              },
+              {
                 "$ref": "#/definitions/constrains~1tempoQuery+tempoQuery=null"
               },
               {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+3more@2"
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more"
               }
             ]
           },
@@ -1889,10 +2215,10 @@
                     "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+8more"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+3more"
+                    "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more@3"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more@2"
+                    "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more@4"
                   }
                 ]
               }
@@ -2139,7 +2465,111 @@
             ]
           },
           {
+            "properties": {
+              "persistence": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "persistence"
+            ],
+            "type": "object"
+          },
+          {
             "allOf": [
+              {
+                "$ref": "#/definitions/when~1service.protocol:t~1then~1service.protocol+service.type=LoadBalancer+tempoQuery.enabled:t+1more~1else~1any"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tempoQuery.service+tempoQuery.service=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tempo.receivers.otlp+tempo.receivers.otlp=null"
+              },
+              {
+                "$ref": "#/definitions/when~1service.protocol:t~1then~1service.protocol+service.type=LoadBalancer~1else~1any"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tempoQuery+tempoQuery=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tempo.server+tempo.server=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tempoQuery.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+8more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/when~1service.protocol:t~1then~1service.protocol+service.type=LoadBalancer~1else~1any"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols+tempo.receivers.otlp.protocols=null"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tempoQuery.ingress+tempoQuery.ingress=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tempoQuery.ingress+tempoQuery.ingress=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
+              },
               {
                 "anyOf": [
                   {
@@ -2149,90 +2579,6 @@
                     "allOf": [
                       {
                         "$ref": "#/definitions/constrains~1tempo.receivers+tempo.receivers=null"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service+service.protocol+service.protocol:t+service.type=LoadBalancer"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger+tempo.receivers.jaeger=null"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service+service.protocol+service.protocol:t+service.type=LoadBalancer"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp+tempo.receivers.otlp=null"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t+service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceAccount"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http+tempo.receivers.otlp.protocols.http=null@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http+tempo.receivers.otlp.protocols.http=null@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc+tempo.receivers.otlp.protocols.grpc=null@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc+tempo.receivers.otlp.protocols.grpc=null@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1service=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceMonitor"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1networkPolicy.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1networkPolicy.egress+networkPolicy.egress=null"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceMonitor=null"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols+tempo.receivers.jaeger.protocols=null"
                       },
                       {
                         "$ref": "#/definitions/constrains~1service+service.protocol+service.protocol:t+service.type=LoadBalancer"
@@ -2259,6 +2605,18 @@
                               "$ref": "#/definitions/constrains~1tempo.tag"
                             },
                             {
+                              "not": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more@2"
+                                  }
+                                ]
+                              }
+                            },
+                            {
                               "anyOf": [
                                 {
                                   "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
@@ -2283,34 +2641,32 @@
                             },
                             {
                               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t"
-                            },
-                            {
-                              "not": {
-                                "allOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more"
-                                  }
-                                ]
-                              }
                             }
                           ]
                         }
                       },
                       {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more@2"
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more"
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+13more@2"
                       }
                     ]
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols+tempo.receivers.otlp.protocols=null"
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger+tempo.receivers.jaeger=null"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service+service.protocol+service.protocol:t+service.type=LoadBalancer"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp+tempo.receivers.otlp=null"
                       },
                       {
                         "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t+service.type=LoadBalancer@2"
@@ -2318,310 +2674,7 @@
                     ]
                   },
                   {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1networkPolicy=null"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_compact+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_compact.endpoint:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_compact.endpoint"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc.endpoint:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc+tempo.receivers.jaeger.protocols.grpc=null@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc.endpoint"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary.endpoint:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary.endpoint"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc.endpoint:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc+tempo.receivers.otlp.protocols.grpc=null@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc.endpoint"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http.endpoint:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http.endpoint"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http.endpoint:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http.endpoint"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc.endpoint:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc+tempo.receivers.otlp.protocols.grpc=null@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc.endpoint"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "properties": {
-                                "service": {
-                                  "properties": {
-                                    "protocol": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "protocol"
-                                  ],
-                                  "type": "object"
-                                }
-                              },
-                              "required": [
-                                "service"
-                              ],
-                              "type": "object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1service.protocol:t"
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http.endpoint:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http+tempo.receivers.otlp.protocols.http=null@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http.endpoint"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http.endpoint:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http+tempo.receivers.otlp.protocols.http=null@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http.endpoint"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1service.type"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1service.type=null"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1service.type@2"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_compact+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_compact.endpoint:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_compact.endpoint"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary.endpoint:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary.endpoint"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc.endpoint:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc+tempo.receivers.jaeger.protocols.grpc=null@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc.endpoint"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc+tempo.receivers.jaeger.protocols.grpc=null@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc+tempo.receivers.jaeger.protocols.grpc=null@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/constrains~1service"
-                    }
+                    "$ref": "#/definitions/constrains~1serviceAccount"
                   },
                   {
                     "allOf": [
@@ -2749,6 +2802,383 @@
                     ]
                   },
                   {
+                    "$ref": "#/definitions/constrains~1service=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceMonitor"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http+tempo.receivers.otlp.protocols.http=null@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http+tempo.receivers.otlp.protocols.http=null@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1networkPolicy.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1networkPolicy.egress+networkPolicy.egress=null"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceMonitor=null"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols+tempo.receivers.jaeger.protocols=null"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service+service.protocol+service.protocol:t+service.type=LoadBalancer"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc+tempo.receivers.otlp.protocols.grpc=null@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc+tempo.receivers.otlp.protocols.grpc=null@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols+tempo.receivers.otlp.protocols=null"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t+service.type=LoadBalancer@2"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1networkPolicy=null"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc.endpoint:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc+tempo.receivers.jaeger.protocols.grpc=null@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc.endpoint"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary.endpoint:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary.endpoint"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc.endpoint:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc+tempo.receivers.jaeger.protocols.grpc=null@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc.endpoint"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http.endpoint:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http.endpoint"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http.endpoint:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http.endpoint"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_compact+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_compact.endpoint:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_compact.endpoint"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc.endpoint:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc+tempo.receivers.otlp.protocols.grpc=null@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc.endpoint"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "properties": {
+                                "service": {
+                                  "properties": {
+                                    "protocol": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "protocol"
+                                  ],
+                                  "type": "object"
+                                }
+                              },
+                              "required": [
+                                "service"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1service.protocol:t"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc.endpoint:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc+tempo.receivers.otlp.protocols.grpc=null@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.grpc.endpoint"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http.endpoint:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http+tempo.receivers.otlp.protocols.http=null@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http.endpoint"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http.endpoint:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http+tempo.receivers.otlp.protocols.http=null@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols.http.endpoint"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary.endpoint:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_binary.endpoint"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1service.type"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1service.type=null"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1service.type@2"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_compact+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_compact.endpoint:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_compact.endpoint"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1service"
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc+tempo.receivers.jaeger.protocols.grpc=null@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc+tempo.receivers.jaeger.protocols.grpc=null@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
+                      }
+                    ]
+                  },
+                  {
                     "$ref": "#/definitions/constrains~1networkPolicy"
                   },
                   {
@@ -2762,110 +3192,6 @@
                     ]
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-              }
-            ]
-          },
-          {
-            "properties": {
-              "persistence": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "persistence"
-            ],
-            "type": "object"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/when~1service.protocol:t~1then~1service.protocol+service.type=LoadBalancer+tempoQuery.enabled:t+1more~1else~1any"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tempoQuery.service+tempoQuery.service=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tempo.receivers.otlp+tempo.receivers.otlp=null"
-              },
-              {
-                "$ref": "#/definitions/when~1service.protocol:t~1then~1service.protocol+service.type=LoadBalancer~1else~1any"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tempoQuery+tempoQuery=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tempo.server+tempo.server=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tempoQuery.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+8more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/when~1service.protocol:t~1then~1service.protocol+service.type=LoadBalancer~1else~1any"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tempo.receivers.otlp.protocols+tempo.receivers.otlp.protocols=null"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tempoQuery.ingress+tempoQuery.ingress=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+3more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tempoQuery.ingress+tempoQuery.ingress=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more"
               }
             ]
           },
@@ -2883,10 +3209,10 @@
                     "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+3more"
+                    "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more@3"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more@2"
+                    "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more@4"
                   }
                 ]
               }
@@ -3015,16 +3341,12 @@
             ]
           },
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                }
-              }
-            ]
+            "not": {
+              "$ref": "#/definitions/constrains~1tempo.tag"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
           },
           {
             "not": {
@@ -3040,20 +3362,24 @@
             }
           },
           {
-            "not": {
-              "$ref": "#/definitions/constrains~1tempo.tag"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
-          },
-          {
             "allOf": [
               {
                 "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@3"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                }
               }
             ]
           },
@@ -3142,279 +3468,6 @@
       "if": {
         "allOf": [
           {
-            "else": {
-              "$ref": "#/definitions/constrains~1tempoQuery.enabled:t+tempoQuery.pullSecrets:t"
-            },
-            "if": {
-              "properties": {
-                "tempo": {
-                  "$ref": "#/definitions/constrains~1pullSecrets:t"
-                }
-              },
-              "required": [
-                "tempo"
-              ],
-              "type": "object"
-            },
-            "then": true
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tempo": {
-            "$ref": "#/definitions/constrains~1pullSecrets"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-              },
-              {
-                "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t+service.type=LoadBalancer@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/when~1service.protocol:t~1then~1service.protocol+service.type=LoadBalancer~1else~1any"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "tempo": {
-                "additionalProperties": {},
-                "properties": {
-                  "receivers": {
-                    "additionalProperties": {},
-                    "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
-                    "properties": {
-                      "otlp": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "protocols": {
-                            "type": "object"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "tempo": {
-                "additionalProperties": {},
-                "properties": {
-                  "receivers": {
-                    "additionalProperties": {},
-                    "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
-                    "properties": {
-                      "otlp": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-          },
-          {
-            "properties": {
-              "serviceAccount": {
-                "properties": {
-                  "name": {
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "name"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "serviceAccount"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceAccount": {
-            "additionalProperties": {},
-            "properties": {
-              "name": {
-                "anyOf": [
-                  {
-                    "not": {
-                      "additionalProperties": {
-                        "not": {
-                          "pattern": "[^A-Za-z0-9_.$/+: \t-]"
-                        },
-                        "pattern": "^[A-Za-z0-9_.$/+-]+:[ \t]+[A-Za-z0-9_.$/+-]+$",
-                        "type": "string"
-                      },
-                      "maxProperties": 1,
-                      "minProperties": 1,
-                      "propertyNames": {
-                        "minLength": 1,
-                        "not": {
-                          "pattern": "[^A-Za-z0-9_.$/+-]"
-                        },
-                        "type": "string"
-                      },
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "not": {
-                      "$ref": "#/definitions/t"
-                    }
-                  }
-                ],
-                "description": "The name of the ServiceAccount to use.\nIf not set and create is true, a name is generated using the fullname template"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "else": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http+1more"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http.endpoint:t"
-                }
-              ]
-            },
-            "if": {
-              "$ref": "#/definitions/constrains~1service.protocol:t@2"
-            },
-            "then": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/when~1service.type=LoadBalancer~1then~1service.protocol+tempo.receivers.jaeger.protocols.thrift_http+1more~1else~1any"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.thrift_http.endpoint:t"
-                }
-              ]
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tempo": {
-            "additionalProperties": {},
-            "properties": {
-              "receivers": {
-                "additionalProperties": {},
-                "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
-                "properties": {
-                  "jaeger": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "protocols": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "thrift_http": {
-                            "$ref": "#/definitions/constrains~1endpoint"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tempoQuery.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+8more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "description": "Overrides the chart's computed fullname",
-            "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t@2"
           },
           {
@@ -3430,7 +3483,7 @@
                   "ingress": {
                     "properties": {
                       "hosts": {
-                        "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t+tempoQuery.ingress.tls+3more~1:helm-no-template-actions"
+                        "$ref": "#/definitions/constrains~1tempoQuery.ingress.annotations:helm-no-template-actions~1:helm-no-template-actions"
                       }
                     },
                     "required": [
@@ -3580,83 +3633,6 @@
           }
         }
       }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "else": {
-                  "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc+tempo.receivers.jaeger.protocols.grpc=null"
-                },
-                "if": {
-                  "$ref": "#/definitions/constrains~1service.protocol:t@2"
-                },
-                "then": {
-                  "$ref": "#/definitions/when~1service.type=LoadBalancer~1then~1service.protocol+tempo.receivers.jaeger.protocols.grpc+1more~1else~1any"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service.protocol+service.protocol:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc+tempo.receivers.jaeger.protocols.grpc=null@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service.type=LoadBalancer"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempo.receivers.jaeger.protocols.grpc+tempo.receivers.jaeger.protocols.grpc=null@4"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tempo": {
-            "additionalProperties": {},
-            "properties": {
-              "receivers": {
-                "additionalProperties": {},
-                "description": "this configuration will listen on all ports and protocols that tempo is capable of.\nthe receives all come from the OpenTelemetry collector.  more configuration information can\nbe found there: https://github.com/open-telemetry/opentelemetry-collector/tree/master/receiver",
-                "properties": {
-                  "jaeger": {
-                    "$ref": "#/definitions/constrains~1protocols.grpc"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
     }
   ],
   "definitions": {
@@ -3716,137 +3692,160 @@
         }
       ]
     },
-    "constrains/config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+3more": {
+    "constrains/config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more": {
+      "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more@5"
+    },
+    "constrains/config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more@2": {
+      "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more@5"
+    },
+    "constrains/config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more@3": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+3more@2"
+          "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more@2"
         }
       ]
     },
-    "constrains/config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+3more@2": {
+    "constrains/config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more@4": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more"
+        }
+      ]
+    },
+    "constrains/config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more@5": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
         },
         {
-          "not": {
-            "allOf": [
-              {
-                "anyOf": [
+          "anyOf": [
+            {
+              "not": {
+                "allOf": [
                   {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "properties": {
-                              "tempoQuery": {
-                                "properties": {
-                                  "ingress": {
-                                    "properties": {
-                                      "annotations": {
-                                        "type": "object"
-                                      }
-                                    },
-                                    "required": [
-                                      "annotations"
-                                    ],
-                                    "type": "object"
-                                  }
-                                },
-                                "required": [
-                                  "ingress"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "tempoQuery"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "properties": {
-                              "tempoQuery": {
-                                "properties": {
-                                  "ingress": {
-                                    "properties": {
-                                      "annotations": {
-                                        "type": "array"
-                                      }
-                                    },
-                                    "required": [
-                                      "annotations"
-                                    ],
-                                    "type": "object"
-                                  }
-                                },
-                                "required": [
-                                  "ingress"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "tempoQuery"
-                            ],
-                            "type": "object"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1tempoQuery.ingress.annotations:t"
-                      }
-                    ]
+                    "$ref": "#/definitions/constrains~1tempoQuery.ingress.annotations:t"
                   },
                   {
-                    "properties": {
-                      "tempoQuery": {
+                    "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t@2"
+                  },
+                  {
+                    "anyOf": [
+                      {
                         "properties": {
-                          "ingress": {
+                          "tempoQuery": {
                             "properties": {
-                              "annotations": {
-                                "anyOf": [
-                                  {
-                                    "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-                                    "type": "string"
-                                  },
-                                  {
-                                    "exclusiveMinimum": 0,
-                                    "type": "integer"
+                              "ingress": {
+                                "properties": {
+                                  "annotations": {
+                                    "anyOf": [
+                                      {
+                                        "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "exclusiveMinimum": 0,
+                                        "type": "integer"
+                                      }
+                                    ]
                                   }
-                                ]
+                                },
+                                "required": [
+                                  "annotations"
+                                ],
+                                "type": "object"
                               }
                             },
                             "required": [
-                              "annotations"
+                              "ingress"
                             ],
                             "type": "object"
                           }
                         },
                         "required": [
-                          "ingress"
+                          "tempoQuery"
                         ],
                         "type": "object"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "properties": {
+                                  "tempoQuery": {
+                                    "properties": {
+                                      "ingress": {
+                                        "properties": {
+                                          "annotations": {
+                                            "type": "object"
+                                          }
+                                        },
+                                        "required": [
+                                          "annotations"
+                                        ],
+                                        "type": "object"
+                                      }
+                                    },
+                                    "required": [
+                                      "ingress"
+                                    ],
+                                    "type": "object"
+                                  }
+                                },
+                                "required": [
+                                  "tempoQuery"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "properties": {
+                                  "tempoQuery": {
+                                    "properties": {
+                                      "ingress": {
+                                        "properties": {
+                                          "annotations": {
+                                            "type": "array"
+                                          }
+                                        },
+                                        "required": [
+                                          "annotations"
+                                        ],
+                                        "type": "object"
+                                      }
+                                    },
+                                    "required": [
+                                      "ingress"
+                                    ],
+                                    "type": "object"
+                                  }
+                                },
+                                "required": [
+                                  "tempoQuery"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1tempoQuery.ingress.annotations:t"
+                          }
+                        ]
                       }
-                    },
-                    "required": [
-                      "tempoQuery"
-                    ],
-                    "type": "object"
+                    ]
                   }
                 ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1tempoQuery.ingress.annotations:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t@2"
               }
-            ]
-          }
+            },
+            {
+              "$ref": "#/definitions/constrains~1tempoQuery.ingress.annotations:helm-no-template-actions"
+            }
+          ]
         }
       ]
     },
@@ -3856,7 +3855,7 @@
           "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t+tempoQuery.ingress.tls+3more"
         },
         {
-          "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+3more@2"
+          "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more"
         }
       ]
     },
@@ -3866,7 +3865,27 @@
           "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t@2"
         },
         {
+          "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more@4"
+        }
+      ]
+    },
+    "constrains/config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more@3": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t@2"
+        },
+        {
           "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more"
+        }
+      ]
+    },
+    "constrains/config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more@4": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t+tempoQuery.ingress.tls+3more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+4more@2"
         }
       ]
     },
@@ -3886,36 +3905,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery+tempoQuery.ingress+7more"
-        }
-      ]
-    },
-    "constrains/config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery.ingress.enabled:t": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-        },
-        {
-          "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t@2"
-        }
-      ]
-    },
-    "constrains/config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery.ingress.enabled:t+4more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery.ingress.enabled:t+4more@2"
-        }
-      ]
-    },
-    "constrains/config+config='memberlist:(a)(20)(20)cluste...'+tempoQuery.ingress.enabled:t+4more@2": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1config+config='memberlist:(a)(20)(20)cluste...'"
-        },
-        {
-          "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t+tempoQuery.ingress.tls+3more"
         }
       ]
     },
@@ -4002,6 +3991,19 @@
               "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
             },
             {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+serviceMonitor+serviceMonitor.additionalLabels+7more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
+            },
+            {
               "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+nameOverride=false+nameOverride=null+10more"
             },
             {
@@ -4019,19 +4021,6 @@
             },
             {
               "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride:t+serviceMonitor+8more"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+serviceMonitor+serviceMonitor.additionalLabels+7more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1fullnameOverride:t"
             }
           ]
         }
@@ -4296,21 +4285,6 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1nameOverride@5"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1nameOverride@3"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1nameOverride@5"
-                      }
-                    },
-                    {
                       "anyOf": [
                         {
                           "$ref": "#/definitions/constrains~1nameOverride@2"
@@ -4419,6 +4393,21 @@
                           }
                         ]
                       }
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1nameOverride@5"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride@5"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride@3"
                     }
                   ]
                 }
@@ -4430,6 +4419,19 @@
     },
     "constrains/nameOverride+nameOverride:t+serviceMonitor+serviceMonitor.additionalLabels+7more": {
       "anyOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceMonitor.additionalLabels:t"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.additionalLabels+2more"
+            }
+          ]
+        },
         {
           "allOf": [
             {
@@ -4445,26 +4447,13 @@
               "$ref": "#/definitions/constrains~1serviceMonitor.annotations:t"
             },
             {
+              "$ref": "#/definitions/constrains~1serviceMonitor.annotations+serviceMonitor.annotations=null"
+            },
+            {
               "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.annotations"
             },
             {
               "$ref": "#/definitions/constrains~1serviceMonitor.annotations"
-            },
-            {
-              "$ref": "#/definitions/constrains~1serviceMonitor.annotations+serviceMonitor.annotations=null"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1serviceMonitor.additionalLabels:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.additionalLabels+2more"
             }
           ]
         }
@@ -6191,6 +6180,25 @@
             },
             {
               "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1serviceMonitor.additionalLabels@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1serviceMonitor.additionalLabels@3"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1serviceMonitor.additionalLabels+serviceMonitor.additionalLabels:helm-marker-free+1more"
+            },
+            {
+              "not": {
                 "anyOf": [
                   {
                     "properties": {
@@ -6235,25 +6243,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1serviceMonitor.additionalLabels"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1serviceMonitor.additionalLabels+serviceMonitor.additionalLabels:helm-marker-free+1more"
-            },
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1serviceMonitor.additionalLabels@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1serviceMonitor.additionalLabels@3"
                   }
                 ]
               }
@@ -8215,6 +8204,36 @@
         }
       ]
     },
+    "constrains/tempoQuery.ingress.annotations:helm-no-template-actions": {
+      "properties": {
+        "tempoQuery": {
+          "properties": {
+            "ingress": {
+              "properties": {
+                "annotations": {
+                  "$ref": "#/definitions/constrains~1tempoQuery.ingress.annotations:helm-no-template-actions~1:helm-no-template-actions"
+                }
+              },
+              "required": [
+                "annotations"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ingress"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "tempoQuery"
+      ],
+      "type": "object"
+    },
+    "constrains/tempoQuery.ingress.annotations:helm-no-template-actions/:helm-no-template-actions": {
+      "$ref": "#/definitions/helm-no-template-actions"
+    },
     "constrains/tempoQuery.ingress.annotations:t": {
       "properties": {
         "tempoQuery": {
@@ -8302,7 +8321,7 @@
                 "ingress": {
                   "properties": {
                     "tls": {
-                      "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t+tempoQuery.ingress.tls+3more~1:helm-no-template-actions"
+                      "$ref": "#/definitions/constrains~1tempoQuery.ingress.annotations:helm-no-template-actions~1:helm-no-template-actions"
                     }
                   },
                   "required": [
@@ -8359,9 +8378,6 @@
           }
         }
       ]
-    },
-    "constrains/tempoQuery.ingress.enabled:t+tempoQuery.ingress.tls+3more/:helm-no-template-actions": {
-      "$ref": "#/definitions/helm-no-template-actions"
     },
     "constrains/tempoQuery.ingress.enabled:t@2": {
       "properties": {
@@ -8467,7 +8483,7 @@
       "anyOf": [
         {
           "additionalProperties": {
-            "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t+tempoQuery.ingress.tls+3more~1:helm-no-template-actions"
+            "$ref": "#/definitions/constrains~1tempoQuery.ingress.annotations:helm-no-template-actions~1:helm-no-template-actions"
           },
           "propertyNames": {
             "not": {
@@ -8491,7 +8507,7 @@
         },
         {
           "items": {
-            "$ref": "#/definitions/constrains~1tempoQuery.ingress.enabled:t+tempoQuery.ingress.tls+3more~1:helm-no-template-actions"
+            "$ref": "#/definitions/constrains~1tempoQuery.ingress.annotations:helm-no-template-actions~1:helm-no-template-actions"
           },
           "type": "array"
         }

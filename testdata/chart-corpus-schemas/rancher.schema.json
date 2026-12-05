@@ -6,10 +6,10 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+3more@2"
+            "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+3more@2"
           },
           {
-            "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+2more"
+            "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+2more"
           }
         ]
       },
@@ -54,7 +54,7 @@
                 "$ref": "#/definitions/constrains~1ingress.enabled:t+networkExposure.type!=ingress"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               }
             ]
           }
@@ -67,98 +67,6 @@
             "type": "object"
           }
         }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1networkExposure.type=gateway"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "gateway": {
-                "additionalProperties": {},
-                "properties": {
-                  "gatewayClass": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "additionalListeners": {
-                        "anyOf": [
-                          {
-                            "additionalProperties": {
-                              "$ref": "#/definitions/when~1tls:t~1then~1tls@2"
-                            },
-                            "type": "object"
-                          },
-                          {
-                            "maximum": 0,
-                            "type": "integer"
-                          },
-                          {
-                            "items": {
-                              "$ref": "#/definitions/when~1tls:t~1then~1tls@2"
-                            },
-                            "type": "array"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "gateway": {
-                "additionalProperties": {},
-                "properties": {
-                  "gatewayClass": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "additionalListeners": {
-                        "anyOf": [
-                          {
-                            "additionalProperties": {
-                              "$ref": "#/definitions/when~1tls:t~1then~1tls"
-                            },
-                            "type": "object"
-                          },
-                          {
-                            "maximum": 0,
-                            "type": "integer"
-                          },
-                          {
-                            "items": {
-                              "$ref": "#/definitions/when~1tls:t~1then~1tls"
-                            },
-                            "type": "array"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
       }
     },
     {
@@ -183,7 +91,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+        "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
       },
       "then": {
         "allOf": [
@@ -250,7 +158,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+3more"
+        "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+3more"
       },
       "then": {
         "additionalProperties": {},
@@ -278,10 +186,12 @@
             "$ref": "#/definitions/constrains~1preUpgrade.image.registry!=''"
           },
           {
-            "$ref": "#/definitions/constrains~1preUpgrade.image.registry:t"
+            "not": {
+              "$ref": "#/definitions/constrains~1preUpgrade.image.registry:t"
+            }
           },
           {
-            "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+            "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
           }
         ]
       },
@@ -296,7 +206,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+2more"
+        "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+2more"
       },
       "then": {
         "allOf": [
@@ -478,7 +388,7 @@
                 "$ref": "#/definitions/constrains~1nameOverride:t"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               }
             ]
           }
@@ -499,7 +409,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1networkExposure.type=gateway"
@@ -507,7 +417,7 @@
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+2more"
+            "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+2more"
           }
         ]
       },
@@ -564,15 +474,13 @@
             "not": {
               "properties": {
                 "systemDefaultRegistry": {
-                  "not": {
-                    "$ref": "#/definitions/t"
-                  }
+                  "$ref": "#/definitions/constrains~1customLogos.storageClass:t~1not~1:t"
                 }
               }
             }
           },
           {
-            "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+            "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
           }
         ]
       },
@@ -603,6 +511,212 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1networkExposure.type=gateway"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "gatewayClass": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "additionalListeners": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/when~1tls+tls.certificateRefs:t~1then~1tls.certificateRefs@2"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "items": {
+                              "$ref": "#/definitions/when~1tls+tls.certificateRefs:t~1then~1tls.certificateRefs@2"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "gatewayClass": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "additionalListeners": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/when~1tls:t~1then~1tls@2"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "items": {
+                              "$ref": "#/definitions/when~1tls:t~1then~1tls@2"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "gatewayClass": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "additionalListeners": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/when~1tls+tls.certificateRefs:t~1then~1tls.certificateRefs"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "items": {
+                              "$ref": "#/definitions/when~1tls+tls.certificateRefs:t~1then~1tls.certificateRefs"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "gatewayClass": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "additionalListeners": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/when~1tls:t~1then~1tls"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "items": {
+                              "$ref": "#/definitions/when~1tls:t~1then~1tls"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "gateway": {
+                "additionalProperties": {},
+                "properties": {
+                  "gatewayClass": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "additionalListeners": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/when~1tls+tls.certificateRefs:t~1then~1tls.certificateRefs@3"
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "items": {
+                              "$ref": "#/definitions/when~1tls+tls.certificateRefs:t~1then~1tls.certificateRefs@3"
+                            },
+                            "type": "array"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -610,7 +724,7 @@
                 "$ref": "#/definitions/constrains~1postDelete.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               }
             ]
           },
@@ -620,7 +734,7 @@
                 "$ref": "#/definitions/constrains~1postDelete.enabled:t@3"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               }
             ]
           }
@@ -647,13 +761,15 @@
             "$ref": "#/definitions/constrains~1postDelete.image.registry!=''"
           },
           {
-            "$ref": "#/definitions/constrains~1postDelete.image.registry:t"
+            "not": {
+              "$ref": "#/definitions/constrains~1postDelete.image.registry:t"
+            }
           },
           {
             "$ref": "#/definitions/constrains~1postDelete.enabled:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+            "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
           }
         ]
       },
@@ -678,14 +794,14 @@
                 "$ref": "#/definitions/constrains~1gateway.gatewayClass.ports+gateway.gatewayClass.ports!=null"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               },
               {
                 "anyOf": [
@@ -721,7 +837,7 @@
                 "$ref": "#/definitions/constrains~1networkExposure.type!=gateway@2"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1gateway+gateway=null"
@@ -742,7 +858,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               },
               {
                 "anyOf": [
@@ -762,7 +878,7 @@
                 "$ref": "#/definitions/constrains~1ingress.enabled:t+networkExposure.type!=ingress"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1ingress+ingress=null"
@@ -775,7 +891,7 @@
                 "$ref": "#/definitions/constrains~1postDelete.enabled:t"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1postDelete.image+postDelete.image!=null"
@@ -785,7 +901,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               },
               {
                 "anyOf": [
@@ -818,7 +934,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               },
               {
                 "anyOf": [
@@ -906,7 +1022,7 @@
                                 "$ref": "#/definitions/constrains~1customLogos+customLogos.volumeKind+customLogos.volumeKind!=null@2"
                               },
                               {
-                                "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
+                                "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
                               },
                               {
                                 "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls+gateway.gatewayClass.tls.source+5more"
@@ -915,7 +1031,7 @@
                                 "$ref": "#/definitions/constrains~1preUpgrade.image+preUpgrade.image.registry+preUpgrade.image.registry!=null+1more"
                               },
                               {
-                                "$ref": "#/definitions/constrains~1postDelete.enabled:t+postDelete.image+postDelete.image.registry+2more"
+                                "$ref": "#/definitions/constrains~1postDelete.enabled+postDelete.image+postDelete.image.registry+2more"
                               }
                             ]
                           },
@@ -934,7 +1050,9 @@
                                 "$ref": "#/definitions/constrains~1customLogos+customLogos.volumeKind+customLogos.volumeKind!=null+18more"
                               },
                               "if": {
-                                "$ref": "#/definitions/constrains~1postDelete.image.registry:t"
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1postDelete.image.registry:t"
+                                }
                               },
                               "then": {
                                 "else": {
@@ -943,7 +1061,7 @@
                                       "$ref": "#/definitions/constrains~1customLogos+customLogos.volumeKind+customLogos.volumeKind!=null@2"
                                     },
                                     {
-                                      "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
+                                      "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
                                     },
                                     {
                                       "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls+gateway.gatewayClass.tls.source+9more"
@@ -954,7 +1072,9 @@
                                   ]
                                 },
                                 "if": {
-                                  "$ref": "#/definitions/constrains~1preUpgrade.image.registry:t"
+                                  "not": {
+                                    "$ref": "#/definitions/constrains~1preUpgrade.image.registry:t"
+                                  }
                                 },
                                 "then": {
                                   "else": {
@@ -1036,7 +1156,7 @@
                                                               "$ref": "#/definitions/constrains~1customLogos+customLogos.volumeKind+customLogos.volumeKind!=null"
                                                             },
                                                             {
-                                                              "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
+                                                              "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
                                                             },
                                                             {
                                                               "$ref": "#/definitions/constrains~1tls+tls!=null@2"
@@ -1076,7 +1196,7 @@
                                                                       "$ref": "#/definitions/constrains~1customLogos+customLogos.volumeKind+customLogos.volumeKind!=null"
                                                                     },
                                                                     {
-                                                                      "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
+                                                                      "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
                                                                     },
                                                                     {
                                                                       "$ref": "#/definitions/constrains~1postDelete.image+postDelete.image.registry+postDelete.image.registry!=null"
@@ -1704,7 +1824,7 @@
                                           },
                                           {
                                             "else": {
-                                              "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
+                                              "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
                                             },
                                             "if": {
                                               "$ref": "#/definitions/constrains~1networkExposure.type!=gateway@2"
@@ -1712,7 +1832,7 @@
                                             "then": {
                                               "allOf": [
                                                 {
-                                                  "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
+                                                  "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
                                                 },
                                                 {
                                                   "not": {
@@ -2481,10 +2601,10 @@
                               "not": {
                                 "allOf": [
                                   {
-                                    "$ref": "#/definitions/constrains~1customLogos+customLogos.accessMode+customLogos.accessMode!=null+15more"
+                                    "$ref": "#/definitions/constrains~1customLogos+customLogos.accessMode+customLogos.accessMode!=null+13more"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1customLogos+customLogos.accessMode+customLogos.accessMode!=null+15more@2"
+                                    "$ref": "#/definitions/constrains~1customLogos+customLogos.accessMode+customLogos.accessMode!=null+13more@2"
                                   }
                                 ]
                               }
@@ -2518,10 +2638,10 @@
                         }
                       },
                       {
-                        "$ref": "#/definitions/constrains~1customLogos+customLogos.accessMode+customLogos.accessMode!=null+15more"
+                        "$ref": "#/definitions/constrains~1customLogos+customLogos.accessMode+customLogos.accessMode!=null+13more"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1customLogos+customLogos.accessMode+customLogos.accessMode!=null+15more@2"
+                        "$ref": "#/definitions/constrains~1customLogos+customLogos.accessMode+customLogos.accessMode!=null+13more@2"
                       }
                     ]
                   },
@@ -2579,7 +2699,9 @@
                         "$ref": "#/definitions/constrains~1postDelete.image.registry!=''"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1postDelete.image.registry:t"
+                        "not": {
+                          "$ref": "#/definitions/constrains~1postDelete.image.registry:t"
+                        }
                       },
                       {
                         "$ref": "#/definitions/constrains~1postDelete.image.registry"
@@ -2606,11 +2728,7 @@
                               "$ref": "#/definitions/constrains~1postDelete.image.registry!=null"
                             },
                             {
-                              "properties": {
-                                "postDelete": {
-                                  "$ref": "#/definitions/constrains~1image.registry:t"
-                                }
-                              }
+                              "$ref": "#/definitions/constrains~1postDelete.image.registry:t"
                             }
                           ]
                         }
@@ -2626,9 +2744,7 @@
                         "not": {
                           "properties": {
                             "systemDefaultRegistry": {
-                              "not": {
-                                "$ref": "#/definitions/t"
-                              }
+                              "$ref": "#/definitions/constrains~1customLogos.storageClass:t~1not~1:t"
                             }
                           }
                         }
@@ -2650,7 +2766,9 @@
                         "$ref": "#/definitions/constrains~1preUpgrade.image.registry!=''"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1preUpgrade.image.registry:t"
+                        "not": {
+                          "$ref": "#/definitions/constrains~1preUpgrade.image.registry:t"
+                        }
                       },
                       {
                         "$ref": "#/definitions/constrains~1preUpgrade.image.registry"
@@ -2672,11 +2790,7 @@
                           "$ref": "#/definitions/constrains~1preUpgrade.image.registry@2"
                         },
                         {
-                          "properties": {
-                            "preUpgrade": {
-                              "$ref": "#/definitions/constrains~1image.registry:t"
-                            }
-                          }
+                          "$ref": "#/definitions/constrains~1preUpgrade.image.registry:t"
                         }
                       ]
                     }
@@ -2783,7 +2897,7 @@
                 "$ref": "#/definitions/constrains~1networkExposure.type!=gateway@2"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               },
               {
                 "anyOf": [
@@ -2830,7 +2944,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+3more@2"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+3more@2"
               },
               {
                 "$ref": "#/definitions/constrains~1gateway+gateway=null"
@@ -2840,7 +2954,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+3more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+3more"
               },
               {
                 "anyOf": [
@@ -2898,7 +3012,7 @@
                 "$ref": "#/definitions/constrains~1ingress.enabled:t+networkExposure.type!=ingress+tls!=external"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1ingress.tls+ingress.tls!=null"
@@ -2997,7 +3111,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               },
               {
                 "anyOf": [
@@ -3134,16 +3248,16 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled:t+19more@2"
+                "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled+19more@2"
               },
               {
-                "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled:t+19more"
+                "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled+19more"
               },
               {
                 "not": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled:t+10more"
+                      "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled:t+9more"
                     },
                     {
                       "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=rancher+ingress.tls.source!=rancher+3more"
@@ -3161,10 +3275,10 @@
                       "not": {
                         "allOf": [
                           {
-                            "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled:t+19more@2"
+                            "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled+19more@2"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled:t+19more"
+                            "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled+19more"
                           }
                         ]
                       }
@@ -3232,7 +3346,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               },
               {
                 "anyOf": [
@@ -3280,7 +3394,7 @@
                 "$ref": "#/definitions/constrains~1networkExposure.type!=gateway@2"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1gateway.gatewayClass+gateway.gatewayClass!=null"
@@ -3310,7 +3424,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+3more@2"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+3more@2"
               },
               {
                 "$ref": "#/definitions/constrains~1gateway.gatewayClass+gateway.gatewayClass!=null"
@@ -3361,7 +3475,7 @@
                 "$ref": "#/definitions/constrains~1ingress.enabled:t+networkExposure.type!=ingress+tls!=external"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+                "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
               }
             ]
           }
@@ -3417,7 +3531,7 @@
         }
       ]
     },
-    "constrains/customLogos+customLogos.accessMode+customLogos.accessMode!=null+15more": {
+    "constrains/customLogos+customLogos.accessMode+customLogos.accessMode!=null+13more": {
       "anyOf": [
         {
           "allOf": [
@@ -3469,7 +3583,7 @@
         }
       ]
     },
-    "constrains/customLogos+customLogos.accessMode+customLogos.accessMode!=null+15more@2": {
+    "constrains/customLogos+customLogos.accessMode+customLogos.accessMode!=null+13more@2": {
       "not": {
         "anyOf": [
           {
@@ -3594,7 +3708,7 @@
                   "$ref": "#/definitions/constrains~1customLogos.storageClass@9"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1customLogos.storageClass@3"
+                  "$ref": "#/definitions/constrains~1customLogos.storageClass@2"
                 }
               ]
             },
@@ -3887,7 +4001,7 @@
           "$ref": "#/definitions/constrains~1customLogos.storageClass@10"
         },
         {
-          "$ref": "#/definitions/constrains~1customLogos.storageClass@3"
+          "$ref": "#/definitions/constrains~1customLogos.storageClass@2"
         },
         {
           "$ref": "#/definitions/constrains~1customLogos.storageClass@9"
@@ -3932,7 +4046,7 @@
           "$ref": "#/definitions/constrains~1customLogos+customLogos.volumeKind+customLogos.volumeKind!=null@2"
         },
         {
-          "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
+          "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
         },
         {
           "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls+gateway.gatewayClass.tls.source+9more"
@@ -4960,6 +5074,11 @@
     "constrains/customLogos.storageClass:t": {
       "$ref": "#/definitions/constrains~1customLogos.storageClass:t@3"
     },
+    "constrains/customLogos.storageClass:t/not/:t": {
+      "not": {
+        "$ref": "#/definitions/t"
+      }
+    },
     "constrains/customLogos.storageClass:t@2": {
       "not": {
         "$ref": "#/definitions/constrains~1customLogos.storageClass:t@3"
@@ -4970,9 +5089,7 @@
         "customLogos": {
           "properties": {
             "storageClass": {
-              "not": {
-                "$ref": "#/definitions/t"
-              }
+              "$ref": "#/definitions/constrains~1customLogos.storageClass:t~1not~1:t"
             }
           }
         }
@@ -5045,7 +5162,7 @@
           "customLogos": {
             "properties": {
               "storageClass": {
-                "$ref": "#/definitions/constrains~1customLogos.storageClass~1not~1string;pattern-x20-x25"
+                "$ref": "#/definitions/constrains~1customLogos.storageClass~1not~1string;pattern-x20-x7b"
               }
             }
           }
@@ -5058,7 +5175,7 @@
           "customLogos": {
             "properties": {
               "storageClass": {
-                "$ref": "#/definitions/constrains~1customLogos.storageClass~1not~1string;pattern-x20-x7b"
+                "$ref": "#/definitions/constrains~1customLogos.storageClass~1not~1string;pattern-x20-x25"
               }
             }
           }
@@ -5239,9 +5356,7 @@
         "customLogos": {
           "properties": {
             "volumeName": {
-              "not": {
-                "$ref": "#/definitions/t"
-              }
+              "$ref": "#/definitions/constrains~1customLogos.storageClass:t~1not~1:t"
             }
           }
         }
@@ -5250,9 +5365,7 @@
     "constrains/enabled:t": {
       "properties": {
         "enabled": {
-          "not": {
-            "$ref": "#/definitions/t"
-          }
+          "$ref": "#/definitions/constrains~1customLogos.storageClass:t~1not~1:t"
         }
       }
     },
@@ -5302,7 +5415,7 @@
             {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.secretName@3"
+                  "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.secretName@6"
                 },
                 {
                   "$ref": "#/definitions/constrains~1gateway.gatewayClass+gateway.gatewayClass.tls+1more"
@@ -5972,7 +6085,7 @@
     "constrains/gateway.gatewayClass.tls+gateway.gatewayClass.tls.source+21more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
+          "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
         },
         {
           "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls+gateway.gatewayClass.tls.source+5more"
@@ -5991,7 +6104,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1postDelete.enabled:t+postDelete.image+postDelete.image.registry+2more"
+          "$ref": "#/definitions/constrains~1postDelete.enabled+postDelete.image+postDelete.image.registry+2more"
         },
         {
           "allOf": [
@@ -6165,7 +6278,7 @@
                   "tls": {
                     "properties": {
                       "secretName": {
-                        "$ref": "#/definitions/constrains~1customLogos.storageClass~1not~1anyOf~1array"
+                        "$ref": "#/definitions/constrains~1customLogos.storageClass~1not~1string;pattern-x20-x25"
                       }
                     }
                   }
@@ -6186,7 +6299,7 @@
                   "tls": {
                     "properties": {
                       "secretName": {
-                        "$ref": "#/definitions/constrains~1customLogos.storageClass~1not~1allOf~1not~1object+object@2"
+                        "$ref": "#/definitions/constrains~1customLogos.storageClass~1not~1allOf~1not~1object+object"
                       }
                     }
                   }
@@ -6207,7 +6320,7 @@
                   "tls": {
                     "properties": {
                       "secretName": {
-                        "$ref": "#/definitions/constrains~1customLogos.storageClass~1not~1allOf~1not~1object+object"
+                        "$ref": "#/definitions/constrains~1customLogos.storageClass~1not~1anyOf~1array@2"
                       }
                     }
                   }
@@ -6228,7 +6341,7 @@
                   "tls": {
                     "properties": {
                       "secretName": {
-                        "$ref": "#/definitions/constrains~1customLogos.storageClass~1not~1anyOf~1array@2"
+                        "$ref": "#/definitions/constrains~1customLogos.storageClass~1not~1anyOf~1array"
                       }
                     }
                   }
@@ -6249,7 +6362,7 @@
                   "tls": {
                     "properties": {
                       "secretName": {
-                        "$ref": "#/definitions/constrains~1customLogos.storageClass~1not~1string;pattern-x20-x25"
+                        "$ref": "#/definitions/constrains~1customLogos.storageClass~1not~1allOf~1not~1object+object@2"
                       }
                     }
                   }
@@ -6342,7 +6455,7 @@
               "$ref": "#/definitions/constrains~1tls!=external@2"
             },
             {
-              "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+              "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
             },
             {
               "$ref": "#/definitions/constrains~1networkExposure.type!=ingress@3"
@@ -6359,7 +6472,7 @@
               "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
             },
             {
-              "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
+              "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
             },
             {
               "$ref": "#/definitions/constrains~1networkExposure.type!=ingress@3"
@@ -6380,52 +6493,7 @@
         }
       ]
     },
-    "constrains/gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled:t+10more": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress.tls.source!=letsEncrypt+6more"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1ingress.enabled:t@3"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress.tls.source!=letsEncrypt+1more@2"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@4"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress.tls.source!=letsEncrypt+6more"
-            },
-            {
-              "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@3"
-            }
-          ]
-        }
-      ]
-    },
-    "constrains/gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled:t+19more": {
+    "constrains/gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled+19more": {
       "anyOf": [
         {
           "allOf": [
@@ -6499,7 +6567,7 @@
         }
       ]
     },
-    "constrains/gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled:t+19more@2": {
+    "constrains/gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled+19more@2": {
       "not": {
         "anyOf": [
           {
@@ -6587,6 +6655,51 @@
           }
         ]
       }
+    },
+    "constrains/gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled:t+9more": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress.tls.source!=letsEncrypt+6more"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1ingress.enabled:t@3"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress.tls.source!=letsEncrypt+1more@2"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@4"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress.tls.source!=letsEncrypt+6more"
+            },
+            {
+              "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@3"
+            }
+          ]
+        }
+      ]
     },
     "constrains/gateway.gatewayClass.tls.source!=letsEncrypt+ingress.tls+ingress.tls.source+2more": {
       "anyOf": [
@@ -7025,7 +7138,7 @@
     "constrains/group-3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1customLogos.storageClass@2"
+          "$ref": "#/definitions/constrains~1customLogos.storageClass@3"
         },
         {
           "$ref": "#/definitions/constrains~1customLogos.storageClass@4"
@@ -7066,7 +7179,7 @@
           "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls+gateway.gatewayClass.tls.source+6more"
         },
         {
-          "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled:t+10more"
+          "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress+ingress.enabled:t+9more"
         },
         {
           "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=letsEncrypt+ingress.tls+ingress.tls.source+2more"
@@ -7075,7 +7188,7 @@
           "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source!=rancher+ingress.tls.source!=rancher+3more"
         },
         {
-          "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.configurationSnippet:t+8more"
+          "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.configurationSnippet:t+7more"
         },
         {
           "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t+networkExposure.type!=gateway+service.disableHTTP"
@@ -7365,20 +7478,7 @@
         }
       }
     },
-    "constrains/image.registry:t": {
-      "properties": {
-        "image": {
-          "properties": {
-            "registry": {
-              "not": {
-                "$ref": "#/definitions/t"
-              }
-            }
-          }
-        }
-      }
-    },
-    "constrains/ingress+ingress.configurationSnippet+ingress.configurationSnippet:t+8more": {
+    "constrains/ingress+ingress.configurationSnippet+ingress.configurationSnippet:t+7more": {
       "anyOf": [
         {
           "allOf": [
@@ -7416,7 +7516,7 @@
                       "$ref": "#/definitions/constrains~1ingress.configurationSnippet:t"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.tls+ingress.tls.source+5more"
+                      "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.tls+ingress.tls.source+4more"
                     }
                   ]
                 }
@@ -7430,7 +7530,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.tls+ingress.tls.source+5more"
+              "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.tls+ingress.tls.source+4more"
             },
             {
               "not": {
@@ -7441,7 +7541,89 @@
         }
       ]
     },
-    "constrains/ingress+ingress.enabled:t+ingress.tls+ingress.tls.source+5more": {
+    "constrains/ingress+ingress.configurationSnippet+ingress.enabled:t+1more": {
+      "anyOf": [
+        {
+          "properties": {
+            "ingress": {
+              "properties": {
+                "configurationSnippet": {
+                  "not": {
+                    "pattern": "\\{\\{",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "not": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1networkExposure.type!=ingress@3"
+              },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1ingress.configurationSnippet:t"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "constrains/ingress+ingress.configurationSnippet+ingress.enabled:t+2more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1networkExposure.type!=gateway@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
+        }
+      ]
+    },
+    "constrains/ingress+ingress.configurationSnippet+ingress.enabled:t+3more": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1tls!=external@2"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1networkExposure.type!=gateway@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1tls!=external@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/ingress+ingress.configurationSnippet+ingress.enabled:t+3more@2": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1tls!=external@2"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1networkExposure.type!=gateway@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1ingress+ingress.configurationSnippet+ingress.enabled:t+1more"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/ingress+ingress.enabled:t+ingress.tls+ingress.tls.source+4more": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1networkExposure.type!=ingress@2"
@@ -7531,96 +7713,12 @@
     "constrains/ingress.configurationSnippet": {
       "$ref": "#/definitions/constrains~1ingress.configurationSnippet@2"
     },
-    "constrains/ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more": {
-      "anyOf": [
-        {
-          "properties": {
-            "ingress": {
-              "properties": {
-                "configurationSnippet": {
-                  "not": {
-                    "pattern": "\\{\\{",
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1networkExposure.type!=ingress@3"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1ingress.configurationSnippet:t"
-                }
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "constrains/ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+2more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1networkExposure.type!=gateway@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-        }
-      ]
-    },
-    "constrains/ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+3more": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1tls!=external@2"
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1networkExposure.type!=gateway@3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1tls!=external@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-            }
-          ]
-        }
-      ]
-    },
-    "constrains/ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+3more@2": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1tls!=external@2"
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1networkExposure.type!=gateway@3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress.configurationSnippet+ingress.configurationSnippet:t+ingress.enabled:t+1more"
-            }
-          ]
-        }
-      ]
-    },
     "constrains/ingress.configurationSnippet:t": {
       "properties": {
         "ingress": {
           "properties": {
             "configurationSnippet": {
-              "not": {
-                "$ref": "#/definitions/t"
-              }
+              "$ref": "#/definitions/constrains~1customLogos.storageClass:t~1not~1:t"
             }
           }
         }
@@ -10074,9 +10172,7 @@
       "not": {
         "properties": {
           "nameOverride": {
-            "not": {
-              "$ref": "#/definitions/t"
-            }
+            "$ref": "#/definitions/constrains~1customLogos.storageClass:t~1not~1:t"
           }
         }
       }
@@ -10084,9 +10180,7 @@
     "constrains/nameOverride:t@2": {
       "properties": {
         "nameOverride": {
-          "not": {
-            "$ref": "#/definitions/t"
-          }
+          "$ref": "#/definitions/constrains~1customLogos.storageClass:t~1not~1:t"
         }
       }
     },
@@ -10128,7 +10222,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
+          "$ref": "#/definitions/constrains~1networkExposure.type"
         }
       ]
     },
@@ -10140,7 +10234,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1networkExposure.type"
+          "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
         }
       ]
     },
@@ -10303,21 +10397,23 @@
         }
       }
     },
-    "constrains/postDelete.enabled:t": {
-      "$ref": "#/definitions/constrains~1postDelete.enabled:t@2"
-    },
-    "constrains/postDelete.enabled:t+postDelete.image+postDelete.image.registry+2more": {
+    "constrains/postDelete.enabled+postDelete.image+postDelete.image.registry+2more": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1postDelete.image+postDelete.image.registry+postDelete.image.registry!=null@2"
         },
         {
-          "$ref": "#/definitions/constrains~1postDelete.image.registry:t"
+          "not": {
+            "$ref": "#/definitions/constrains~1postDelete.image.registry:t"
+          }
         },
         {
           "$ref": "#/definitions/constrains~1postDelete.enabled:t@2"
         }
       ]
+    },
+    "constrains/postDelete.enabled:t": {
+      "$ref": "#/definitions/constrains~1postDelete.enabled:t@2"
     },
     "constrains/postDelete.enabled:t@2": {
       "not": {
@@ -10461,10 +10557,16 @@
       ]
     },
     "constrains/postDelete.image.registry:t": {
-      "not": {
-        "properties": {
-          "postDelete": {
-            "$ref": "#/definitions/constrains~1image.registry:t"
+      "properties": {
+        "postDelete": {
+          "properties": {
+            "image": {
+              "properties": {
+                "registry": {
+                  "$ref": "#/definitions/constrains~1customLogos.storageClass:t~1not~1:t"
+                }
+              }
+            }
           }
         }
       }
@@ -10550,7 +10652,9 @@
     "constrains/preUpgrade.image+preUpgrade.image.registry+preUpgrade.image.registry!=null+1more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1preUpgrade.image.registry:t"
+          "not": {
+            "$ref": "#/definitions/constrains~1preUpgrade.image.registry:t"
+          }
         },
         {
           "$ref": "#/definitions/constrains~1preUpgrade.image+preUpgrade.image.registry+preUpgrade.image.registry!=null@2"
@@ -10626,10 +10730,16 @@
       ]
     },
     "constrains/preUpgrade.image.registry:t": {
-      "not": {
-        "properties": {
-          "preUpgrade": {
-            "$ref": "#/definitions/constrains~1image.registry:t"
+      "properties": {
+        "preUpgrade": {
+          "properties": {
+            "image": {
+              "properties": {
+                "registry": {
+                  "$ref": "#/definitions/constrains~1customLogos.storageClass:t~1not~1:t"
+                }
+              }
+            }
           }
         }
       }
@@ -10790,6 +10900,35 @@
         }
       ]
     },
+    "constrains/tls+tls.certificateRefs:t": {
+      "allOf": [
+        {
+          "not": {
+            "properties": {
+              "tls": {
+                "properties": {
+                  "certificateRefs": {
+                    "$ref": "#/definitions/constrains~1customLogos.storageClass:t~1not~1:t"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1tls:t"
+        }
+      ]
+    },
+    "constrains/tls:t": {
+      "not": {
+        "properties": {
+          "tls": {
+            "$ref": "#/definitions/constrains~1customLogos.storageClass:t~1not~1:t"
+          }
+        }
+      }
+    },
     "t": {
       "anyOf": [
         {
@@ -10865,7 +11004,7 @@
         "$ref": "#/definitions/constrains~1customLogos.volumeKind+customLogos.volumeKind!=null@2"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
+        "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
       }
     },
     "when/customLogos.volumeKind+customLogos.volumeKind!=null/then/postDelete.image+postDelete.image.registry+postDelete.image.registry!=null+3more/else/customLogos.volumeKind": {
@@ -11614,7 +11753,7 @@
         "$ref": "#/definitions/constrains~1gateway.gatewayClass.tls.source+gateway.gatewayClass.tls.source!=null@2"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
+        "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
       }
     },
     "when/gateway.gatewayClass.tls.source+gateway.gatewayClass.tls.source!=null/then/postDelete.image+postDelete.image.registry+postDelete.image.registry!=null+3more/else/gateway.gatewayClass.tls.source": {
@@ -12715,7 +12854,7 @@
         "$ref": "#/definitions/constrains~1ingress.tls.source+ingress.tls.source!=null@2"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
+        "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
       }
     },
     "when/ingress.tls.source+ingress.tls.source!=null/then/postDelete.image+postDelete.image.registry+postDelete.image.registry!=null+3more/else/ingress.tls.source": {
@@ -13217,7 +13356,7 @@
         "$ref": "#/definitions/constrains~1letsEncrypt.environment+letsEncrypt.environment!=null"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
+        "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
       }
     },
     "when/letsEncrypt.environment+letsEncrypt.environment!=null/then/tls+tls!=null/else/letsEncrypt.environment": {
@@ -15157,7 +15296,7 @@
             "$ref": "#/definitions/constrains~1preUpgrade.image.registry+preUpgrade.image.registry!=null@2"
           },
           "then": {
-            "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
+            "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
           }
         }
       },
@@ -17212,7 +17351,7 @@
         "$ref": "#/definitions/constrains~1tls+tls!=null@5"
       },
       "then": {
-        "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null@2"
+        "$ref": "#/definitions/constrains~1networkExposure+networkExposure.type+networkExposure.type!=null"
       }
     },
     "when/tls+tls!=null/then/networkExposure.type+postDelete.image.registry/else/tls": {
@@ -17281,17 +17420,119 @@
         "$ref": "#/definitions/constrains~1preUpgrade.image+preUpgrade.image.registry+preUpgrade.image.registry!=null"
       }
     },
-    "when/tls:t/then/tls": {
+    "when/tls+tls.certificateRefs:t/then/tls.certificateRefs": {
       "if": {
+        "$ref": "#/definitions/constrains~1tls+tls.certificateRefs:t"
+      },
+      "then": {
         "not": {
           "properties": {
             "tls": {
               "not": {
-                "$ref": "#/definitions/t"
+                "properties": {
+                  "certificateRefs": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": {
+                          "type": "object"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "items": {
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "type": "object"
               }
             }
           }
         }
+      }
+    },
+    "when/tls+tls.certificateRefs:t/then/tls.certificateRefs@2": {
+      "if": {
+        "$ref": "#/definitions/constrains~1tls+tls.certificateRefs:t"
+      },
+      "then": {
+        "not": {
+          "properties": {
+            "tls": {
+              "not": {
+                "properties": {
+                  "certificateRefs": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "items": {
+                          "not": {
+                            "type": "null"
+                          }
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "additionalProperties": {
+                          "not": {
+                            "type": "null"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "when/tls+tls.certificateRefs:t/then/tls.certificateRefs@3": {
+      "if": {
+        "$ref": "#/definitions/constrains~1tls+tls.certificateRefs:t"
+      },
+      "then": {
+        "not": {
+          "properties": {
+            "tls": {
+              "not": {
+                "properties": {
+                  "certificateRefs": {
+                    "type": [
+                      "array",
+                      "integer",
+                      "null",
+                      "object"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "when/tls:t/then/tls": {
+      "if": {
+        "$ref": "#/definitions/constrains~1tls:t"
       },
       "then": {
         "not": {
@@ -17305,15 +17546,7 @@
     },
     "when/tls:t/then/tls@2": {
       "if": {
-        "not": {
-          "properties": {
-            "tls": {
-              "not": {
-                "$ref": "#/definitions/t"
-              }
-            }
-          }
-        }
+        "$ref": "#/definitions/constrains~1tls:t"
       },
       "then": {
         "properties": {

@@ -675,7 +675,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:t"
+                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:helm-no-template-actions+extraObjects:t"
               },
               {
                 "else": {
@@ -1008,7 +1008,7 @@
                 "$ref": "#/definitions/constrains~1config.policies?@3"
               },
               {
-                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:t"
+                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:helm-no-template-actions+extraObjects:t"
               }
             ]
           },
@@ -1025,7 +1025,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:t"
+                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:helm-no-template-actions+extraObjects:t"
               },
               {
                 "$ref": "#/definitions/constrains~1config.policies?"
@@ -1112,7 +1112,7 @@
                 "$ref": "#/definitions/constrains~1config.policies?@3"
               },
               {
-                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:t"
+                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:helm-no-template-actions+extraObjects:t"
               },
               {
                 "$ref": "#/definitions/constrains~1config.policies.passwords?@2"
@@ -1122,7 +1122,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:t"
+                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:helm-no-template-actions+extraObjects:t"
               },
               {
                 "$ref": "#/definitions/constrains~1config.policies.passwords?+config.policies?"
@@ -1294,7 +1294,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:t"
+                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:helm-no-template-actions+extraObjects:t"
               }
             ]
           },
@@ -1991,7 +1991,7 @@
                 "$ref": "#/definitions/constrains~1config.policies+config.policies=null"
               },
               {
-                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:t"
+                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:helm-no-template-actions+extraObjects:t"
               },
               {
                 "$ref": "#/definitions/constrains~1config.policies?"
@@ -2097,7 +2097,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:t"
+                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:helm-no-template-actions+extraObjects:t"
               },
               {
                 "$ref": "#/definitions/constrains~1config.policies.passwords+config.policies.passwords!=null"
@@ -2857,7 +2857,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:t"
+                "$ref": "#/definitions/constrains~1extraObjects+extraObjects:helm-no-template-actions+extraObjects:t"
               },
               {
                 "$ref": "#/definitions/constrains~1config.metrics.secureMode.enabled:t+createClusterScopedResources"
@@ -7818,56 +7818,60 @@
     "constrains/extraObjects": {
       "$ref": "#/definitions/constrains~1extraObjects@4"
     },
-    "constrains/extraObjects+extraObjects:t": {
+    "constrains/extraObjects+extraObjects:helm-no-template-actions+extraObjects:t": {
       "allOf": [
         {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1extraObjects@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1extraObjects"
-              },
-              {
-                "$ref": "#/definitions/constrains~1extraObjects:t"
-              },
-              {
-                "anyOf": [
+          "anyOf": [
+            {
+              "not": {
+                "allOf": [
                   {
-                    "not": {
-                      "properties": {
-                        "extraObjects": {
-                          "not": {
-                            "anyOf": [
-                              {
-                                "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
-                                "type": "string"
-                              },
-                              {
-                                "exclusiveMinimum": 0,
-                                "type": "integer"
-                              }
-                            ]
-                          }
-                        }
-                      }
-                    }
+                    "$ref": "#/definitions/constrains~1extraObjects@3"
                   },
                   {
-                    "allOf": [
+                    "$ref": "#/definitions/constrains~1extraObjects"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1extraObjects:t"
+                  },
+                  {
+                    "anyOf": [
                       {
-                        "$ref": "#/definitions/constrains~1extraObjects:t"
+                        "not": {
+                          "properties": {
+                            "extraObjects": {
+                              "not": {
+                                "anyOf": [
+                                  {
+                                    "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "exclusiveMinimum": 0,
+                                    "type": "integer"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
                       },
                       {
-                        "anyOf": [
+                        "allOf": [
                           {
-                            "$ref": "#/definitions/constrains~1extraObjects@3"
+                            "$ref": "#/definitions/constrains~1extraObjects:t"
                           },
                           {
-                            "not": {
-                              "$ref": "#/definitions/constrains~1extraObjects@4"
-                            }
+                            "anyOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1extraObjects@3"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1extraObjects@4"
+                                }
+                              }
+                            ]
                           }
                         ]
                       }
@@ -7875,8 +7879,11 @@
                   }
                 ]
               }
-            ]
-          }
+            },
+            {
+              "$ref": "#/definitions/constrains~1extraObjects:helm-no-template-actions"
+            }
+          ]
         },
         {
           "not": {
@@ -13158,7 +13165,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+                "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               }
             ]
           },
@@ -13210,7 +13217,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+                "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               }
             ]
           },
@@ -13259,7 +13266,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+                "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               }
             ]
           },
@@ -13311,7 +13318,7 @@
                 "$ref": "#/definitions/constrains~1kubeAPIServerIP~1string;pattern-x09-x@4"
               },
               {
-                "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+                "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               }
             ]
           },
@@ -13363,7 +13370,7 @@
                 "$ref": "#/definitions/constrains~1kubeAPIServerIP~1string;pattern-x09-x"
               },
               {
-                "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+                "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               }
             ]
           },
@@ -13580,7 +13587,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         }
       ]
     },
@@ -13616,7 +13623,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         }
       ]
     },
@@ -13642,7 +13649,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         }
       ]
     },
@@ -13668,7 +13675,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         }
       ]
     },
@@ -13707,7 +13714,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         }
       ]
     },
@@ -13733,7 +13740,7 @@
           "$ref": "#/definitions/constrains~1kubeAPIServerIP~1allOf~1not~1object+object@3"
         },
         {
-          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         }
       ]
     },
@@ -13772,7 +13779,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         }
       ]
     },
@@ -13798,7 +13805,7 @@
           "$ref": "#/definitions/constrains~1kubeAPIServerIP~1string;pattern-x09-x"
         },
         {
-          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         }
       ]
     },
@@ -13837,7 +13844,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         }
       ]
     },
@@ -13876,7 +13883,7 @@
           "$ref": "#/definitions/constrains~1kubeAPIServerIP~1string;pattern-x09-x"
         },
         {
-          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         }
       ]
     },
@@ -15199,6 +15206,22 @@
           "$ref": "#/definitions/constrains~1automountServiceAccountToken+automountServiceAccountToken!=false+2more~1null,boolean,number"
         },
         {
+          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1array"
+        },
+        {
+          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1string;pattern-x09-x@3"
+        }
+      ]
+    },
+    "constrains/kubeAPIServerIP/anyOf/array+null,boolean,number+object+string;pattern-x09-x@2": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1automountServiceAccountToken+automountServiceAccountToken!=false+2more~1null,boolean,number"
+        },
+        {
           "$ref": "#/definitions/constrains~1kubeAPIServerIP~1object@2"
         },
         {
@@ -15209,7 +15232,7 @@
         }
       ]
     },
-    "constrains/kubeAPIServerIP/anyOf/array+null,boolean,number+object+string;pattern-x09-x@2": {
+    "constrains/kubeAPIServerIP/anyOf/array+null,boolean,number+object+string;pattern-x09-x@3": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1automountServiceAccountToken+automountServiceAccountToken!=false+2more~1null,boolean,number"
@@ -15219,22 +15242,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1kubeAPIServerIP~1object@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1string;pattern-x09-x@3"
-        }
-      ]
-    },
-    "constrains/kubeAPIServerIP/anyOf/array+null,boolean,number+object+string;pattern-x09-x@3": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1automountServiceAccountToken+automountServiceAccountToken!=false+2more~1null,boolean,number"
-        },
-        {
-          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1kubeAPIServerIP~1array"
         },
         {
           "$ref": "#/definitions/constrains~1kubeAPIServerIP~1string;pattern-x09-x@3"
@@ -15570,13 +15577,13 @@
     },
     "constrains/kubeAPIServerIP/array@2": {
       "items": {
-        "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+        "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
       },
       "type": "array"
     },
     "constrains/kubeAPIServerIP/array@3": {
       "items": {
-        "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+        "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
       },
       "type": "array"
     },
@@ -15732,7 +15739,7 @@
     },
     "constrains/kubeAPIServerIP/object@2": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+        "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
       },
       "propertyNames": {
         "$ref": "#/definitions/constrains~1kubeAPIServerIP~1string;pattern-x09-x@12"
@@ -15741,7 +15748,7 @@
     },
     "constrains/kubeAPIServerIP/object@3": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+        "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
       },
       "propertyNames": {
         "$ref": "#/definitions/constrains~1kubeAPIServerIP~1string;pattern-x09-x@12"
@@ -15750,7 +15757,7 @@
     },
     "constrains/kubeAPIServerIP/object@4": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+        "$ref": "#/definitions/constrains~1kubeAPIServerIP~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
       },
       "propertyNames": {
         "$ref": "#/definitions/constrains~1kubeAPIServerIP~1string;pattern-x09-x@12"

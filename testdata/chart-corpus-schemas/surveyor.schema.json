@@ -1343,6 +1343,290 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1config.jetstream.enabled:t@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1config.jetstream.accounts:t@2"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "properties": {
+                  "jetstream": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "accounts": {
+                        "anyOf": [
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "items": {
+                              "if": {
+                                "$ref": "#/definitions/constrains~1tls+tls:t+tls=null"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1tls.secret"
+                              }
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "additionalProperties": {
+                              "if": {
+                                "$ref": "#/definitions/constrains~1tls+tls:t+tls=null"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1tls.secret"
+                              }
+                            },
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "properties": {
+                  "jetstream": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "accounts": {
+                        "anyOf": [
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "items": {
+                              "$ref": "#/definitions/when~1tls+tls:t+tls=null~1then~1tls"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/when~1tls+tls:t+tls=null~1then~1tls"
+                            },
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "properties": {
+                  "jetstream": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "accounts": {
+                        "anyOf": [
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "items": {
+                              "if": {
+                                "$ref": "#/definitions/constrains~1tls:t"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1tls.secret@2"
+                              }
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "additionalProperties": {
+                              "if": {
+                                "$ref": "#/definitions/constrains~1tls:t"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1tls.secret@2"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "properties": {
+                  "jetstream": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "accounts": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": {
+                              "if": {
+                                "$ref": "#/definitions/constrains~1tls+tls:t+tls=null"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1tls.secret@2"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "items": {
+                              "if": {
+                                "$ref": "#/definitions/constrains~1tls+tls:t+tls=null"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1tls.secret@2"
+                              }
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "properties": {
+                  "jetstream": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "accounts": {
+                        "anyOf": [
+                          {
+                            "items": {
+                              "$ref": "#/definitions/when~1tls+tls:t+tls=null~1then~1tls@2"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "additionalProperties": {
+                              "$ref": "#/definitions/when~1tls+tls:t+tls=null~1then~1tls@2"
+                            },
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "config": {
+                "additionalProperties": {},
+                "properties": {
+                  "jetstream": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "accounts": {
+                        "anyOf": [
+                          {
+                            "maximum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "additionalProperties": {
+                              "if": {
+                                "$ref": "#/definitions/constrains~1tls:t"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1tls.secret"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "items": {
+                              "if": {
+                                "$ref": "#/definitions/constrains~1tls:t"
+                              },
+                              "then": {
+                                "$ref": "#/definitions/constrains~1tls.secret"
+                              }
+                            },
+                            "type": "array"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -3036,98 +3320,6 @@
             }
           }
         }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1config.jetstream.enabled:t@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1config.jetstream.accounts:t@2"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "config": {
-                "additionalProperties": {},
-                "properties": {
-                  "jetstream": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "accounts": {
-                        "anyOf": [
-                          {
-                            "maximum": 0,
-                            "type": "integer"
-                          },
-                          {
-                            "items": {
-                              "$ref": "#/definitions/when~1tls:t~1then~1tls.secret@2"
-                            },
-                            "type": "array"
-                          },
-                          {
-                            "additionalProperties": {
-                              "$ref": "#/definitions/when~1tls:t~1then~1tls.secret@2"
-                            },
-                            "type": "object"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "config": {
-                "additionalProperties": {},
-                "properties": {
-                  "jetstream": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "accounts": {
-                        "anyOf": [
-                          {
-                            "maximum": 0,
-                            "type": "integer"
-                          },
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "additionalProperties": {
-                              "$ref": "#/definitions/when~1tls:t~1then~1tls.secret"
-                            },
-                            "type": "object"
-                          },
-                          {
-                            "items": {
-                              "$ref": "#/definitions/when~1tls:t~1then~1tls.secret"
-                            },
-                            "type": "array"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
       }
     },
     {
@@ -12941,7 +13133,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1image.repository@4"
+                              "$ref": "#/definitions/constrains~1image.repository@5"
                             },
                             {
                               "anyOf": [
@@ -13271,7 +13463,7 @@
                                         {
                                           "allOf": [
                                             {
-                                              "$ref": "#/definitions/constrains~1image.repository@4"
+                                              "$ref": "#/definitions/constrains~1image.repository@5"
                                             },
                                             {
                                               "anyOf": [
@@ -13472,7 +13664,7 @@
                                                         {
                                                           "allOf": [
                                                             {
-                                                              "$ref": "#/definitions/constrains~1image.repository@4"
+                                                              "$ref": "#/definitions/constrains~1image.repository@5"
                                                             },
                                                             {
                                                               "anyOf": [
@@ -13707,7 +13899,7 @@
                                                         {
                                                           "allOf": [
                                                             {
-                                                              "$ref": "#/definitions/constrains~1image.repository@4"
+                                                              "$ref": "#/definitions/constrains~1image.repository@5"
                                                             },
                                                             {
                                                               "anyOf": [
@@ -13929,7 +14121,7 @@
                                         {
                                           "allOf": [
                                             {
-                                              "$ref": "#/definitions/constrains~1image.repository@4"
+                                              "$ref": "#/definitions/constrains~1image.repository@5"
                                             },
                                             {
                                               "anyOf": [
@@ -14082,7 +14274,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1image.repository@4"
+                              "$ref": "#/definitions/constrains~1image.repository@5"
                             },
                             {
                               "anyOf": [
@@ -14568,7 +14760,7 @@
                           "$ref": "#/definitions/constrains~1image.repository=false"
                         },
                         {
-                          "$ref": "#/definitions/constrains~1image.repository@5"
+                          "$ref": "#/definitions/constrains~1image.repository@6"
                         },
                         {
                           "$ref": "#/definitions/constrains~1image.repository@11"
@@ -14810,7 +15002,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@6"
+                      "$ref": "#/definitions/constrains~1image.repository@4"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@12"
@@ -14828,7 +15020,7 @@
                     {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/constrains~1image.repository@4"
+                          "$ref": "#/definitions/constrains~1image.repository@5"
                         },
                         {
                           "allOf": [
@@ -14847,7 +15039,7 @@
                                   "$ref": "#/definitions/constrains~1image.repository=null"
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1image.repository@6"
+                                  "$ref": "#/definitions/constrains~1image.repository@4"
                                 },
                                 {
                                   "$ref": "#/definitions/constrains~1image.repository=true"
@@ -14875,7 +15067,7 @@
                                   "$ref": "#/definitions/constrains~1image.repository=false"
                                 },
                                 {
-                                  "$ref": "#/definitions/constrains~1image.repository@5"
+                                  "$ref": "#/definitions/constrains~1image.repository@6"
                                 },
                                 {
                                   "$ref": "#/definitions/constrains~1image.repository@11"
@@ -14991,7 +15183,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1image.repository@4"
+                              "$ref": "#/definitions/constrains~1image.repository@5"
                             },
                             {
                               "anyOf": [
@@ -15122,7 +15314,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1image.repository@4"
+                              "$ref": "#/definitions/constrains~1image.repository@5"
                             },
                             {
                               "anyOf": [
@@ -16060,7 +16252,7 @@
     },
     "constrains/image.repository@2": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@4"
+        "$ref": "#/definitions/constrains~1image.repository@5"
       }
     },
     "constrains/image.repository@3": {
@@ -16087,7 +16279,7 @@
         "image": {
           "properties": {
             "repository": {
-              "$ref": "#/definitions/constrains~1image.registry~1array"
+              "$ref": "#/definitions/constrains~1automountServiceAccountToken+automountServiceAccountToken=false+2more~1string;pattern-x20-x2d@3"
             }
           },
           "required": [
@@ -16106,7 +16298,7 @@
         "image": {
           "properties": {
             "repository": {
-              "$ref": "#/definitions/constrains~1automountServiceAccountToken+automountServiceAccountToken=false+2more~1object"
+              "$ref": "#/definitions/constrains~1image.registry~1array"
             }
           },
           "required": [
@@ -16125,7 +16317,7 @@
         "image": {
           "properties": {
             "repository": {
-              "$ref": "#/definitions/constrains~1automountServiceAccountToken+automountServiceAccountToken=false+2more~1string;pattern-x20-x2d@3"
+              "$ref": "#/definitions/constrains~1automountServiceAccountToken+automountServiceAccountToken=false+2more~1object"
             }
           },
           "required": [
@@ -20495,6 +20687,83 @@
       ],
       "type": "object"
     },
+    "constrains/tls+tls:t+tls=null": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1tls+tls=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1tls:t"
+        }
+      ]
+    },
+    "constrains/tls+tls=null": {
+      "not": {
+        "anyOf": [
+          {
+            "not": {
+              "properties": {
+                "tls": {}
+              },
+              "required": [
+                "tls"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "properties": {
+              "tls": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "tls"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "constrains/tls.secret": {
+      "properties": {
+        "tls": {
+          "properties": {
+            "secret": {
+              "not": {
+                "type": "null"
+              }
+            }
+          },
+          "required": [
+            "secret"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "tls"
+      ],
+      "type": "object"
+    },
+    "constrains/tls.secret@2": {
+      "properties": {
+        "tls": {
+          "properties": {
+            "secret": {
+              "type": "object"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "tls"
+      ],
+      "type": "object"
+    },
     "constrains/tls:t": {
       "properties": {
         "tls": {
@@ -20913,9 +21182,9 @@
       },
       "type": "string"
     },
-    "when/tls:t/then/tls": {
+    "when/tls+tls:t+tls=null/then/tls": {
       "if": {
-        "$ref": "#/definitions/constrains~1tls:t"
+        "$ref": "#/definitions/constrains~1tls+tls:t+tls=null"
       },
       "then": {
         "properties": {
@@ -20931,45 +21200,29 @@
         "type": "object"
       }
     },
-    "when/tls:t/then/tls.secret": {
+    "when/tls+tls:t+tls=null/then/tls@2": {
       "if": {
-        "$ref": "#/definitions/constrains~1tls:t"
+        "$ref": "#/definitions/constrains~1tls+tls:t+tls=null"
       },
       "then": {
         "properties": {
           "tls": {
-            "properties": {
-              "secret": {
-                "not": {
-                  "type": "null"
-                }
-              }
-            },
-            "required": [
-              "secret"
-            ],
             "type": "object"
           }
         },
-        "required": [
-          "tls"
-        ],
         "type": "object"
       }
     },
-    "when/tls:t/then/tls.secret@2": {
+    "when/tls:t/then/tls": {
       "if": {
         "$ref": "#/definitions/constrains~1tls:t"
       },
       "then": {
         "properties": {
           "tls": {
-            "properties": {
-              "secret": {
-                "type": "object"
-              }
-            },
-            "type": "object"
+            "not": {
+              "type": "null"
+            }
           }
         },
         "required": [
@@ -21097,34 +21350,7 @@
                     "$ref": "#/definitions/constrains~1tls:t"
                   },
                   {
-                    "not": {
-                      "anyOf": [
-                        {
-                          "not": {
-                            "properties": {
-                              "tls": {}
-                            },
-                            "required": [
-                              "tls"
-                            ],
-                            "type": "object"
-                          }
-                        },
-                        {
-                          "properties": {
-                            "tls": {
-                              "enum": [
-                                null
-                              ]
-                            }
-                          },
-                          "required": [
-                            "tls"
-                          ],
-                          "type": "object"
-                        }
-                      ]
-                    }
+                    "$ref": "#/definitions/constrains~1tls+tls=null"
                   }
                 ]
               },

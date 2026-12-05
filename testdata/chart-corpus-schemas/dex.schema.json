@@ -8,18 +8,112 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1configSecret"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls+serviceMonitor+serviceMonitor.metricRelabelings+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1image+image.digest+image.repository+image.tag+ingress+ingress.tls+serviceMonitor+4more"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1image"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls+serviceMonitor+serviceMonitor.metricRelabelings+1more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1image.digest+image.digest:t+image.repository+image.tag+ingress.enabled+4more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1image.digest:t+image.repository+ingress.enabled+ingress.tls+serviceMonitor+2more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1image.digest:t+image.repository+ingress.enabled+ingress.tls+serviceMonitor+2more@3"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1ingress+ingress.tls+serviceMonitor+serviceMonitor.enabled+3more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1image+image.digest+image.repository+image.tag+ingress+ingress.tls+serviceMonitor+4more"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1service"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1httpRoute+ingress+ingress.tls+serviceMonitor+serviceMonitor.enabled+3more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1image+image.digest+image.repository+image.tag+ingress.enabled:t+ingress.tls+3more"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls+serviceMonitor+serviceMonitor.metricRelabelings+1more"
               },
               {
                 "anyOf": [
                   {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1image.digest:t+image.repository@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1image.digest:t"
+                      },
+                      {
+                        "properties": {
+                          "image": {
+                            "properties": {
+                              "tag": {
+                                "not": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
                     "$ref": "#/definitions/constrains~1configSecret"
                   },
                   {
                     "$ref": "#/definitions/constrains~1serviceAccount"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1image"
                   },
                   {
                     "allOf": [
@@ -106,29 +200,6 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1image.digest:t+image.repository@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1image.digest:t"
-                      },
-                      {
-                        "properties": {
-                          "image": {
-                            "properties": {
-                              "tag": {
-                                "not": {
-                                  "type": "string"
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
                         "$ref": "#/definitions/constrains~1service.ports+service.ports.http"
                       },
                       {
@@ -186,80 +257,6 @@
                     "required": [
                       "image"
                     ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1configSecret"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls+serviceMonitor+serviceMonitor.metricRelabelings+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1image+image.digest+image.repository+image.tag+ingress+ingress.tls+serviceMonitor+4more"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1image"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls+serviceMonitor+serviceMonitor.metricRelabelings+1more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1image.digest+image.digest:t+image.repository+image.tag+ingress.enabled+4more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1image.digest:t+image.repository+ingress.enabled+ingress.tls+serviceMonitor+2more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1image.digest:t+image.repository+ingress.enabled+ingress.tls+serviceMonitor+2more@3"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ingress"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1ingress+ingress.tls+serviceMonitor+serviceMonitor.enabled+3more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1image+image.digest+image.repository+image.tag+ingress+ingress.tls+serviceMonitor+4more"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1service"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1httpRoute+ingress+ingress.tls+serviceMonitor+serviceMonitor.enabled+3more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1image+image.digest+image.repository+image.tag+ingress.enabled:t+ingress.tls+3more"
                   }
                 ]
               }
@@ -15993,29 +15990,29 @@
           "$ref": "#/definitions/constrains~1image.digest:t+image.repository+ingress.enabled+ingress.tls+serviceMonitor+2more@2"
         },
         {
-          "$ref": "#/definitions/constrains~1image.digest:t+image.tag"
+          "$ref": "#/definitions/constrains~1image.digest+image.digest:t"
         },
         {
-          "$ref": "#/definitions/constrains~1image.digest+image.digest:t"
+          "$ref": "#/definitions/constrains~1image.digest:t+image.tag"
         }
       ]
     },
     "constrains/image.digest+image.digest:t+image.repository+image.tag+serviceMonitor+3more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.digest:t+image.repository@2"
+          "$ref": "#/definitions/constrains~1image.digest:t+image.repository"
         },
         {
-          "$ref": "#/definitions/constrains~1image.digest:t+image.repository"
+          "$ref": "#/definitions/constrains~1image.digest:t+image.repository@2"
         },
         {
           "$ref": "#/definitions/constrains~1serviceMonitor+serviceMonitor.enabled+serviceMonitor.metricRelabelings+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1image.digest:t+image.tag"
+          "$ref": "#/definitions/constrains~1image.digest+image.digest:t"
         },
         {
-          "$ref": "#/definitions/constrains~1image.digest+image.digest:t"
+          "$ref": "#/definitions/constrains~1image.digest:t+image.tag"
         }
       ]
     },

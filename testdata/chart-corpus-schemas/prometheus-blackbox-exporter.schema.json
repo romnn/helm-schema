@@ -78,7 +78,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1ingress+ingress.tls+ingress.tls:t+route+route:t+serviceMonitor.enabled:t"
+        "$ref": "#/definitions/constrains~1ingress+ingress.tls+ingress.tls:t+route+route:helm-no-template-actions+route:t+1more"
       },
       "then": {
         "additionalProperties": {},
@@ -132,7 +132,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
@@ -470,7 +470,7 @@
             "$ref": "#/definitions/constrains~1podMonitoring.enabled:t"
           },
           {
-            "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+            "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
           }
         ]
       },
@@ -574,7 +574,7 @@
             "$ref": "#/definitions/constrains~1prometheusRule.enabled:t"
           },
           {
-            "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+            "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
           }
         ]
       },
@@ -742,7 +742,7 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+            "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
           }
         ]
       },
@@ -999,10 +999,10 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.hosts+ingress.hosts:helm-no-template-actions+6more"
+            "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.hosts+ingress.hosts:t+ingress.hosts@items.host+5more"
           },
           {
-            "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.hosts:helm-no-template-actions+ingress.tls:t+route+2more"
+            "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.hosts+ingress.tls:t+route+3more"
           }
         ]
       },
@@ -1285,7 +1285,7 @@
                 "$ref": "#/definitions/constrains~1podMonitoring+podMonitoring=null"
               },
               {
-                "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
               }
             ]
           },
@@ -1295,7 +1295,7 @@
                 "$ref": "#/definitions/constrains~1ingress+ingress=null"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+route+route:t+serviceMonitor"
+                "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+route+route:helm-no-template-actions+route:t+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1ingress.enabled:t"
@@ -1313,7 +1313,7 @@
                     "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                    "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
                   }
                 ]
               }
@@ -1386,12 +1386,12 @@
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                    "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+route+route:t+serviceMonitor"
+                        "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+route+route:helm-no-template-actions+route:t+1more"
                       },
                       {
                         "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
@@ -1564,7 +1564,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
               }
             ]
           },
@@ -1624,7 +1624,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
               },
               {
                 "$ref": "#/definitions/constrains~1service+service=null"
@@ -1687,7 +1687,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
               }
             ]
           },
@@ -1704,7 +1704,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                        "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
                       },
                       {
                         "$ref": "#/definitions/constrains~1ingress.enabled:t+networkPolicy+networkPolicy.allowMonitoringNamespace:t"
@@ -2044,7 +2044,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
               },
               {
                 "anyOf": [
@@ -2064,7 +2064,7 @@
                 "$ref": "#/definitions/constrains~1ingress+ingress=null"
               },
               {
-                "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
               }
             ]
           }
@@ -2123,7 +2123,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+20more"
+        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+20more@2"
       },
       "then": {
         "additionalProperties": {},
@@ -2136,7 +2136,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+        "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
       },
       "then": {
         "allOf": [
@@ -2165,7 +2165,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+            "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
           },
           {
             "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
@@ -2263,7 +2263,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
               },
               {
                 "anyOf": [
@@ -2324,7 +2324,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.hosts+ingress.hosts:helm-no-template-actions+6more"
+        "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.hosts+ingress.hosts:t+ingress.hosts@items.host+5more"
       },
       "then": {
         "allOf": [
@@ -2539,7 +2539,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
               }
             ]
           }
@@ -2618,7 +2618,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+route+route:t+serviceMonitor"
+            "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+route+route:helm-no-template-actions+route:t+1more"
           },
           {
             "not": {
@@ -2644,7 +2644,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.hosts:helm-no-template-actions+ingress.tls:t+route+2more"
+        "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.hosts+ingress.tls:t+route+3more"
       },
       "then": {
         "additionalProperties": {},
@@ -2702,7 +2702,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+            "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
           },
           {
             "$ref": "#/definitions/constrains~1podMonitoring.enabled:t"
@@ -2843,7 +2843,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
               },
               {
                 "$ref": "#/definitions/when~1ingress.enabled:t~1then~1any~1else~1networkPolicy+networkPolicy.allowMonitoringNamespace:t"
@@ -3251,12 +3251,12 @@
       "if": {
         "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+            "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+route+route:t+serviceMonitor"
+                "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+route+route:helm-no-template-actions+route:t+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1ingress.enabled:t"
@@ -3461,7 +3461,7 @@
             "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
           },
           {
-            "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+            "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
           },
           {}
         ]
@@ -3546,7 +3546,7 @@
             "$ref": "#/definitions/constrains~1fullnameOverride@2"
           },
           {
-            "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+            "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
           }
         ]
       },
@@ -3904,12 +3904,12 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
               }
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+20more"
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+20more@2"
           }
         ]
       },
@@ -4004,7 +4004,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+19more"
+        "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+20more"
       },
       "then": {
         "additionalProperties": {},
@@ -4088,7 +4088,7 @@
             "$ref": "#/definitions/constrains~1prometheusRule.enabled:t"
           },
           {
-            "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+            "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
           },
           {
             "properties": {
@@ -4137,7 +4137,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+route+route:t+serviceMonitor"
+            "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+route+route:helm-no-template-actions+route:t+1more"
           },
           {
             "$ref": "#/definitions/constrains~1ingress.enabled:t"
@@ -4270,7 +4270,7 @@
                             "ingress": {
                               "properties": {
                                 "tls": {
-                                  "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.hosts+ingress.hosts:helm-no-template-actions+6more~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
+                                  "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.hosts+ingress.hosts:t+ingress.hosts@items.host+5more~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
                                 }
                               },
                               "required": [
@@ -4345,7 +4345,7 @@
                 }
               },
               {
-                "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
               },
               {
                 "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
@@ -4356,7 +4356,7 @@
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1ingress+ingress.tls+ingress.tls:t+route+route:t+serviceMonitor.enabled:t"
+            "$ref": "#/definitions/constrains~1ingress+ingress.tls+ingress.tls:t+route+route:helm-no-template-actions+route:t+1more"
           }
         ]
       },
@@ -4406,7 +4406,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
               },
               {
                 "else": {
@@ -4795,7 +4795,7 @@
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+            "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
           }
         ]
       },
@@ -4991,7 +4991,7 @@
             "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+24more"
           },
           {
-            "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+19more"
+            "$ref": "#/definitions/constrains~1commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+20more"
           }
         ]
       },
@@ -5028,7 +5028,7 @@
             "$ref": "#/definitions/constrains~1prometheusRule.enabled:t"
           },
           {
-            "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+            "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
           }
         ]
       },
@@ -5105,7 +5105,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+                "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
               },
               {
                 "anyOf": [
@@ -6080,14 +6080,14 @@
         }
       ]
     },
-    "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+19more": {
+    "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+20more": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1group-122"
         }
       ]
     },
-    "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+20more": {
+    "constrains/commonLabels+commonLabels:helm-marker-free+commonLabels:t+commonLabels=null+20more@2": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
@@ -13604,7 +13604,7 @@
           "$ref": "#/definitions/constrains~1networkPolicy.enabled:t"
         },
         {
-          "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+          "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
         }
       ]
     },
@@ -14929,7 +14929,7 @@
       },
       "type": "object"
     },
-    "constrains/ingress+ingress.enabled:t+ingress.hosts+ingress.hosts:helm-no-template-actions+6more": {
+    "constrains/ingress+ingress.enabled:t+ingress.hosts+ingress.hosts:t+ingress.hosts@items.host+5more": {
       "allOf": [
         {
           "anyOf": [
@@ -15034,7 +15034,7 @@
                           "ingress": {
                             "properties": {
                               "hosts": {
-                                "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.hosts+ingress.hosts:helm-no-template-actions+6more~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
+                                "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.hosts+ingress.hosts:t+ingress.hosts@items.host+5more~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
                               }
                             },
                             "required": [
@@ -15059,7 +15059,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+route+route:t+serviceMonitor"
+          "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+route+route:helm-no-template-actions+route:t+1more"
         },
         {
           "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
@@ -15069,7 +15069,7 @@
         }
       ]
     },
-    "constrains/ingress+ingress.enabled:t+ingress.hosts+ingress.hosts:helm-no-template-actions+6more/anyOf/integer+string;pattern-1-9-0-9-1-17": {
+    "constrains/ingress+ingress.enabled:t+ingress.hosts+ingress.hosts:t+ingress.hosts@items.host+5more/anyOf/integer+string;pattern-1-9-0-9-1-17": {
       "anyOf": [
         {
           "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7])$",
@@ -15123,13 +15123,13 @@
         }
       ]
     },
-    "constrains/ingress+ingress.tls+ingress.tls:t+route+route:t+serviceMonitor.enabled:t": {
+    "constrains/ingress+ingress.tls+ingress.tls:t+route+route:helm-no-template-actions+route:t+1more": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1ingress+ingress.tls"
         },
         {
-          "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+          "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
         },
         {
           "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
@@ -15174,10 +15174,10 @@
     "constrains/ingress.enabled:t": {
       "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
     },
-    "constrains/ingress.enabled:t+ingress.hosts:helm-no-template-actions+ingress.tls:t+route+2more": {
+    "constrains/ingress.enabled:t+ingress.hosts+ingress.tls:t+route+3more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+route+route:t+serviceMonitor"
+          "$ref": "#/definitions/constrains~1ingress.enabled:t+ingress.tls:t+route+route:helm-no-template-actions+route:t+1more"
         },
         {
           "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
@@ -15187,7 +15187,7 @@
         }
       ]
     },
-    "constrains/ingress.enabled:t+ingress.tls:t+route+route:t+serviceMonitor": {
+    "constrains/ingress.enabled:t+ingress.tls:t+route+route:helm-no-template-actions+route:t+1more": {
       "allOf": [
         {
           "not": {
@@ -15202,7 +15202,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1route+route:t+serviceMonitor.enabled:t"
+          "$ref": "#/definitions/constrains~1route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t"
         }
       ]
     },
@@ -15239,7 +15239,7 @@
         "ingress": {
           "properties": {
             "hosts": {
-              "$ref": "#/definitions/helm-no-template-actions"
+              "$ref": "#/definitions/constrains~1ingress.hosts:helm-no-template-actions~1:helm-no-template-actions"
             }
           },
           "required": [
@@ -15252,6 +15252,9 @@
         "ingress"
       ],
       "type": "object"
+    },
+    "constrains/ingress.hosts:helm-no-template-actions/:helm-no-template-actions": {
+      "$ref": "#/definitions/helm-no-template-actions"
     },
     "constrains/ingress.tls:t": {
       "properties": {
@@ -20567,12 +20570,39 @@
         }
       ]
     },
+    "constrains/route+route:helm-no-template-actions+route:t+serviceMonitor.enabled:t": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "route": {
+                  "$ref": "#/definitions/constrains~1ingress.hosts:helm-no-template-actions~1:helm-no-template-actions"
+                }
+              },
+              "required": [
+                "route"
+              ],
+              "type": "object"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1route+route:t"
+              }
+            }
+          ]
+        }
+      ]
+    },
     "constrains/route+route:t": {
       "anyOf": [
         {
           "properties": {
             "route": {
-              "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.hosts+ingress.hosts:helm-no-template-actions+6more~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
+              "$ref": "#/definitions/constrains~1ingress+ingress.enabled:t+ingress.hosts+ingress.hosts:t+ingress.hosts@items.host+5more~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
             }
           },
           "required": [
@@ -20662,18 +20692,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
-        }
-      ]
-    },
-    "constrains/route+route:t+serviceMonitor.enabled:t": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1serviceMonitor.enabled:t"
-        },
-        {
-          "not": {
-            "$ref": "#/definitions/constrains~1route+route:t"
-          }
         }
       ]
     },
@@ -27562,7 +27580,7 @@
       "anyOf": [
         {
           "additionalProperties": {
-            "$ref": "#/definitions/helm-no-template-actions"
+            "$ref": "#/definitions/constrains~1ingress.hosts:helm-no-template-actions~1:helm-no-template-actions"
           },
           "propertyNames": {
             "not": {
@@ -27586,7 +27604,7 @@
         },
         {
           "items": {
-            "$ref": "#/definitions/helm-no-template-actions"
+            "$ref": "#/definitions/constrains~1ingress.hosts:helm-no-template-actions~1:helm-no-template-actions"
           },
           "type": "array"
         }
