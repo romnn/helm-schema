@@ -500,13 +500,12 @@ fn recursive_serialized_strings(
 }
 
 pub(crate) fn references_serialized_schema(schema: &Value, name: &str) -> bool {
-    if schema
-        .get("$ref")
-        .and_then(Value::as_str)
-        .is_some_and(|reference| {
-            reference == helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(name)
-        })
-    {
+    let target = helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(name);
+    references_definition_target(schema, &target)
+}
+
+fn references_definition_target(schema: &Value, target: &str) -> bool {
+    if schema.get("$ref").and_then(Value::as_str) == Some(target) {
         return true;
     }
     let mut found = false;
@@ -514,7 +513,9 @@ pub(crate) fn references_serialized_schema(schema: &Value, name: &str) -> bool {
         schema,
         helm_schema_json_schema_walk::ReferenceSiblings::Visit,
         &mut |child| {
-            found |= references_serialized_schema(child, name);
+            if !found {
+                found = references_definition_target(child, target);
+            }
         },
     );
     found
@@ -561,12 +562,44 @@ pub(crate) fn serialized_definitions<'a>(
 ) -> std::collections::BTreeMap<String, Value> {
     let mut available = serialized_definition_bodies();
     let mut definitions = std::collections::BTreeMap::new();
+    let prefix = format!(
+        "#/{}/",
+        helm_schema_json_schema_walk::GENERATED_DEFINITIONS.as_str()
+    );
     for schema in schemas {
-        definitions
-            .extend(available.extract_if(.., |name, _| references_serialized_schema(schema, name)));
+        collect_serialized_definitions(schema, &prefix, &mut available, &mut definitions);
         if available.is_empty() {
             break;
         }
     }
     definitions
+}
+
+fn collect_serialized_definitions(
+    schema: &Value,
+    prefix: &str,
+    available: &mut std::collections::BTreeMap<String, Value>,
+    definitions: &mut std::collections::BTreeMap<String, Value>,
+) {
+    if available.is_empty() {
+        return;
+    }
+    if let Some(reference) = schema.get("$ref").and_then(Value::as_str)
+        && let Some(name) = reference.strip_prefix(prefix)
+        && let Some((key, body)) = available.remove_entry(name)
+    {
+        definitions.insert(key, body);
+        if available.is_empty() {
+            return;
+        }
+    }
+    helm_schema_json_schema_walk::visit_subschemas(
+        schema,
+        helm_schema_json_schema_walk::ReferenceSiblings::Visit,
+        &mut |child| {
+            if !available.is_empty() {
+                collect_serialized_definitions(child, prefix, available, definitions);
+            }
+        },
+    );
 }

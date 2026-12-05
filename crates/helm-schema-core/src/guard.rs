@@ -1,4 +1,5 @@
 use std::fmt;
+use std::sync::Arc;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Number;
@@ -173,7 +174,7 @@ pub enum Guard {
         /// Values path tested for membership.
         path: ValuesPath,
         /// Structural pattern required at the path.
-        pattern: ValuePattern,
+        pattern: Arc<ValuePattern>,
     },
     /// An exact string-pattern quantifier over a present collection of the selected kind.
     /// Non-string members do not match the pattern.
@@ -636,6 +637,53 @@ impl Guard {
             },
             Guard::Validity(validity) => Guard::Validity(validity.map_value_paths(map)),
         }
+    }
+}
+
+pub(crate) fn guards_equal(left: &Guard, right: &Guard) -> bool {
+    if std::ptr::eq(left, right) {
+        return true;
+    }
+    match (left, right) {
+        (
+            Guard::MatchesValue {
+                path: left_path,
+                pattern: left_pattern,
+            },
+            Guard::MatchesValue {
+                path: right_path,
+                pattern: right_pattern,
+            },
+        ) => {
+            left_path == right_path
+                && (Arc::ptr_eq(left_pattern, right_pattern) || left_pattern == right_pattern)
+        }
+        _ => left == right,
+    }
+}
+
+pub(crate) fn guards_cmp(left: &Guard, right: &Guard) -> std::cmp::Ordering {
+    if std::ptr::eq(left, right) {
+        return std::cmp::Ordering::Equal;
+    }
+    match (left, right) {
+        (
+            Guard::MatchesValue {
+                path: left_path,
+                pattern: left_pattern,
+            },
+            Guard::MatchesValue {
+                path: right_path,
+                pattern: right_pattern,
+            },
+        ) => left_path.cmp(right_path).then_with(|| {
+            if Arc::ptr_eq(left_pattern, right_pattern) {
+                std::cmp::Ordering::Equal
+            } else {
+                left_pattern.cmp(right_pattern)
+            }
+        }),
+        _ => left.cmp(right),
     }
 }
 

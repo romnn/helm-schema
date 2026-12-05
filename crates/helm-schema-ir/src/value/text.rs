@@ -704,6 +704,7 @@ fn value_text(
                 | super::relationship::ValueOperation::SplitSegment(_)
                 | super::relationship::ValueOperation::Numeric(_)
                 | super::relationship::ValueOperation::Descriptor { kind_only: _ }
+                | super::relationship::ValueOperation::Item(_)
                 | super::relationship::ValueOperation::Member(_)
                 | super::relationship::ValueOperation::Copy
                 | super::relationship::ValueOperation::Pick(_)

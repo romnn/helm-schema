@@ -7,6 +7,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
+use ahash::AHashSet;
 use helm_schema_core::{Guard, GuardValue, Predicate, PredicateMemo, ValuesPath};
 
 use crate::losses::{Lost, LostPart};
@@ -152,6 +153,7 @@ pub(super) enum ValueOperation {
     Numeric(super::ScalarType),
     Descriptor { kind_only: bool },
     Member(String),
+    Item(Option<usize>),
     Copy,
     Pick(BTreeSet<String>),
     Merge { overwrite: bool },
@@ -173,6 +175,7 @@ impl ValueOperation {
             Self::Numeric(_) => lost!(flat NumericCast),
             Self::Descriptor { kind_only: _ } => lost!(flat Descriptor),
             Self::Member(_) => lost!(flat FieldAccess),
+            Self::Item(_) => lost!(flat Index),
             Self::Copy => lost!(flat DeepCopy),
             Self::Pick(_) => lost!(flat PickOmit),
             Self::Merge { overwrite: _ } => lost!(flat Merge),
@@ -209,8 +212,17 @@ impl Value {
         }
     }
 
-    pub(super) fn derived(mut self, source: FrozenValue, operation: ValueOperation) -> Self {
+    pub(super) fn derived(self, source: FrozenValue, operation: ValueOperation) -> Self {
         let inputs = source.inputs();
+        self.derived_with_inputs(source, operation, inputs)
+    }
+
+    pub(super) fn derived_with_inputs(
+        mut self,
+        source: FrozenValue,
+        operation: ValueOperation,
+        inputs: BTreeSet<ValuesPath>,
+    ) -> Self {
         if inputs.is_empty() && self.constant().is_some() {
             return self;
         }
@@ -227,8 +239,12 @@ impl Value {
                 yes,
                 no,
             } => {
-                *yes = yes.clone().derived(source.clone(), operation.clone());
-                *no = no.clone().derived(source, operation);
+                *yes = yes.clone().derived_with_inputs(
+                    source.clone(),
+                    operation.clone(),
+                    inputs.clone(),
+                );
+                *no = no.clone().derived_with_inputs(source, operation, inputs);
             }
         }
         self
@@ -340,7 +356,7 @@ pub(crate) struct RelationshipQuery<'a, 'inputs> {
     inputs: &'inputs BTreeMap<ValuesPath, InputBacking>,
     remaining: usize,
     limit: usize,
-    predicates: PredicateMemo,
+    predicates: &'inputs PredicateMemo,
     decisions: BTreeMap<u64, bool>,
     omission_depth: usize,
     /// Complete answers with the work their computation took; a hit charges that work.
@@ -349,21 +365,55 @@ pub(crate) struct RelationshipQuery<'a, 'inputs> {
 }
 
 impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
-    pub(super) fn new(inputs: &'inputs BTreeMap<ValuesPath, InputBacking>, limit: usize) -> Self {
+    pub(super) fn new(
+        inputs: &'inputs BTreeMap<ValuesPath, InputBacking>,
+        predicates: &'inputs PredicateMemo,
+        limit: usize,
+    ) -> Self {
         let limit = limit.min(1024);
         Self {
             inputs,
             remaining: limit,
             limit,
-            predicates: PredicateMemo::new(),
+            predicates,
             decisions: BTreeMap::new(),
             omission_depth: 0,
             nodes: BTreeMap::new(),
             members: BTreeMap::new(),
         }
     }
+
+    fn has_direct_input_path(&self, root: &Value) -> bool {
+        let mut pending = vec![root];
+        let mut seen = AHashSet::new();
+        while let Some(value) = pending.pop() {
+            if !seen.insert(Rc::as_ptr(&value.node)) {
+                continue;
+            }
+            match value.node.as_ref() {
+                ValueNode::Select {
+                    decision: _,
+                    yes,
+                    no,
+                } => {
+                    pending.push(no);
+                    pending.push(yes);
+                }
+                ValueNode::Leaf(Leaf { datum, origin }) => {
+                    if self.direct_input_path(datum, origin).is_some() {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
     pub(super) fn raw_format_inputs(&mut self, frozen: &FrozenValue) -> Vec<RawFormatInput> {
         let FrozenValue { value, heap } = frozen;
+        if !self.has_direct_input_path(value) {
+            return Vec::new();
+        }
         let mut pending = vec![RawFormatArm {
             condition: Predicate::True,
             value,
@@ -558,6 +608,107 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         let combined = Predicate::all(guards);
         combined.node_work(1024).is_some().then_some(combined)
     }
+
+    /// Pulls a consumer's domain back across the slots selected at their recorded reads.
+    pub(super) fn selected_requirements(
+        &mut self,
+        mut derivation: &'a Derivation,
+        mut requirement: helm_schema_core::FailValueRequirement,
+    ) -> Vec<(ValuesPath, Predicate, super::ConsumptionDomain)> {
+        use helm_schema_core::FailValueRequirement;
+
+        loop {
+            requirement = match &derivation.operation {
+                ValueOperation::Item(Some(index)) => {
+                    if index.checked_add(1).is_none_or(|slots| !self.charge(slots)) {
+                        return Vec::new();
+                    }
+                    FailValueRequirement::AtIndex {
+                        index: *index,
+                        requirement: Box::new(requirement),
+                    }
+                }
+                ValueOperation::Member(key) if self.charge(1) => FailValueRequirement::AtField {
+                    key: key.clone(),
+                    requirement: Box::new(requirement),
+                },
+                _ => return Vec::new(),
+            };
+            let Some(parent) = derivation.source.value.operation_preimage() else {
+                break;
+            };
+            if !matches!(
+                &parent.operation,
+                ValueOperation::Member(_) | ValueOperation::Item(Some(_))
+            ) {
+                break;
+            }
+            if !Rc::ptr_eq(&derivation.source.heap, &parent.source.heap) {
+                return Vec::new();
+            }
+            derivation = parent;
+        }
+        let mut alternatives = Vec::new();
+        for arm in self.value(&derivation.source, &[]).known {
+            if !arm.output_path.is_empty()
+                || !arm.omitted_members.is_empty()
+                || arm.capture.is_some()
+            {
+                continue;
+            }
+            let source_kind = match &derivation.operation {
+                ValueOperation::Item(_) => "array",
+                ValueOperation::Member(_) => "object",
+                _ => continue,
+            };
+            let preserves_slots = arm.preimage.iter().all(|step| match step {
+                Preimage::Operation(op) => match &op.operation {
+                    ValueOperation::Decode(format) => {
+                        format.schema_type().is_none_or(|kind| kind == source_kind)
+                    }
+                    ValueOperation::Copy => true,
+                    _ => false,
+                },
+                Preimage::Text(text) => matches!(
+                    text.term(),
+                    super::text::TextTerm::Json { .. } | super::text::TextTerm::Yaml { .. }
+                ),
+                Preimage::TemplateSource(_) | Preimage::SelectedMember(_) => false,
+            });
+            if !preserves_slots || !structural_preimage(&arm.preimage) {
+                continue;
+            }
+            let source = arm.source.into_owned();
+            if matches!(
+                &requirement,
+                FailValueRequirement::AtIndex { index: _, requirement }
+                    if matches!(requirement.as_ref(),
+                        FailValueRequirement::MemberHost { handled_kinds, complete_domain: true }
+                            if handled_kinds.iter().all(|kind| kind == "null"))
+            ) {
+                // An integer key cannot index a values map. Indexing a string yields a byte,
+                // and an array decoder's error slot is text. Neither can host a map consumer.
+                alternatives.push((
+                    source.clone(),
+                    arm.condition.clone(),
+                    super::ConsumptionDomain::Known {
+                        preimage: FailValueRequirement::SchemaTypeEvenNull("array".to_owned()),
+                        requires_presence: true,
+                    },
+                ));
+            }
+            alternatives.push((
+                source,
+                arm.condition,
+                super::ConsumptionDomain::Known {
+                    preimage: requirement.clone(),
+                    requires_presence: false,
+                },
+            ));
+        }
+        alternatives
+    }
+
     /// Runs one placement's query under its own allowance.
     ///
     /// The answer depends only on the query and the allowance: memo hits charge the work their
@@ -1131,7 +1282,10 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         if let ValueOperation::Pick(_) = &derivation.operation {
             return self.pick(datum, heap, members, depth);
         }
-        if derivation.operation == ValueOperation::SequenceParts {
+        if matches!(
+            derivation.operation,
+            ValueOperation::SequenceParts | ValueOperation::Item(_)
+        ) {
             return Relationships::lost(derivation.operation.lost());
         }
         let mut requested = members.to_vec();
@@ -2214,6 +2368,7 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
                 | ValueOperation::Format(TextFormat::Value | TextFormat::String)
                 | ValueOperation::Numeric(_)
                 | ValueOperation::Descriptor { kind_only: _ }
+                | ValueOperation::Item(_)
                 | ValueOperation::Member(_) => return false,
             },
             Preimage::Text(text) => match text.term() {
@@ -2262,7 +2417,8 @@ impl super::DocumentExecution {
             };
         };
         let inputs = exit.state.heap.arena.input_objects.borrow();
-        let mut query = RelationshipQuery::new(&inputs, *remaining);
+        let mut query =
+            RelationshipQuery::new(&inputs, &exit.state.heap.arena.predicate_memo, *remaining);
         let view = query.member(value, members);
         *remaining = remaining.saturating_sub(query.work());
         view
@@ -2273,8 +2429,13 @@ impl super::DocumentExecution {
         budget: usize,
         consume: impl FnOnce(RelationshipQuery<'values, '_>) -> T,
     ) -> Option<T> {
-        let inputs = self.exits.first()?.state.heap.arena.input_objects.borrow();
-        Some(consume(RelationshipQuery::new(&inputs, budget)))
+        let exit = self.exits.first()?;
+        let inputs = exit.state.heap.arena.input_objects.borrow();
+        Some(consume(RelationshipQuery::new(
+            &inputs,
+            &exit.state.heap.arena.predicate_memo,
+            budget,
+        )))
     }
 
     /// Queries whole payloads or relative members at the value's frozen execution snapshot.
@@ -2289,7 +2450,8 @@ impl super::DocumentExecution {
             return Relationships::lost(lost!(UnknownObject));
         };
         let inputs = exit.state.heap.arena.input_objects.borrow();
-        RelationshipQuery::new(&inputs, budget).value(value, members)
+        RelationshipQuery::new(&inputs, &exit.state.heap.arena.predicate_memo, budget)
+            .value(value, members)
     }
 }
 
@@ -2482,7 +2644,7 @@ impl<'a> RelationshipQuery<'a, '_> {
             let guard = if marker {
                 Predicate::from(helm_schema_core::Guard::MatchesValue {
                     path: root,
-                    pattern: helm_schema_core::ValuePattern::MarkerFree,
+                    pattern: helm_schema_core::ValuePattern::MarkerFree.into(),
                 })
             } else {
                 Predicate::True
@@ -2730,7 +2892,8 @@ fn operation_member_presence(operation: &ValueOperation) -> MemberPresence {
         | ValueOperation::SplitSegment(_)
         | ValueOperation::Numeric(_)
         | ValueOperation::Descriptor { kind_only: _ } => MemberPresence::constant(false),
-        ValueOperation::Member(_)
+        ValueOperation::Item(_)
+        | ValueOperation::Member(_)
         | ValueOperation::Copy
         | ValueOperation::Pick(_)
         | ValueOperation::Decode(_)
@@ -2900,6 +3063,7 @@ impl<'a> RelationshipQuery<'a, '_> {
             | ValueOperation::Numeric(_)
             | ValueOperation::Descriptor { kind_only: _ }
             | ValueOperation::Member(_)
+            | ValueOperation::Item(_)
             | ValueOperation::Copy
             | ValueOperation::Pick(_)
             | ValueOperation::Merge { overwrite: _ }
@@ -3319,7 +3483,7 @@ fn pattern_predicate(path: &ValuesPath, pattern: &helm_schema_core::ValuePattern
     };
     Predicate::from(canonical.unwrap_or_else(|| Guard::MatchesValue {
         path: path.clone(),
-        pattern: pattern.clone(),
+        pattern: pattern.clone().into(),
     }))
 }
 

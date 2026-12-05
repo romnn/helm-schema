@@ -294,51 +294,12 @@ impl SchemaNode {
     pub(crate) fn from_value(value: Value) -> Self {
         match value {
             Value::Bool(value) => Self::Typed(TypedSchemaNode::Boolean(value)),
-            Value::Object(mut object) => {
-                let schema_type = take_schema_type(&mut object);
-                let reference = take_string_keyword(&mut object, "$ref");
-                let pattern = take_string_keyword(&mut object, "pattern");
-                let properties = take_object_keyword(&mut object, "properties").map(|properties| {
-                    properties
-                        .into_iter()
-                        .map(|(key, value)| (key, Self::from_value(value)))
-                        .collect()
-                });
-                let required = take_string_array_keyword(&mut object, "required");
-                let additional_properties =
-                    take_schema_keyword(&mut object, "additionalProperties");
-                let items = take_schema_keyword(&mut object, "items");
-                let all_of = take_schema_array_keyword(&mut object, "allOf");
-                let any_of = take_schema_array_keyword(&mut object, "anyOf");
-                let one_of = take_schema_array_keyword(&mut object, "oneOf");
-                let not = take_schema_keyword(&mut object, "not");
-                let if_schema = take_schema_keyword(&mut object, "if");
-                let then_schema = take_schema_keyword(&mut object, "then");
-                let else_schema = take_schema_keyword(&mut object, "else");
-                let min_properties = take_u64_keyword(&mut object, "minProperties");
-                let max_properties = take_u64_keyword(&mut object, "maxProperties");
-                let min_items = take_u64_keyword(&mut object, "minItems");
-
-                Self::Typed(TypedSchemaNode::Keywords(Box::new(SchemaKeywords {
-                    schema_type,
-                    reference,
-                    pattern,
-                    properties,
-                    required,
-                    additional_properties,
-                    items,
-                    all_of,
-                    any_of,
-                    one_of,
-                    not,
-                    if_schema,
-                    then_schema,
-                    else_schema,
-                    min_properties,
-                    max_properties,
-                    min_items,
-                    extra_keywords: object.into_iter().collect(),
-                })))
+            Value::Object(object) => {
+                let mut keywords = SchemaKeywords::default();
+                for (key, value) in object {
+                    apply_schema_keyword(&mut keywords, key, value);
+                }
+                Self::Typed(TypedSchemaNode::Keywords(Box::new(keywords)))
             }
             value => Self::Foreign(value),
         }
@@ -1166,7 +1127,11 @@ impl SchemaKeywords {
     }
 
     fn into_value(self) -> Value {
-        let mut object = self.extra_keywords.into_iter().collect::<Map<_, _>>();
+        let mut object = if self.extra_keywords.is_empty() {
+            Map::new()
+        } else {
+            self.extra_keywords.into_iter().collect::<Map<_, _>>()
+        };
         if let Some(schema_type) = self.schema_type {
             object.insert("type".to_string(), schema_type.into_value());
         }
@@ -1223,8 +1188,94 @@ impl SchemaTypeKeyword {
     }
 }
 
-fn take_schema_type(object: &mut Map<String, Value>) -> Option<SchemaTypeKeyword> {
-    let parsed = match object.get("type")? {
+fn apply_schema_keyword(keywords: &mut SchemaKeywords, key: String, value: Value) {
+    match key.as_str() {
+        "type" => match parse_schema_type_value(&value) {
+            Some(schema_type) => keywords.schema_type = Some(schema_type),
+            None => {
+                keywords.extra_keywords.insert(key, value);
+            }
+        },
+        "$ref" | "pattern" => match value {
+            Value::String(text) => {
+                if key == "$ref" {
+                    keywords.reference = Some(text);
+                } else {
+                    keywords.pattern = Some(text);
+                }
+            }
+            other => {
+                keywords.extra_keywords.insert(key, other);
+            }
+        },
+        "properties" => match value {
+            Value::Object(properties) => {
+                keywords.properties = Some(
+                    properties
+                        .into_iter()
+                        .map(|(prop, schema)| (prop, SchemaNode::from_value(schema)))
+                        .collect(),
+                );
+            }
+            other => {
+                keywords.extra_keywords.insert(key, other);
+            }
+        },
+        "required" => match value {
+            Value::Array(items) if items.iter().all(Value::is_string) => {
+                keywords.required = Some(
+                    items
+                        .into_iter()
+                        .filter_map(|item| match item {
+                            Value::String(name) => Some(name),
+                            _ => None,
+                        })
+                        .collect(),
+                );
+            }
+            other => {
+                keywords.extra_keywords.insert(key, other);
+            }
+        },
+        "additionalProperties" => {
+            keywords.additional_properties = Some(Box::new(SchemaNode::from_value(value)));
+        }
+        "items" => keywords.items = Some(Box::new(SchemaNode::from_value(value))),
+        "not" => keywords.not = Some(Box::new(SchemaNode::from_value(value))),
+        "if" => keywords.if_schema = Some(Box::new(SchemaNode::from_value(value))),
+        "then" => keywords.then_schema = Some(Box::new(SchemaNode::from_value(value))),
+        "else" => keywords.else_schema = Some(Box::new(SchemaNode::from_value(value))),
+        "allOf" | "anyOf" | "oneOf" => match value {
+            Value::Array(items) => {
+                let parsed = Some(items.into_iter().map(SchemaNode::from_value).collect());
+                match key.as_str() {
+                    "allOf" => keywords.all_of = parsed,
+                    "anyOf" => keywords.any_of = parsed,
+                    _ => keywords.one_of = parsed,
+                }
+            }
+            other => {
+                keywords.extra_keywords.insert(key, other);
+            }
+        },
+        "minProperties" | "maxProperties" | "minItems" => match value.as_u64() {
+            Some(bound) => match key.as_str() {
+                "minProperties" => keywords.min_properties = Some(bound),
+                "maxProperties" => keywords.max_properties = Some(bound),
+                _ => keywords.min_items = Some(bound),
+            },
+            None => {
+                keywords.extra_keywords.insert(key, value);
+            }
+        },
+        _ => {
+            keywords.extra_keywords.insert(key, value);
+        }
+    }
+}
+
+fn parse_schema_type_value(value: &Value) -> Option<SchemaTypeKeyword> {
+    match value {
         Value::String(name) => JsonSchemaType::from_name(name).map(SchemaTypeKeyword::Single),
         Value::Array(names) => names
             .iter()
@@ -1232,57 +1283,7 @@ fn take_schema_type(object: &mut Map<String, Value>) -> Option<SchemaTypeKeyword
             .collect::<Option<Vec<_>>>()
             .map(SchemaTypeKeyword::Multiple),
         _ => None,
-    }?;
-    object.remove("type");
-    Some(parsed)
-}
-
-fn take_object_keyword(object: &mut Map<String, Value>, key: &str) -> Option<Map<String, Value>> {
-    match object.remove(key)? {
-        Value::Object(value) => Some(value),
-        value => {
-            object.insert(key.to_string(), value);
-            None
-        }
     }
-}
-
-fn take_string_array_keyword(object: &mut Map<String, Value>, key: &str) -> Option<Vec<String>> {
-    let values = object
-        .get(key)?
-        .as_array()?
-        .iter()
-        .map(|value| value.as_str().map(str::to_string))
-        .collect::<Option<Vec<_>>>()?;
-    object.remove(key);
-    Some(values)
-}
-
-fn take_string_keyword(object: &mut Map<String, Value>, key: &str) -> Option<String> {
-    let value = object.get(key)?.as_str()?.to_string();
-    object.remove(key);
-    Some(value)
-}
-
-fn take_schema_keyword(object: &mut Map<String, Value>, key: &str) -> Option<Box<SchemaNode>> {
-    object.remove(key).map(SchemaNode::from_value).map(Box::new)
-}
-
-fn take_schema_array_keyword(
-    object: &mut Map<String, Value>,
-    key: &str,
-) -> Option<Vec<SchemaNode>> {
-    object.get(key)?.as_array()?;
-    let Value::Array(values) = object.remove(key)? else {
-        return None;
-    };
-    Some(values.into_iter().map(SchemaNode::from_value).collect())
-}
-
-fn take_u64_keyword(object: &mut Map<String, Value>, key: &str) -> Option<u64> {
-    let value = object.get(key)?.as_u64()?;
-    object.remove(key);
-    Some(value)
 }
 
 fn insert_schema_keyword(

@@ -640,8 +640,8 @@ pub(super) fn member_implication_covers_range_domain(
                 target_path: _,
                 allow_integer: _,
             }
-            | ContractRequirementTarget::MembersAtWhereTruthy {
-                guard_path: _,
+            | ContractRequirementTarget::MembersAtWhere {
+                guard: _,
                 target_path: _,
                 allow_integer: _,
             } => false,
@@ -679,7 +679,7 @@ fn fail_requirement_runtime_types(
         ContractRequirementTarget::Members { allow_integer }
         | ContractRequirementTarget::MembersExceptKeys { allow_integer, .. }
         | ContractRequirementTarget::MembersAt { allow_integer, .. }
-        | ContractRequirementTarget::MembersAtWhereTruthy { allow_integer, .. } => {
+        | ContractRequirementTarget::MembersAtWhere { allow_integer, .. } => {
             let mut types = BTreeSet::from([
                 JsonSchemaType::Array,
                 JsonSchemaType::Null,

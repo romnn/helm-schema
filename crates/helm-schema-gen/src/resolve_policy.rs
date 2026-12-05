@@ -90,6 +90,7 @@ pub(crate) const PLAIN_SCALAR_NUMBER_TOKEN_PATTERN: &str = r"^(([+-]_*)?(0|[1-9]
 pub(crate) struct ResolvePolicy;
 
 /// One resolve-policy run: the resolved schema and the decisions it took.
+#[derive(Clone)]
 pub(crate) struct PolicyOutcome {
     pub(crate) schema: Value,
     pub(crate) evaluation: PolicyEvaluation,
@@ -170,6 +171,7 @@ impl ValuePathSchemaFacts {
 ///
 /// These are the evidence streams collected for a single `.Values.*` path
 /// before the policy decides which schemas to prefer, merge, or preserve.
+#[cfg(test)]
 pub(crate) enum ValuePathSchemaInputs {
     Complete {
         facts: ValuePathSchemaFacts,
@@ -186,6 +188,25 @@ pub(crate) enum ValuePathSchemaInputs {
         /// base must keep the whole Helm-falsy set open beside them.
         fallback_type_hint_schema: SchemaNode,
     },
+}
+
+/// Raw JSON Schema inputs for one value-path policy run.
+pub(crate) struct ValuePathSchemaValues {
+    pub(crate) facts: ValuePathSchemaFacts,
+    pub(crate) provider_schema: Value,
+    pub(crate) values_yaml_schema: Value,
+    pub(crate) guard_predicate_schema: Value,
+    pub(crate) type_hint_schema: Value,
+    pub(crate) guarded_type_hint_schema: Value,
+    pub(crate) fallback_type_hint_schema: Value,
+}
+
+struct MergedValuePathInputs {
+    facts: ValuePathSchemaFacts,
+    provider_schema: Value,
+    values_yaml_schema: Value,
+    guard_predicate_schema: Value,
+    type_hint_schema: Value,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -440,10 +461,7 @@ impl ResolvePolicy {
         }
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "keeping this semantic lowering operation together makes its state transitions easier to audit"
-    )]
+    #[cfg(test)]
     pub(crate) fn resolve_schema_for_value_path(input: ValuePathSchemaInputs) -> PolicyOutcome {
         let ValuePathSchemaInputs::Complete {
             facts,
@@ -454,12 +472,33 @@ impl ResolvePolicy {
             guarded_type_hint_schema,
             fallback_type_hint_schema,
         } = input;
-        let provider_schema = provider_schema.into_value();
-        let values_yaml_schema = values_yaml_schema.into_value();
-        let guard_predicate_schema = guard_predicate_schema.into_value();
-        let type_hint_schema = type_hint_schema.into_value();
-        let guarded_type_hint_schema = guarded_type_hint_schema.into_value();
-        let fallback_type_hint_schema = fallback_type_hint_schema.into_value();
+        Self::resolve_schema_for_value_path_values(ValuePathSchemaValues {
+            facts,
+            provider_schema: provider_schema.into_value(),
+            values_yaml_schema: values_yaml_schema.into_value(),
+            guard_predicate_schema: guard_predicate_schema.into_value(),
+            type_hint_schema: type_hint_schema.into_value(),
+            guarded_type_hint_schema: guarded_type_hint_schema.into_value(),
+            fallback_type_hint_schema: fallback_type_hint_schema.into_value(),
+        })
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "keeping this semantic lowering operation together makes its state transitions easier to audit"
+    )]
+    pub(crate) fn resolve_schema_for_value_path_values(
+        input: ValuePathSchemaValues,
+    ) -> PolicyOutcome {
+        let ValuePathSchemaValues {
+            facts,
+            provider_schema,
+            values_yaml_schema,
+            guard_predicate_schema,
+            type_hint_schema,
+            guarded_type_hint_schema,
+            fallback_type_hint_schema,
+        } = input;
         let mut provider = ChannelDisposition::input(&provider_schema);
         let mut declared_default = ChannelDisposition::input(&values_yaml_schema);
         let mut guard_domain = ChannelDisposition::input(&guard_predicate_schema);
@@ -587,14 +626,12 @@ impl ResolvePolicy {
         let guard_predicate_schema =
             merge_schema_list(vec![guard_predicate_schema, partial_scalar_schema]);
         let (merged, merge_base) = Self::resolve_merged_schema_for_value_path(
-            ValuePathSchemaInputs::Complete {
+            MergedValuePathInputs {
                 facts,
-                provider_schema: SchemaNode::from_value(provider_schema),
-                values_yaml_schema: SchemaNode::from_value(values_yaml_schema),
-                guard_predicate_schema: SchemaNode::from_value(guard_predicate_schema),
-                type_hint_schema: SchemaNode::from_value(type_hint_schema),
-                guarded_type_hint_schema: SchemaNode::empty(),
-                fallback_type_hint_schema: SchemaNode::empty(),
+                provider_schema,
+                values_yaml_schema,
+                guard_predicate_schema,
+                type_hint_schema,
             },
             preserve_empty_string_fallback,
         );
@@ -863,22 +900,16 @@ impl ResolvePolicy {
     }
 
     fn resolve_merged_schema_for_value_path(
-        input: ValuePathSchemaInputs,
+        input: MergedValuePathInputs,
         preserve_empty_string_fallback: bool,
     ) -> (Value, MergeBase) {
-        let ValuePathSchemaInputs::Complete {
+        let MergedValuePathInputs {
             facts,
             provider_schema,
             values_yaml_schema,
             guard_predicate_schema,
             type_hint_schema,
-            guarded_type_hint_schema: _,
-            fallback_type_hint_schema: _,
         } = input;
-        let provider_schema = provider_schema.into_value();
-        let values_yaml_schema = values_yaml_schema.into_value();
-        let guard_predicate_schema = guard_predicate_schema.into_value();
-        let type_hint_schema = type_hint_schema.into_value();
         let (base, merge_base) = if !is_empty_schema(&provider_schema) {
             if is_empty_schema(&values_yaml_schema) {
                 (provider_schema, MergeBase::Provider)

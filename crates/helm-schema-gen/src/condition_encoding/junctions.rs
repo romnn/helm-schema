@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use helm_schema_json_schema_walk::{
@@ -41,14 +42,14 @@ fn flatten_condition_junctions(
         for item in items {
             if let Some(name) = condition_junction_reference(item)
                 && uses
-                    .get(&name)
+                    .get(name.as_ref())
                     .is_some_and(|usage| usage.whole == 1 && !usage.descendant_addressed)
                 && definitions
-                    .get(&name)
+                    .get(name.as_ref())
                     .and_then(pure_junction)
                     .is_some_and(|(child_keyword, _)| child_keyword == keyword)
             {
-                inline.insert(name);
+                inline.insert(name.into_owned());
             }
         }
     }
@@ -76,7 +77,7 @@ fn flatten_condition_junctions(
         pending.reverse();
         while let Some(item) = pending.pop() {
             if let Some(name) = condition_junction_reference(&item)
-                && let Some(mut child) = nested.remove(&name)
+                && let Some(mut child) = nested.remove(name.as_ref())
                 && let Some(children) = child.get_mut(keyword).and_then(Value::as_array_mut)
             {
                 pending.extend(std::mem::take(children).into_iter().rev());
@@ -101,14 +102,34 @@ fn pure_junction(value: &Value) -> Option<(&'static str, &[Value])> {
     None
 }
 
-fn condition_junction_reference(value: &Value) -> Option<String> {
+fn is_unencoded_fragment_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/?".contains(&byte)
+}
+
+fn parse_generated_definition_ref(reference: &str) -> Option<(Cow<'_, str>, bool)> {
+    if let Some(rest) = reference.strip_prefix("#/definitions/")
+        && rest.bytes().all(is_unencoded_fragment_byte)
+    {
+        let (name, has_suffix) = match rest.split_once('/') {
+            Some((first, _)) => (first, true),
+            None => (rest, false),
+        };
+        if !name.contains('~') {
+            return Some((Cow::Borrowed(name), has_suffix));
+        }
+    }
+    let parsed = parse_definition_reference(reference)?;
+    (parsed.keyword == GENERATED_DEFINITIONS)
+        .then_some((Cow::Owned(parsed.name), !parsed.suffix.is_empty()))
+}
+
+fn condition_junction_reference(value: &Value) -> Option<Cow<'_, str>> {
     let object = value.as_object()?;
     if object.len() != 1 {
         return None;
     }
-    let reference = parse_definition_reference(object.get("$ref")?.as_str()?)?;
-    (reference.keyword == GENERATED_DEFINITIONS && reference.suffix.is_empty())
-        .then_some(reference.name)
+    let (name, has_suffix) = parse_generated_definition_ref(object.get("$ref")?.as_str()?)?;
+    (!has_suffix).then_some(name)
 }
 
 #[derive(Default)]
@@ -138,15 +159,14 @@ fn junction_uses(
 
 fn count_junction_uses(value: &Value, uses: &mut HashMap<String, JunctionUses>) {
     if let Some(reference) = value.get("$ref").and_then(Value::as_str)
-        && let Some(reference) = parse_definition_reference(reference)
-        && reference.keyword == GENERATED_DEFINITIONS
-        && let Some(usage) = uses.get_mut(&reference.name)
+        && let Some((name, has_suffix)) = parse_generated_definition_ref(reference)
+        && let Some(usage) = uses.get_mut(name.as_ref())
     {
-        if reference.suffix.is_empty() {
-            usage.whole += 1;
-        } else {
+        if has_suffix {
             // An addressed junction keeps its body as well as its definition name.
             usage.descendant_addressed = true;
+        } else {
+            usage.whole += 1;
         }
     }
     visit_subschemas(value, ReferenceSiblings::Visit, &mut |child| {

@@ -1,4 +1,5 @@
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 use helm_schema_json_schema_walk::DefinitionsKeyword;
 use serde_json::Value;
@@ -68,6 +69,100 @@ impl DefinitionSnapshot {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum DefContainer {
+    Defs,
+    Definitions,
+}
+
+impl DefContainer {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Defs => "$defs",
+            Self::Definitions => "definitions",
+        }
+    }
+
+    fn from_keyword(keyword: &str) -> Option<Self> {
+        match keyword {
+            "$defs" => Some(Self::Defs),
+            "definitions" => Some(Self::Definitions),
+            _ => None,
+        }
+    }
+}
+
+struct ContainerMap<'a, V> {
+    defs: HashMap<&'a str, V>,
+    definitions: HashMap<&'a str, V>,
+}
+
+impl<'a, V> ContainerMap<'a, V> {
+    fn new() -> Self {
+        Self {
+            defs: HashMap::new(),
+            definitions: HashMap::new(),
+        }
+    }
+
+    fn map(&self, container: DefContainer) -> &HashMap<&'a str, V> {
+        match container {
+            DefContainer::Defs => &self.defs,
+            DefContainer::Definitions => &self.definitions,
+        }
+    }
+
+    fn map_mut(&mut self, container: DefContainer) -> &mut HashMap<&'a str, V> {
+        match container {
+            DefContainer::Defs => &mut self.defs,
+            DefContainer::Definitions => &mut self.definitions,
+        }
+    }
+
+    fn len(&self) -> usize {
+        self.defs.len() + self.definitions.len()
+    }
+
+    fn keys(&self) -> impl Iterator<Item = (DefContainer, &'a str)> + '_ {
+        self.defs
+            .keys()
+            .map(|&name| (DefContainer::Defs, name))
+            .chain(
+                self.definitions
+                    .keys()
+                    .map(|&name| (DefContainer::Definitions, name)),
+            )
+    }
+}
+
+struct ContainerSet<'a> {
+    defs: HashSet<&'a str>,
+    definitions: HashSet<&'a str>,
+}
+
+impl<'a> ContainerSet<'a> {
+    fn new() -> Self {
+        Self {
+            defs: HashSet::new(),
+            definitions: HashSet::new(),
+        }
+    }
+
+    fn set(&self, container: DefContainer) -> &HashSet<&'a str> {
+        match container {
+            DefContainer::Defs => &self.defs,
+            DefContainer::Definitions => &self.definitions,
+        }
+    }
+
+    fn set_mut(&mut self, container: DefContainer) -> &mut HashSet<&'a str> {
+        match container {
+            DefContainer::Defs => &mut self.defs,
+            DefContainer::Definitions => &mut self.definitions,
+        }
+    }
+}
+
 /// Removes only definitions still owned by the generator and unreachable
 /// from the final document. Caller-added or caller-modified definitions are
 /// never candidates, even when they are dead.
@@ -78,33 +173,50 @@ pub(crate) fn prune_unreachable_owned_definitions(
     if owned.names.is_empty() {
         return 0;
     }
-    let all_definitions = root_definitions(schema);
-    let mut reachable = BTreeSet::new();
-    for id in all_definitions.keys() {
-        if !owned.names.contains(id) {
-            reachable.insert(id.clone());
+    let all_definitions = root_definitions_borrowed(schema);
+    let mut owned_names = ContainerSet::new();
+    for id in &owned.names {
+        if let Some(container) = DefContainer::from_keyword(&id.keyword) {
+            owned_names.set_mut(container).insert(id.name.as_str());
         }
     }
-    let preserve_all = collect_references_outside_root_definitions(schema, &mut reachable);
-    if preserve_all {
-        reachable.extend(all_definitions.keys().cloned());
+    let mut reachable: HashSet<(DefContainer, &str)> =
+        HashSet::with_capacity(all_definitions.len());
+    let mut pending: VecDeque<(DefContainer, &str)> = VecDeque::new();
+    for pair @ (container, name) in all_definitions.keys() {
+        if !owned_names.set(container).contains(name) && reachable.insert(pair) {
+            pending.push_back(pair);
+        }
     }
-    let mut pending = reachable.iter().cloned().collect::<VecDeque<_>>();
-    while let Some(id) = pending.pop_front() {
-        let Some(definition) = all_definitions.get(&id) else {
-            continue;
-        };
-        let mut referenced = BTreeSet::new();
-        if collect_references(definition, &mut referenced) {
-            for id in all_definitions.keys() {
-                if reachable.insert(id.clone()) {
-                    pending.push_back(id.clone());
-                }
+    let preserve_all = collect_references_outside_root_definitions_borrowed(
+        schema,
+        &all_definitions,
+        &owned_names,
+        &mut reachable,
+        &mut pending,
+    );
+    if preserve_all {
+        for pair in all_definitions.keys() {
+            if reachable.insert(pair) {
+                pending.push_back(pair);
             }
         }
-        for referenced_id in referenced {
-            if reachable.insert(referenced_id.clone()) {
-                pending.push_back(referenced_id);
+    }
+    while let Some((container, name)) = pending.pop_front() {
+        let Some(&definition) = all_definitions.map(container).get(name) else {
+            continue;
+        };
+        if collect_references_borrowed(
+            definition,
+            &all_definitions,
+            &owned_names,
+            &mut reachable,
+            &mut pending,
+        ) {
+            for all_pair in all_definitions.keys() {
+                if reachable.insert(all_pair) {
+                    pending.push_back(all_pair);
+                }
             }
         }
     }
@@ -112,7 +224,10 @@ pub(crate) fn prune_unreachable_owned_definitions(
     let removable = owned
         .names
         .iter()
-        .filter(|id| !reachable.contains(*id))
+        .filter(|id| {
+            DefContainer::from_keyword(&id.keyword)
+                .is_none_or(|container| !reachable.contains(&(container, id.name.as_str())))
+        })
         .cloned()
         .collect::<Vec<_>>();
     for id in &removable {
@@ -120,7 +235,8 @@ pub(crate) fn prune_unreachable_owned_definitions(
             definitions.remove(&id.name);
         }
     }
-    for keyword in ["$defs", "definitions"] {
+    for container in [DefContainer::Defs, DefContainer::Definitions] {
+        let keyword = container.as_str();
         let remove_empty = schema
             .get(keyword)
             .and_then(Value::as_object)
@@ -131,6 +247,21 @@ pub(crate) fn prune_unreachable_owned_definitions(
         }
     }
     removable.len()
+}
+
+fn root_definitions_borrowed(schema: &Value) -> ContainerMap<'_, &Value> {
+    let mut out = ContainerMap::new();
+    for container in [DefContainer::Defs, DefContainer::Definitions] {
+        let Some(definitions) = schema.get(container.as_str()).and_then(Value::as_object) else {
+            continue;
+        };
+        let target = out.map_mut(container);
+        target.reserve(definitions.len());
+        for (name, definition) in definitions {
+            target.insert(name.as_str(), definition);
+        }
+    }
+    out
 }
 
 fn root_definitions(schema: &Value) -> BTreeMap<DefinitionId, &Value> {
@@ -152,41 +283,95 @@ fn root_definitions(schema: &Value) -> BTreeMap<DefinitionId, &Value> {
     out
 }
 
-fn collect_references_outside_root_definitions(
-    schema: &Value,
-    referenced: &mut BTreeSet<DefinitionId>,
+fn collect_references_outside_root_definitions_borrowed<'a>(
+    schema: &'a Value,
+    all_definitions: &ContainerMap<'a, &'a Value>,
+    owned_names: &ContainerSet<'a>,
+    reachable: &mut HashSet<(DefContainer, &'a str)>,
+    pending: &mut VecDeque<(DefContainer, &'a str)>,
 ) -> bool {
     let Some(root) = schema.as_object() else {
-        return collect_references(schema, referenced);
+        return collect_references_borrowed(
+            schema,
+            all_definitions,
+            owned_names,
+            reachable,
+            pending,
+        );
     };
     let mut preserve_all = false;
-    if let Some(reference) = root.get("$ref").and_then(Value::as_str) {
-        preserve_all |= collect_reference(reference, referenced);
-    }
     for (key, child) in root {
-        if key != "$defs" && key != "definitions" {
-            preserve_all |= collect_references(child, referenced);
+        if key == "$defs" || key == "definitions" {
+            continue;
+        }
+        if key == "$ref"
+            && let Value::String(reference) = child
+        {
+            preserve_all |= record_reference_borrowed(
+                reference,
+                all_definitions,
+                owned_names,
+                reachable,
+                pending,
+            );
+        } else if matches!(child, Value::Object(_) | Value::Array(_)) {
+            preserve_all |= collect_references_borrowed(
+                child,
+                all_definitions,
+                owned_names,
+                reachable,
+                pending,
+            );
         }
     }
     preserve_all
 }
 
-fn collect_references(schema: &Value, referenced: &mut BTreeSet<DefinitionId>) -> bool {
+fn collect_references_borrowed<'a>(
+    schema: &'a Value,
+    all_definitions: &ContainerMap<'a, &'a Value>,
+    owned_names: &ContainerSet<'a>,
+    reachable: &mut HashSet<(DefContainer, &'a str)>,
+    pending: &mut VecDeque<(DefContainer, &'a str)>,
+) -> bool {
     match schema {
         Value::Object(object) => {
             let mut preserve_all = false;
-            if let Some(reference) = object.get("$ref").and_then(Value::as_str) {
-                preserve_all |= collect_reference(reference, referenced);
-            }
-            for child in object.values() {
-                preserve_all |= collect_references(child, referenced);
+            for (key, child) in object {
+                if key == "$ref"
+                    && let Value::String(reference) = child
+                {
+                    preserve_all |= record_reference_borrowed(
+                        reference,
+                        all_definitions,
+                        owned_names,
+                        reachable,
+                        pending,
+                    );
+                } else if matches!(child, Value::Object(_) | Value::Array(_)) {
+                    preserve_all |= collect_references_borrowed(
+                        child,
+                        all_definitions,
+                        owned_names,
+                        reachable,
+                        pending,
+                    );
+                }
             }
             preserve_all
         }
         Value::Array(items) => {
             let mut preserve_all = false;
             for item in items {
-                preserve_all |= collect_references(item, referenced);
+                if matches!(item, Value::Object(_) | Value::Array(_)) {
+                    preserve_all |= collect_references_borrowed(
+                        item,
+                        all_definitions,
+                        owned_names,
+                        reachable,
+                        pending,
+                    );
+                }
             }
             preserve_all
         }
@@ -194,10 +379,25 @@ fn collect_references(schema: &Value, referenced: &mut BTreeSet<DefinitionId>) -
     }
 }
 
-fn collect_reference(reference: &str, referenced: &mut BTreeSet<DefinitionId>) -> bool {
-    match definition_id_from_reference(reference) {
-        Ok(Some(id)) => {
-            referenced.insert(id);
+fn record_reference_borrowed<'a>(
+    reference: &str,
+    all_definitions: &ContainerMap<'a, &'a Value>,
+    owned_names: &ContainerSet<'a>,
+    reachable: &mut HashSet<(DefContainer, &'a str)>,
+    pending: &mut VecDeque<(DefContainer, &'a str)>,
+) -> bool {
+    match definition_pair_from_reference(reference) {
+        Ok(Some((container, name))) => {
+            let resolved = all_definitions
+                .map(container)
+                .get_key_value(name.as_ref())
+                .map(|(&stored, _)| stored)
+                .or_else(|| owned_names.set(container).get(name.as_ref()).copied());
+            if let Some(stored) = resolved
+                && reachable.insert((container, stored))
+            {
+                pending.push_back((container, stored));
+            }
             false
         }
         Ok(None) => false,
@@ -205,7 +405,28 @@ fn collect_reference(reference: &str, referenced: &mut BTreeSet<DefinitionId>) -
     }
 }
 
-fn definition_id_from_reference(reference: &str) -> Result<Option<DefinitionId>, ()> {
+fn is_unencoded_fragment_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/?".contains(&byte)
+}
+
+fn definition_pair_from_reference(
+    reference: &str,
+) -> Result<Option<(DefContainer, Cow<'_, str>)>, ()> {
+    if let Some((container, rest)) = reference
+        .strip_prefix("#/definitions/")
+        .map(|rest| (DefContainer::Definitions, rest))
+        .or_else(|| {
+            reference
+                .strip_prefix("#/$defs/")
+                .map(|rest| (DefContainer::Defs, rest))
+        })
+        && rest.bytes().all(is_unencoded_fragment_byte)
+    {
+        let name = rest.split_once('/').map_or(rest, |(first, _)| first);
+        if !name.contains('~') {
+            return Ok(Some((container, Cow::Borrowed(name))));
+        }
+    }
     let Some(fragment) = helm_schema_json_schema_walk::local_reference_fragment(reference) else {
         // A same-document reference that is no valid URI reference may
         // address any definition.
@@ -225,11 +446,10 @@ fn definition_id_from_reference(reference: &str) -> Result<Option<DefinitionId>,
     let [root, keyword, name, ..] = decoded_segments.as_slice() else {
         return Ok(None);
     };
-    if root.is_empty() && matches!(keyword.as_str(), "$defs" | "definitions") {
-        return Ok(Some(DefinitionId {
-            keyword: keyword.clone(),
-            name: name.clone(),
-        }));
+    if root.is_empty()
+        && let Some(container) = DefContainer::from_keyword(keyword)
+    {
+        return Ok(Some((container, Cow::Owned(name.clone()))));
     }
     Ok(None)
 }

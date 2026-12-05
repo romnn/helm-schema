@@ -73,6 +73,8 @@ pub(crate) enum CaptureKind {
     /// through `P`): the signal builder folds these per path into one
     /// bypass-proof arm instead of lowering each as its own implication.
     MemberAccess {
+        /// The input receiver at the time of the field read.
+        path: ValuesPath,
         /// Raw input kinds converted to an object by a proven earlier
         /// mutation on every execution path reaching this member access.
         handled_kinds: BTreeSet<String>,
@@ -92,8 +94,10 @@ impl FailCapture {
 impl CaptureKind {
     pub(crate) fn sole_value_path(&self) -> Option<&ValuesPath> {
         match self {
-            Self::Fail | Self::MemberAccess { .. } => None,
-            Self::ValueType { path, .. } | Self::AbsenceAborts { path } => Some(path),
+            Self::Fail => None,
+            Self::MemberAccess { path, .. }
+            | Self::ValueType { path, .. }
+            | Self::AbsenceAborts { path } => Some(path),
         }
     }
 
@@ -105,8 +109,10 @@ impl CaptureKind {
         F: FnMut(ValuesPath) -> ValuesPath,
     {
         match self {
-            Self::Fail | Self::MemberAccess { .. } => {}
-            Self::ValueType { path, .. } | Self::AbsenceAborts { path } => {
+            Self::Fail => {}
+            Self::MemberAccess { path, .. }
+            | Self::ValueType { path, .. }
+            | Self::AbsenceAborts { path } => {
                 *path = map(path.clone());
             }
         }

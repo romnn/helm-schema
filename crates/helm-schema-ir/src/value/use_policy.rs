@@ -216,6 +216,7 @@ impl<'a> Transfer<'a> {
                 return Err(lost!(pullback Capability));
             }
             ValueOperation::Length { nonempty: _ } => return Err(lost!(pullback Length)),
+            ValueOperation::Item(_) => return Err(lost!(flat Index)),
             ValueOperation::Decode(_) => return Err(lost!(pullback Decode)),
             ValueOperation::SplitLiteral { separator: _ } | ValueOperation::SplitSegment(_) => {
                 return Err(lost!(pullback Split));
@@ -367,7 +368,8 @@ impl RelationshipUse<'_> {
                     ValuePattern::TemplateFree
                 } else {
                     ValuePattern::MarkerFree
-                },
+                }
+                .into(),
             }),
         ])
     }
@@ -378,7 +380,7 @@ impl RelationshipUse<'_> {
             }),
             Predicate::from(Guard::MatchesValue {
                 path: self.source.as_ref().clone(),
-                pattern: ValuePattern::YamlFlowStable,
+                pattern: ValuePattern::YamlFlowStable.into(),
             }),
         ])
     }

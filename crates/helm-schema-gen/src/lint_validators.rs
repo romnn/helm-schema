@@ -8,10 +8,13 @@
 //! structural draft-07 expression over leaf parts: `if`/`then`/`else`
 //! evaluates its branch condition directly; `allOf`, `anyOf`, and `not`
 //! evaluate their members directly; object wrappers limited to `type`,
-//! `required`, `properties`, and `additionalProperties` judge objectness,
-//! required keys, and each child property/additional-property subschema
-//! directly; collection wrappers limited to `type`, `items`, and
-//! `additionalProperties` judge child items/values directly; a sole `$ref`
+//! `required`, `properties`, `additionalProperties`, and `propertyNames` judge
+//! objectness, required keys, property names, and each child
+//! property/additional-property subschema directly; collection wrappers limited
+//! to `type`, `items`, and `additionalProperties`, tuple wrappers limited to
+//! `type`, `minItems`, `maxItems`, `items`, and `additionalItems`, and array
+//! `contains` wrappers limited to `type` and `contains` judge their child
+//! subschemas directly; a sole `$ref`
 //! (draft-07 ignores its siblings anyway) is its target in `D` when that
 //! body is a valid draft-07 schema (unshadowed built-in targets compile
 //! directly as shared parts), since meta-validation never looks inside
@@ -30,6 +33,7 @@
 //! identifier resolves it against the whole document, so it is compiled
 //! whole.
 
+use std::borrow::Cow;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
@@ -179,11 +183,23 @@ enum JudgeKind {
         required: Vec<String>,
         properties: Vec<(String, Rc<Judge>)>,
         additional_properties: Option<Rc<Judge>>,
+        property_names: Option<Rc<Judge>>,
     },
     CollectionItems {
         require_array: bool,
         items: Rc<Judge>,
         additional_properties: Option<Rc<Judge>>,
+    },
+    TupleItems {
+        require_array: bool,
+        min_items: Option<usize>,
+        max_items: Option<usize>,
+        items: Vec<Rc<Judge>>,
+        additional_items: Option<Rc<Judge>>,
+    },
+    ContainsItems {
+        require_array: bool,
+        contains: Rc<Judge>,
     },
 }
 
@@ -228,31 +244,16 @@ impl Judge {
                 required,
                 properties,
                 additional_properties,
-            } => match instance {
-                Value::Object(map) => {
-                    required.iter().all(|name| map.contains_key(name))
-                        && properties.iter().all(|(name, child)| {
-                            map.get(name).is_none_or(|value| {
-                                child.is_valid_cached(
-                                    value,
-                                    std::ptr::from_ref(value).addr(),
-                                    verdicts,
-                                )
-                            })
-                        })
-                        && additional_properties.as_ref().is_none_or(|extra| {
-                            map.iter().all(|(name, value)| {
-                                properties.iter().any(|(known, _)| known == name)
-                                    || extra.is_valid_cached(
-                                        value,
-                                        std::ptr::from_ref(value).addr(),
-                                        verdicts,
-                                    )
-                            })
-                        })
-                }
-                _ => !*require_object,
-            },
+                property_names,
+            } => Self::is_valid_object_properties(
+                instance,
+                *require_object,
+                required,
+                properties,
+                additional_properties.as_deref(),
+                property_names.as_deref(),
+                verdicts,
+            ),
             JudgeKind::CollectionItems {
                 require_array,
                 items,
@@ -270,9 +271,101 @@ impl Judge {
                 }
                 _ => !*require_array,
             },
+            JudgeKind::TupleItems {
+                require_array,
+                min_items,
+                max_items,
+                items,
+                additional_items,
+            } => Self::is_valid_tuple_items(
+                instance,
+                *require_array,
+                *min_items,
+                *max_items,
+                items,
+                additional_items.as_deref(),
+                verdicts,
+            ),
+            JudgeKind::ContainsItems {
+                require_array,
+                contains,
+            } => match instance {
+                Value::Array(elements) => elements.iter().any(|element| {
+                    contains.is_valid_cached(element, std::ptr::from_ref(element).addr(), verdicts)
+                }),
+                _ => !*require_array,
+            },
         };
         verdicts.insert(key, valid);
         valid
+    }
+
+    fn is_valid_object_properties(
+        instance: &Value,
+        require_object: bool,
+        required: &[String],
+        properties: &[(String, Rc<Self>)],
+        additional_properties: Option<&Self>,
+        property_names: Option<&Self>,
+        verdicts: &mut HashMap<(usize, u64), bool>,
+    ) -> bool {
+        let Value::Object(map) = instance else {
+            return !require_object;
+        };
+        required.iter().all(|name| map.contains_key(name))
+            && properties.iter().all(|(name, child)| {
+                map.get(name).is_none_or(|value| {
+                    child.is_valid_cached(value, std::ptr::from_ref(value).addr(), verdicts)
+                })
+            })
+            && additional_properties.is_none_or(|extra| {
+                map.iter().all(|(name, value)| {
+                    properties.iter().any(|(known, _)| known == name)
+                        || extra.is_valid_cached(value, std::ptr::from_ref(value).addr(), verdicts)
+                })
+            })
+            && property_names.is_none_or(|names| {
+                // Ephemeral key values live on the stack and reuse the same address
+                // across iterations, so each key uses a cleared local verdict map.
+                let mut key_verdicts = HashMap::new();
+                map.keys().all(|name| {
+                    key_verdicts.clear();
+                    let key_value = Value::String(name.clone());
+                    names.is_valid_cached(
+                        &key_value,
+                        std::ptr::from_ref(&key_value).addr(),
+                        &mut key_verdicts,
+                    )
+                })
+            })
+    }
+
+    fn is_valid_tuple_items(
+        instance: &Value,
+        require_array: bool,
+        min_items: Option<usize>,
+        max_items: Option<usize>,
+        items: &[Rc<Self>],
+        additional_items: Option<&Self>,
+        verdicts: &mut HashMap<(usize, u64), bool>,
+    ) -> bool {
+        let Value::Array(elements) = instance else {
+            return !require_array;
+        };
+        min_items.is_none_or(|min| elements.len() >= min)
+            && max_items.is_none_or(|max| elements.len() <= max)
+            && elements.iter().zip(items.iter()).all(|(element, item)| {
+                item.is_valid_cached(element, std::ptr::from_ref(element).addr(), verdicts)
+            })
+            && additional_items.is_none_or(|extra| {
+                elements
+                    .get(items.len()..)
+                    .into_iter()
+                    .flatten()
+                    .all(|element| {
+                        extra.is_valid_cached(element, std::ptr::from_ref(element).addr(), verdicts)
+                    })
+            })
     }
 }
 
@@ -291,11 +384,23 @@ enum StructuralSchema<'v> {
         required: Vec<String>,
         properties: Vec<(&'v str, &'v Value)>,
         additional_properties: Option<&'v Value>,
+        property_names: Option<&'v Value>,
     },
     CollectionItems {
         require_array: bool,
         items: &'v Value,
         additional_properties: Option<&'v Value>,
+    },
+    TupleItems {
+        require_array: bool,
+        min_items: Option<usize>,
+        max_items: Option<usize>,
+        items: &'v [Value],
+        additional_items: Option<&'v Value>,
+    },
+    ContainsItems {
+        require_array: bool,
+        contains: &'v Value,
     },
 }
 
@@ -343,6 +448,14 @@ struct PrefixJudge {
     closed: Option<ClosedPrefix>,
 }
 
+struct ScopeJudgeContext<'a, 's> {
+    scope: ScopeView<'s>,
+    conditions: &'a BTreeMap<String, Value>,
+    expanding: &'a mut Vec<String>,
+    closed_providers_ok: bool,
+    local_cache: HashMap<(&'s str, DefinitionSource), Option<Rc<Judge>>>,
+}
+
 /// The compiled parts of one generation's lint constraints.
 pub(crate) struct LintValidators<'a> {
     providers: &'a BTreeMap<String, Value>,
@@ -354,6 +467,9 @@ pub(crate) struct LintValidators<'a> {
     /// Judges for immutable condition definitions whose transitive references stay within
     /// `conditions` and `builtins` without document-relative pointers or collisions.
     closed_conditions: RefCell<HashMap<String, ClosedCondition>>,
+    /// Judges for immutable provider definitions whose transitive references stay within
+    /// `providers` and unshadowed `builtins` without document-relative pointers or collisions.
+    closed_providers: RefCell<HashMap<String, ClosedCondition>>,
     providers_reference_external: OnceCell<bool>,
     prefixes: RefCell<HashMap<usize, Rc<PrefixJudge>>>,
     next_judge_id: Cell<u64>,
@@ -385,6 +501,7 @@ impl<'a> LintValidators<'a> {
             meta_valid: RefCell::default(),
             parts: RefCell::new(HashMap::new()),
             closed_conditions: RefCell::default(),
+            closed_providers: RefCell::default(),
             providers_reference_external: OnceCell::new(),
             prefixes: RefCell::default(),
             next_judge_id: Cell::new(1),
@@ -395,6 +512,7 @@ impl<'a> LintValidators<'a> {
     pub(crate) fn release_compiled_parts(&mut self) {
         self.prefixes.get_mut().clear();
         self.closed_conditions.get_mut().clear();
+        self.closed_providers.get_mut().clear();
         self.parts.get_mut().clear();
         self.stable_verdicts.get_mut().clear();
     }
@@ -432,10 +550,17 @@ impl<'a> LintValidators<'a> {
         then_value: &Value,
         conditions: &BTreeMap<String, Value>,
     ) -> Option<ConstraintValidator> {
+        let providers_unshadowed = !self.providers_or_builtins_shadowed(conditions);
         if !self.providers_reference_external(conditions)
-            && let Ok(condition_judge) = self.judge_closed(condition, conditions, &mut Vec::new())
+            && let Ok(condition_judge) =
+                self.judge_closed(condition, conditions, &mut Vec::new(), providers_unshadowed)
         {
-            if let Ok(then_judge) = self.judge_closed(then_value, conditions, &mut Vec::new()) {
+            if let Ok(then_judge) = self.judge_closed(
+                then_value,
+                conditions,
+                &mut Vec::new(),
+                providers_unshadowed,
+            ) {
                 return Some(ConstraintValidator(ConstraintJudge::Split {
                     condition: condition_judge?,
                     then: then_judge?,
@@ -496,10 +621,21 @@ impl<'a> LintValidators<'a> {
             return flat();
         };
         let extra_schema = extras.into_value();
+        let providers_unshadowed = !self.providers_or_builtins_shadowed(conditions);
         if !self.providers_reference_external(conditions)
-            && let Ok(extras_judge) = self.judge_closed(&extra_schema, conditions, &mut Vec::new())
+            && let Ok(extras_judge) = self.judge_closed(
+                &extra_schema,
+                conditions,
+                &mut Vec::new(),
+                providers_unshadowed,
+            )
         {
-            if let Ok(then_judge) = self.judge_closed(then_value, conditions, &mut Vec::new()) {
+            if let Ok(then_judge) = self.judge_closed(
+                then_value,
+                conditions,
+                &mut Vec::new(),
+                providers_unshadowed,
+            ) {
                 let prefix_judge = closed.judge.clone()?;
                 return Some(ConstraintValidator(ConstraintJudge::Split {
                     condition: self.new_judge(JudgeKind::AllOf(vec![prefix_judge, extras_judge?])),
@@ -568,7 +704,7 @@ impl<'a> LintValidators<'a> {
         conditions: &BTreeMap<String, Value>,
     ) -> Option<ClosedPrefix> {
         if !self.providers_reference_external(conditions)
-            && let Ok(judge) = self.judge_closed(schema, conditions, &mut Vec::new())
+            && let Ok(judge) = self.judge_closed(schema, conditions, &mut Vec::new(), false)
         {
             return Some(ClosedPrefix {
                 scope: Scope::new(),
@@ -629,7 +765,22 @@ impl<'a> LintValidators<'a> {
         })
     }
 
-    /// Compiles a schema using only cached closed condition definitions and unshadowed built-ins.
+    fn providers_or_builtins_shadowed(&self, conditions: &BTreeMap<String, Value>) -> bool {
+        self.builtins
+            .keys()
+            .any(|name| conditions.contains_key(name))
+            || if self.providers.len() <= conditions.len() {
+                self.providers
+                    .keys()
+                    .any(|name| conditions.contains_key(name))
+            } else {
+                conditions
+                    .keys()
+                    .any(|name| self.providers.contains_key(name))
+            }
+    }
+
+    /// Compiles a schema using only cached closed definitions and unshadowed built-ins.
     ///
     /// Returns `Err(())` when any reference needs the full document scope.
     fn judge_closed(
@@ -637,24 +788,45 @@ impl<'a> LintValidators<'a> {
         schema: &Value,
         conditions: &BTreeMap<String, Value>,
         visiting: &mut Vec<String>,
+        providers_unshadowed: bool,
     ) -> Result<Option<Rc<Judge>>, ()> {
         if let Some(target) = sole_root_reference(schema) {
-            if conditions.contains_key(&target) {
-                return match self.closed_condition_judge(&target, conditions, visiting) {
+            let target = target.as_ref();
+            if conditions.contains_key(target) {
+                return match self.closed_condition_judge(
+                    target,
+                    conditions,
+                    visiting,
+                    providers_unshadowed,
+                ) {
                     ClosedCondition::Closed(judge) => Ok(judge),
                     ClosedCondition::NotClosed => Err(()),
                 };
             }
-            if self.builtins.contains_key(&target) && !self.providers.contains_key(&target) {
-                return self.part_closed(schema, conditions);
+            if providers_unshadowed
+                && self.providers.contains_key(target)
+                && !self.builtins.contains_key(target)
+            {
+                return match self.closed_provider_judge(
+                    target,
+                    conditions,
+                    visiting,
+                    providers_unshadowed,
+                ) {
+                    ClosedCondition::Closed(judge) => Ok(judge),
+                    ClosedCondition::NotClosed => Err(()),
+                };
+            }
+            if self.builtins.contains_key(target) && !self.providers.contains_key(target) {
+                return self.part_closed(schema, conditions, providers_unshadowed);
             }
             return Err(());
         }
         let Some(structural) = structural_schema(schema) else {
-            return self.part_closed(schema, conditions);
+            return self.part_closed(schema, conditions, providers_unshadowed);
         };
         self.judge_structural(structural, |child| {
-            self.judge_closed(child, conditions, visiting)
+            self.judge_closed(child, conditions, visiting, providers_unshadowed)
         })
     }
 
@@ -686,69 +858,78 @@ impl<'a> LintValidators<'a> {
                 then,
                 else_,
             } => {
-                let Some(condition) = compile(condition)? else {
+                let Some(kind) = compile_if_then_else_judge(condition, then, else_, &mut compile)?
+                else {
                     return Ok(None);
                 };
-                let then = match compile_optional_judge(then, &mut compile)? {
-                    CompiledBranch::Absent => None,
-                    CompiledBranch::Present(judge) => Some(judge),
-                    CompiledBranch::Unclosed => return Ok(None),
-                };
-                let else_ = match compile_optional_judge(else_, &mut compile)? {
-                    CompiledBranch::Absent => None,
-                    CompiledBranch::Present(judge) => Some(judge),
-                    CompiledBranch::Unclosed => return Ok(None),
-                };
-                JudgeKind::IfThenElse {
-                    condition,
-                    then,
-                    else_,
-                }
+                kind
             }
             StructuralSchema::ObjectProperties {
                 require_object,
                 required,
                 properties,
                 additional_properties,
+                property_names,
             } => {
-                let mut compiled_properties = Vec::with_capacity(properties.len());
-                for (name, child) in properties {
-                    let Some(judge) = compile(child)? else {
-                        return Ok(None);
-                    };
-                    compiled_properties.push((name.to_owned(), judge));
-                }
-                let additional_properties =
-                    match compile_optional_judge(additional_properties, &mut compile)? {
-                        CompiledBranch::Absent => None,
-                        CompiledBranch::Present(judge) => Some(judge),
-                        CompiledBranch::Unclosed => return Ok(None),
-                    };
-                JudgeKind::ObjectProperties {
+                let Some(kind) = compile_object_properties_judge(
                     require_object,
                     required,
-                    properties: compiled_properties,
+                    properties,
                     additional_properties,
-                }
+                    property_names,
+                    &mut compile,
+                )?
+                else {
+                    return Ok(None);
+                };
+                kind
             }
             StructuralSchema::CollectionItems {
                 require_array,
                 items,
                 additional_properties,
             } => {
-                let Some(items) = compile(items)? else {
-                    return Ok(None);
-                };
-                let additional_properties =
-                    match compile_optional_judge(additional_properties, &mut compile)? {
-                        CompiledBranch::Absent => None,
-                        CompiledBranch::Present(judge) => Some(judge),
-                        CompiledBranch::Unclosed => return Ok(None),
-                    };
-                JudgeKind::CollectionItems {
+                let Some(kind) = compile_collection_items_judge(
                     require_array,
                     items,
                     additional_properties,
+                    &mut compile,
+                )?
+                else {
+                    return Ok(None);
+                };
+                kind
+            }
+            StructuralSchema::TupleItems {
+                require_array,
+                min_items,
+                max_items,
+                items,
+                additional_items,
+            } => {
+                let Some(kind) = compile_tuple_items_judge(
+                    require_array,
+                    min_items,
+                    max_items,
+                    items,
+                    additional_items,
+                    &mut compile,
+                )?
+                else {
+                    return Ok(None);
+                };
+                kind
+            }
+            StructuralSchema::ContainsItems {
+                require_array,
+                contains,
+            } => {
+                let Some(contains) = compile(contains)? else {
+                    return Ok(None);
+                };
+                JudgeKind::ContainsItems {
+                    require_array,
+                    contains,
                 }
             }
         };
@@ -760,6 +941,7 @@ impl<'a> LintValidators<'a> {
         name: &str,
         conditions: &BTreeMap<String, Value>,
         visiting: &mut Vec<String>,
+        providers_unshadowed: bool,
     ) -> ClosedCondition {
         if let Some(cached) = self.closed_conditions.borrow().get(name).cloned() {
             return cached;
@@ -801,7 +983,7 @@ impl<'a> LintValidators<'a> {
             return ClosedCondition::NotClosed;
         }
         visiting.push(name.to_owned());
-        let compiled = self.judge_closed(body, conditions, visiting);
+        let compiled = self.judge_closed(body, conditions, visiting, providers_unshadowed);
         visiting.pop();
         let entry = match compiled {
             Ok(judge) => ClosedCondition::Closed(judge),
@@ -813,10 +995,70 @@ impl<'a> LintValidators<'a> {
         entry
     }
 
+    fn closed_provider_judge(
+        &self,
+        name: &str,
+        conditions: &BTreeMap<String, Value>,
+        visiting: &mut Vec<String>,
+        providers_unshadowed: bool,
+    ) -> ClosedCondition {
+        if let Some(cached) = self.closed_providers.borrow().get(name).cloned() {
+            return cached;
+        }
+        if visiting.iter().any(|active| active == name) {
+            return ClosedCondition::NotClosed;
+        }
+        let Some(body) = self.providers.get(name) else {
+            return ClosedCondition::NotClosed;
+        };
+        if self.builtins.contains_key(name)
+            || conditions.contains_key(name)
+            || !self.body_meta_valid(name, DefinitionSource::Provider, conditions)
+        {
+            self.closed_providers
+                .borrow_mut()
+                .insert(name.to_owned(), ClosedCondition::NotClosed);
+            return ClosedCondition::NotClosed;
+        }
+        let references = self.body_references(name, DefinitionSource::Provider, conditions);
+        let closed_refs = !references.document_relative
+            && references.names.iter().all(|referenced| {
+                if references
+                    .builtins
+                    .iter()
+                    .any(|builtin| builtin == referenced)
+                {
+                    !self.providers.contains_key(referenced) && !conditions.contains_key(referenced)
+                } else {
+                    self.providers.contains_key(referenced)
+                        && !self.builtins.contains_key(referenced)
+                        && !conditions.contains_key(referenced)
+                }
+            });
+        if !closed_refs {
+            self.closed_providers
+                .borrow_mut()
+                .insert(name.to_owned(), ClosedCondition::NotClosed);
+            return ClosedCondition::NotClosed;
+        }
+        visiting.push(name.to_owned());
+        let compiled = self.judge_closed(body, conditions, visiting, providers_unshadowed);
+        visiting.pop();
+        let entry = match compiled {
+            Ok(judge) => ClosedCondition::Closed(judge),
+            Err(()) => ClosedCondition::NotClosed,
+        };
+        self.closed_providers
+            .borrow_mut()
+            .insert(name.to_owned(), entry.clone());
+        entry
+    }
+
     fn part_closed(
         &self,
         schema: &Value,
         conditions: &BTreeMap<String, Value>,
+        providers_unshadowed: bool,
     ) -> Result<Option<Rc<Judge>>, ()> {
         let mut referenced = Vec::new();
         if collect_references(schema, &mut referenced) {
@@ -829,26 +1071,53 @@ impl<'a> LintValidators<'a> {
                 && !conditions.contains_key(name)
             {
                 reached.insert(name.clone(), DefinitionSource::Builtin);
+            } else if conditions.contains_key(name)
+                && !self.providers.contains_key(name)
+                && !self.builtins.contains_key(name)
+            {
+                reached.insert(name.clone(), DefinitionSource::Condition);
+            } else if providers_unshadowed
+                && self.providers.contains_key(name)
+                && !self.builtins.contains_key(name)
+                && !conditions.contains_key(name)
+            {
+                reached.insert(name.clone(), DefinitionSource::Provider);
             } else {
                 return Err(());
             }
         }
-        let mut pending: Vec<String> = reached.keys().cloned().collect();
-        while let Some(name) = pending.pop() {
-            let body_refs = self.body_references(&name, DefinitionSource::Builtin, conditions);
+        let mut pending: Vec<(String, DefinitionSource)> =
+            reached.iter().map(|(k, v)| (k.clone(), *v)).collect();
+        while let Some((name, source)) = pending.pop() {
+            let body_refs = self.body_references(&name, source, conditions);
             if body_refs.document_relative {
                 return Err(());
             }
             for target in body_refs.names.iter() {
-                if !body_refs.builtins.iter().any(|builtin| builtin == target)
-                    || self.providers.contains_key(target)
-                    || conditions.contains_key(target)
+                let target_source = if body_refs.builtins.iter().any(|builtin| builtin == target) {
+                    if self.providers.contains_key(target) || conditions.contains_key(target) {
+                        return Err(());
+                    }
+                    DefinitionSource::Builtin
+                } else if source == DefinitionSource::Condition
+                    && conditions.contains_key(target)
+                    && !self.providers.contains_key(target)
+                    && !self.builtins.contains_key(target)
                 {
+                    DefinitionSource::Condition
+                } else if providers_unshadowed
+                    && source == DefinitionSource::Provider
+                    && self.providers.contains_key(target)
+                    && !self.builtins.contains_key(target)
+                    && !conditions.contains_key(target)
+                {
+                    DefinitionSource::Provider
+                } else {
                     return Err(());
-                }
+                };
                 if !reached.contains_key(target) {
-                    reached.insert(target.clone(), DefinitionSource::Builtin);
-                    pending.push(target.clone());
+                    reached.insert(target.clone(), target_source);
+                    pending.push((target.clone(), target_source));
                 }
             }
         }
@@ -941,25 +1210,77 @@ impl<'a> LintValidators<'a> {
         conditions: &BTreeMap<String, Value>,
         expanding: &mut Vec<String>,
     ) -> Option<Rc<Judge>> {
+        let closed_providers_ok = !self.providers_or_builtins_shadowed(conditions);
+        let mut context = ScopeJudgeContext {
+            scope,
+            conditions,
+            expanding,
+            closed_providers_ok,
+            local_cache: HashMap::new(),
+        };
+        let mut hit_expanding = false;
+        self.judge_in_scope(schema, &mut context, &mut hit_expanding)
+    }
+
+    fn judge_in_scope(
+        &self,
+        schema: &Value,
+        context: &mut ScopeJudgeContext<'_, '_>,
+        hit_expanding: &mut bool,
+    ) -> Option<Rc<Judge>> {
         if let Some((name, source)) =
-            self.expandable_reference(schema, scope, conditions, expanding)
+            self.expandable_reference(schema, context.scope, context.conditions, context.expanding)
         {
-            let key = self.part_key(schema, scope, conditions);
+            if let Some(cached) = context.local_cache.get(&(name, source)) {
+                return cached.clone();
+            }
+            if source == DefinitionSource::Condition
+                && let ClosedCondition::Closed(judge) =
+                    self.closed_condition_judge(name, context.conditions, &mut Vec::new(), false)
+            {
+                context.local_cache.insert((name, source), judge.clone());
+                return judge;
+            }
+            if context.closed_providers_ok
+                && source == DefinitionSource::Provider
+                && let ClosedCondition::Closed(judge) =
+                    self.closed_provider_judge(name, context.conditions, &mut Vec::new(), true)
+            {
+                context.local_cache.insert((name, source), judge.clone());
+                return judge;
+            }
+            let key = self.part_key(schema, context.scope, context.conditions);
             if let Some(judge) = self.parts.borrow().get(&key) {
+                context.local_cache.insert((name, source), judge.clone());
                 return judge.clone();
             }
-            let body = self.body(name, source, conditions)?;
-            expanding.push(name.to_string());
-            let judge = self.judge(body, scope, conditions, expanding);
-            expanding.pop();
+            let body = self.body(name, source, context.conditions)?;
+            context.expanding.push(name.to_string());
+            let mut child_hit_expanding = false;
+            let judge = self.judge_in_scope(body, context, &mut child_hit_expanding);
+            context.expanding.pop();
             self.parts.borrow_mut().insert(key, judge.clone());
+            if child_hit_expanding {
+                *hit_expanding = true;
+            } else {
+                context.local_cache.insert((name, source), judge.clone());
+            }
             return judge;
         }
+        if !context.expanding.is_empty()
+            && let Some(target) = sole_root_reference(schema)
+            && context
+                .expanding
+                .iter()
+                .any(|active| active == target.as_ref())
+        {
+            *hit_expanding = true;
+        }
         let Some(structural) = structural_schema(schema) else {
-            return self.part(schema, scope, conditions);
+            return self.part(schema, context.scope, context.conditions);
         };
         let Ok(judge) = self.judge_structural::<std::convert::Infallible>(structural, |child| {
-            Ok(self.judge(child, scope, conditions, expanding))
+            Ok(self.judge_in_scope(child, context, hit_expanding))
         });
         judge
     }
@@ -1093,11 +1414,11 @@ impl<'a> LintValidators<'a> {
         if object.len() != 1 || keyword != "$ref" {
             return None;
         }
-        let reference = helm_schema_json_schema_walk::parse_definition_reference(reference)?;
-        if !reference.suffix.is_empty() || expanding.contains(&reference.name) {
+        let target = root_definition_reference_name(reference)?;
+        if expanding.iter().any(|active| active == target.as_ref()) {
             return None;
         }
-        let (name, source) = scope.get_key_value(&reference.name)?;
+        let (name, source) = scope.get_key_value(target.as_ref())?;
         if *source == DefinitionSource::Builtin {
             return None;
         }
@@ -1114,9 +1435,9 @@ impl<'a> LintValidators<'a> {
         if let Some(valid) = self.meta_valid.borrow().map(source).get(name) {
             return *valid;
         }
-        let valid = self
-            .body(name, source, conditions)
-            .is_some_and(jsonschema::draft7::meta::is_valid);
+        let valid = self.body(name, source, conditions).is_some_and(|body| {
+            fast_draft7_meta_valid(body) || jsonschema::draft7::meta::is_valid(body)
+        });
         self.meta_valid
             .borrow_mut()
             .map_mut(source)
@@ -1125,7 +1446,23 @@ impl<'a> LintValidators<'a> {
     }
 }
 
-fn sole_root_reference(schema: &Value) -> Option<String> {
+fn is_plain_unencoded_def_segment_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || b"-._!$&'()*+,;=:@?".contains(&byte)
+}
+
+fn root_definition_reference_name(reference: &str) -> Option<Cow<'_, str>> {
+    if let Some(rest) = reference
+        .strip_prefix("#/definitions/")
+        .or_else(|| reference.strip_prefix("#/$defs/"))
+        && rest.bytes().all(is_plain_unencoded_def_segment_byte)
+    {
+        return Some(Cow::Borrowed(rest));
+    }
+    let parsed = helm_schema_json_schema_walk::parse_definition_reference(reference)?;
+    parsed.suffix.is_empty().then_some(Cow::Owned(parsed.name))
+}
+
+fn sole_root_reference(schema: &Value) -> Option<Cow<'_, str>> {
     let Value::Object(object) = schema else {
         return None;
     };
@@ -1135,8 +1472,78 @@ fn sole_root_reference(schema: &Value) -> Option<String> {
     if object.len() != 1 || keyword != "$ref" {
         return None;
     }
-    let reference = helm_schema_json_schema_walk::parse_definition_reference(reference)?;
-    reference.suffix.is_empty().then_some(reference.name)
+    root_definition_reference_name(reference)
+}
+
+/// Conservative fast proof that `schema` satisfies the Draft-07 meta-schema without invoking
+/// `jsonschema::draft7::meta::is_valid`; returns `false` for any non-structural leaf.
+fn fast_draft7_meta_valid(schema: &Value) -> bool {
+    if let Value::Object(object) = schema
+        && object.len() == 1
+        && let Some(Value::String(reference)) = object.get("$ref")
+        && reference.starts_with("#/definitions/")
+        && reference.bytes().all(|byte| {
+            byte.is_ascii_graphic()
+                && !matches!(
+                    byte,
+                    b'<' | b'>' | b'"' | b'{' | b'}' | b'|' | b'\\' | b'^' | b'`'
+                )
+        })
+    {
+        return true;
+    }
+    let Some(structural) = structural_schema(schema) else {
+        return false;
+    };
+    match structural {
+        StructuralSchema::Bool(_) => true,
+        StructuralSchema::Not(inner) => fast_draft7_meta_valid(inner),
+        StructuralSchema::Junction(_, members) => members.iter().all(fast_draft7_meta_valid),
+        StructuralSchema::IfThenElse {
+            condition,
+            then,
+            else_,
+        } => {
+            fast_draft7_meta_valid(condition)
+                && then.is_none_or(fast_draft7_meta_valid)
+                && else_.is_none_or(fast_draft7_meta_valid)
+        }
+        StructuralSchema::ObjectProperties {
+            require_object: _,
+            required: _,
+            properties,
+            additional_properties,
+            property_names,
+        } => {
+            properties
+                .into_iter()
+                .all(|(_, child)| fast_draft7_meta_valid(child))
+                && additional_properties.is_none_or(fast_draft7_meta_valid)
+                && property_names.is_none_or(fast_draft7_meta_valid)
+        }
+        StructuralSchema::CollectionItems {
+            require_array: _,
+            items,
+            additional_properties,
+        } => {
+            fast_draft7_meta_valid(items)
+                && additional_properties.is_none_or(fast_draft7_meta_valid)
+        }
+        StructuralSchema::TupleItems {
+            require_array: _,
+            min_items: _,
+            max_items: _,
+            items,
+            additional_items,
+        } => {
+            items.iter().all(fast_draft7_meta_valid)
+                && additional_items.is_none_or(fast_draft7_meta_valid)
+        }
+        StructuralSchema::ContainsItems {
+            require_array: _,
+            contains,
+        } => fast_draft7_meta_valid(contains),
+    }
 }
 
 #[tracing::instrument(skip_all, fields(definitions = definitions.len()))]
@@ -1210,17 +1617,203 @@ fn structural_schema(schema: &Value) -> Option<StructuralSchema<'_>> {
             else_: object.get("else"),
         });
     }
-    if object.contains_key("items")
+    if let Some(items) = object.get("items") {
+        return structural_items_schema(object, items);
+    }
+    if let Some(contains) = object.get("contains")
+        && is_schema_value(contains)
         && object
             .keys()
-            .all(|keyword| matches!(keyword.as_str(), "type" | "items" | "additionalProperties"))
+            .all(|keyword| matches!(keyword.as_str(), "type" | "contains"))
     {
         let require_array = match object.get("type") {
             Some(Value::String(kind)) if kind == "array" => true,
             Some(_) => return None,
             None => false,
         };
-        let items = object.get("items")?;
+        return Some(StructuralSchema::ContainsItems {
+            require_array,
+            contains,
+        });
+    }
+    if object.keys().all(|keyword| {
+        matches!(
+            keyword.as_str(),
+            "type" | "required" | "properties" | "additionalProperties" | "propertyNames"
+        )
+    }) {
+        return structural_object_schema(object);
+    }
+    None
+}
+
+enum CompiledBranch {
+    Absent,
+    Present(Rc<Judge>),
+    Unclosed,
+}
+
+fn compile_if_then_else_judge<'v, E>(
+    condition: &'v Value,
+    then: Option<&'v Value>,
+    else_: Option<&'v Value>,
+    compile: &mut impl FnMut(&'v Value) -> Result<Option<Rc<Judge>>, E>,
+) -> Result<Option<JudgeKind>, E> {
+    let Some(condition) = compile(condition)? else {
+        return Ok(None);
+    };
+    let then = match compile_optional_judge(then, compile)? {
+        CompiledBranch::Absent => None,
+        CompiledBranch::Present(judge) => Some(judge),
+        CompiledBranch::Unclosed => return Ok(None),
+    };
+    let else_ = match compile_optional_judge(else_, compile)? {
+        CompiledBranch::Absent => None,
+        CompiledBranch::Present(judge) => Some(judge),
+        CompiledBranch::Unclosed => return Ok(None),
+    };
+    Ok(Some(JudgeKind::IfThenElse {
+        condition,
+        then,
+        else_,
+    }))
+}
+
+fn compile_object_properties_judge<'v, E>(
+    require_object: bool,
+    required: Vec<String>,
+    properties: Vec<(&'v str, &'v Value)>,
+    additional_properties: Option<&'v Value>,
+    property_names: Option<&'v Value>,
+    compile: &mut impl FnMut(&'v Value) -> Result<Option<Rc<Judge>>, E>,
+) -> Result<Option<JudgeKind>, E> {
+    let mut compiled_properties = Vec::with_capacity(properties.len());
+    for (name, child) in properties {
+        let Some(judge) = compile(child)? else {
+            return Ok(None);
+        };
+        compiled_properties.push((name.to_owned(), judge));
+    }
+    let additional_properties = match compile_optional_judge(additional_properties, compile)? {
+        CompiledBranch::Absent => None,
+        CompiledBranch::Present(judge) => Some(judge),
+        CompiledBranch::Unclosed => return Ok(None),
+    };
+    let property_names = match compile_optional_judge(property_names, compile)? {
+        CompiledBranch::Absent => None,
+        CompiledBranch::Present(judge) => Some(judge),
+        CompiledBranch::Unclosed => return Ok(None),
+    };
+    Ok(Some(JudgeKind::ObjectProperties {
+        require_object,
+        required,
+        properties: compiled_properties,
+        additional_properties,
+        property_names,
+    }))
+}
+
+fn compile_collection_items_judge<'v, E>(
+    require_array: bool,
+    items: &'v Value,
+    additional_properties: Option<&'v Value>,
+    compile: &mut impl FnMut(&'v Value) -> Result<Option<Rc<Judge>>, E>,
+) -> Result<Option<JudgeKind>, E> {
+    let Some(items) = compile(items)? else {
+        return Ok(None);
+    };
+    let additional_properties = match compile_optional_judge(additional_properties, compile)? {
+        CompiledBranch::Absent => None,
+        CompiledBranch::Present(judge) => Some(judge),
+        CompiledBranch::Unclosed => return Ok(None),
+    };
+    Ok(Some(JudgeKind::CollectionItems {
+        require_array,
+        items,
+        additional_properties,
+    }))
+}
+
+fn compile_tuple_items_judge<'v, E>(
+    require_array: bool,
+    min_items: Option<usize>,
+    max_items: Option<usize>,
+    items: &'v [Value],
+    additional_items: Option<&'v Value>,
+    compile: &mut impl FnMut(&'v Value) -> Result<Option<Rc<Judge>>, E>,
+) -> Result<Option<JudgeKind>, E> {
+    let mut compiled_items = Vec::with_capacity(items.len());
+    for item in items {
+        let Some(judge) = compile(item)? else {
+            return Ok(None);
+        };
+        compiled_items.push(judge);
+    }
+    let additional_items = match compile_optional_judge(additional_items, compile)? {
+        CompiledBranch::Absent => None,
+        CompiledBranch::Present(judge) => Some(judge),
+        CompiledBranch::Unclosed => return Ok(None),
+    };
+    Ok(Some(JudgeKind::TupleItems {
+        require_array,
+        min_items,
+        max_items,
+        items: compiled_items,
+        additional_items,
+    }))
+}
+
+fn structural_items_schema<'v>(
+    object: &'v serde_json::Map<String, Value>,
+    items: &'v Value,
+) -> Option<StructuralSchema<'v>> {
+    if let Value::Array(tuple_items) = items
+        && !tuple_items.is_empty()
+        && tuple_items.iter().all(is_schema_value)
+        && object.keys().all(|keyword| {
+            matches!(
+                keyword.as_str(),
+                "type" | "minItems" | "maxItems" | "items" | "additionalItems"
+            )
+        })
+    {
+        let require_array = match object.get("type") {
+            Some(Value::String(kind)) if kind == "array" => true,
+            Some(_) => return None,
+            None => false,
+        };
+        let min_items = match object.get("minItems") {
+            Some(value) => Some(usize::try_from(value.as_u64()?).ok()?),
+            None => None,
+        };
+        let max_items = match object.get("maxItems") {
+            Some(value) => Some(usize::try_from(value.as_u64()?).ok()?),
+            None => None,
+        };
+        let additional_items = match object.get("additionalItems") {
+            Some(extra) if is_schema_value(extra) => {
+                (!is_trivial_true_schema(extra)).then_some(extra)
+            }
+            Some(_) => return None,
+            None => None,
+        };
+        return Some(StructuralSchema::TupleItems {
+            require_array,
+            min_items,
+            max_items,
+            items: tuple_items,
+            additional_items,
+        });
+    }
+    if object
+        .keys()
+        .all(|keyword| matches!(keyword.as_str(), "type" | "items" | "additionalProperties"))
+    {
+        let require_array = match object.get("type") {
+            Some(Value::String(kind)) if kind == "array" => true,
+            Some(_) => return None,
+            None => false,
+        };
         if !is_schema_value(items) {
             return None;
         }
@@ -1238,21 +1831,7 @@ fn structural_schema(schema: &Value) -> Option<StructuralSchema<'_>> {
             additional_properties,
         });
     }
-    if object.keys().all(|keyword| {
-        matches!(
-            keyword.as_str(),
-            "type" | "required" | "properties" | "additionalProperties"
-        )
-    }) {
-        return structural_object_schema(object);
-    }
     None
-}
-
-enum CompiledBranch {
-    Absent,
-    Present(Rc<Judge>),
-    Unclosed,
 }
 
 fn compile_optional_judge<'v, E>(
@@ -1306,11 +1885,17 @@ fn structural_object_schema(
         Some(_) => return None,
         None => None,
     };
+    let property_names = match object.get("propertyNames") {
+        Some(names) if is_schema_value(names) => (!is_trivial_true_schema(names)).then_some(names),
+        Some(_) => return None,
+        None => None,
+    };
     Some(StructuralSchema::ObjectProperties {
         require_object,
         required,
         properties,
         additional_properties,
+        property_names,
     })
 }
 
@@ -1320,24 +1905,42 @@ fn structural_object_schema(
 fn collect_references(value: &Value, names: &mut Vec<String>) -> bool {
     match value {
         Value::Object(object) => {
-            let mut document_relative = ["$id", "id"]
-                .into_iter()
-                .any(|keyword| object.get(keyword).is_some_and(Value::is_string));
-            if let Some(reference) = object.get("$ref").and_then(Value::as_str) {
-                match helm_schema_json_schema_walk::parse_definition_reference(reference) {
-                    Some(reference) => names.push(reference.name),
-                    None => document_relative = true,
+            let mut document_relative = false;
+            for (key, child) in object {
+                match (key.as_str(), child) {
+                    ("$id" | "id", Value::String(_)) => {
+                        document_relative = true;
+                    }
+                    ("$ref", Value::String(reference)) => {
+                        if let Some(rest) = reference
+                            .strip_prefix("#/definitions/")
+                            .or_else(|| reference.strip_prefix("#/$defs/"))
+                            && rest.bytes().all(is_plain_unencoded_def_segment_byte)
+                        {
+                            names.push(rest.to_owned());
+                        } else {
+                            match helm_schema_json_schema_walk::parse_definition_reference(
+                                reference,
+                            ) {
+                                Some(parsed) => names.push(parsed.name),
+                                None => document_relative = true,
+                            }
+                        }
+                    }
+                    (_, Value::Object(_) | Value::Array(_)) => {
+                        document_relative |= collect_references(child, names);
+                    }
+                    _ => {}
                 }
-            }
-            for child in object.values() {
-                document_relative |= collect_references(child, names);
             }
             document_relative
         }
         Value::Array(items) => {
             let mut document_relative = false;
             for item in items {
-                document_relative |= collect_references(item, names);
+                if matches!(item, Value::Object(_) | Value::Array(_)) {
+                    document_relative |= collect_references(item, names);
+                }
             }
             document_relative
         }

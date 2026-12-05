@@ -3,7 +3,6 @@ use std::collections::BTreeSet;
 use serde_json::{Map, Value};
 
 use crate::schema_model::{empty_schema, is_annotation_keyword, is_empty_schema, schema_type};
-use crate::schema_node::SchemaNode;
 
 pub(crate) fn merge_schema_list(schemas: Vec<Value>) -> Value {
     let mut it = dedup_schemas(schemas).into_iter();
@@ -25,7 +24,7 @@ pub(crate) fn intersect_schema_list(schemas: Vec<Value>) -> Value {
             .filter(|schema| !is_empty_schema(schema))
             .collect(),
     );
-    let mut schemas = drop_redundant_type_schemas(&schemas);
+    let mut schemas = drop_redundant_type_schemas(schemas);
     match schemas.len() {
         0 => empty_schema(),
         1 => schemas.pop().unwrap_or_else(empty_schema),
@@ -53,30 +52,43 @@ fn dedup_validation_equivalent_schemas(mut schemas: Vec<Value>) -> Vec<Value> {
     schemas
 }
 
-fn drop_redundant_type_schemas(schemas: &[Value]) -> Vec<Value> {
-    schemas
+fn drop_redundant_type_schemas(schemas: Vec<Value>) -> Vec<Value> {
+    if schemas.len() < 2 {
+        return schemas;
+    }
+    let keep = schemas
         .iter()
         .enumerate()
-        .filter(|(index, schema)| {
+        .map(|(index, schema)| {
             let Some(schema_type) = validation_only_type(schema) else {
                 return true;
             };
             !schemas.iter().enumerate().any(|(other_index, other)| {
-                *index != other_index && schema_only_allows_type(other, &schema_type)
+                index != other_index && schema_only_allows_type(other, schema_type)
             })
         })
-        .map(|(_, schema)| schema.clone())
+        .collect::<Vec<_>>();
+    schemas
+        .into_iter()
+        .zip(keep)
+        .filter_map(|(schema, keep)| keep.then_some(schema))
         .collect()
 }
 
-fn validation_only_type(schema: &Value) -> Option<String> {
-    let mut validation_schema = schema.clone();
-    strip_validation_annotations(&mut validation_schema);
-    let object = validation_schema.as_object()?;
-    (object.len() == 1)
-        .then(|| object.get("type").and_then(Value::as_str))
-        .flatten()
-        .map(str::to_string)
+fn validation_only_type(schema: &Value) -> Option<&str> {
+    let object = schema.as_object()?;
+    let mut type_value = None;
+    for (key, value) in object {
+        if is_annotation_keyword(key) {
+            continue;
+        }
+        if key == "type" && type_value.is_none() {
+            type_value = Some(value.as_str()?);
+        } else {
+            return None;
+        }
+    }
+    type_value
 }
 
 fn strip_validation_annotations(schema: &mut Value) {
@@ -182,14 +194,22 @@ fn schema_only_allows_type(schema: &Value, expected_type: &str) -> bool {
 
 fn deduped_sorted_any_of(variants: Vec<Value>) -> Value {
     let mut variants = dedup_schemas(variants);
-    sort_schemas_by_canonical_json(&mut variants);
-    if let [variant] = variants.as_slice() {
-        return variant.clone();
+    match variants.len() {
+        0 => empty_schema(),
+        1 => variants.pop().unwrap_or_else(empty_schema),
+        _ => {
+            sort_schemas_by_canonical_json(&mut variants);
+            let mut object = Map::new();
+            object.insert("anyOf".to_string(), Value::Array(variants));
+            Value::Object(object)
+        }
     }
-    SchemaNode::any_of(variants.into_iter().map(SchemaNode::from_value).collect()).into_value()
 }
 
 fn sort_schemas_by_canonical_json(schemas: &mut Vec<Value>) {
+    if schemas.len() < 2 {
+        return;
+    }
     let mut keyed = std::mem::take(schemas)
         .into_iter()
         .map(|schema| {
@@ -197,36 +217,39 @@ fn sort_schemas_by_canonical_json(schemas: &mut Vec<Value>) {
             (key, schema)
         })
         .collect::<Vec<_>>();
-    keyed.sort_by(|left, right| left.0.cmp(&right.0));
+    keyed.sort_by(|(left, _), (right, _)| left.cmp(right));
     schemas.extend(keyed.into_iter().map(|(_, schema)| schema));
 }
 
 fn flatten_union_variants(v: Value) -> Vec<Value> {
-    if let Value::Object(obj) = &v
-        && let Some(arr) = obj.get("anyOf").and_then(|x| x.as_array())
+    let Value::Object(mut obj) = v else {
+        return vec![v];
+    };
+    if matches!(obj.get("anyOf"), Some(Value::Array(_)))
+        && let Some(Value::Array(arr)) = obj.remove("anyOf")
     {
-        return arr.clone();
+        return arr;
     }
-    if let Value::Object(mut obj) = v.clone()
+    if let Some(types) = obj.get("type").and_then(Value::as_array)
+        && types.iter().any(Value::is_string)
         && let Some(Value::Array(types)) = obj.remove("type")
     {
-        let mut variants = Vec::new();
+        let mut variants = Vec::with_capacity(types.len());
         for ty in types {
             let Some(ty) = ty.as_str() else {
                 continue;
             };
-            let mut variant = obj.clone();
-            if ty == "null" {
-                variant.retain(|key, _| key == "type");
-            }
+            let mut variant = if ty == "null" {
+                Map::new()
+            } else {
+                obj.clone()
+            };
             variant.insert("type".to_string(), Value::String(ty.to_string()));
             variants.push(Value::Object(variant));
         }
-        if !variants.is_empty() {
-            return variants;
-        }
+        return variants;
     }
-    vec![v]
+    vec![Value::Object(obj)]
 }
 
 fn union_contains_schema(union: &Value, candidate: &Value) -> bool {

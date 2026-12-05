@@ -226,7 +226,7 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         "print" | "println" => Ok(transfer_print(input, state)),
         "printf" => Ok(transfer_printf(input, state)),
         "trunc" | "trimSuffix" | "trimPrefix" | "replace" => Ok(transfer_text_edit(input, state)),
-        "sub" => Ok(transfer_subtraction(input, state)),
+        "sub" | "add1" => Ok(transfer_integer_arithmetic(input, state)),
         "regexReplaceAll"
         | "regexReplaceAllLiteral"
         | "mustRegexReplaceAll"
@@ -263,16 +263,22 @@ fn transfer_fallback(input: TransferInput<'_>, state: &mut State) -> Value {
     )
 }
 
-fn transfer_subtraction(input: TransferInput<'_>, state: &mut State) -> Value {
-    let (Some(GuardValue::Int(left)), Some(GuardValue::Int(right))) =
-        (input.first.constant(), input.last.constant())
-    else {
-        return transfer_fallback(input, state);
+fn transfer_integer_arithmetic(input: TransferInput<'_>, state: &mut State) -> Value {
+    let result = match (
+        input.function,
+        input.first.constant(),
+        input.last.constant(),
+    ) {
+        ("add1", Some(GuardValue::Int(value)), _) => value.wrapping_add(1),
+        ("sub", Some(GuardValue::Int(left)), Some(GuardValue::Int(right))) => {
+            left.wrapping_sub(*right)
+        }
+        _ => return transfer_fallback(input, state),
     };
     Value::scalar(
         super::ScalarType::Int64,
         Some(super::scalar_value::ScalarContent::Literal(
-            GuardValue::Int(left.wrapping_sub(*right)),
+            GuardValue::Int(result),
         )),
     )
     .with_influences(input.influences, lost!(flat Arithmetic))
@@ -444,7 +450,8 @@ pub(super) fn lexical_preimage(
 ) -> Option<super::relationship::LexicalPreimage> {
     let frozen = state.heap.freeze(value);
     let inputs = state.heap.arena.input_objects.borrow();
-    let mut query = super::relationship::RelationshipQuery::new(&inputs, 512);
+    let mut query =
+        super::relationship::RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 512);
     let ambient = state.heap.arena.path_guard(&state.active);
     query.lexical_preimage(&frozen, pattern, &ambient)
 }
@@ -689,11 +696,15 @@ fn transfer_index(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
                     decision: _,
                     yes: _,
                     no: _,
-                } => super::heap::unknown_member(
-                    std::slice::from_ref(&value),
-                    influences.clone(),
-                    lost!(flat Index),
-                ),
+                } => {
+                    let index = usize::try_from(*index).map_err(|_| AbortReason::Type)?;
+                    super::heap::unknown_member(
+                        std::slice::from_ref(&value),
+                        influences.clone(),
+                        lost!(flat Index),
+                    )
+                    .derived(state.heap.freeze(&value), ValueOperation::Item(Some(index)))
+                }
             },
             Some(GuardValue::Null | GuardValue::Bool(_) | GuardValue::Float(_)) | None => {
                 super::heap::unknown_member(
@@ -1799,7 +1810,7 @@ impl DecodeSnapshot<'_> {
             .map(|path| {
                 let stable = Predicate::from(Guard::MatchesValue {
                     path: path.clone(),
-                    pattern: ValuePattern::YamlFlowStable,
+                    pattern: ValuePattern::YamlFlowStable.into(),
                 });
                 if path.segments().next().is_none() {
                     stable
@@ -1838,8 +1849,12 @@ impl DecodeSnapshot<'_> {
             _ => None,
         }?;
         let inputs = state.heap.arena.input_objects.borrow();
-        let guard = super::relationship::RelationshipQuery::new(&inputs, 1024)
-            .original_unchanged_guard(&path, self.heap)?;
+        let guard = super::relationship::RelationshipQuery::new(
+            &inputs,
+            &state.heap.arena.predicate_memo,
+            1024,
+        )
+        .original_unchanged_guard(&path, self.heap)?;
         if guard != Predicate::True {
             guard.node_work(1024)?;
             if !self.unchanged_guards.contains(&guard) {
@@ -2662,7 +2677,8 @@ fn printf_string_with_budget(value: &Value, state: &State, remaining: &mut usize
         pattern: helm_schema_core::ValuePattern::Array {
             prefix: Vec::new(),
             items: None,
-        },
+        }
+        .into(),
     });
     let container = Value::select(
         state.heap.arena.decision(
@@ -2941,6 +2957,7 @@ fn derivation_max_bytes(
         | super::relationship::ValueOperation::SplitSegment(_)
         | super::relationship::ValueOperation::Numeric(_)
         | super::relationship::ValueOperation::Descriptor { kind_only: _ }
+        | super::relationship::ValueOperation::Item(_)
         | super::relationship::ValueOperation::Member(_)
         | super::relationship::ValueOperation::Copy
         | super::relationship::ValueOperation::Pick(_)

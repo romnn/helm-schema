@@ -2,7 +2,7 @@ use crate::losses::lost;
 use helm_schema_core::Predicate;
 
 /// Runtime types carried by the scalar leaf and function signatures.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum GoType {
     Nil,
     Bool,

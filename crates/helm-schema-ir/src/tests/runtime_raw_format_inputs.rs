@@ -19,7 +19,12 @@ fn raw_format_inputs(value: &Value, state: &State) -> Vec<RawFormatInput> {
 
 fn frozen_format_inputs(value: &crate::value::FrozenValue, state: &State) -> Vec<RawFormatInput> {
     let inputs = state.heap.arena.input_objects.borrow();
-    crate::value::relationship::RelationshipQuery::new(&inputs, 1024).raw_format_inputs(value)
+    crate::value::relationship::RelationshipQuery::new(
+        &inputs,
+        &state.heap.arena.predicate_memo,
+        1024,
+    )
+    .raw_format_inputs(value)
 }
 
 fn input_state() -> eyre::Result<State> {

@@ -260,13 +260,15 @@ fn array_collection_case() -> CollectionCase {
                 items: Some(Box::new(ValuePattern::String {
                     pattern: "^a$".to_owned(),
                 })),
-            },
+            }
+            .into(),
         },
         any_guard: Guard::MatchesValue {
             path: ValuesPath::parse("subject"),
             pattern: ValuePattern::Contains(Box::new(ValuePattern::String {
                 pattern: "^a$".to_owned(),
-            })),
+            }))
+            .into(),
         },
         wrong_kind: json!({}),
         all_schema: json!({"type": "array", "items": member}),
@@ -717,7 +719,7 @@ fn check_value_pattern(
         path: ValuesPath::parse("subject"),
         pattern: pattern.clone().into(),
     };
-    sim_assert_eq!(have: ConditionalGuard::try_from(&Guard::MatchesValue { path: ValuesPath::parse("subject"), pattern: pattern.clone() }), want: Ok(guard.clone()));
+    sim_assert_eq!(have: ConditionalGuard::try_from(&Guard::MatchesValue { path: ValuesPath::parse("subject"), pattern: pattern.clone().into() }), want: Ok(guard.clone()));
     let absent = serde_yaml::Value::Null;
     let dependency_roots = BTreeSet::new();
     let absence = AbsenceDefaults {

@@ -212,6 +212,12 @@ impl ValuesPath {
         self.data.segments.iter()
     }
 
+    /// Returns the structural segments from root to leaf as a slice.
+    #[must_use]
+    pub fn as_slice(&self) -> &[Segment] {
+        &self.data.segments
+    }
+
     /// Encodes the path in the stable escaped-dot wire spelling.
     #[must_use]
     pub fn encode(&self) -> String {

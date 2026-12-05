@@ -391,6 +391,7 @@ pub fn pattern_end_states<S: Clone + Ord>(
 }
 
 /// A regular expression labelling one directed edge.
+#[derive(Clone)]
 pub struct RegularTransition {
     /// Source vertex.
     pub from: usize,
@@ -412,12 +413,6 @@ pub struct RegularLanguage {
     pub states: usize,
 }
 
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
-struct Vertices {
-    from: usize,
-    to: usize,
-}
-
 impl RegularLanguage {
     /// Eliminates intermediate vertices, retaining the entry-to-exit language.
     ///
@@ -431,48 +426,211 @@ impl RegularLanguage {
             end,
             states,
         } = self;
-        let mut edges = BTreeMap::new();
+        let width = states
+            .max(start.saturating_add(1))
+            .max(end.saturating_add(1));
+        let mut edges = vec![None; width.checked_mul(width)?];
         for RegularTransition { from, to, pattern } in transitions {
-            connect(&mut edges, Vertices { from, to }, pattern)?;
+            let slot = edges.get_mut(from.checked_mul(width)?.checked_add(to)?)?;
+            connect_slot(slot, pattern)?;
         }
+        let mut incoming = Vec::new();
+        let mut outgoing = Vec::new();
         for removed in (0..states).rev() {
-            let repeated = edges
-                .get(&Vertices {
-                    from: removed,
-                    to: removed,
-                })
-                .map_or_else(String::new, |text| format!("(?:{text})*"));
-            let vertices = (0..removed).chain([start, end]);
-            for from in vertices.clone() {
-                let Some(before) = edges.get(&Vertices { from, to: removed }).cloned() else {
+            let self_loop = edges.get_mut(removed * width + removed)?.take();
+            incoming.clear();
+            outgoing.clear();
+            for from in (0..removed).chain([start, end]) {
+                if from == removed {
                     continue;
-                };
-                for to in vertices.clone() {
-                    if let Some(after) = edges.get(&Vertices { from: removed, to }) {
-                        let pattern = format!("{before}{repeated}{after}");
-                        connect(&mut edges, Vertices { from, to }, pattern)?;
+                }
+                if let Some(before) = edges.get_mut(from * width + removed)?.take() {
+                    incoming.push((from, before));
+                }
+            }
+            for to in (0..removed).chain([start, end]) {
+                if to == removed {
+                    continue;
+                }
+                if let Some(after) = edges.get_mut(removed * width + to)?.take() {
+                    outgoing.push((to, after));
+                }
+            }
+            if incoming.is_empty() || outgoing.is_empty() {
+                continue;
+            }
+            let repeated = self_loop.map_or_else(String::new, |text| format!("(?:{text})*"));
+            for (from, before) in &incoming {
+                for (to, after) in &outgoing {
+                    let pattern = format!("{before}{repeated}{after}");
+                    let slot = edges.get_mut(*from * width + *to)?;
+                    connect_slot(slot, pattern)?;
+                }
+            }
+        }
+        edges.get_mut(start * width + end)?.take()
+    }
+
+    /// Eliminates shared intermediate vertices once for multiple disjoint exit sets.
+    ///
+    /// Returns the exact same result as running [`Self::eliminate`] independently for each exit
+    /// state list, with `entry = states` connected by epsilon to `start_state`.
+    #[must_use]
+    #[tracing::instrument(skip_all)]
+    pub fn eliminate_targets(
+        transitions: &[RegularTransition],
+        states: usize,
+        start_state: usize,
+        target_exits: &[Vec<usize>],
+    ) -> Vec<Option<String>> {
+        let target_count = target_exits.len();
+        if target_count == 0 || start_state >= states {
+            return vec![None; target_count];
+        }
+        let entry = states;
+        let width = states + 1;
+        let Some(mut internal) = build_internal_matrix(transitions, width, entry, start_state)
+        else {
+            return vec![None; target_count];
+        };
+        let (mut exits, mut aborted) = seed_target_exits(target_exits, width);
+        let mut incoming = Vec::new();
+        let mut outgoing_internal = Vec::new();
+        let mut outgoing_exits = Vec::new();
+        for removed in (0..states).rev() {
+            let self_loop = internal
+                .get_mut(removed * width + removed)
+                .and_then(Option::take);
+            incoming.clear();
+            outgoing_internal.clear();
+            outgoing_exits.clear();
+            for from in (0..removed).chain([entry]) {
+                if let Some(before) = internal
+                    .get_mut(from * width + removed)
+                    .and_then(Option::take)
+                {
+                    incoming.push((from, before));
+                }
+            }
+            for to in 0..removed {
+                if let Some(after) = internal
+                    .get_mut(removed * width + to)
+                    .and_then(Option::take)
+                {
+                    outgoing_internal.push((to, after));
+                }
+            }
+            for (target_index, column) in exits.iter_mut().enumerate() {
+                if aborted.get(target_index).copied().unwrap_or(true) {
+                    continue;
+                }
+                if let Some(after) = column.get_mut(removed).and_then(Option::take) {
+                    outgoing_exits.push((target_index, after));
+                }
+            }
+            if incoming.is_empty() || (outgoing_internal.is_empty() && outgoing_exits.is_empty()) {
+                continue;
+            }
+            let repeated = self_loop.map_or_else(String::new, |text| format!("(?:{text})*"));
+            for (from, before) in &incoming {
+                for (to, after) in &outgoing_internal {
+                    let pattern = format!("{before}{repeated}{after}");
+                    let Some(slot) = internal.get_mut(*from * width + *to) else {
+                        return vec![None; target_count];
+                    };
+                    if connect_slot(slot, pattern).is_none() {
+                        return vec![None; target_count];
+                    }
+                }
+                for (target_index, after) in &outgoing_exits {
+                    if aborted.get(*target_index).copied().unwrap_or(true) {
+                        continue;
+                    }
+                    let pattern = format!("{before}{repeated}{after}");
+                    let failed = exits
+                        .get_mut(*target_index)
+                        .and_then(|column| column.get_mut(*from))
+                        .is_none_or(|slot| connect_slot(slot, pattern).is_none());
+                    if failed {
+                        if let Some(flag) = aborted.get_mut(*target_index) {
+                            *flag = true;
+                        }
+                        if let Some(column) = exits.get_mut(*target_index) {
+                            column.fill(None);
+                        }
                     }
                 }
             }
-            edges.retain(|edge, _| edge.from != removed && edge.to != removed);
         }
-        edges.remove(&Vertices {
-            from: start,
-            to: end,
-        })
+        exits
+            .into_iter()
+            .enumerate()
+            .map(|(target_index, mut column)| {
+                if aborted.get(target_index).copied().unwrap_or(true) {
+                    None
+                } else {
+                    column.get_mut(entry).and_then(Option::take)
+                }
+            })
+            .collect()
     }
 }
 
-fn connect(edges: &mut BTreeMap<Vertices, String>, edge: Vertices, pattern: String) -> Option<()> {
-    let pattern = match edges.remove(&edge) {
+fn build_internal_matrix(
+    transitions: &[RegularTransition],
+    width: usize,
+    entry: usize,
+    start_state: usize,
+) -> Option<Vec<Option<String>>> {
+    let matrix_len = width.checked_mul(width)?;
+    let mut internal: Vec<Option<String>> = vec![None; matrix_len];
+    for RegularTransition { from, to, pattern } in transitions {
+        let slot = from
+            .checked_mul(width)
+            .and_then(|row| row.checked_add(*to))
+            .and_then(|index| internal.get_mut(index))?;
+        connect_slot(slot, pattern.clone())?;
+    }
+    let slot = internal.get_mut(entry * width + start_state)?;
+    connect_slot(slot, String::new())?;
+    Some(internal)
+}
+
+fn seed_target_exits(
+    target_exits: &[Vec<usize>],
+    width: usize,
+) -> (Vec<Vec<Option<String>>>, Vec<bool>) {
+    let target_count = target_exits.len();
+    let mut exits: Vec<Vec<Option<String>>> = vec![vec![None; width]; target_count];
+    let mut aborted = vec![false; target_count];
+    for (target_index, accepting) in target_exits.iter().enumerate() {
+        if let Some(column) = exits.get_mut(target_index) {
+            for &state_index in accepting {
+                if let Some(slot) = column.get_mut(state_index)
+                    && connect_slot(slot, String::new()).is_none()
+                {
+                    if let Some(flag) = aborted.get_mut(target_index) {
+                        *flag = true;
+                    }
+                    column.fill(None);
+                    break;
+                }
+            }
+        }
+    }
+    (exits, aborted)
+}
+
+fn connect_slot(slot: &mut Option<String>, pattern: String) -> Option<()> {
+    let next = match slot.take() {
         Some(previous) if previous != pattern => format!("(?:{previous}|{pattern})"),
         Some(previous) => previous,
         None => pattern,
     };
-    if pattern.len() > 16 * 1024 {
+    if next.len() > 16 * 1024 {
         return None;
     }
-    edges.insert(edge, pattern);
+    *slot = Some(next);
     Some(())
 }
 

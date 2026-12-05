@@ -178,12 +178,14 @@ fn relationship_query_projects_surviving_constructed_members() -> eyre::Result<(
         .write(&object, "overwrite", Field::Present(Value::string("fixed")));
     let frozen = state.heap.freeze(&map);
     let inputs = state.heap.arena.input_objects.borrow();
-    let whole = RelationshipQuery::new(&inputs, 1024).value(&frozen, &[]);
+    let whole =
+        RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024).value(&frozen, &[]);
     sim_assert_eq!(have: whole.known.len(), want: 1);
     let kept = whole.known.first().ok_or_eyre("surviving member missing")?;
     sim_assert_eq!(have: kept.output_path.clone(), want: vec!["keep".to_owned()]);
     sim_assert_eq!(have: kept.source.as_ref(), want: &ValuesPath::parse("original"));
-    let member = RelationshipQuery::new(&inputs, 1024).value(&frozen, &["keep".to_owned()]);
+    let member = RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024)
+        .value(&frozen, &["keep".to_owned()]);
     sim_assert_eq!(have: member.known.first().ok_or_eyre("requested member missing")?.source.as_ref(), want: kept.source.as_ref());
     Ok(())
 }
@@ -402,7 +404,7 @@ fn relationship_query_budget_exhaustion_widens() {
         .freeze(&Value::input(ValuesPath::parse("payload")));
     let inputs = state.heap.arena.input_objects.borrow();
     for limit in 0..=1 {
-        let mut query = RelationshipQuery::new(&inputs, limit);
+        let mut query = RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, limit);
         let view = query.value(&frozen, &[]);
         sim_assert_eq!(have: view.unknown, want: Predicate::True);
         sim_assert_eq!(have: view.known.len(), want: 0);
@@ -440,7 +442,8 @@ fn relationship_query_keeps_guard_correlation() {
         }),
     });
     let inputs = state.heap.arena.input_objects.borrow();
-    let view = RelationshipQuery::new(&inputs, 1024).value(&frozen, &[]);
+    let view =
+        RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024).value(&frozen, &[]);
     sim_assert_eq!(have: view.known.len(), want: 1);
     if let Some(arm) = view.known.first() {
         sim_assert_eq!(have: arm.source.as_ref(), want: &ValuesPath::parse("live"));
@@ -900,14 +903,15 @@ fn borrowed_query_cache_preserves_guard_correlation() {
         serialize("right"),
     ));
     let inputs = state.heap.arena.input_objects.borrow();
-    let mut query = RelationshipQuery::new(&inputs, 1024);
+    let mut query = RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024);
     let first = query.value(&frozen, &[]);
     sim_assert_eq!(have: first.unknown.clone(), want: Predicate::False);
     sim_assert_eq!(have: first.known.len(), want: 2);
     // Each repeated placement runs under its own allowance; a hit charges the work its
     // computation took, so the cached answer equals the uncached one every time.
     for _ in 0..128 {
-        let uncached = RelationshipQuery::new(&inputs, 1024).value(&frozen, &[]);
+        let uncached = RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024)
+            .value(&frozen, &[]);
         let cached = query.with_allowance(1024, |query| query.value(&frozen, &[]));
         sim_assert_eq!(have: cached, want: uncached);
     }
@@ -955,7 +959,7 @@ fn placement_visit_cutoff_keeps_visited_arms_and_other_values() {
     ));
     let independent = state.heap.freeze(&skipped);
     let inputs = state.heap.arena.input_objects.borrow();
-    let mut query = RelationshipQuery::new(&inputs, 1024);
+    let mut query = RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024);
     let subscriber = tracing_subscriber::registry().with(
         tracing_subscriber::fmt::layer()
             .with_span_events(FmtSpan::ENTER)
@@ -971,7 +975,8 @@ fn placement_visit_cutoff_keeps_visited_arms_and_other_values() {
         want: vec![&ValuesPath::parse("visited")]
     );
     let next = query.placed_payload(&independent, 1024);
-    let fresh = RelationshipQuery::new(&inputs, 1024).placed_payload(&independent, 1024);
+    let fresh = RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024)
+        .placed_payload(&independent, 1024);
     sim_assert_eq!(have: next, want: fresh);
     sim_assert_eq!(
         have: fresh.iter().map(|arm| arm.source.as_ref()).collect::<Vec<_>>(),
@@ -1010,11 +1015,11 @@ fn cached_relationship_answers_equal_fresh_answers_under_every_allowance() {
     }
     let frozen = state.heap.freeze(&value);
     let inputs = state.heap.arena.input_objects.borrow();
-    let mut warm = RelationshipQuery::new(&inputs, 1024);
+    let mut warm = RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024);
     let complete = warm.with_allowance(1024, |query| query.value(&frozen, &[]));
     assert_ne!(complete.known.len(), 0);
     for allowance in [1, 4, 8, 16, 32, 64, 128, 1024] {
-        let fresh = RelationshipQuery::new(&inputs, 1024)
+        let fresh = RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024)
             .with_allowance(allowance, |query| query.value(&frozen, &[]));
         let cached = warm.with_allowance(allowance, |query| query.value(&frozen, &[]));
         sim_assert_eq!(have: cached, want: fresh, "allowance {allowance}");
@@ -1053,7 +1058,8 @@ fn exhausted_payload_queries_retain_unknown_coverage() {
         let frozen = state.heap.freeze(&value);
         let inputs = state.heap.arena.input_objects.borrow();
         for limit in [0, 1, 8, 32] {
-            let mut query = RelationshipQuery::new(&inputs, limit);
+            let mut query =
+                RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, limit);
             let view = query.value(&frozen, &[]);
             assert!(query.work() <= limit);
             // The final opaque alternative remains possible at every width, even before overflow.
@@ -1103,7 +1109,7 @@ fn payload_query_work_is_independent_of_later_heap_history() -> eyre::Result<()>
             );
         }
         let inputs = state.heap.arena.input_objects.borrow();
-        let mut query = RelationshipQuery::new(&inputs, 1024);
+        let mut query = RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024);
         let view = query.value(&frozen, &[]);
         let have = (view, query.work());
         if let Some(want) = &expected {
@@ -1171,7 +1177,7 @@ fn shared_capture_depth_has_bounded_query_work() {
         );
         frozen = state.heap.freeze(&value);
         let inputs = state.heap.arena.input_objects.borrow();
-        let mut query = RelationshipQuery::new(&inputs, 1024);
+        let mut query = RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024);
         let view = query.value(&frozen, &[]);
         assert!(query.work() <= (48 * depth + 16).min(1024));
         if depth <= 16 {
@@ -1229,7 +1235,7 @@ fn modified_descendant_members_are_not_claimed_unchanged() -> eyre::Result<()> {
     );
     let frozen = state.heap.freeze(&serialized);
     let inputs = state.heap.arena.input_objects.borrow();
-    let claims = RelationshipQuery::new(&inputs, 1024)
+    let claims = RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024)
         .value(&frozen, &[])
         .known;
     sim_assert_eq!(have: claims.len(), want: 1);
@@ -1346,7 +1352,7 @@ fn executed_renderer_keeps_the_action_free_serialized_payload() -> eyre::Result<
         helm_schema_core::Predicate::from(helm_schema_core::Guard::Absent { path: path.clone() }),
         helm_schema_core::Predicate::from(helm_schema_core::Guard::MatchesValue {
             path,
-            pattern: helm_schema_core::ValuePattern::TemplateActionFree,
+            pattern: helm_schema_core::ValuePattern::TemplateActionFree.into(),
         }),
     ]);
     let condition = helm_schema_core::Predicate::Or(

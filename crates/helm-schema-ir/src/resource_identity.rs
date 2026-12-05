@@ -32,12 +32,23 @@ struct HeaderNodes {
     has_computed_key: bool,
 }
 
+#[cfg(test)]
 #[tracing::instrument(skip_all, level = "debug")]
 pub(crate) fn placed_resources(
     document: &PlacedDocument<'_>,
     execution: &DocumentExecution,
 ) -> Vec<PlacedResource> {
-    let projection = ResourceProjection::new(document, execution);
+    let memo = PredicateMemo::new();
+    placed_resources_with_memo(document, execution, &memo)
+}
+
+#[tracing::instrument(skip_all, level = "debug")]
+pub(crate) fn placed_resources_with_memo(
+    document: &PlacedDocument<'_>,
+    execution: &DocumentExecution,
+    memo: &PredicateMemo,
+) -> Vec<PlacedResource> {
+    let projection = ResourceProjection::new(document, execution, memo);
     let mut resources = Vec::new();
     for index in projection.roots() {
         projection.mapping(index, &document.condition, &[], &[], &mut resources);
@@ -45,18 +56,22 @@ pub(crate) fn placed_resources(
     resources
 }
 
-struct ResourceProjection<'a, 'b> {
+struct ResourceProjection<'a, 'b, 'm> {
     document: &'a PlacedDocument<'b>,
     execution: &'a DocumentExecution,
-    memo: PredicateMemo,
+    memo: &'m PredicateMemo,
 }
 
-impl<'a, 'b> ResourceProjection<'a, 'b> {
-    fn new(document: &'a PlacedDocument<'b>, execution: &'a DocumentExecution) -> Self {
+impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
+    fn new(
+        document: &'a PlacedDocument<'b>,
+        execution: &'a DocumentExecution,
+        memo: &'m PredicateMemo,
+    ) -> Self {
         Self {
             document,
             execution,
-            memo: PredicateMemo::new(),
+            memo,
         }
     }
 
@@ -172,7 +187,7 @@ impl<'a, 'b> ResourceProjection<'a, 'b> {
                     }
                     continue;
                 }
-                let kind_selector = selector_path(&condition, &kind, &self.memo);
+                let kind_selector = selector_path(&condition, &kind, self.memo);
                 let kind_branches = kind_selector
                     .as_ref()
                     .map(|_| KindBranch {
@@ -234,7 +249,7 @@ impl<'a, 'b> ResourceProjection<'a, 'b> {
         self.document.mapping_survivors(
             self.document.children(index),
             &BTreeMap::new(),
-            &self.memo,
+            self.memo,
             |_, _| Predicate::False,
         )
     }
@@ -285,7 +300,7 @@ impl<'a, 'b> ResourceProjection<'a, 'b> {
         if !matches!(self.document.kind(index)?, YamlNodeKind::Scalar(_)) {
             return None;
         }
-        scalar_names(self.document, self.execution, index, &self.memo)
+        scalar_names(self.document, self.execution, index, self.memo)
     }
 }
 

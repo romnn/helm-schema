@@ -380,16 +380,18 @@ impl ContractPathAccumulator {
                 })
             })
             .collect::<Vec<_>>();
-        for (guards, branch) in &mut conditional_overlay_branches {
-            if branch.range_domain.is_some() {
-                continue;
-            }
-            let branch_predicate = helm_schema_core::Predicate::all(
-                guards.iter().map(ConditionalGuard::predicate).collect(),
-            );
-            for (range_predicate, range_domain) in &range_domains {
-                if predicate_memo.exactly_implies(&branch_predicate, range_predicate) {
-                    branch.record_range_domain(*range_domain);
+        if !range_domains.is_empty() {
+            for (guards, branch) in &mut conditional_overlay_branches {
+                if branch.range_domain.is_some() {
+                    continue;
+                }
+                let branch_predicate = helm_schema_core::Predicate::all(
+                    guards.iter().map(ConditionalGuard::predicate).collect(),
+                );
+                for (range_predicate, range_domain) in &range_domains {
+                    if predicate_memo.exactly_implies(&branch_predicate, range_predicate) {
+                        branch.record_range_domain(*range_domain);
+                    }
                 }
             }
         }

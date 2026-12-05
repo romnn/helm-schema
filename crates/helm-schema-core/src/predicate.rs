@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::fmt;
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::hash::{BuildHasher, Hash, Hasher};
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -83,7 +83,7 @@ enum PredicateNodeKind {
         role: ApproximationRole,
         sound_subset: Option<Predicate>,
     },
-    Guard(Guard),
+    Guard(Arc<Guard>),
     Not(Predicate),
     And(Vec<Predicate>),
     Or(Vec<Predicate>),
@@ -103,8 +103,13 @@ pub(crate) fn guard_syntax_size(guard: &Guard) -> usize {
 
 impl PredicateNode {
     fn new(kind: PredicateNodeKind) -> Self {
-        let mut hasher = DefaultHasher::new();
-        hash_predicate_node(&kind, &mut hasher);
+        let structural_hash = if let PredicateNodeKind::Guard(guard) = &kind
+            && let Guard::MatchesValue { path, pattern } = guard.as_ref()
+        {
+            matches_value_guard_structural_hash(path, pattern, &kind)
+        } else {
+            compute_predicate_node_hash(&kind)
+        };
         let contains_approximation = match &kind {
             PredicateNodeKind::Approximate { .. } => true,
             PredicateNodeKind::Guard(_) => false,
@@ -132,14 +137,59 @@ impl PredicateNode {
         };
         Self {
             kind,
-            structural_hash: hasher.finish(),
+            structural_hash,
             syntax_size,
             contains_approximation,
         }
     }
 }
 
-fn hash_predicate_node(kind: &PredicateNodeKind, hasher: &mut DefaultHasher) {
+const MAX_CACHED_PATTERN_HASHES: usize = 2_048;
+
+type PatternHashCache = ahash::AHashMap<(ValuesPath, usize), (Arc<crate::ValuePattern>, u64)>;
+
+thread_local! {
+    static MATCHES_VALUE_HASHES: std::cell::RefCell<PatternHashCache> =
+        std::cell::RefCell::default();
+}
+
+fn compute_predicate_node_hash(kind: &PredicateNodeKind) -> u64 {
+    let mut hasher = ahash::RandomState::with_seeds(
+        0x243f_6a88_85a3_08d3,
+        0x1319_8a2e_0370_7344,
+        0xa409_3822_299f_31d0,
+        0x082e_fa98_ec4e_6c89,
+    )
+    .build_hasher();
+    hash_predicate_node(kind, &mut hasher);
+    hasher.finish()
+}
+
+fn matches_value_guard_structural_hash(
+    path: &ValuesPath,
+    pattern: &Arc<crate::ValuePattern>,
+    kind: &PredicateNodeKind,
+) -> u64 {
+    let key = (path.clone(), Arc::as_ptr(pattern).addr());
+    if let Some(hash) = MATCHES_VALUE_HASHES.with_borrow(|cache| {
+        cache.get(&key).map(|(cached, hash)| {
+            debug_assert!(Arc::ptr_eq(cached, pattern));
+            *hash
+        })
+    }) {
+        return hash;
+    }
+    let hash = compute_predicate_node_hash(kind);
+    MATCHES_VALUE_HASHES.with_borrow_mut(|cache| {
+        if cache.len() >= MAX_CACHED_PATTERN_HASHES {
+            cache.clear();
+        }
+        cache.insert(key, (Arc::clone(pattern), hash));
+    });
+    hash
+}
+
+fn hash_predicate_node(kind: &PredicateNodeKind, hasher: &mut impl Hasher) {
     match kind {
         PredicateNodeKind::Approximate {
             marker,
@@ -217,7 +267,7 @@ impl Predicate {
     #[must_use]
     #[expect(non_snake_case, reason = "preserves the former enum constructor API")]
     pub fn Guard(guard: Guard) -> Self {
-        Self::shared(PredicateNodeKind::Guard(guard))
+        Self::shared(PredicateNodeKind::Guard(Arc::new(guard)))
     }
 
     /// Creates the logical negation of a predicate.
@@ -296,14 +346,14 @@ impl Predicate {
             return None;
         };
         Some(Self(PredicateStorage::Shared(Arc::new(PredicateNode {
-            kind: PredicateNodeKind::Guard(guard.clone()),
+            kind: PredicateNodeKind::Guard(Arc::clone(guard)),
             structural_hash: *structural_hash,
             syntax_size: *syntax_size,
             contains_approximation: *contains_approximation,
         }))))
     }
 
-    fn structural_hash(&self) -> u64 {
+    pub(crate) fn structural_hash(&self) -> u64 {
         match &self.0 {
             PredicateStorage::True => 0,
             PredicateStorage::False => 1,
@@ -352,33 +402,61 @@ impl PartialEq for Predicate {
         if Arc::ptr_eq(left, right) {
             return true;
         }
-        if left.structural_hash != right.structural_hash {
+        if left.structural_hash != right.structural_hash || left.syntax_size != right.syntax_size {
             return false;
         }
         // Short unfolded trees cost less to compare directly than to memoize.
         if left.syntax_size <= DIRECT_WALK_NODES {
+            if let (PredicateNodeKind::Guard(left_guard), PredicateNodeKind::Guard(right_guard)) =
+                (&left.kind, &right.kind)
+            {
+                return Arc::ptr_eq(left_guard, right_guard) || left_guard == right_guard;
+            }
             return left.kind == right.kind;
         }
-        let mut visited = ahash::AHashSet::new();
-        let mut pending = vec![PredicatePair {
+        // Wrapper nodes rebuilt around the same shared children (e.g. `Predicate::all`)
+        // match in one linear scan without touching the DAG visited set.
+        if std::mem::discriminant(&left.kind) == std::mem::discriminant(&right.kind)
+            && matches!(
+                left.kind,
+                PredicateNodeKind::Not(_) | PredicateNodeKind::And(_) | PredicateNodeKind::Or(_)
+            )
+        {
+            let left_children = self.children();
+            let right_children = other.children();
+            if left_children.len() == right_children.len()
+                && left_children
+                    .iter()
+                    .zip(right_children)
+                    .all(|(left_child, right_child)| left_child.node_id() == right_child.node_id())
+            {
+                return true;
+            }
+        }
+        let mut visited = EqVisited::take();
+        let mut pending = Vec::with_capacity(16);
+        pending.push(PredicatePair {
             left: self,
             right: other,
-        }];
+        });
         while let Some(PredicatePair { left, right }) = pending.pop() {
             if left.node_id() == right.node_id() {
                 continue;
             }
-            if left.structural_hash() != right.structural_hash() {
+            if left.structural_hash() != right.structural_hash()
+                || left.syntax_size() != right.syntax_size()
+            {
                 return false;
             }
-            if !visited.insert(NodePair {
+            if !visited.entries.insert(NodePair {
                 left: left.node_id(),
                 right: right.node_id(),
             }) {
                 continue;
             }
             match (left.kind(), right.kind()) {
-                (PredicateKind::Guard(left), PredicateKind::Guard(right)) if left == right => {}
+                (PredicateKind::Guard(left), PredicateKind::Guard(right))
+                    if crate::guard::guards_equal(left, right) => {}
                 (PredicateKind::True, PredicateKind::True)
                 | (PredicateKind::False, PredicateKind::False)
                 | (PredicateKind::Not(_), PredicateKind::Not(_))
@@ -427,6 +505,45 @@ struct NodePair {
     right: usize,
 }
 
+const MAX_RETAINED_EQ_VISITED_CAPACITY: usize = 4_096;
+
+thread_local! {
+    static EQ_VISITED_SCRATCH: std::cell::RefCell<ahash::AHashSet<NodePair>> =
+        std::cell::RefCell::default();
+}
+
+struct EqVisited {
+    entries: ahash::AHashSet<NodePair>,
+}
+
+impl EqVisited {
+    fn take() -> Self {
+        let entries = EQ_VISITED_SCRATCH
+            .try_with(|cell| {
+                cell.try_borrow_mut()
+                    .map(|mut scratch| std::mem::take(&mut *scratch))
+                    .unwrap_or_default()
+            })
+            .unwrap_or_default();
+        Self { entries }
+    }
+}
+
+impl Drop for EqVisited {
+    fn drop(&mut self) {
+        let mut entries = std::mem::take(&mut self.entries);
+        entries.clear();
+        if entries.capacity() > MAX_RETAINED_EQ_VISITED_CAPACITY {
+            entries = ahash::AHashSet::new();
+        }
+        let _ = EQ_VISITED_SCRATCH.try_with(|cell| {
+            if let Ok(mut scratch) = cell.try_borrow_mut() {
+                *scratch = entries;
+            }
+        });
+    }
+}
+
 #[derive(PartialEq, Eq, Hash)]
 struct PathWalkKey {
     node: usize,
@@ -473,7 +590,9 @@ impl Ord for Predicate {
                     .then_with(|| left_paths.cmp(right_paths))
                     .then_with(|| left_role.cmp(&right_role))
                     .then_with(|| left_subset.cmp(&right_subset)),
-                (PredicateKind::Guard(left), PredicateKind::Guard(right)) => left.cmp(right),
+                (PredicateKind::Guard(left), PredicateKind::Guard(right)) => {
+                    crate::guard::guards_cmp(left, right)
+                }
                 (PredicateKind::Not(left), PredicateKind::Not(right)) => left.cmp(right),
                 (PredicateKind::And(left), PredicateKind::And(right))
                 | (PredicateKind::Or(left), PredicateKind::Or(right)) => left.cmp(right),

@@ -127,7 +127,7 @@ fn formatted_contract(raw: &ContractSchemaSignals, key: &str) -> ContractSchemaS
         Predicate::from(Guard::Absent { path: path.clone() }),
         Predicate::from(Guard::MatchesValue {
             path: path.clone(),
-            pattern: ValuePattern::TemplateActionFree,
+            pattern: ValuePattern::TemplateActionFree.into(),
         }),
     ]));
     let mut states = reference::formatted(&path, &memo);

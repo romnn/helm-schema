@@ -11,7 +11,7 @@ use crate::{
 
 /// Values-decidable guard expression that can be lowered into JSON Schema
 /// conditionals.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConditionalGuard {
     /// The value at `path` is Helm-truthy.
@@ -166,6 +166,449 @@ pub enum ConditionalGuard {
     /// The analysis validity a fact was recorded under (ADR 0072 §2): encoded as one reference
     /// to the definition of its chain node, which implies the real validity.
     Validity(crate::Validity),
+}
+
+impl ConditionalGuard {
+    fn variant_rank(&self) -> u8 {
+        match self {
+            Self::Truthy { .. } => 0,
+            Self::With { .. } => 1,
+            Self::Eq { .. } => 2,
+            Self::NotEq { .. } => 3,
+            Self::Absent { .. } => 4,
+            Self::TypeIs { .. } => 5,
+            Self::MatchesPattern { .. } => 6,
+            Self::MatchesValue { .. } => 7,
+            Self::CollectionPattern { .. } => 8,
+            Self::IntGt { .. } => 9,
+            Self::IntLt { .. } => 10,
+            Self::HasKey { .. } => 11,
+            Self::ContainsMemberEquals { .. } => 12,
+            Self::ContainsTruthyMember { .. } => 13,
+            Self::ContainsEquals { .. } => 14,
+            Self::AtMostOneMember { .. } => 15,
+            Self::MinMembers { .. } => 16,
+            Self::Decision(_) => 17,
+            Self::Not(_) => 18,
+            Self::AllOf(_) => 19,
+            Self::AnyOf(_) => 20,
+            Self::Requirement(_) => 21,
+            Self::Validity(_) => 22,
+        }
+    }
+}
+
+impl ConditionalGuard {
+    fn eq_extended(&self, other: &Self) -> bool {
+        match (self, other) {
+            (
+                Self::IntGt {
+                    path: lp,
+                    bound: lb,
+                },
+                Self::IntGt {
+                    path: rp,
+                    bound: rb,
+                },
+            )
+            | (
+                Self::IntLt {
+                    path: lp,
+                    bound: lb,
+                },
+                Self::IntLt {
+                    path: rp,
+                    bound: rb,
+                },
+            )
+            | (
+                Self::MinMembers {
+                    path: lp,
+                    bound: lb,
+                },
+                Self::MinMembers {
+                    path: rp,
+                    bound: rb,
+                },
+            ) => lp == rp && lb == rb,
+            (Self::HasKey { path: lp, key: lk }, Self::HasKey { path: rp, key: rk }) => {
+                lp == rp && lk == rk
+            }
+            (
+                Self::ContainsMemberEquals {
+                    path: lp,
+                    member: lm,
+                    value: lv,
+                },
+                Self::ContainsMemberEquals {
+                    path: rp,
+                    member: rm,
+                    value: rv,
+                },
+            ) => lp == rp && lm == rm && lv == rv,
+            (
+                Self::ContainsTruthyMember {
+                    path: lp,
+                    member: lm,
+                },
+                Self::ContainsTruthyMember {
+                    path: rp,
+                    member: rm,
+                },
+            ) => lp == rp && lm == rm,
+            (Self::Decision(l), Self::Decision(r)) => Arc::ptr_eq(l, r) || l == r,
+            (Self::Not(l), Self::Not(r)) => Arc::ptr_eq(l, r) || l == r,
+            (Self::AllOf(l), Self::AllOf(r)) | (Self::AnyOf(l), Self::AnyOf(r)) => {
+                Arc::ptr_eq(l, r) || l == r
+            }
+            (Self::Requirement(l), Self::Requirement(r)) => l == r,
+            (Self::Validity(l), Self::Validity(r)) => l == r,
+            _ => false,
+        }
+    }
+
+    fn cmp_extended(&self, other: &Self) -> std::cmp::Ordering {
+        use std::cmp::Ordering;
+        match (self, other) {
+            (
+                Self::IntGt {
+                    path: lp,
+                    bound: lb,
+                },
+                Self::IntGt {
+                    path: rp,
+                    bound: rb,
+                },
+            )
+            | (
+                Self::IntLt {
+                    path: lp,
+                    bound: lb,
+                },
+                Self::IntLt {
+                    path: rp,
+                    bound: rb,
+                },
+            )
+            | (
+                Self::MinMembers {
+                    path: lp,
+                    bound: lb,
+                },
+                Self::MinMembers {
+                    path: rp,
+                    bound: rb,
+                },
+            ) => lp.cmp(rp).then_with(|| lb.cmp(rb)),
+            (Self::HasKey { path: lp, key: lk }, Self::HasKey { path: rp, key: rk }) => {
+                lp.cmp(rp).then_with(|| lk.cmp(rk))
+            }
+            (
+                Self::ContainsMemberEquals {
+                    path: lp,
+                    member: lm,
+                    value: lv,
+                },
+                Self::ContainsMemberEquals {
+                    path: rp,
+                    member: rm,
+                    value: rv,
+                },
+            ) => lp.cmp(rp).then_with(|| lm.cmp(rm)).then_with(|| lv.cmp(rv)),
+            (
+                Self::ContainsTruthyMember {
+                    path: lp,
+                    member: lm,
+                },
+                Self::ContainsTruthyMember {
+                    path: rp,
+                    member: rm,
+                },
+            ) => lp.cmp(rp).then_with(|| lm.cmp(rm)),
+            (Self::Decision(l), Self::Decision(r)) => {
+                if Arc::ptr_eq(l, r) {
+                    Ordering::Equal
+                } else {
+                    l.cmp(r)
+                }
+            }
+            (Self::Not(l), Self::Not(r)) => {
+                if Arc::ptr_eq(l, r) {
+                    Ordering::Equal
+                } else {
+                    l.cmp(r)
+                }
+            }
+            (Self::AllOf(l), Self::AllOf(r)) | (Self::AnyOf(l), Self::AnyOf(r)) => {
+                if Arc::ptr_eq(l, r) {
+                    Ordering::Equal
+                } else {
+                    l.cmp(r)
+                }
+            }
+            (Self::Requirement(l), Self::Requirement(r)) => l.cmp(r),
+            (Self::Validity(l), Self::Validity(r)) => l.cmp(r),
+            _ => self.variant_rank().cmp(&other.variant_rank()),
+        }
+    }
+}
+
+impl std::hash::Hash for ConditionalGuard {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::mem::discriminant(self).hash(state);
+        match self {
+            Self::Truthy { path }
+            | Self::With { path }
+            | Self::Absent { path }
+            | Self::AtMostOneMember { path } => path.hash(state),
+            Self::Eq { path, value }
+            | Self::NotEq { path, value }
+            | Self::ContainsEquals { path, value } => {
+                path.hash(state);
+                value.hash(state);
+            }
+            Self::TypeIs { path, schema_type } => {
+                path.hash(state);
+                schema_type.hash(state);
+            }
+            Self::MatchesPattern { path, pattern } => {
+                path.hash(state);
+                pattern.hash(state);
+            }
+            Self::MatchesValue { path, pattern } => {
+                path.hash(state);
+                pattern.hash(state);
+            }
+            Self::CollectionPattern {
+                path,
+                domain,
+                quantifier,
+                pattern,
+            } => {
+                path.hash(state);
+                domain.hash(state);
+                quantifier.hash(state);
+                pattern.hash(state);
+            }
+            Self::IntGt { path, bound }
+            | Self::IntLt { path, bound }
+            | Self::MinMembers { path, bound } => {
+                path.hash(state);
+                bound.hash(state);
+            }
+            Self::HasKey { path, key } => {
+                path.hash(state);
+                key.hash(state);
+            }
+            Self::ContainsMemberEquals {
+                path,
+                member,
+                value,
+            } => {
+                path.hash(state);
+                member.hash(state);
+                value.hash(state);
+            }
+            Self::ContainsTruthyMember { path, member } => {
+                path.hash(state);
+                member.hash(state);
+            }
+            Self::Decision(decision) => decision.hash(state),
+            Self::Not(inner) => inner.hash(state),
+            Self::AllOf(members) | Self::AnyOf(members) => members.hash(state),
+            Self::Requirement(requirement) => requirement.hash(state),
+            Self::Validity(validity) => validity.hash(state),
+        }
+    }
+}
+
+impl PartialEq for ConditionalGuard {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Truthy { path: l }, Self::Truthy { path: r })
+            | (Self::With { path: l }, Self::With { path: r })
+            | (Self::Absent { path: l }, Self::Absent { path: r })
+            | (Self::AtMostOneMember { path: l }, Self::AtMostOneMember { path: r }) => l == r,
+            (
+                Self::Eq {
+                    path: lp,
+                    value: lv,
+                },
+                Self::Eq {
+                    path: rp,
+                    value: rv,
+                },
+            )
+            | (
+                Self::NotEq {
+                    path: lp,
+                    value: lv,
+                },
+                Self::NotEq {
+                    path: rp,
+                    value: rv,
+                },
+            )
+            | (
+                Self::ContainsEquals {
+                    path: lp,
+                    value: lv,
+                },
+                Self::ContainsEquals {
+                    path: rp,
+                    value: rv,
+                },
+            ) => lp == rp && lv == rv,
+            (
+                Self::TypeIs {
+                    path: lp,
+                    schema_type: lt,
+                },
+                Self::TypeIs {
+                    path: rp,
+                    schema_type: rt,
+                },
+            ) => lp == rp && lt == rt,
+            (
+                Self::MatchesPattern {
+                    path: lp,
+                    pattern: lpat,
+                },
+                Self::MatchesPattern {
+                    path: rp,
+                    pattern: rpat,
+                },
+            ) => lp == rp && lpat == rpat,
+            (
+                Self::MatchesValue {
+                    path: lp,
+                    pattern: lpat,
+                },
+                Self::MatchesValue {
+                    path: rp,
+                    pattern: rpat,
+                },
+            ) => lp == rp && (Arc::ptr_eq(lpat, rpat) || lpat == rpat),
+            (
+                Self::CollectionPattern {
+                    path: lp,
+                    domain: ld,
+                    quantifier: lq,
+                    pattern: lpat,
+                },
+                Self::CollectionPattern {
+                    path: rp,
+                    domain: rd,
+                    quantifier: rq,
+                    pattern: rpat,
+                },
+            ) => lp == rp && ld == rd && lq == rq && lpat == rpat,
+            _ => self.eq_extended(other),
+        }
+    }
+}
+
+impl PartialOrd for ConditionalGuard {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for ConditionalGuard {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        use std::cmp::Ordering;
+        match (self, other) {
+            (Self::Truthy { path: l }, Self::Truthy { path: r })
+            | (Self::With { path: l }, Self::With { path: r })
+            | (Self::Absent { path: l }, Self::Absent { path: r })
+            | (Self::AtMostOneMember { path: l }, Self::AtMostOneMember { path: r }) => l.cmp(r),
+            (
+                Self::Eq {
+                    path: lp,
+                    value: lv,
+                },
+                Self::Eq {
+                    path: rp,
+                    value: rv,
+                },
+            )
+            | (
+                Self::NotEq {
+                    path: lp,
+                    value: lv,
+                },
+                Self::NotEq {
+                    path: rp,
+                    value: rv,
+                },
+            )
+            | (
+                Self::ContainsEquals {
+                    path: lp,
+                    value: lv,
+                },
+                Self::ContainsEquals {
+                    path: rp,
+                    value: rv,
+                },
+            ) => lp.cmp(rp).then_with(|| lv.cmp(rv)),
+            (
+                Self::TypeIs {
+                    path: lp,
+                    schema_type: lt,
+                },
+                Self::TypeIs {
+                    path: rp,
+                    schema_type: rt,
+                },
+            ) => lp.cmp(rp).then_with(|| lt.cmp(rt)),
+            (
+                Self::MatchesPattern {
+                    path: lp,
+                    pattern: lpat,
+                },
+                Self::MatchesPattern {
+                    path: rp,
+                    pattern: rpat,
+                },
+            ) => lp.cmp(rp).then_with(|| lpat.cmp(rpat)),
+            (
+                Self::MatchesValue {
+                    path: lp,
+                    pattern: lpat,
+                },
+                Self::MatchesValue {
+                    path: rp,
+                    pattern: rpat,
+                },
+            ) => lp.cmp(rp).then_with(|| {
+                if Arc::ptr_eq(lpat, rpat) {
+                    Ordering::Equal
+                } else {
+                    lpat.cmp(rpat)
+                }
+            }),
+            (
+                Self::CollectionPattern {
+                    path: lp,
+                    domain: ld,
+                    quantifier: lq,
+                    pattern: lpat,
+                },
+                Self::CollectionPattern {
+                    path: rp,
+                    domain: rd,
+                    quantifier: rq,
+                    pattern: rpat,
+                },
+            ) => lp
+                .cmp(rp)
+                .then_with(|| ld.cmp(rd))
+                .then_with(|| lq.cmp(rq))
+                .then_with(|| lpat.cmp(rpat)),
+            _ => self.cmp_extended(other),
+        }
+    }
 }
 
 impl ConditionalGuard {
@@ -428,9 +871,9 @@ impl ConditionalGuard {
 
     pub(crate) fn shared_predicate(
         &self,
-        projected: &mut ahash::AHashMap<*const Self, Predicate>,
+        projected: &mut ahash::AHashMap<GuardIdentity, Predicate>,
     ) -> Predicate {
-        let key = std::ptr::from_ref(self);
+        let key = self.guard_identity();
         if let Some(predicate) = projected.get(&key) {
             return predicate.clone();
         }
@@ -457,7 +900,7 @@ impl ConditionalGuard {
             }),
             Self::MatchesValue { path, pattern } => Predicate::from(Guard::MatchesValue {
                 path: path.clone(),
-                pattern: pattern.as_ref().clone(),
+                pattern: Arc::clone(pattern),
             }),
             Self::CollectionPattern {
                 path,
@@ -639,7 +1082,7 @@ impl TryFrom<&Guard> for ConditionalGuard {
             },
             Guard::MatchesValue { path, pattern } => Self::MatchesValue {
                 path: path.clone(),
-                pattern: Arc::new(pattern.clone()),
+                pattern: Arc::clone(pattern),
             },
             Guard::CollectionPattern {
                 path,
@@ -731,9 +1174,38 @@ impl ConditionalGuard {
     /// Returns every values path referenced by this guard tree.
     #[must_use]
     pub fn value_paths(&self) -> BTreeSet<ValuesPath> {
-        let mut paths = BTreeSet::new();
-        self.collect_value_paths(&mut paths, &mut ahash::AHashSet::new());
-        paths
+        match self {
+            Self::Truthy { path }
+            | Self::With { path }
+            | Self::Eq { path, .. }
+            | Self::NotEq { path, .. }
+            | Self::Absent { path }
+            | Self::TypeIs { path, .. }
+            | Self::MatchesPattern { path, .. }
+            | Self::MatchesValue { path, pattern: _ }
+            | Self::CollectionPattern {
+                path,
+                domain: _,
+                quantifier: _,
+                pattern: _,
+            }
+            | Self::IntGt { path, .. }
+            | Self::IntLt { path, .. }
+            | Self::HasKey { path, .. }
+            | Self::ContainsMemberEquals { path, .. }
+            | Self::ContainsTruthyMember { path, .. }
+            | Self::ContainsEquals { path, .. }
+            | Self::AtMostOneMember { path }
+            | Self::MinMembers { path, .. } => BTreeSet::from([path.clone()]),
+            Self::Validity(_) => BTreeSet::new(),
+            Self::Decision(graph) => graph.value_paths(),
+            Self::Requirement(graph) => graph.value_paths(),
+            Self::Not(_) | Self::AllOf(_) | Self::AnyOf(_) => {
+                let mut paths = BTreeSet::new();
+                self.collect_value_paths(&mut paths, &mut ahash::AHashSet::new());
+                paths
+            }
+        }
     }
 
     /// Rewrite the values paths carried by this guard (and every nested
@@ -842,11 +1314,8 @@ impl ConditionalGuard {
     pub(crate) fn collect_value_paths(
         &self,
         paths: &mut BTreeSet<ValuesPath>,
-        visited: &mut ahash::AHashSet<*const Self>,
+        visited: &mut ahash::AHashSet<GuardIdentity>,
     ) {
-        if !visited.insert(std::ptr::from_ref(self)) {
-            return;
-        }
         match self {
             Self::Truthy { path }
             | Self::With { path }
@@ -872,17 +1341,50 @@ impl ConditionalGuard {
             | Self::MinMembers { path, .. } => {
                 paths.insert(path.clone());
             }
-            Self::Decision(graph) => paths.extend(graph.value_paths()),
-            Self::Requirement(graph) => paths.extend(graph.value_paths()),
             Self::Validity(_) => {}
-            Self::Not(inner) => inner.collect_value_paths(paths, visited),
+            Self::Decision(graph) => {
+                if visited.insert(self.guard_identity()) {
+                    paths.extend(graph.value_paths());
+                }
+            }
+            Self::Requirement(graph) => {
+                if visited.insert(self.guard_identity()) {
+                    paths.extend(graph.value_paths());
+                }
+            }
+            Self::Not(inner) => {
+                if visited.insert(self.guard_identity()) {
+                    inner.collect_value_paths(paths, visited);
+                }
+            }
             Self::AllOf(guards) | Self::AnyOf(guards) => {
-                for guard in guards.iter() {
-                    guard.collect_value_paths(paths, visited);
+                if visited.insert(self.guard_identity()) {
+                    for guard in guards.iter() {
+                        guard.collect_value_paths(paths, visited);
+                    }
                 }
             }
         }
     }
+
+    fn guard_identity(&self) -> GuardIdentity {
+        match self {
+            Self::Decision(graph) => GuardIdentity::Decision(Arc::as_ptr(graph).addr()),
+            Self::Not(inner) => GuardIdentity::Not(Arc::as_ptr(inner).addr()),
+            Self::AllOf(guards) => GuardIdentity::AllOf(Arc::as_ptr(guards).addr()),
+            Self::AnyOf(guards) => GuardIdentity::AnyOf(Arc::as_ptr(guards).addr()),
+            _ => GuardIdentity::Slot(std::ptr::from_ref(self).addr()),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum GuardIdentity {
+    Decision(usize),
+    Not(usize),
+    AllOf(usize),
+    AnyOf(usize),
+    Slot(usize),
 }
 
 /// Semantic source of one conditional evidence branch.
@@ -1172,15 +1674,10 @@ pub enum ContractRequirementTarget {
         /// Whether Helm's integer-count range form remains accepted.
         allow_integer: bool,
     },
-    /// [`Self::MembersAt`] restricted to the ranged members whose own field
-    /// at `guard_path` is Helm-truthy: the chart gates the read per member,
-    /// which only the member's own slot can express (the minio chart reads
-    /// `.existingSecretKey` inside `if .existingSecret`). The gate selects
-    /// WHICH members the requirements bind, so it never implies that the
-    /// target itself is present — that stays the absence claim's own fact.
-    MembersAtWhereTruthy {
-        /// Relative member path whose truthiness selects the members.
-        guard_path: Vec<String>,
+    /// A requirement reached under a condition on an individual range member.
+    MembersAtWhere {
+        /// Condition evaluated relative to this member.
+        guard: ConditionalGuard,
         /// Relative member path the requirements constrain; empty when they
         /// constrain the selected member itself.
         target_path: Vec<String>,
@@ -1216,6 +1713,20 @@ impl RequirementPattern {
 pub enum FailValueRequirement {
     /// The value must be of this JSON Schema type.
     SchemaType(String),
+    /// The consumer receives the element at this ordinal of an array.
+    AtIndex {
+        /// Zero-based index read by the template.
+        index: usize,
+        /// Domain required of that element when present.
+        requirement: Box<Self>,
+    },
+    /// The domain of a field selected from this value, when it exists.
+    AtField {
+        /// Literal key selected by the template.
+        key: String,
+        /// Domain required of the selected value.
+        requirement: Box<Self>,
+    },
     /// The value must be of this JSON Schema type EVEN WHEN NULL: the
     /// consumer type-asserts before any nil check (Sprig `dig` subjects),
     /// so an explicit null aborts while structural absence stays open

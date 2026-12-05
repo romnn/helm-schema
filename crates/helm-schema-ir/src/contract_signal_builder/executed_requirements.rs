@@ -253,98 +253,39 @@ fn emit_requirement(
     paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
     terminal_clauses: &mut Vec<GuardConjunction>,
     key: ConsumptionKey,
-    folded: FoldedRequirement,
+    mut folded: FoldedRequirement,
     dependency_roots: &std::collections::BTreeSet<ValuesPath>,
     prefix: &GuardPrefix,
 ) {
-    let FoldedRequirement {
-        guard,
-        covered,
-        absence_covered,
-        projection_complete,
-        proved_impossible,
-    } = folded;
-    let absence_covered = absence_covered
-        || guard.is_self_truthy_for(&key.path)
-        || guard.is_self_presence_for(&key.path);
-    let before = match &guard {
+    folded.absence_covered = folded.absence_covered
+        || folded.guard.is_self_truthy_for(&key.path)
+        || folded.guard.is_self_presence_for(&key.path)
+        || dependency_roots.contains(&key.path);
+    let before = match &folded.guard {
         ConditionalGuard::Decision(graph) if graph.root() == 0 => {
-            if !proved_impossible && matches!(key.domain, ConsumptionDomain::Opaque { .. }) {
+            if !folded.proved_impossible && matches!(key.domain, ConsumptionDomain::Opaque { .. }) {
                 record_opaque_use_without_guard(paths, &key.path);
             }
             return;
         }
         ConditionalGuard::Decision(graph) if graph.root() == 1 => Vec::new(),
-        _ => vec![guard],
+        _ => vec![folded.guard.clone()],
     };
     let guards = GuardConjunction::prefixed(before, prefix.clone(), Vec::new());
     match key.domain {
         ConsumptionDomain::Known {
-            mut preimage,
+            preimage,
             requires_presence,
-        } => {
-            if let super::FailValueRequirement::MemberHost {
-                handled_kinds: _,
-                complete_domain,
-            } = &mut preimage
-            {
-                *complete_domain = projection_complete;
-            }
-            let RequirementTarget {
-                path: target_path,
-                kind: target,
-            } = requirement_target(&key.path);
-            let member = !matches!(target, ContractRequirementTarget::Value);
-            let optional_field = !requires_presence && optional_member_field(&target, &preimage);
-            let guards = if member && guards.iter().any(needs_member_lowering) {
-                let Some(MemberConditions { outer, selector }) =
-                    member_conditions(&guards, &target_path, optional_field.then_some(&key.path))
-                else {
-                    return;
-                };
-                if let Some(selector) = selector {
-                    if !covered {
-                        emit_selected_member_requirement(
-                            &mut path_accumulator(paths, &target_path).requirement_implications,
-                            target,
-                            outer,
-                            selector,
-                            preimage,
-                            requires_presence,
-                        );
-                    }
-                    return;
-                }
-                outer
-            } else {
-                guards
-            };
-            if matches!(target, ContractRequirementTarget::MembersAt { .. })
-                && !requires_presence
-                && !optional_field
-            {
-                return;
-            }
-            if !covered {
-                path_accumulator(paths, &target_path)
-                    .requirement_implications
-                    .push(ContractRequirementImplication::from_conjunction(
-                        guards.clone(),
-                        target,
-                        vec![preimage],
-                    ));
-            }
-            if requires_presence
-                && !member
-                && !dependency_roots.contains(&key.path)
-                && !absence_covered
-            {
-                let mut clause = guards;
-                clause.push(ConditionalGuard::Absent { path: key.path });
-                terminal_clauses.push(clause);
-            }
-        }
-        ConsumptionDomain::KnownFailure if !covered => terminal_clauses.push(guards),
+        } => emit_known_requirement(
+            paths,
+            terminal_clauses,
+            key.path,
+            preimage,
+            requires_presence,
+            guards,
+            &folded,
+        ),
+        ConsumptionDomain::KnownFailure if !folded.covered => terminal_clauses.push(guards),
         ConsumptionDomain::Opaque { .. } => {
             path_accumulator(paths, &key.path)
                 .opaque_consumption_guards
@@ -352,6 +293,86 @@ fn emit_requirement(
                 .push(guards);
         }
         ConsumptionDomain::KnownFailure | ConsumptionDomain::KnownAny => {}
+    }
+}
+
+fn emit_known_requirement(
+    paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
+    terminal_clauses: &mut Vec<GuardConjunction>,
+    path: ValuesPath,
+    mut preimage: super::FailValueRequirement,
+    requires_presence: bool,
+    guards: GuardConjunction,
+    folded: &FoldedRequirement,
+) {
+    if let super::FailValueRequirement::MemberHost {
+        handled_kinds: _,
+        complete_domain,
+    } = &mut preimage
+    {
+        *complete_domain = folded.projection_complete;
+    }
+    let RequirementTarget {
+        path: target_path,
+        kind: target,
+    } = requirement_target(&path);
+    let member = !matches!(target, ContractRequirementTarget::Value);
+    let optional_field = !requires_presence && optional_member_field(&target, &preimage);
+    let fold_self_null = matches!(target, ContractRequirementTarget::Members { .. })
+        && matches!(preimage, super::FailValueRequirement::MemberHost { .. });
+    let guards = if member && guards.iter().any(needs_member_lowering) {
+        let Some(MemberConditions {
+            outer,
+            selector,
+            handles_null,
+        }) = member_conditions(
+            &guards,
+            &target_path,
+            optional_field.then_some(&path),
+            fold_self_null,
+        )
+        else {
+            return;
+        };
+        if handles_null {
+            add_handled_null(&mut preimage);
+        }
+        if let Some(selector) = selector {
+            if !folded.covered {
+                emit_selected_member_requirement(
+                    &mut path_accumulator(paths, &target_path).requirement_implications,
+                    target,
+                    outer,
+                    selector,
+                    preimage,
+                    requires_presence,
+                );
+            }
+            return;
+        }
+        outer
+    } else {
+        guards
+    };
+    if matches!(target, ContractRequirementTarget::MembersAt { .. })
+        && !requires_presence
+        && !optional_field
+    {
+        return;
+    }
+    if !folded.covered {
+        path_accumulator(paths, &target_path)
+            .requirement_implications
+            .push(ContractRequirementImplication::from_conjunction(
+                guards.clone(),
+                target,
+                vec![preimage],
+            ));
+    }
+    if requires_presence && !member && !folded.absence_covered {
+        let mut clause = guards;
+        clause.push(ConditionalGuard::Absent { path });
+        terminal_clauses.push(clause);
     }
 }
 
@@ -392,7 +413,7 @@ fn emit_selected_member_requirement(
     requirements: &mut Vec<ContractRequirementImplication>,
     target: ContractRequirementTarget,
     outer: GuardConjunction,
-    selector: Vec<String>,
+    selector: ConditionalGuard,
     preimage: super::FailValueRequirement,
     requires_presence: bool,
 ) {
@@ -407,8 +428,8 @@ fn emit_selected_member_requirement(
     if requires_presence && !target_path.is_empty() {
         requirements.push(ContractRequirementImplication::from_conjunction(
             outer.clone(),
-            ContractRequirementTarget::MembersAtWhereTruthy {
-                guard_path: selector.clone(),
+            ContractRequirementTarget::MembersAtWhere {
+                guard: selector.clone(),
                 target_path: Vec::new(),
                 allow_integer,
             },
@@ -419,8 +440,8 @@ fn emit_selected_member_requirement(
     }
     requirements.push(ContractRequirementImplication::from_conjunction(
         outer,
-        ContractRequirementTarget::MembersAtWhereTruthy {
-            guard_path: selector,
+        ContractRequirementTarget::MembersAtWhere {
+            guard: selector,
             target_path,
             allow_integer,
         },
@@ -430,19 +451,53 @@ fn emit_selected_member_requirement(
 
 struct MemberConditions {
     outer: GuardConjunction,
-    selector: Option<Vec<String>>,
+    selector: Option<ConditionalGuard>,
+    handles_null: bool,
+}
+
+fn add_handled_null(preimage: &mut super::FailValueRequirement) {
+    if let super::FailValueRequirement::MemberHost {
+        handled_kinds,
+        complete_domain: _,
+    } = preimage
+        && !handled_kinds.iter().any(|kind| kind == "null")
+    {
+        handled_kinds.push("null".to_owned());
+        handled_kinds.sort();
+    }
+}
+
+fn is_not_null_for(guard: &ConditionalGuard, target: &ValuesPath) -> bool {
+    match guard {
+        ConditionalGuard::NotEq {
+            path,
+            value: helm_schema_core::GuardValue::Null,
+        } => path == target,
+        ConditionalGuard::Not(inner) => match inner.as_ref() {
+            ConditionalGuard::Eq {
+                path,
+                value: helm_schema_core::GuardValue::Null,
+            } => path == target,
+            ConditionalGuard::TypeIs { path, schema_type } => {
+                path == target && schema_type == "null"
+            }
+            _ => false,
+        },
+        _ => false,
+    }
 }
 
 fn member_conditions(
     guards: &GuardConjunction,
     collection: &ValuesPath,
     optional_field: Option<&ValuesPath>,
+    fold_self_null: bool,
 ) -> Option<MemberConditions> {
     let mut member = collection.clone();
     member.push_each_member();
-    let mut selector = None;
-    let mut present = Vec::new();
+    let mut selected = Vec::new();
     let mut outer = Vec::new();
+    let mut handles_null = false;
     for guard in guards {
         if !needs_member_lowering(guard) {
             outer.push(guard.clone());
@@ -478,46 +533,41 @@ fn member_conditions(
                 outer.push(literal);
                 continue;
             }
-            // The optional leaf schema already admits absence and null.
             if let ConditionalGuard::Not(test) = &literal
                 && let ConditionalGuard::Absent { path } = test.as_ref()
+                && (path == &member || optional_field == Some(path))
             {
-                if optional_field != Some(path) {
-                    present.push(path.clone());
-                }
                 continue;
             }
-            let (ConditionalGuard::Truthy { path } | ConditionalGuard::With { path }) = literal
-            else {
-                return None;
-            };
-            if !(path == member || path.is_descendant_of(&member)) || selector.is_some() {
+            if fold_self_null && is_not_null_for(&literal, &member) {
+                handles_null = true;
+                continue;
+            }
+            if !literal.value_paths().iter().all(|path| {
+                (path == &member || path.is_descendant_of(&member))
+                    && path
+                        .segments()
+                        .skip(member.segments().len())
+                        .all(|s| !s.is_each_member())
+            }) {
                 return None;
             }
-            selector = Some(path);
+            selected.push(literal.map_value_paths(&mut |path| {
+                ValuesPath::from_segments(path.segments().skip(member.segments().len()).cloned())
+            }));
         }
     }
-    // A truthy selection already proves the presence of its input and its ancestors.
-    if !present.iter().all(|path| {
-        selector
-            .as_ref()
-            .is_some_and(|selector| selector == path || selector.is_descendant_of(path))
-    }) {
-        return None;
-    }
-    let selector = if let Some(path) = selector {
-        Some(
-            path.segments()
-                .skip(member.segments().len())
-                .map(|segment| segment.literal().map(|_| segment.encode_component()))
-                .collect::<Option<_>>()?,
-        )
-    } else {
-        None
+    selected.sort();
+    selected.dedup();
+    let selector = match selected.len() {
+        0 => None,
+        1 => selected.pop(),
+        _ => Some(ConditionalGuard::AllOf(selected.into())),
     };
     Some(MemberConditions {
         outer: outer.into(),
         selector,
+        handles_null,
     })
 }
 
@@ -712,6 +762,35 @@ fn existing_coverage(
                     }
                 }
             }
+            if let Some(parent) = key.path.item_parent()
+                && let Some(accumulator) = paths.get(&parent)
+            {
+                *remaining = remaining.checked_sub(accumulator.requirement_implications.len())?;
+                for implication in &accumulator.requirement_implications {
+                    *remaining = remaining.checked_sub(implication.requirements.len())?;
+                    if !matches!(
+                        implication.target,
+                        ContractRequirementTarget::Members { .. }
+                    ) {
+                        continue;
+                    }
+                    let exact = implication
+                        .requirements
+                        .iter()
+                        .any(|old| same_preimage(old, preimage));
+                    let non_nil = implication
+                        .requirements
+                        .iter()
+                        .any(|old| nullable_preimage(old, preimage));
+                    if exact || non_nil {
+                        body.extend(coverage_predicate(
+                            &implication.outer_guards,
+                            (!exact).then_some(&key.path),
+                            remaining,
+                        ));
+                    }
+                }
+            }
         }
         ConsumptionDomain::KnownFailure => {
             *remaining = remaining.checked_sub(terminal.len())?;
@@ -814,6 +893,19 @@ fn nullable_preimage(old: &super::FailValueRequirement, new: &super::FailValueRe
         }
         (FailValueRequirement::SchemaType(kind), FailValueRequirement::MemberHost { .. }) => {
             kind == "object"
+        }
+        (
+            FailValueRequirement::MemberHost {
+                handled_kinds: old,
+                complete_domain: _,
+            },
+            FailValueRequirement::MemberHost {
+                handled_kinds: new,
+                complete_domain: _,
+            },
+        ) => {
+            old.iter().any(|kind| kind == "null")
+                && old.iter().all(|kind| kind == "null" || new.contains(kind))
         }
         _ => false,
     }

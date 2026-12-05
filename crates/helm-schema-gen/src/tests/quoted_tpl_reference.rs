@@ -334,7 +334,7 @@ pub(super) fn formatted(path: &ValuesPath, memo: &PredicateMemo) -> States {
         for (end, pattern) in patterns(state, domain, depth, &[""]).iter() {
             let mut guards = vec![Predicate::from(Guard::MatchesValue {
                 path: path.clone(),
-                pattern: pattern.clone(),
+                pattern: pattern.clone().into(),
             })];
             if domain == Domain::SingletonMap {
                 guards.push(Predicate::from(Guard::AtMostOneMember {

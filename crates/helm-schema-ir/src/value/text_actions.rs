@@ -390,6 +390,12 @@ impl Query<'_> {
         if !self.charge(depth) {
             return TextShape::unknown();
         }
+        if let Some(contents) = self.selected_contents(frozen, depth) {
+            return TextShape {
+                opener: contents,
+                ..TextShape::unknown()
+            };
+        }
         self.string_node(frozen, depth)
     }
 
@@ -533,6 +539,7 @@ impl Query<'_> {
             | ValueOperation::Decode(_)
             | ValueOperation::SplitLiteral { separator: _ }
             | ValueOperation::SplitSegment(_)
+            | ValueOperation::Item(_)
             | ValueOperation::Member(_)
             | ValueOperation::Pick(_)
             | ValueOperation::Merge { overwrite: _ }
@@ -861,12 +868,55 @@ impl Query<'_> {
         shape
     }
 
+    fn selected_contents(&mut self, value: &FrozenValue, depth: usize) -> Option<TruthCondition> {
+        let mut current = value;
+        let mut depth = depth;
+        while let Some(derivation) = current.value.operation_preimage() {
+            if !self.charge(depth) {
+                return None;
+            }
+            depth += 1;
+            match &derivation.operation {
+                ValueOperation::Member(_) => current = &derivation.source,
+                ValueOperation::Item(_) => {
+                    let source = &derivation.source;
+                    let path = source.identity()?;
+                    let present = FrozenValue::at(Rc::clone(&value.heap), source.value.clone());
+                    let mut member = path.clone();
+                    member.push_each_member();
+                    if !self.original_input(source)
+                        || !self.original_input(&present)
+                        || value.heap.member_input_may_be_written(
+                            &member,
+                            super::heap_snapshot::MemberRead::Contents,
+                        )
+                    {
+                        return None;
+                    }
+                    let clean = Predicate::from(Guard::MatchesValue {
+                        path: path.clone(),
+                        pattern: ValuePattern::TemplateActionFree.into(),
+                    });
+                    return Some(TruthCondition::from_subsets_with_memo(
+                        Predicate::False,
+                        clean,
+                        false,
+                        self.memo,
+                    ));
+                }
+                _ => return None,
+            }
+        }
+        None
+    }
+
     fn original_input(&mut self, frozen: &FrozenValue) -> bool {
         let Some(path) = frozen.identity() else {
             return false;
         };
         let inputs = self.inputs;
-        let mut query = super::relationship::RelationshipQuery::new(inputs, self.remaining);
+        let mut query =
+            super::relationship::RelationshipQuery::new(inputs, self.memo, self.remaining);
         let unchanged = query.original_unchanged(path, &frozen.heap);
         self.remaining = self.remaining.saturating_sub(query.work());
         unchanged
@@ -878,7 +928,8 @@ impl Query<'_> {
         }
         let mut opener = self.json(value, depth + 1, &mut BTreeSet::new());
         let inputs = self.inputs;
-        let mut encoding = super::relationship::RelationshipQuery::new(inputs, self.remaining);
+        let mut encoding =
+            super::relationship::RelationshipQuery::new(inputs, self.memo, self.remaining);
         let encodable = encoding.serializable_value(&value.value, &value.heap);
         self.remaining = self.remaining.saturating_sub(encoding.work());
         // The pretty encoder writes invalid UTF-8 as binary, which can hide an opener.
@@ -898,7 +949,8 @@ impl Query<'_> {
         let mut shape = TextShape::literal("json");
         shape.opener = self.json(value, depth + 1, &mut BTreeSet::new());
         let inputs = self.inputs;
-        let mut encoding = super::relationship::RelationshipQuery::new(inputs, self.remaining);
+        let mut encoding =
+            super::relationship::RelationshipQuery::new(inputs, self.memo, self.remaining);
         let encodable = encoding.serializable_value(&value.value, &value.heap);
         self.remaining = self.remaining.saturating_sub(encoding.work());
         if !encodable {
@@ -986,7 +1038,8 @@ impl Query<'_> {
 
     fn structural_json(&mut self, frozen: &FrozenValue) -> TruthCondition {
         let inputs = self.inputs;
-        let mut query = super::relationship::RelationshipQuery::new(inputs, self.remaining);
+        let mut query =
+            super::relationship::RelationshipQuery::new(inputs, self.memo, self.remaining);
         let view = query.value(frozen, &[]);
         self.remaining = self.remaining.saturating_sub(query.work());
         if view.unknown != Predicate::False {
@@ -1010,7 +1063,7 @@ impl Query<'_> {
                 }),
                 Predicate::from(Guard::MatchesValue {
                     path: payload.source.as_ref().clone(),
-                    pattern: ValuePattern::TemplateActionFree,
+                    pattern: ValuePattern::TemplateActionFree.into(),
                 }),
             ])
             .negated(),
@@ -1063,7 +1116,7 @@ impl super::json_query::Fact for ActionContents<'_, '_> {
                 Predicate::from(Guard::Absent { path: path.clone() }),
                 Predicate::from(Guard::MatchesValue {
                     path: path.clone(),
-                    pattern: ValuePattern::TemplateActionFree,
+                    pattern: ValuePattern::TemplateActionFree.into(),
                 }),
             ])
             .negated(),
@@ -1104,6 +1157,9 @@ impl super::json_query::Fact for ActionContents<'_, '_> {
         };
         let heap = heap.shared()?;
         let frozen = FrozenValue::at(Rc::clone(heap), value.clone());
+        if let Some(contents) = self.query.selected_contents(&frozen, depth) {
+            return Some(contents);
+        }
         if self.query.original_input(&frozen)
             && let Some(path) = value.identity()
         {
@@ -1112,7 +1168,7 @@ impl super::json_query::Fact for ActionContents<'_, '_> {
                     Predicate::from(Guard::Absent { path: path.clone() }),
                     Predicate::from(Guard::MatchesValue {
                         path: path.clone(),
-                        pattern: ValuePattern::TemplateActionFree,
+                        pattern: ValuePattern::TemplateActionFree.into(),
                     }),
                 ])
                 .negated(),

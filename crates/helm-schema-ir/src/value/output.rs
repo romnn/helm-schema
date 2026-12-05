@@ -746,8 +746,12 @@ impl ExecutedSite {
             return uses;
         }
         let inputs = self.condition.arena.input_objects.borrow();
-        let raw_inputs = super::relationship::RelationshipQuery::new(&inputs, 1024)
-            .raw_format_inputs(&self.value);
+        let raw_inputs = super::relationship::RelationshipQuery::new(
+            &inputs,
+            &self.condition.arena.predicate_memo,
+            1024,
+        )
+        .raw_format_inputs(&self.value);
         for super::RawFormatInput { condition, path } in &raw_inputs {
             for (schema_type, kind) in [
                 ("object", crate::ValueKind::GoFormattedMap),
@@ -1092,10 +1096,27 @@ impl CountThreshold {
 
     fn below(
         &mut self,
-        expression: &std::rc::Rc<CountExpression>,
-        threshold: usize,
+        mut expression: &std::rc::Rc<CountExpression>,
+        mut threshold: usize,
         arena: &super::Arena,
     ) -> Result<super::guard::RuntimeGuard, super::BoundReason> {
+        // Walk unshared `Increment` chains iteratively without hashing unreachable links.
+        while let CountExpressionKind::Increment(source) = &expression.kind
+            && std::rc::Rc::strong_count(expression) == 1
+        {
+            if expression.minimum >= threshold {
+                return Ok(super::guard::RuntimeGuard::False);
+            }
+            if expression.maximum < threshold {
+                return Ok(super::guard::RuntimeGuard::True);
+            }
+            self.remaining = self
+                .remaining
+                .checked_sub(1)
+                .ok_or(super::BoundReason::BudgetNodes)?;
+            expression = source;
+            threshold = threshold.saturating_sub(1);
+        }
         if expression.minimum >= threshold {
             return Ok(super::guard::RuntimeGuard::False);
         }
@@ -2046,6 +2067,7 @@ fn capture_member_host(
         ]),
         ranged,
         kind: crate::observed_facts::CaptureKind::MemberAccess {
+            path: read.path.clone(),
             handled_kinds: if allows_nil {
                 BTreeSet::from(["null".to_owned()])
             } else {

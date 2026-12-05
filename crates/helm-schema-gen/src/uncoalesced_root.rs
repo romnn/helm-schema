@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 use std::cell::{OnceCell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -16,8 +16,7 @@ use serde_yaml::Value as YamlValue;
 
 use crate::condition_encoding::{
     AbsenceDefaults, CompoundGuardId, ConditionFragmentCache, ConditionPolarity,
-    DependencyPresence, EncodedConditionPlan, EncodedConjunction, evaluate_guard_set_on_values,
-    input_path_present_condition,
+    DependencyPresence, EncodedConditionPlan, EncodedConjunction, input_path_present_condition,
 };
 use crate::emission_report::{LintDocument, LintOutcome, LintWithdrawal};
 use crate::lint_validators::{ConstraintValidator, LintValidators};
@@ -290,6 +289,7 @@ pub(crate) struct UncoalescedRootGate<'a> {
     tested_guard_paths: RefCell<HashMap<CompoundGuardId, TestedGuardPaths>>,
     dependency_guard_ignores: RefCell<HashMap<(CompoundGuardId, ValuesPath, usize, usize), bool>>,
     floor_validity_holds: RefCell<HashMap<helm_schema_core::Validity, bool>>,
+    floor_compound_holds: RefCell<HashMap<CompoundGuardId, (ConditionalGuard, bool)>>,
     validity_overlaps_unknown: RefCell<HashMap<helm_schema_core::Validity, bool>>,
 }
 
@@ -333,6 +333,7 @@ impl<'a> UncoalescedRootGate<'a> {
             tested_guard_paths: RefCell::default(),
             dependency_guard_ignores: RefCell::default(),
             floor_validity_holds: RefCell::default(),
+            floor_compound_holds: RefCell::default(),
             validity_overlaps_unknown: RefCell::default(),
         }
     }
@@ -485,6 +486,7 @@ impl<'a> UncoalescedRootGate<'a> {
         *self.floor_overrides.get_mut() = FloorOverrideCache::default();
         *self.tested_guard_paths.get_mut() = HashMap::new();
         *self.floor_validity_holds.get_mut() = HashMap::new();
+        *self.floor_compound_holds.get_mut() = HashMap::new();
         *self.validity_overlaps_unknown.get_mut() = HashMap::new();
         self.conditions.get_mut().clear_pre_materialization_caches();
     }
@@ -1001,6 +1003,16 @@ impl<'a> UncoalescedRootGate<'a> {
                 .insert(head.clone(), holds);
             return holds;
         }
+        if let Some(id) = CompoundGuardId::of(guard) {
+            if let Some((_, cached)) = self.floor_compound_holds.borrow().get(&id) {
+                return *cached;
+            }
+            let holds = holds_on(guard, floor);
+            self.floor_compound_holds
+                .borrow_mut()
+                .insert(id, (guard.clone(), holds));
+            return holds;
+        }
         holds_on(guard, floor)
     }
 
@@ -1232,7 +1244,7 @@ impl<'a> UncoalescedRootGate<'a> {
     fn tested_guard_paths(&self, guard: &ConditionalGuard) -> Rc<BTreeSet<ValuesPath>> {
         let collect = || {
             let mut paths = guard.value_paths();
-            collect_tested_keys(guard, &mut paths);
+            collect_tested_keys(guard, &mut paths, &mut HashSet::new());
             Rc::new(paths)
         };
         let Some(id) = CompoundGuardId::of(guard) else {
@@ -1325,9 +1337,9 @@ impl<'a> UncoalescedRootGate<'a> {
                     }
                 }
                 if under_dependency {
-                    let segments = path.segments().collect::<Vec<_>>();
-                    if presence_at(raw, &segments) != Presence::Value
-                        && presence_at(self.coalesced_defaults, &segments) == Presence::Value
+                    let segments = path.as_slice();
+                    if presence_at(raw, segments) != Presence::Value
+                        && presence_at(self.coalesced_defaults, segments) == Presence::Value
                     {
                         let ignores = if let Some(id) = guard_id {
                             let key = (id, path.clone(), composed_addr, runtime_addr);
@@ -1384,9 +1396,9 @@ impl<'a> UncoalescedRootGate<'a> {
         }
         collect_property_paths(then_value, anchor, &mut candidates);
         for path in candidates {
-            let segments = path.segments().collect::<Vec<_>>();
-            let judged_state = presence_at(judged, &segments);
-            let coalesced_state = presence_at(self.coalesced_defaults, &segments);
+            let segments = path.as_slice();
+            let judged_state = presence_at(judged, segments);
+            let coalesced_state = presence_at(self.coalesced_defaults, segments);
             let differs = matches!(
                 (judged_state, coalesced_state),
                 (Presence::Missing | Presence::Null, Presence::Value)
@@ -1847,36 +1859,89 @@ fn requirement_requires_a_deciding_absence(
 /// needed to switch it on. A guard over ranged members, or one the typed
 /// evaluator cannot decide, counts as switchable.
 fn holds_on(guard: &ConditionalGuard, floor: &YamlValue) -> bool {
-    if let ConditionalGuard::Validity(head) = guard {
-        if head
+    if guard_has_each_member(guard, &mut HashSet::new()) {
+        return false;
+    }
+    crate::condition_encoding::evaluate_guard_on_known_values(guard, floor) == Some(true)
+}
+
+fn guard_has_each_member(guard: &ConditionalGuard, visited: &mut HashSet<CompoundGuardId>) -> bool {
+    if let Some(id) = CompoundGuardId::of(guard)
+        && !visited.insert(id)
+    {
+        return false;
+    }
+    match guard {
+        ConditionalGuard::Truthy { path }
+        | ConditionalGuard::With { path }
+        | ConditionalGuard::Eq { path, value: _ }
+        | ConditionalGuard::NotEq { path, value: _ }
+        | ConditionalGuard::Absent { path }
+        | ConditionalGuard::TypeIs {
+            path,
+            schema_type: _,
+        }
+        | ConditionalGuard::MatchesPattern { path, pattern: _ }
+        | ConditionalGuard::MatchesValue { path, pattern: _ }
+        | ConditionalGuard::CollectionPattern {
+            path,
+            domain: _,
+            quantifier: _,
+            pattern: _,
+        }
+        | ConditionalGuard::IntGt { path, bound: _ }
+        | ConditionalGuard::IntLt { path, bound: _ }
+        | ConditionalGuard::HasKey { path, key: _ }
+        | ConditionalGuard::ContainsMemberEquals {
+            path,
+            member: _,
+            value: _,
+        }
+        | ConditionalGuard::ContainsTruthyMember { path, member: _ }
+        | ConditionalGuard::ContainsEquals { path, value: _ }
+        | ConditionalGuard::AtMostOneMember { path }
+        | ConditionalGuard::MinMembers { path, bound: _ } => {
+            path.segments().any(Segment::is_each_member)
+        }
+        ConditionalGuard::Validity(head) => head
             .value_paths_ref()
             .iter()
-            .any(|path| path.segments().any(Segment::is_each_member))
-        {
-            return false;
-        }
-    } else {
-        for path in guard.value_paths() {
-            if path.segments().any(Segment::is_each_member) {
-                return false;
-            }
-        }
+            .any(|path| path.segments().any(Segment::is_each_member)),
+        ConditionalGuard::Not(inner) => guard_has_each_member(inner, visited),
+        ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => guards
+            .iter()
+            .any(|child| guard_has_each_member(child, visited)),
+        ConditionalGuard::Decision(graph) => graph
+            .decisions()
+            .iter()
+            .any(|node| guard_has_each_member(&node.test, visited)),
+        ConditionalGuard::Requirement(graph) => graph
+            .guards()
+            .any(|child| guard_has_each_member(child, visited)),
     }
-    evaluate_guard_set_on_values(std::slice::from_ref(guard), floor) == Some(true)
 }
 
 /// The members a `hasKey` test inside `guard` looks up.
-fn collect_tested_keys(guard: &ConditionalGuard, paths: &mut BTreeSet<ValuesPath>) {
+fn collect_tested_keys(
+    guard: &ConditionalGuard,
+    paths: &mut BTreeSet<ValuesPath>,
+    visited: &mut HashSet<CompoundGuardId>,
+) {
+    if let Some(id) = CompoundGuardId::of(guard)
+        && !visited.insert(id)
+    {
+        return;
+    }
     match guard {
         ConditionalGuard::HasKey { path, key } => {
             let mut member = path.clone();
             member.push(key.as_str());
             paths.insert(member);
         }
-        ConditionalGuard::Not(inner) => collect_tested_keys(inner, paths),
+        ConditionalGuard::Not(inner) => collect_tested_keys(inner, paths, visited),
         ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => {
             for guard in guards.iter() {
-                collect_tested_keys(guard, paths);
+                collect_tested_keys(guard, paths, visited);
             }
         }
         ConditionalGuard::Decision(graph) => {
@@ -1886,12 +1951,12 @@ fn collect_tested_keys(guard: &ConditionalGuard, paths: &mut BTreeSet<ValuesPath
                 when_false: _,
             } in graph.decisions()
             {
-                collect_tested_keys(test, paths);
+                collect_tested_keys(test, paths, visited);
             }
         }
         ConditionalGuard::Requirement(graph) => {
             for guard in graph.guards() {
-                collect_tested_keys(guard, paths);
+                collect_tested_keys(guard, paths, visited);
             }
         }
         _ => {}
@@ -2185,7 +2250,7 @@ enum Presence {
 
 /// What `value` holds at `segments`; a ranged segment asks whether any
 /// member holds a value there.
-fn presence_at(value: &Value, segments: &[&Segment]) -> Presence {
+fn presence_at(value: &Value, segments: &[Segment]) -> Presence {
     let Some((head, tail)) = segments.split_first() else {
         return match value {
             Value::Null => Presence::Null,

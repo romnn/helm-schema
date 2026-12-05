@@ -1,8 +1,108 @@
 use color_eyre::eyre::{self, OptionExt as _};
-use indoc::indoc;
+use indoc::{formatdoc, indoc};
 use test_util::prelude::sim_assert_eq;
 
 use super::*;
+
+#[test]
+fn selected_receivers_keep_the_index_and_the_range_member() {
+    let src = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: test}
+        data:
+          result: '{{ if .Values.index }}{{ $context := index (.Values.contexts | toJson | fromJsonArray) 0 }}{{ get $context "creds" }}{{ end }}'
+          grouped: '{{ range $m := .Values.members }}{{ ($m.child).port }}{{ end }}'
+    "#};
+    let schema = schema_for(parse_ir(src));
+    for (instance, renders) in [
+        (
+            serde_json::json!({"index": true, "contexts": [{"creds":"c"},3]}),
+            true,
+        ),
+        (
+            serde_json::json!({"index": true, "contexts": [3,{"creds":"c"}]}),
+            false,
+        ),
+        (serde_json::json!({"index": true, "contexts": [null]}), true),
+        (serde_json::json!({"index": false, "contexts": [3]}), true),
+        (serde_json::json!({"members":[{},{"child":null}]}), true),
+        (
+            serde_json::json!({"members":[{"child":{}},{"child":3}]}),
+            false,
+        ),
+        (serde_json::json!({"members":[null]}), false),
+    ] {
+        sim_assert_eq!(have: schema_accepts_instance(&schema, &instance), want: renders, "{instance}");
+    }
+}
+
+#[test]
+fn reached_index_requires_an_array_receiver() {
+    for ordinal in [0, 1] {
+        let src = formatdoc! {r#"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {{name: test}}
+            data:
+              result: '{{{{ if .Values.index }}}}{{{{ $context := index (.Values.contexts | toJson | fromJsonArray) {ordinal} }}}}{{{{ get $context "creds" }}}}{{{{ end }}}}'
+        "#};
+        let schema = schema_for(parse_ir(&src));
+        for (contexts, renders) in [
+            (serde_json::json!({}), false),
+            (serde_json::json!({"contexts": null}), false),
+            (serde_json::json!({"contexts": "long string"}), false),
+            (serde_json::json!({"contexts": {"1": {}}}), false),
+            (serde_json::json!({"contexts": []}), false),
+            (
+                serde_json::json!({"contexts": [{"creds": "c"}]}),
+                ordinal == 0,
+            ),
+            (
+                serde_json::json!({"contexts": [{"creds": "c"}, {"creds": "d"}, 3]}),
+                true,
+            ),
+        ] {
+            for enabled in [true, false] {
+                let mut instance = contexts.clone();
+                instance["index"] = serde_json::json!(enabled);
+                sim_assert_eq!(have: schema_accepts_instance(&schema, &instance), want: !enabled || renders, "ordinal {ordinal}, {instance}");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_indexed_field_keeps_its_value_across_a_later_write() {
+    let src = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: test}
+        data:
+          result: '{{ if .Values.read }}{{ $item := index .Values.rows 0 }}{{ $host := ($item).creds }}{{ if .Values.replace }}{{ $_ := set $item "creds" (dict) }}{{ end }}{{ get $host "key" | toJson }}{{ end }}'
+    "#};
+    let schema = schema_for(parse_ir(src));
+    for (instance, renders) in [
+        (serde_json::json!({"read": true, "rows": []}), false),
+        (serde_json::json!({"read": true, "rows": [3]}), false),
+        (serde_json::json!({"read": true, "rows": [null]}), true),
+        (serde_json::json!({"read": true, "rows": [{}]}), true),
+        (
+            serde_json::json!({"read": true, "rows": [{"creds": {}}, 3]}),
+            true,
+        ),
+        (
+            serde_json::json!({"read": true, "replace": true, "rows": [{"creds": 3}]}),
+            false,
+        ),
+        (
+            serde_json::json!({"read": false, "rows": [{"creds": 3}]}),
+            true,
+        ),
+    ] {
+        sim_assert_eq!(have: schema_accepts_instance(&schema, &instance), want: renders, "{instance}");
+    }
+}
 
 /// A grouped map argument tolerates nil without widening its concrete kind domain.
 #[test]

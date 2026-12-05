@@ -251,7 +251,7 @@ impl KubernetesJsonSchemaProvider {
                 // The first document answers, as in `lookup`; one whose root does not resolve
                 // defines nothing.
                 let (release, document) =
-                    self.resolve_loaded_doc_path(loaded, &YamlPath::default())?;
+                    self.resolve_loaded_doc_path(loaded, &YamlPath::default());
                 return Some(ReleaseDefinition {
                     release,
                     source: ReleaseSchemaSource::Document(Box::new(document?)),
@@ -354,7 +354,7 @@ impl KubernetesJsonSchemaProvider {
         path: &YamlPath,
     ) -> Option<(String, Option<ProviderSchemaFragment>)> {
         let loaded = self.load_resource_doc(resource)?;
-        self.resolve_loaded_doc_path(loaded, path)
+        Some(self.resolve_loaded_doc_path(loaded, path))
     }
 
     /// The fragment at `path` of a loaded resource document, with the release it came from.
@@ -362,7 +362,7 @@ impl KubernetesJsonSchemaProvider {
         &self,
         loaded: LoadedK8sSchemaDoc,
         path: &YamlPath,
-    ) -> Option<(String, Option<ProviderSchemaFragment>)> {
+    ) -> (String, Option<ProviderSchemaFragment>) {
         let LoadedK8sSchemaDoc {
             source,
             version,
@@ -372,11 +372,13 @@ impl KubernetesJsonSchemaProvider {
         let mut ctx = ResolveCtx::new(
             |next_filename| self.try_load_from_source(&source, &version, next_filename),
             filename.clone(),
-            doc,
+            doc.clone(),
         );
-        let root_doc = ctx.doc(&filename)?.clone();
         let schema_node = descend_schema_path_expanding_leaf_with_location(
-            &mut ctx, &filename, &root_doc, &path.0,
+            &mut ctx,
+            &filename,
+            doc.root(),
+            &path.0,
         );
         let fragment = schema_node.map(|schema_node| {
             let source = ProviderSchemaSource::kubernetes_openapi(
@@ -385,14 +387,19 @@ impl KubernetesJsonSchemaProvider {
                 schema_node.location().filename(),
                 schema_node.location().pointer(),
             );
-            let source_schema = schema_node.source_schema().clone();
             let definition_schema =
                 bundled_definition_schema_for_source_leaf(&mut ctx, &schema_node);
-            ProviderSchemaFragment::new(schema_node.schema().clone())
-                .with_required_in_parent(schema_node.required_in_parent())
+            let super::resolve_ctx::ResolvedSchemaLeaf {
+                location: _,
+                source_schema,
+                schema,
+                required_in_parent,
+            } = schema_node;
+            ProviderSchemaFragment::new(schema)
+                .with_required_in_parent(required_in_parent)
                 .with_source_definition_schema(source, source_schema, definition_schema)
         });
-        Some((version, fragment))
+        (version, fragment)
     }
 
     /// Single-probe upstream-first lookup with tri-state outcome. The

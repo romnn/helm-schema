@@ -2302,7 +2302,11 @@ fn values_fallback_source(
         return None;
     };
     let inputs = state.heap.arena.input_objects.borrow();
-    let query = super::relationship::RelationshipQuery::new(&inputs, 1024);
+    let query = super::relationship::RelationshipQuery::new(
+        &inputs,
+        &state.heap.arena.predicate_memo,
+        1024,
+    );
     let source_path = query.fallback_source_path(&fallback.value, &state.heap.version)?;
     let target_path = query.fallback_source_path(&supplied.value, &state.heap.version)?;
     (target_path.segments().next().is_none() && source_path.segments().next().is_some()).then_some(

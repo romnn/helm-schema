@@ -125,14 +125,22 @@ pub(crate) fn prune_unreachable_provider_definitions(
     document: &SchemaDocument,
     definitions_by_name: &mut BTreeMap<String, Value>,
 ) -> usize {
-    let mut reachable = BTreeSet::new();
+    let mut reachable = std::collections::HashSet::<&str>::new();
+    let mut pending = Vec::<&str>::new();
     document.visit_embedded_values(&mut |value| {
-        collect_referenced_definitions(value, definitions_by_name, &mut reachable);
+        collect_referenced_definitions_borrowed(
+            value,
+            definitions_by_name,
+            &mut reachable,
+            &mut pending,
+        );
     });
-    close_over_definition_references(&mut reachable, definitions_by_name);
+    close_over_definition_references_borrowed(&mut reachable, &mut pending, definitions_by_name);
 
+    let keep: std::collections::HashSet<String> =
+        reachable.into_iter().map(str::to_owned).collect();
     let before = definitions_by_name.len();
-    definitions_by_name.retain(|name, _| reachable.contains(name));
+    definitions_by_name.retain(|name, _| keep.contains(name));
     before - definitions_by_name.len()
 }
 
@@ -141,67 +149,102 @@ pub(crate) fn definitions_reachable_from(
     schema: &Value,
     definitions_by_name: &BTreeMap<String, Value>,
 ) -> BTreeMap<String, Value> {
-    let mut reachable = BTreeSet::new();
-    collect_referenced_definitions(schema, definitions_by_name, &mut reachable);
-    close_over_definition_references(&mut reachable, definitions_by_name);
+    let mut reachable = std::collections::HashSet::<&str>::new();
+    let mut pending = Vec::<&str>::new();
+    collect_referenced_definitions_borrowed(
+        schema,
+        definitions_by_name,
+        &mut reachable,
+        &mut pending,
+    );
+    close_over_definition_references_borrowed(&mut reachable, &mut pending, definitions_by_name);
     let mut definitions = BTreeMap::new();
     for name in reachable {
-        if let Some(definition) = definitions_by_name.get(&name) {
-            definitions.insert(name, definition.clone());
+        if let Some(definition) = definitions_by_name.get(name) {
+            definitions.insert(name.to_owned(), definition.clone());
         }
     }
     definitions
 }
 
-fn close_over_definition_references(
-    reachable: &mut BTreeSet<String>,
-    definitions_by_name: &BTreeMap<String, Value>,
+fn close_over_definition_references_borrowed<'a>(
+    reachable: &mut std::collections::HashSet<&'a str>,
+    pending: &mut Vec<&'a str>,
+    definitions_by_name: &'a BTreeMap<String, Value>,
 ) {
-    let mut pending = reachable.iter().cloned().collect::<Vec<_>>();
     while let Some(name) = pending.pop() {
-        let Some(definition) = definitions_by_name.get(&name) else {
+        let Some(definition) = definitions_by_name.get(name) else {
             continue;
         };
-        let mut referenced = BTreeSet::new();
-        collect_referenced_definitions(definition, definitions_by_name, &mut referenced);
-        for referenced_name in referenced {
-            if reachable.insert(referenced_name.clone()) {
-                pending.push(referenced_name);
-            }
-        }
+        collect_referenced_definitions_borrowed(
+            definition,
+            definitions_by_name,
+            reachable,
+            pending,
+        );
     }
 }
 
-fn collect_referenced_definitions(
+fn collect_referenced_definitions_borrowed<'a>(
     value: &Value,
-    definitions_by_name: &BTreeMap<String, Value>,
-    referenced: &mut BTreeSet<String>,
+    definitions_by_name: &'a BTreeMap<String, Value>,
+    reachable: &mut std::collections::HashSet<&'a str>,
+    pending: &mut Vec<&'a str>,
 ) {
     match value {
         Value::Object(object) => {
-            if let Some(reference) = object.get("$ref").and_then(Value::as_str)
-                && let Some(name) = root_definition_name(reference)
-                && definitions_by_name.contains_key(&name)
-            {
-                referenced.insert(name);
-            }
-            for child in object.values() {
-                collect_referenced_definitions(child, definitions_by_name, referenced);
+            for (key, child) in object {
+                if key == "$ref"
+                    && let Value::String(reference) = child
+                {
+                    if let Some(name) = root_definition_name(reference)
+                        && let Some((stored, _)) = definitions_by_name.get_key_value(name.as_ref())
+                        && reachable.insert(stored.as_str())
+                    {
+                        pending.push(stored.as_str());
+                    }
+                } else if matches!(child, Value::Object(_) | Value::Array(_)) {
+                    collect_referenced_definitions_borrowed(
+                        child,
+                        definitions_by_name,
+                        reachable,
+                        pending,
+                    );
+                }
             }
         }
         Value::Array(items) => {
             for item in items {
-                collect_referenced_definitions(item, definitions_by_name, referenced);
+                if matches!(item, Value::Object(_) | Value::Array(_)) {
+                    collect_referenced_definitions_borrowed(
+                        item,
+                        definitions_by_name,
+                        reachable,
+                        pending,
+                    );
+                }
             }
         }
         _ => {}
     }
 }
 
-fn root_definition_name(reference: &str) -> Option<String> {
+fn is_unencoded_fragment_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/?".contains(&byte)
+}
+
+fn root_definition_name(reference: &str) -> Option<std::borrow::Cow<'_, str>> {
+    if let Some(rest) = reference.strip_prefix("#/definitions/")
+        && rest.bytes().all(is_unencoded_fragment_byte)
+    {
+        let name = rest.split_once('/').map_or(rest, |(first, _)| first);
+        if !name.contains('~') {
+            return Some(std::borrow::Cow::Borrowed(name));
+        }
+    }
     helm_schema_json_schema_walk::parse_definition_reference(reference)
         .filter(|parsed| parsed.keyword == GENERATED_DEFINITIONS)
-        .map(|parsed| parsed.name)
+        .map(|parsed| std::borrow::Cow::Owned(parsed.name))
 }
 
 #[derive(Debug)]

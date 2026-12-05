@@ -383,7 +383,8 @@ fn formatted_collection_conditions(
             pattern: helm_schema_core::ValuePattern::Array {
                 prefix: Vec::new(),
                 items: None,
-            },
+            }
+            .into(),
         })
         .negated(),
     );

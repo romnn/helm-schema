@@ -19,15 +19,22 @@ pub(crate) struct LocalSchemaLeaf {
 }
 
 impl LocalSchemaLeaf {
-    fn from_resolved_leaf(leaf: &ResolvedSchemaLeaf, keep_source: bool) -> Self {
+    fn from_resolved_leaf(leaf: ResolvedSchemaLeaf, keep_source: bool) -> Self {
+        let ResolvedSchemaLeaf {
+            location,
+            source_schema,
+            schema,
+            required_in_parent,
+        } = leaf;
         Self {
-            schema: leaf.schema().clone(),
-            source_schema: keep_source.then(|| leaf.source_schema().clone()),
-            pointer: keep_source.then(|| leaf.location().pointer().to_string()),
-            required_in_parent: leaf.required_in_parent(),
+            schema,
+            source_schema: keep_source.then_some(source_schema),
+            pointer: keep_source.then(|| location.pointer().to_string()),
+            required_in_parent,
         }
     }
 
+    #[cfg(test)]
     #[must_use]
     pub(crate) fn source_schema(&self) -> Option<&Value> {
         self.source_schema.as_ref()
@@ -38,6 +45,7 @@ impl LocalSchemaLeaf {
         self.pointer.as_deref()
     }
 
+    #[cfg(test)]
     #[must_use]
     pub(crate) fn into_schema(self) -> Value {
         self.schema
@@ -49,10 +57,14 @@ pub(crate) fn fragment_for_source_leaf(
     source: Option<ProviderSchemaSource>,
     leaf: LocalSchemaLeaf,
 ) -> ProviderSchemaFragment {
-    let source_schema = leaf.source_schema().cloned();
-    let required_in_parent = leaf.required_in_parent;
+    let LocalSchemaLeaf {
+        schema,
+        source_schema,
+        pointer: _,
+        required_in_parent,
+    } = leaf;
     let mut fragment =
-        ProviderSchemaFragment::new(leaf.into_schema()).with_required_in_parent(required_in_parent);
+        ProviderSchemaFragment::new(schema).with_required_in_parent(required_in_parent);
     match (source, source_schema) {
         (Some(source), Some(source_schema)) => {
             let definition_schema = bundle_source_definition(
@@ -82,9 +94,7 @@ pub(crate) fn lookup_root_metadata_path(
     path: &YamlPath,
     source_for_leaf: impl FnOnce(&LocalSchemaLeaf) -> Option<ProviderSchemaSource>,
 ) -> ProviderLookupResult {
-    let Some(leaf) =
-        descend_schema_path_expanding_leaf_with_root_metadata_source(root.root(), &path.0)
-    else {
+    let Some(leaf) = descend_schema_doc_with_root_metadata_source(root, &path.0) else {
         return ProviderLookupResult::PathUnresolved;
     };
     ProviderLookupResult::Found {
@@ -94,43 +104,51 @@ pub(crate) fn lookup_root_metadata_path(
 }
 
 #[tracing::instrument(skip_all, fields(path_len = path.len()))]
+fn descend_schema_doc_with_root_metadata_source(
+    root: &SchemaDoc,
+    path: &[String],
+) -> Option<LocalSchemaLeaf> {
+    let Some(first_segment) = path.first() else {
+        let enriched_root = SchemaDoc::new(enrich_root_metadata_schema(root.root().clone()));
+        return descend_schema_doc_with_resolver(&enriched_root, enriched_root.root(), &[], false);
+    };
+
+    if first_segment != "metadata" {
+        return descend_schema_doc_with_resolver(root, root.root(), path, true);
+    }
+
+    let metadata = enriched_metadata_schema(root.root());
+    descend_schema_doc_with_resolver(root, &metadata, path.get(1..).unwrap_or_default(), false)
+}
+
+#[cfg(test)]
+#[tracing::instrument(skip_all, fields(path_len = path.len()))]
 pub(crate) fn descend_schema_path_expanding_leaf_with_source(
     root: &Value,
     path: &[String],
 ) -> Option<LocalSchemaLeaf> {
-    descend_schema_path_with_resolver(root, root, path, true)
+    let root_doc = SchemaDoc::new(root.clone());
+    descend_schema_doc_with_resolver(&root_doc, root_doc.root(), path, true)
 }
 
+#[cfg(test)]
 #[tracing::instrument(skip_all, fields(path_len = path.len()))]
 pub(crate) fn descend_schema_path_expanding_leaf_with_root_metadata_source(
     root: &Value,
     path: &[String],
 ) -> Option<LocalSchemaLeaf> {
-    let Some(first_segment) = path.first() else {
-        let enriched_root = enrich_root_metadata_schema(root.clone());
-        return descend_schema_path_with_resolver(&enriched_root, &enriched_root, &[], false);
-    };
-
-    if first_segment != "metadata" {
-        return descend_schema_path_expanding_leaf_with_source(root, path);
-    }
-
-    let metadata = enriched_metadata_schema(root);
-    descend_schema_path_with_resolver(root, &metadata, path.get(1..).unwrap_or_default(), false)
+    let root_doc = SchemaDoc::new(root.clone());
+    descend_schema_doc_with_root_metadata_source(&root_doc, path)
 }
 
-fn descend_schema_path_with_resolver(
-    root: &Value,
+fn descend_schema_doc_with_resolver(
+    root: &SchemaDoc,
     schema: &Value,
     path: &[String],
     keep_source: bool,
 ) -> Option<LocalSchemaLeaf> {
     const LOCAL_DOC: &str = "local";
-    let mut ctx = ResolveCtx::new(
-        |_| None,
-        LOCAL_DOC.to_string(),
-        SchemaDoc::new(root.clone()),
-    );
+    let mut ctx = ResolveCtx::new(|_| None, LOCAL_DOC.to_string(), root.clone());
     let leaf = descend_schema_path_expanding_leaf_with_location(&mut ctx, LOCAL_DOC, schema, path)?;
-    Some(LocalSchemaLeaf::from_resolved_leaf(&leaf, keep_source))
+    Some(LocalSchemaLeaf::from_resolved_leaf(leaf, keep_source))
 }

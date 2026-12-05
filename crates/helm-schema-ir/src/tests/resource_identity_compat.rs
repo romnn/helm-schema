@@ -26,8 +26,9 @@ pub(crate) fn collect_resource_spans(
 ) -> Vec<ResourceSpan> {
     let mut groups: Vec<ResourceGroup> = Vec::new();
     let mut unresolved = Vec::new();
+    let memo = PredicateMemo::new();
     for document in execution.placed_documents() {
-        let projection = ResourceProjection::new(&document, execution);
+        let projection = ResourceProjection::new(&document, execution, &memo);
         for index in projection.roots() {
             let headers = projection.headers(index);
             if let Some(kind) = headers.kind.last().copied()

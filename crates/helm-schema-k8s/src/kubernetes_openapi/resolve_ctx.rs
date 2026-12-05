@@ -58,15 +58,14 @@ impl SchemaNodeLocation {
 pub(crate) struct ResolvedSchemaNode {
     location: SchemaNodeLocation,
     schema: Value,
-    exact_path: bool,
 }
 
 impl ResolvedSchemaNode {
+    #[cfg(test)]
     fn root(filename: impl Into<String>, schema: Value) -> Self {
         Self {
             location: SchemaNodeLocation::root(filename),
             schema,
-            exact_path: true,
         }
     }
 
@@ -74,7 +73,6 @@ impl ResolvedSchemaNode {
         Self {
             location: self.location.child(segment),
             schema,
-            exact_path: self.exact_path,
         }
     }
 
@@ -87,30 +85,11 @@ impl ResolvedSchemaNode {
         Self {
             location: self.location.child(first_segment).child(second_segment),
             schema,
-            exact_path: self.exact_path,
         }
     }
 
     fn at(location: SchemaNodeLocation, schema: Value) -> Self {
-        Self {
-            location,
-            schema,
-            exact_path: true,
-        }
-    }
-
-    fn with_exact_path(mut self, exact_path: bool) -> Self {
-        self.exact_path = exact_path;
-        self
-    }
-
-    fn proves_key_domain(&self) -> bool {
-        self.exact_path
-            && self.schema.get("x-kubernetes-preserve-unknown-fields") != Some(&Value::Bool(true))
-            && self
-                .schema
-                .get("patternProperties")
-                .is_none_or(|patterns| patterns.as_object().is_some_and(Map::is_empty))
+        Self { location, schema }
     }
 
     #[must_use]
@@ -127,10 +106,10 @@ impl ResolvedSchemaNode {
 /// Path lookup result with both the materialized leaf and original source leaf.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ResolvedSchemaLeaf {
-    location: SchemaNodeLocation,
-    source_schema: Value,
-    schema: Value,
-    required_in_parent: bool,
+    pub(crate) location: SchemaNodeLocation,
+    pub(crate) source_schema: Value,
+    pub(crate) schema: Value,
+    pub(crate) required_in_parent: bool,
 }
 
 impl ResolvedSchemaLeaf {
@@ -150,6 +129,7 @@ impl ResolvedSchemaLeaf {
 
     /// Whether the resolved path's final segment is listed in its parent
     /// object's `required` array.
+    #[cfg(test)]
     #[must_use]
     pub fn required_in_parent(&self) -> bool {
         self.required_in_parent
@@ -165,6 +145,7 @@ impl ResolvedSchemaLeaf {
         &self.source_schema
     }
 
+    #[cfg(test)]
     #[must_use]
     pub fn schema(&self) -> &Value {
         &self.schema
@@ -182,17 +163,18 @@ impl<F: FnMut(&str) -> Option<SchemaDoc>> ResolveCtx<F> {
         }
     }
 
+    #[cfg(test)]
     pub fn doc(&self, filename: &str) -> Option<&Value> {
         self.docs.get(filename).map(SchemaDoc::root)
     }
 
-    fn load_doc(&mut self, filename: &str) -> Option<&Value> {
-        if self.docs.contains_key(filename) {
-            return self.doc(filename);
+    fn load_doc_shared(&mut self, filename: &str) -> Option<SchemaDoc> {
+        if let Some(doc) = self.docs.get(filename) {
+            return Some(doc.clone());
         }
         let doc = (self.loader)(filename)?;
-        self.docs.insert(filename.to_string(), doc);
-        self.doc(filename)
+        self.docs.insert(filename.to_string(), doc.clone());
+        Some(doc)
     }
 
     pub(crate) fn resolve_ref(
@@ -201,11 +183,11 @@ impl<F: FnMut(&str) -> Option<SchemaDoc>> ResolveCtx<F> {
         reference: &str,
     ) -> Option<ResolvedSchemaNode> {
         let (filename, pointer) = split_reference(current_filename, reference);
-        let doc = self.load_doc(&filename)?;
+        let doc = self.load_doc_shared(&filename)?;
         let schema = if pointer.is_empty() {
-            doc.clone()
+            doc.root().clone()
         } else {
-            doc.pointer(&pointer)?.clone()
+            doc.root().pointer(&pointer)?.clone()
         };
         Some(ResolvedSchemaNode::at(
             SchemaNodeLocation { filename, pointer },
@@ -343,24 +325,98 @@ fn expand_schema_array_at<F: FnMut(&str) -> Option<SchemaDoc>>(
     )
 }
 
-pub(crate) fn descend_schema_path_expanding_leaf_with_location<
-    F: FnMut(&str) -> Option<SchemaDoc>,
->(
+#[derive(Clone, Copy)]
+struct BorrowedSchemaNode<'a> {
+    location: &'a SchemaNodeLocation,
+    schema: &'a Value,
+    exact_path: bool,
+}
+
+impl BorrowedSchemaNode<'_> {
+    fn with_exact_path(mut self, exact_path: bool) -> Self {
+        self.exact_path = exact_path;
+        self
+    }
+
+    fn proves_key_domain(&self) -> bool {
+        self.exact_path
+            && self.schema.get("x-kubernetes-preserve-unknown-fields") != Some(&Value::Bool(true))
+            && self
+                .schema
+                .get("patternProperties")
+                .is_none_or(|patterns| patterns.as_object().is_some_and(Map::is_empty))
+    }
+}
+
+#[derive(Clone, Copy)]
+struct RemainingPath<'a> {
+    segments: &'a [String],
+    depth: usize,
+    final_required_segment: Option<&'a str>,
+    parent_required_for_final: bool,
+}
+
+enum SegmentDescent {
+    NoMatch,
+    Matched(Option<ResolvedSchemaLeaf>),
+}
+
+fn schema_has_expandable_ref(schema: &Value, depth: usize) -> bool {
+    if depth > 64 {
+        return false;
+    }
+    let Some(object) = schema.as_object() else {
+        return false;
+    };
+    if object.get("$ref").and_then(Value::as_str).is_some() {
+        return true;
+    }
+    for (key, value) in object {
+        let has_ref = match schema_child_context_for_keyword(key) {
+            SchemaTraversalContext::Schema if value.is_boolean() => false,
+            SchemaTraversalContext::Schema => match value {
+                Value::Array(values) => values
+                    .iter()
+                    .any(|child| schema_has_expandable_ref(child, depth + 1)),
+                _ => schema_has_expandable_ref(value, depth + 1),
+            },
+            SchemaTraversalContext::SchemaArray => value.as_array().is_some_and(|values| {
+                values
+                    .iter()
+                    .any(|child| schema_has_expandable_ref(child, depth + 1))
+            }),
+            SchemaTraversalContext::SchemaMapValues => value.as_object().is_some_and(|values| {
+                values
+                    .values()
+                    .any(|child| schema_has_expandable_ref(child, depth + 1))
+            }),
+            SchemaTraversalContext::Data | SchemaTraversalContext::Ref => false,
+        };
+        if has_ref {
+            return true;
+        }
+    }
+    false
+}
+
+fn finish_leaf<F: FnMut(&str) -> Option<SchemaDoc>>(
     ctx: &mut ResolveCtx<F>,
-    current_filename: &str,
+    location: &SchemaNodeLocation,
     schema: &Value,
-    path: &[String],
+    exact_path: bool,
+    required_in_parent: bool,
 ) -> Option<ResolvedSchemaLeaf> {
-    let root = ResolvedSchemaNode::root(current_filename.to_string(), schema.clone());
-    let (parent, leaf) = descend_schema_path_node(ctx, root, path)?;
-    let location = leaf.location.clone();
-    let source_schema = leaf.schema.clone();
-    let exact_path = leaf.exact_path;
-    let expanded = expand_schema_node_at(ctx, leaf, 0).into_schema();
+    let location = location.clone();
+    let source_schema = schema.clone();
+    let expanded = if schema_has_expandable_ref(schema, 0) {
+        let node = ResolvedSchemaNode::at(location.clone(), schema.clone());
+        expand_schema_node_at(ctx, node, 0).into_schema()
+    } else {
+        source_schema.clone()
+    };
     if !exact_path && expanded == Value::Bool(false) {
         return None;
     }
-    let required_in_parent = final_segment_required_in_parent(parent.as_ref(), path);
     Some(ResolvedSchemaLeaf::new(
         location,
         source_schema,
@@ -369,24 +425,50 @@ pub(crate) fn descend_schema_path_expanding_leaf_with_location<
     ))
 }
 
-/// Whether the path's final segment is a plain property the parent object
-/// schema lists in `required`. Item segments (`x[*]`), dynamic mapping
-/// values, and a missing parent are never provider-required.
-fn final_segment_required_in_parent(parent: Option<&ResolvedSchemaNode>, path: &[String]) -> bool {
-    let Some((leaf_segment, _)) = path.split_last() else {
-        return false;
-    };
+pub(crate) fn descend_schema_path_expanding_leaf_with_location<
+    F: FnMut(&str) -> Option<SchemaDoc>,
+>(
+    ctx: &mut ResolveCtx<F>,
+    current_filename: &str,
+    schema: &Value,
+    path: &[String],
+) -> Option<ResolvedSchemaLeaf> {
+    let root_location = SchemaNodeLocation::root(current_filename.to_string());
+    let final_required_segment = final_required_property_segment(path);
+    descend_borrowed_path(
+        ctx,
+        BorrowedSchemaNode {
+            location: &root_location,
+            schema,
+            exact_path: true,
+        },
+        RemainingPath {
+            segments: path,
+            depth: 0,
+            final_required_segment,
+            parent_required_for_final: false,
+        },
+    )
+}
+
+/// The path's final segment when it is a plain property name that can be
+/// checked against its parent object's `required` array. Item segments
+/// (`x[*]`) and dynamic mapping segments are never provider-required.
+fn final_required_property_segment(path: &[String]) -> Option<&str> {
+    let (leaf_segment, _) = path.split_last()?;
     if leaf_segment.ends_with("[*]")
         || matches!(
             leaf_segment.as_str(),
             DYNAMIC_MAPPING_KEY_SEGMENT | DYNAMIC_MAPPING_VALUE_SEGMENT
         )
     {
-        return false;
+        return None;
     }
-    let Some(parent) = parent else { return false };
-    parent
-        .schema
+    Some(leaf_segment.as_str())
+}
+
+fn schema_requires_property(parent_schema: &Value, leaf_segment: &str) -> bool {
+    parent_schema
         .get("required")
         .and_then(Value::as_array)
         .is_some_and(|required| {
@@ -396,56 +478,100 @@ fn final_segment_required_in_parent(parent: Option<&ResolvedSchemaNode>, path: &
         })
 }
 
-fn descend_schema_path_node<F: FnMut(&str) -> Option<SchemaDoc>>(
+fn descend_borrowed_path<F: FnMut(&str) -> Option<SchemaDoc>>(
     ctx: &mut ResolveCtx<F>,
-    mut node: ResolvedSchemaNode,
-    path: &[String],
-) -> Option<(Option<ResolvedSchemaNode>, ResolvedSchemaNode)> {
-    let mut parent = None;
-    for (depth, segment) in path.iter().enumerate() {
-        if depth > 64 {
-            return (path
-                .last()
-                .is_none_or(|last| last != DYNAMIC_MAPPING_KEY_SEGMENT))
-            .then_some((parent, node.with_exact_path(false)));
-        }
-        if node.schema == Value::Bool(false) && node.exact_path {
-            return Some((None, node));
-        }
-        let (resolved_parent, next) = descend_one_schema_path_segment(ctx, node, segment, depth)?;
-        parent = Some(resolved_parent);
-        node = next;
+    node: BorrowedSchemaNode<'_>,
+    remaining: RemainingPath<'_>,
+) -> Option<ResolvedSchemaLeaf> {
+    let Some((segment, rest)) = remaining.segments.split_first() else {
+        return finish_leaf(
+            ctx,
+            node.location,
+            node.schema,
+            node.exact_path,
+            remaining.parent_required_for_final,
+        );
+    };
+    if remaining.depth > 64 {
+        return remaining
+            .segments
+            .last()
+            .is_none_or(|last| last != DYNAMIC_MAPPING_KEY_SEGMENT)
+            .then(|| {
+                finish_leaf(
+                    ctx,
+                    node.location,
+                    node.schema,
+                    false,
+                    remaining.parent_required_for_final,
+                )
+            })
+            .flatten();
     }
-    Some((parent, node))
+    if node.schema == &Value::Bool(false) && node.exact_path {
+        return finish_leaf(ctx, node.location, node.schema, true, false);
+    }
+    let next_remaining = RemainingPath {
+        segments: rest,
+        depth: remaining.depth + 1,
+        final_required_segment: remaining.final_required_segment,
+        parent_required_for_final: false,
+    };
+    match descend_one_segment_borrowed(ctx, node, segment, remaining.depth, next_remaining) {
+        SegmentDescent::NoMatch => None,
+        SegmentDescent::Matched(leaf) => leaf,
+    }
 }
 
-fn descend_one_schema_path_segment<F: FnMut(&str) -> Option<SchemaDoc>>(
+fn descend_one_segment_borrowed<F: FnMut(&str) -> Option<SchemaDoc>>(
     ctx: &mut ResolveCtx<F>,
-    node: ResolvedSchemaNode,
+    node: BorrowedSchemaNode<'_>,
     segment: &str,
-    depth: usize,
-) -> Option<(ResolvedSchemaNode, ResolvedSchemaNode)> {
-    let node = resolve_direct_ref(ctx, node, depth)?;
+    ref_depth: usize,
+    next_remaining: RemainingPath<'_>,
+) -> SegmentDescent {
+    let mut seen = Vec::new();
+    with_resolved_direct_ref(ctx, node, ref_depth, &mut seen, |ctx, resolved| {
+        descend_resolved_segment(ctx, resolved, segment, ref_depth, next_remaining)
+    })
+}
 
+fn descend_resolved_segment<F: FnMut(&str) -> Option<SchemaDoc>>(
+    ctx: &mut ResolveCtx<F>,
+    node: BorrowedSchemaNode<'_>,
+    segment: &str,
+    ref_depth: usize,
+    next_remaining: RemainingPath<'_>,
+) -> SegmentDescent {
     for keyword in ["allOf", "anyOf", "oneOf"] {
         if let Some(branches) = node.schema.get(keyword).and_then(Value::as_array) {
             for (index, branch) in branches.iter().enumerate() {
-                let branch = node
-                    .nested_child(keyword, index.to_string(), branch.clone())
-                    .with_exact_path(false);
-                if let Some(next) = descend_one_schema_path_segment(ctx, branch, segment, depth + 1)
-                {
-                    return Some(next);
+                let branch_location = node.location.child(keyword).child(index.to_string());
+                let branch_node = BorrowedSchemaNode {
+                    location: &branch_location,
+                    schema: branch,
+                    exact_path: false,
+                };
+                if let SegmentDescent::Matched(leaf) = descend_one_segment_borrowed(
+                    ctx,
+                    branch_node,
+                    segment,
+                    ref_depth + 1,
+                    next_remaining,
+                ) {
+                    return SegmentDescent::Matched(leaf);
                 }
             }
         }
     }
 
+    let next_remaining = next_remaining_for_parent(next_remaining, node.schema);
+
     if segment == DYNAMIC_MAPPING_KEY_SEGMENT {
         if node.schema.get("additionalProperties") != Some(&Value::Bool(false))
             || !node.proves_key_domain()
         {
-            return None;
+            return SegmentDescent::NoMatch;
         }
         let names = node
             .schema
@@ -459,8 +585,13 @@ fn descend_one_schema_path_segment<F: FnMut(&str) -> Option<SchemaDoc>>(
         } else {
             serde_json::json!({"enum": names})
         };
-        let key = node.child("additionalProperties", schema);
-        return Some((node, key));
+        let key_location = node.location.child("additionalProperties");
+        let key_node = BorrowedSchemaNode {
+            location: &key_location,
+            schema: &schema,
+            exact_path: node.exact_path,
+        };
+        return SegmentDescent::Matched(descend_borrowed_path(ctx, key_node, next_remaining));
     }
 
     let is_dynamic_mapping_value = segment == DYNAMIC_MAPPING_VALUE_SEGMENT;
@@ -468,83 +599,170 @@ fn descend_one_schema_path_segment<F: FnMut(&str) -> Option<SchemaDoc>>(
         .strip_suffix("[*]")
         .map_or((segment, false), |key| (key, true));
 
-    let mut next = (!is_dynamic_mapping_value)
+    let direct_property = (!is_dynamic_mapping_value)
         .then(|| {
             node.schema
                 .get("properties")
                 .and_then(Value::as_object)
-                .and_then(|properties| {
-                    properties
-                        .get(key)
-                        .map(|schema| node.nested_child("properties", key, schema.clone()))
-                })
+                .and_then(|properties| properties.get(key))
         })
-        .flatten()
-        .or_else(|| {
-            node.schema
-                .get("additionalProperties")
-                .and_then(|additional_properties| match additional_properties {
-                    Value::Bool(false) if !is_dynamic_mapping_value && node.proves_key_domain() => {
-                        Some(node.child("additionalProperties", Value::Bool(false)))
-                    }
-                    Value::Bool(_) => None,
-                    _ => Some(node.child("additionalProperties", additional_properties.clone())),
-                })
-        })?;
+        .flatten();
 
-    if is_dynamic_mapping_value {
-        next = next.with_exact_path(false);
+    let (next_location, next_schema) = if let Some(prop_schema) = direct_property {
+        (node.location.child("properties").child(key), prop_schema)
+    } else if let Some(additional_properties) = node.schema.get("additionalProperties") {
+        match additional_properties {
+            Value::Bool(false) if !is_dynamic_mapping_value && node.proves_key_domain() => (
+                node.location.child("additionalProperties"),
+                additional_properties,
+            ),
+            Value::Bool(_) => return SegmentDescent::NoMatch,
+            _ => (
+                node.location.child("additionalProperties"),
+                additional_properties,
+            ),
+        }
+    } else {
+        return SegmentDescent::NoMatch;
+    };
+
+    let next_node = BorrowedSchemaNode {
+        location: &next_location,
+        schema: next_schema,
+        exact_path: !is_dynamic_mapping_value && node.exact_path,
+    };
+
+    if is_array_item && next_node.schema != &Value::Bool(false) {
+        return descend_array_item_borrowed(ctx, next_node, ref_depth + 1, next_remaining);
     }
-    if is_array_item && next.schema != Value::Bool(false) {
-        next = resolve_direct_ref(ctx, next, depth + 1)?;
-        let array_schema = next;
-        next = if let Some(items) = array_schema.schema.get("items") {
-            array_schema.child("items", items.clone())
+
+    SegmentDescent::Matched(descend_borrowed_path(ctx, next_node, next_remaining))
+}
+
+fn next_remaining_for_parent<'a>(
+    next_remaining: RemainingPath<'a>,
+    parent_schema: &Value,
+) -> RemainingPath<'a> {
+    let parent_required_for_final =
+        if next_remaining.segments.is_empty() || next_remaining.depth == 65 {
+            next_remaining
+                .final_required_segment
+                .is_some_and(|leaf| schema_requires_property(parent_schema, leaf))
         } else {
-            let first_prefix_item = array_schema
+            false
+        };
+    RemainingPath {
+        parent_required_for_final,
+        ..next_remaining
+    }
+}
+
+fn descend_array_item_borrowed<F: FnMut(&str) -> Option<SchemaDoc>>(
+    ctx: &mut ResolveCtx<F>,
+    array_node: BorrowedSchemaNode<'_>,
+    ref_depth: usize,
+    next_remaining: RemainingPath<'_>,
+) -> SegmentDescent {
+    let mut seen = Vec::new();
+    with_resolved_direct_ref(
+        ctx,
+        array_node,
+        ref_depth,
+        &mut seen,
+        |ctx, array_schema| {
+            if let Some(items) = array_schema.schema.get("items") {
+                let item_location = array_schema.location.child("items");
+                let item_node = BorrowedSchemaNode {
+                    location: &item_location,
+                    schema: items,
+                    exact_path: array_schema.exact_path,
+                };
+                SegmentDescent::Matched(descend_borrowed_path(ctx, item_node, next_remaining))
+            } else if let Some(first_prefix_item) = array_schema
                 .schema
                 .get("prefixItems")
                 .and_then(Value::as_array)
-                .and_then(|items| items.first())?;
-            array_schema
-                .nested_child("prefixItems", "0", first_prefix_item.clone())
-                .with_exact_path(false)
-        };
-    }
-
-    Some((node, next))
+                .and_then(|items| items.first())
+            {
+                let item_location = array_schema.location.child("prefixItems").child("0");
+                let item_node = BorrowedSchemaNode {
+                    location: &item_location,
+                    schema: first_prefix_item,
+                    exact_path: false,
+                };
+                SegmentDescent::Matched(descend_borrowed_path(ctx, item_node, next_remaining))
+            } else {
+                SegmentDescent::NoMatch
+            }
+        },
+    )
 }
 
-fn resolve_direct_ref<F: FnMut(&str) -> Option<SchemaDoc>>(
+fn with_resolved_direct_ref<F: FnMut(&str) -> Option<SchemaDoc>, R>(
     ctx: &mut ResolveCtx<F>,
-    node: ResolvedSchemaNode,
+    node: BorrowedSchemaNode<'_>,
     depth: usize,
-) -> Option<ResolvedSchemaNode> {
+    seen: &mut Vec<(String, String)>,
+    continue_with: impl FnOnce(&mut ResolveCtx<F>, BorrowedSchemaNode<'_>) -> R,
+) -> R {
     if depth > 64 {
-        return Some(node.with_exact_path(false));
+        return continue_with(ctx, node.with_exact_path(false));
     }
     let Some(reference) = node.schema.get("$ref").and_then(Value::as_str) else {
-        return Some(node);
+        return continue_with(ctx, node);
     };
 
     let key = split_reference(node.location.filename(), reference);
-    if ctx.stack.contains(&key) {
-        return Some(
-            ResolvedSchemaNode::at(node.location, strip_ref(&node.schema)).with_exact_path(false),
+    if seen.contains(&key) {
+        let stripped = strip_ref(node.schema);
+        return continue_with(
+            ctx,
+            BorrowedSchemaNode {
+                location: node.location,
+                schema: &stripped,
+                exact_path: false,
+            },
         );
     }
-    ctx.stack.insert(key.clone());
 
-    let resolved = ctx
-        .resolve_ref(node.location.filename(), reference)
-        .and_then(|target| {
-            resolve_direct_ref(ctx, target.with_exact_path(node.exact_path), depth + 1)
-        });
+    let (filename, pointer) = key;
+    if let Some(target_doc) = ctx.load_doc_shared(&filename) {
+        let target_schema = if pointer.is_empty() {
+            Some(target_doc.root())
+        } else {
+            target_doc.root().pointer(&pointer)
+        };
+        if let Some(target_schema) = target_schema {
+            let target_location = SchemaNodeLocation {
+                filename: filename.clone(),
+                pointer: pointer.clone(),
+            };
+            seen.push((filename, pointer));
+            let out = with_resolved_direct_ref(
+                ctx,
+                BorrowedSchemaNode {
+                    location: &target_location,
+                    schema: target_schema,
+                    exact_path: node.exact_path,
+                },
+                depth + 1,
+                seen,
+                continue_with,
+            );
+            seen.pop();
+            return out;
+        }
+    }
 
-    ctx.stack.remove(&key);
-    resolved.or_else(|| {
-        Some(ResolvedSchemaNode::at(node.location, strip_ref(&node.schema)).with_exact_path(false))
-    })
+    let stripped = strip_ref(node.schema);
+    continue_with(
+        ctx,
+        BorrowedSchemaNode {
+            location: node.location,
+            schema: &stripped,
+            exact_path: false,
+        },
+    )
 }
 
 #[cfg(test)]

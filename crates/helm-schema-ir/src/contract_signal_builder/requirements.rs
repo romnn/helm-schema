@@ -92,8 +92,11 @@ pub(super) fn record_fail_conjunction(
             record_absence_abort_clause(terminal_clauses, capture, &path.encode(), row_guards);
             return;
         }
-        crate::observed_facts::CaptureKind::MemberAccess { handled_kinds } => {
-            record_member_access_capture(paths, capture, handled_kinds, range_modes);
+        crate::observed_facts::CaptureKind::MemberAccess {
+            path,
+            handled_kinds,
+        } => {
+            record_member_access_capture(paths, capture, path, handled_kinds, range_modes);
             return;
         }
         crate::observed_facts::CaptureKind::Fail => {}
@@ -1058,8 +1061,10 @@ pub(super) fn record_value_requirement_capture(
         let implication = ContractRequirementImplication::new(
             outer_guards,
             match member_selector {
-                Some(guard_path) => ContractRequirementTarget::MembersAtWhereTruthy {
-                    guard_path,
+                Some(guard_path) => ContractRequirementTarget::MembersAtWhere {
+                    guard: ConditionalGuard::Truthy {
+                        path: ValuesPath::from_segments(guard_path),
+                    },
                     target_path,
                     allow_integer,
                 },
@@ -1158,8 +1163,10 @@ pub(super) fn record_value_requirement_capture(
             // The requirement binds the member itself, so it needs no
             // relative path — only the selector deciding which members it
             // reaches.
-            (None, Some(guard_path)) => ContractRequirementTarget::MembersAtWhereTruthy {
-                guard_path,
+            (None, Some(guard_path)) => ContractRequirementTarget::MembersAtWhere {
+                guard: ConditionalGuard::Truthy {
+                    path: ValuesPath::from_segments(guard_path),
+                },
                 target_path: Vec::new(),
                 allow_integer,
             },
@@ -1581,23 +1588,11 @@ pub(super) fn requirements_from_holding(
 pub(super) fn record_member_access_capture(
     paths: &mut BTreeMap<ValuesPath, ContractPathAccumulator>,
     capture: &crate::observed_facts::FailCapture,
+    target: &ValuesPath,
     handled_kinds: &BTreeSet<String>,
     range_modes: &crate::range_modes::RangeModes,
 ) {
     let incomplete = capture.contains_approximation();
-    let mut target = None;
-    for predicate in &capture.conjunction {
-        if let helm_schema_core::PredicateKind::Not(inner) = predicate.kind()
-            && let helm_schema_core::PredicateKind::Guard(Guard::TypeIs { path, schema_type }) =
-                inner.kind()
-            && schema_type == "object"
-        {
-            target = Some(path.clone());
-        }
-    }
-    let Some(target) = target else {
-        return;
-    };
     if let Some(parent) = target.item_parent()
         && !values_path_has_wildcard(&parent)
     {
@@ -1613,7 +1608,20 @@ pub(super) fn record_member_access_capture(
             if matches!(
                 predicate.kind(),
                 helm_schema_core::PredicateKind::Not(inner)
-                    if matches!(inner.kind(), helm_schema_core::PredicateKind::Guard(Guard::Absent { path }) if path == &target)
+                    if matches!(
+                        inner.kind(),
+                        helm_schema_core::PredicateKind::Guard(
+                            Guard::Absent { path }
+                                | Guard::Eq {
+                                    path,
+                                    value: helm_schema_core::GuardValue::Null,
+                                }
+                        ) if path == target
+                    ) || matches!(
+                        inner.kind(),
+                        helm_schema_core::PredicateKind::Guard(Guard::TypeIs { path, schema_type })
+                            if path == target && schema_type == "null"
+                    )
             ) {
                 handled_kinds.insert("null".to_owned());
                 continue;
@@ -1627,7 +1635,7 @@ pub(super) fn record_member_access_capture(
                     if matches!(
                         inner.kind(),
                         helm_schema_core::PredicateKind::Guard(Guard::TypeIs { path, schema_type })
-                            if path == &target && schema_type == "object"
+                            if path == target && schema_type == "object"
                     )
             ) {
                 continue;
@@ -1672,7 +1680,7 @@ pub(super) fn record_member_access_capture(
         }
         return;
     }
-    if values_path_has_wildcard(&target) {
+    if values_path_has_wildcard(target) {
         return;
     }
     let mut outer = Vec::new();
@@ -1688,7 +1696,7 @@ pub(super) fn record_member_access_capture(
                 if matches!(
                     inner.kind(),
                     helm_schema_core::PredicateKind::Guard(Guard::TypeIs { path, schema_type })
-                        if path == &target && schema_type == "object"
+                        if path == target && schema_type == "object"
                 ) =>
             {
                 continue;
@@ -1727,7 +1735,7 @@ pub(super) fn record_member_access_capture(
         }
         outer.push(predicate);
     }
-    let access_conditions = &mut path_accumulator(paths, &target).member_access_conditions;
+    let access_conditions = &mut path_accumulator(paths, target).member_access_conditions;
     if condition_lowerable {
         access_conditions.record(
             MemberAccessKey {

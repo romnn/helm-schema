@@ -195,8 +195,8 @@ fn failed_residual_operations_discard_all_new_nodes() -> eyre::Result<()> {
     assert!(session.atoms(&too_large).is_some());
     for _ in 0..6 {
         assert!(session.import(&too_large).is_none());
-        sim_assert_eq!(have: session.bdd.tables.0.nodes.len(), want: 1);
-        sim_assert_eq!(have: session.bdd.tables.0.unique_nodes.len(), want: 1);
+        sim_assert_eq!(have: session.bdd.tables.scratch.nodes.len(), want: 1);
+        sim_assert_eq!(have: session.bdd.tables.scratch.unique_nodes.len(), want: 1);
     }
     sim_assert_eq!(have: session.import(&outside), want: Some(precedent));
     Ok(())
@@ -217,11 +217,11 @@ fn successful_residual_operations_commit_only_reachable_new_nodes() -> eyre::Res
     let first = session
         .import(&conjunction)
         .ok_or_eyre("missing reduced conjunction")?;
-    sim_assert_eq!(have: session.bdd.tables.0.nodes.len(), want: 41);
-    sim_assert_eq!(have: session.bdd.tables.0.unique_nodes.len(), want: 41);
+    sim_assert_eq!(have: session.bdd.tables.scratch.nodes.len(), want: 41);
+    sim_assert_eq!(have: session.bdd.tables.scratch.unique_nodes.len(), want: 41);
     sim_assert_eq!(have: session.import(&outside), want: Some(precedent));
     sim_assert_eq!(have: session.import(&conjunction), want: Some(first));
-    sim_assert_eq!(have: session.bdd.tables.0.nodes.len(), want: 41);
+    sim_assert_eq!(have: session.bdd.tables.scratch.nodes.len(), want: 41);
     Ok(())
 }
 
@@ -242,10 +242,11 @@ fn shared_predicate_dag_normalizes_without_unfolding_occurrences() -> eyre::Resu
     sim_assert_eq!(have: predicate.dag_size(41), want: Some(41));
     let mut bdd = PredicateBdd::for_predicate(&predicate).ok_or_eyre("exact DAG has one atom")?;
     sim_assert_eq!(have: bdd.build(&predicate), want: Some(2));
-    let super::PredicateBuilds::Identity(built) = &bdd.built else {
-        eyre::bail!("normalization must memoize this shared predicate by identity");
-    };
-    sim_assert_eq!(have: built.len(), want: 41);
+    assert!(
+        matches!(bdd.built, super::PredicateBuilds::Identity),
+        "normalization must memoize this shared predicate by identity"
+    );
+    sim_assert_eq!(have: bdd.tables.scratch.built_identity.len(), want: 41);
     let mut remaining = 256;
     sim_assert_eq!(have: PredicateMemo::new().normalize_bounded(predicate.clone(), &mut remaining), want: Some(leaf.clone()));
     sim_assert_eq!(have: predicate.normalize_boolean(), want: leaf);
@@ -353,7 +354,7 @@ fn comparison_guards() -> Vec<Guard> {
         },
         Guard::MatchesValue {
             path: path.clone(),
-            pattern: ValuePattern::Any,
+            pattern: std::sync::Arc::new(ValuePattern::Any),
         },
         Guard::TypeIs {
             path: path.clone(),
@@ -771,7 +772,13 @@ fn fallback_cache_reuses_only_equal_sharing() {
     sim_assert_eq!(have: &first, want: &unshared);
     let memo = PredicateMemo::new();
     // Seed a different verdict so the lookup and a fresh proof are distinguishable.
-    memo.fallback_feasibility.borrow_mut().insert(first, false);
+    memo.fallback_feasibility.borrow_mut().insert(
+        first,
+        super::FeasibilityEntry {
+            feasible: false,
+            sharing_independent: false,
+        },
+    );
     assert!(!memo.fallback_may_be_true(second));
     assert!(memo.fallback_may_be_true(unshared));
 }
@@ -1226,7 +1233,7 @@ impl ReferencePathExport {
             return Some(());
         }
         let node = bdd.node(node)?;
-        let atom = bdd.atoms.get(node.variable).copied()?;
+        let atom = bdd.atoms.get(node.variable as usize).copied()?;
         let cost = match atom {
             super::GuardAtom::Other(guard) => crate::predicate::guard_syntax_size(guard),
             super::GuardAtom::Truthy(_, _)
@@ -1241,10 +1248,10 @@ impl ReferencePathExport {
         *remaining = next;
         let atom = Predicate::from(atom.to_guard()?);
         self.current.push(atom.negated());
-        self.collect(bdd, node.when_false, target, remaining)?;
+        self.collect(bdd, node.when_false as usize, target, remaining)?;
         self.current.pop();
         self.current.push(atom);
-        self.collect(bdd, node.when_true, target, remaining)?;
+        self.collect(bdd, node.when_true as usize, target, remaining)?;
         self.current.pop();
         Some(())
     }

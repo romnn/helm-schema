@@ -2,7 +2,11 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::hash::Hash;
 use std::rc::Rc;
+use std::sync::Arc;
+
+use ahash::AHashMap;
 
 use super::kinds::GoType;
 use super::relationship::TextTransform;
@@ -407,23 +411,24 @@ fn lexical_states(start: LexicalState) -> &'static [LexicalState] {
 
 type Languages = BTreeMap<LexicalState, String>;
 pub(super) type States = BTreeMap<LexicalState, Predicate>;
-type Cache<K, V> = RefCell<BTreeMap<K, Rc<V>>>;
+type Cache<K, V> = RefCell<AHashMap<K, Rc<V>>>;
+const MAX_CACHE_ENTRIES: usize = 4_096;
 
 // Cached transfers are pure grammar queries; conditions and heap facts compose at the caller.
-fn cached<K: Ord, V>(cache: &Cache<K, V>, key: K, build: impl FnOnce() -> V) -> Rc<V> {
+fn cached<K: Eq + Hash, V>(cache: &Cache<K, V>, key: K, build: impl FnOnce() -> V) -> Rc<V> {
     if let Some(value) = cache.borrow().get(&key).cloned() {
         return value;
     }
     let value = Rc::new(build());
     let mut entries = cache.borrow_mut();
-    if entries.len() >= 128 {
+    if entries.len() >= MAX_CACHE_ENTRIES {
         entries.clear();
     }
     entries.insert(key, Rc::clone(&value));
     value
 }
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct LanguageContext {
     start: LexicalState,
     suffixes: Vec<String>,
@@ -450,16 +455,7 @@ fn mapped_languages(
                 suffixes: suffixes.iter().map(|text| (*text).to_owned()).collect(),
                 transforms: transforms.to_vec(),
             },
-            || {
-                lexical_states(start)
-                    .iter()
-                    .copied()
-                    .filter_map(|end| {
-                        preimage_language(start, end, suffixes, transforms)
-                            .map(|pattern| (end, pattern))
-                    })
-                    .collect()
-            },
+            || preimage_languages(start, suffixes, transforms),
         )
     })
 }
@@ -471,13 +467,25 @@ pub(super) fn compose(
 ) -> States {
     let mut result = States::new();
     for (state, condition) in states {
+        if condition == Predicate::False {
+            continue;
+        }
         for (end, guard) in transfer(state) {
-            merge(
-                &mut result,
-                end,
-                memo.normalize(Predicate::all(vec![condition.clone(), guard])),
-                memo,
-            );
+            if guard == Predicate::False {
+                continue;
+            }
+            let combined = if condition == Predicate::True {
+                if guard == Predicate::True {
+                    Predicate::True
+                } else {
+                    memo.normalize(guard)
+                }
+            } else if guard == Predicate::True {
+                memo.normalize(condition.clone())
+            } else {
+                memo.normalize(Predicate::all(vec![condition.clone(), guard]))
+            };
+            merge(&mut result, end, combined, memo);
         }
     }
     result
@@ -525,7 +533,7 @@ pub(super) fn range_key(
         .collect()
 }
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct FormatContext {
     state: LexicalState,
     kind: GoType,
@@ -626,7 +634,7 @@ fn build_formatted(
         for (end, pattern) in patterns(state, domain, depth, &[""]).iter() {
             let mut guards = vec![Predicate::from(Guard::MatchesValue {
                 path: path.clone(),
-                pattern: pattern.clone(),
+                pattern: Arc::clone(pattern),
             })];
             if domain == Domain::SingletonMap {
                 guards.push(Predicate::from(Guard::AtMostOneMember {
@@ -692,7 +700,7 @@ fn scalar_boundary(state: LexicalState) -> Option<LexicalState> {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 enum Domain {
     Member,
     OrderedMember,
@@ -702,7 +710,7 @@ enum Domain {
     SingletonMap,
 }
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct CollectionContext {
     state: LexicalState,
     domain: Domain,
@@ -711,11 +719,17 @@ struct CollectionContext {
 }
 
 type Patterns = BTreeMap<LexicalState, ValuePattern>;
+type SharedPatterns = BTreeMap<LexicalState, Arc<ValuePattern>>;
 thread_local! {
-    static COLLECTIONS: Cache<CollectionContext, Patterns> = RefCell::default();
+    static COLLECTIONS: Cache<CollectionContext, SharedPatterns> = RefCell::default();
 }
 
-fn patterns(state: LexicalState, domain: Domain, depth: usize, suffixes: &[&str]) -> Rc<Patterns> {
+fn patterns(
+    state: LexicalState,
+    domain: Domain,
+    depth: usize,
+    suffixes: &[&str],
+) -> Rc<SharedPatterns> {
     let context = CollectionContext {
         state,
         domain,
@@ -723,11 +737,17 @@ fn patterns(state: LexicalState, domain: Domain, depth: usize, suffixes: &[&str]
         suffixes: suffixes.iter().map(|text| (*text).to_owned()).collect(),
     };
     COLLECTIONS.with(|cache| {
-        cached(cache, context, || match domain {
-            Domain::Member | Domain::OrderedMember => members(state, domain, depth, suffixes),
-            Domain::Array | Domain::OrderedArray | Domain::Map | Domain::SingletonMap => {
-                collection(state, domain, depth, suffixes)
-            }
+        cached(cache, context, || {
+            let built = match domain {
+                Domain::Member | Domain::OrderedMember => members(state, domain, depth, suffixes),
+                Domain::Array | Domain::OrderedArray | Domain::Map | Domain::SingletonMap => {
+                    collection(state, domain, depth, suffixes)
+                }
+            };
+            built
+                .into_iter()
+                .map(|(end, pattern)| (end, Arc::new(pattern)))
+                .collect()
         })
     })
 }
@@ -768,7 +788,10 @@ fn members(state: LexicalState, domain: Domain, depth: usize, suffixes: &[&str])
         };
         for domain in nested {
             for (end, pattern) in patterns(state, *domain, depth - 1, suffixes).iter() {
-                result.entry(*end).or_default().push(pattern.clone());
+                result
+                    .entry(*end)
+                    .or_default()
+                    .push(pattern.as_ref().clone());
             }
         }
     }
@@ -881,7 +904,7 @@ fn ordered_array(state: LexicalState, depth: usize, last: &[&str], result: Patte
     for _ in 0..4 {
         for (end, pattern) in last.iter() {
             let mut members = prefix.clone();
-            members.push(pattern.clone());
+            members.push(pattern.as_ref().clone());
             arms.entry(*end).or_default().push(ValuePattern::Array {
                 prefix: members,
                 items: None,
@@ -889,14 +912,14 @@ fn ordered_array(state: LexicalState, depth: usize, last: &[&str], result: Patte
         }
         for (end, pattern) in middle.iter().filter(|(end, _)| end.is_absorbing()) {
             let mut members = prefix.clone();
-            members.extend([pattern.clone(), ValuePattern::Any]);
+            members.extend([pattern.as_ref().clone(), ValuePattern::Any]);
             arms.entry(*end).or_default().push(ValuePattern::Array {
                 prefix: members,
                 items: Some(Box::new(ValuePattern::Any)),
             });
         }
         match middle.get(&state) {
-            Some(pattern) => prefix.push(pattern.clone()),
+            Some(pattern) => prefix.push(pattern.as_ref().clone()),
             None => break,
         }
     }
@@ -917,21 +940,38 @@ pub(super) fn merge(
     states
         .entry(state)
         .and_modify(|old| {
+            if *old == Predicate::True || *old == condition {
+                return;
+            }
+            if condition == Predicate::True {
+                *old = Predicate::True;
+                return;
+            }
             *old = memo.normalize(Predicate::Or(vec![old.clone(), condition.clone()]));
         })
         .or_insert(condition);
 }
 
-// Eliminate the finite lexical states to derive exact preimages of each boundary state.
-// The two extra vertices keep start/end distinct, including an empty input.
-fn preimage_language(
-    start: LexicalState,
-    end: LexicalState,
-    suffixes: &[&str],
+static BASE_TRANSITIONS: std::sync::LazyLock<Option<Vec<helm_schema_core::RegularTransition>>> =
+    std::sync::LazyLock::new(|| build_transitions(&STATES, &[]));
+
+static TRUNCATABLE_TRANSITIONS: std::sync::LazyLock<
+    Option<Vec<helm_schema_core::RegularTransition>>,
+> = std::sync::LazyLock::new(|| {
+    build_transitions(
+        &[
+            LexicalState::TruncatableStart,
+            LexicalState::TruncatableWord,
+        ],
+        &[],
+    )
+});
+
+fn build_transitions(
+    states: &[LexicalState],
     transforms: &[TextTransform],
-) -> Option<String> {
-    let states = lexical_states(start);
-    let mut edges = BTreeMap::<(usize, usize), String>::new();
+) -> Option<Vec<helm_schema_core::RegularTransition>> {
+    let mut transitions = Vec::new();
     for (from, state) in states.iter().enumerate() {
         let mut targets = BTreeMap::<LexicalState, Vec<char>>::new();
         for character in alphabet() {
@@ -947,40 +987,83 @@ fn preimage_language(
         }
         for (next, characters) in targets {
             let to = states.binary_search(&next).ok()?;
-            edges.insert(
-                (from, to),
-                helm_schema_core::regex_character_class(characters)?,
-            );
+            transitions.push(helm_schema_core::RegularTransition {
+                from,
+                to,
+                pattern: helm_schema_core::regex_character_class(characters)?,
+            });
         }
     }
-    let entry = states.len();
-    let exit = entry + 1;
-    edges.insert(
-        (entry, states.iter().position(|state| *state == start)?),
-        String::new(),
-    );
+    Some(transitions)
+}
+
+#[cfg(test)]
+fn preimage_language(
+    start: LexicalState,
+    target: LexicalState,
+    suffixes: &[&str],
+    transforms: &[TextTransform],
+) -> Option<String> {
+    preimage_languages(start, suffixes, transforms).remove(&target)
+}
+
+// Eliminate the finite lexical states once to derive exact preimages of every reachable boundary state.
+fn preimage_languages(
+    start: LexicalState,
+    suffixes: &[&str],
+    transforms: &[TextTransform],
+) -> Languages {
     if suffixes.is_empty() {
-        return None;
+        return Languages::new();
     }
+    let states = lexical_states(start);
+    let Some(start_index) = states.iter().position(|state| *state == start) else {
+        return Languages::new();
+    };
+    let dynamic_transitions;
+    let transitions: &[helm_schema_core::RegularTransition] = if transforms.is_empty() {
+        let cached = match start {
+            LexicalState::TruncatableStart | LexicalState::TruncatableWord => {
+                TRUNCATABLE_TRANSITIONS.as_deref()
+            }
+            _ => BASE_TRANSITIONS.as_deref(),
+        };
+        let Some(cached) = cached else {
+            return Languages::new();
+        };
+        cached
+    } else {
+        let Some(built) = build_transitions(states, transforms) else {
+            return Languages::new();
+        };
+        dynamic_transitions = built;
+        &dynamic_transitions
+    };
+    let mut accepting_by_end: BTreeMap<LexicalState, Vec<usize>> = BTreeMap::new();
     for (index, state) in states.iter().enumerate() {
-        if suffixes
-            .iter()
-            .all(|suffix| suffix.chars().try_fold(*state, LexicalState::step) == Some(end))
-        {
-            edges.insert((index, exit), String::new());
+        if let Some(end) = after(*state, suffixes) {
+            accepting_by_end.entry(end).or_default().push(index);
         }
     }
-    helm_schema_core::RegularLanguage {
-        transitions: edges
-            .into_iter()
-            .map(|((from, to), pattern)| helm_schema_core::RegularTransition { from, to, pattern })
-            .collect(),
-        start: entry,
-        end: exit,
-        states: states.len(),
+    if accepting_by_end.is_empty() {
+        return Languages::new();
     }
-    .eliminate()
-    .map(|body| portable_lexical_pattern(&body))
+    let mut end_states = Vec::with_capacity(accepting_by_end.len());
+    let mut target_exits = Vec::with_capacity(accepting_by_end.len());
+    for (end, accepting) in accepting_by_end {
+        end_states.push(end);
+        target_exits.push(accepting);
+    }
+    helm_schema_core::RegularLanguage::eliminate_targets(
+        transitions,
+        states.len(),
+        start_index,
+        &target_exits,
+    )
+    .into_iter()
+    .zip(end_states)
+    .filter_map(|(body, end)| Some((end, portable_lexical_pattern(&body?))))
+    .collect()
 }
 
 fn portable_lexical_pattern(body: &str) -> String {
@@ -1108,7 +1191,7 @@ pub(super) fn transformed_input(
 
 fn collection_patterns(
     state: LexicalState,
-    members: &BTreeMap<LexicalState, ValuePattern>,
+    members: &SharedPatterns,
     keys: Option<&Languages>,
 ) -> BTreeMap<LexicalState, ValuePattern> {
     let Some(good) = members.get(&state) else {
@@ -1131,7 +1214,7 @@ fn collection_patterns(
         }
     };
     let good_collection = all(
-        good.clone(),
+        good.as_ref().clone(),
         key_good
             .clone()
             .unwrap_or_else(|| ValuePattern::AnyOf(Vec::new())),
@@ -1140,9 +1223,9 @@ fn collection_patterns(
     for end in STATES.iter().copied().filter(|end| end.is_absorbing()) {
         let bad = members
             .get(&end)
-            .cloned()
-            .unwrap_or(ValuePattern::AnyOf(Vec::new()));
-        let allowed = ValuePattern::AnyOf(vec![good.clone(), bad]);
+            .map(|pattern| pattern.as_ref().clone())
+            .unwrap_or_else(|| ValuePattern::AnyOf(Vec::new()));
+        let allowed = ValuePattern::AnyOf(vec![good.as_ref().clone(), bad]);
         let allowed_key = match keys {
             Some(keys) => ValuePattern::AnyOf(
                 [

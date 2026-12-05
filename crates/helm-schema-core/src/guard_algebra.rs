@@ -89,6 +89,176 @@ fn resolve_complementary_keys_by<T: Clone + Ord>(
     )
 }
 
+fn minimize_two_keys<T: Clone + Ord>(
+    mut keys: Vec<Vec<T>>,
+    are_complementary: impl Copy + Fn(&T, &T) -> bool,
+) -> Vec<Vec<T>> {
+    if keys.len() != 2 {
+        return keys;
+    }
+    if keys.get(1) < keys.first() {
+        keys.swap(0, 1);
+    }
+    let [left, right] = keys.as_slice() else {
+        return keys;
+    };
+    if left == right || key_is_strict_subset_by(left, right) {
+        keys.truncate(1);
+        return keys;
+    }
+    if key_is_strict_subset_by(right, left) {
+        keys.swap_remove(0);
+        return keys;
+    }
+    if let Some(resolved) = resolve_complementary_keys_by(left, right, are_complementary) {
+        return vec![resolved];
+    }
+    keys
+}
+
+fn u32_rank_mask(key: &[u32]) -> Option<u128> {
+    let mut mask = 0_u128;
+    for &rank in key {
+        mask |= 1_u128.checked_shl(rank)?;
+    }
+    Some(mask)
+}
+
+/// Minimizes a disjunction whose literals are already dense `u32` ranks in exact
+/// `Predicate::cmp` order (`0..atom_count` positive, `atom_count..2*atom_count` negative).
+pub(crate) fn minimize_ranked_u32_disjunction(
+    keys: Vec<Vec<u32>>,
+    atom_count: u32,
+) -> Vec<Vec<u32>> {
+    debug_assert!(keys.iter().all(|key| {
+        key.windows(2)
+            .all(|pair| matches!(pair, [left, right] if left < right))
+    }));
+    if keys.len() <= 1 {
+        return keys;
+    }
+    let are_complementary = |left: &u32, right: &u32| left.abs_diff(*right) == atom_count;
+    if keys.len() == 2 {
+        return minimize_two_keys(keys, are_complementary);
+    }
+    minimize_ranked_disjunction(keys, are_complementary, u32_rank_mask)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum GuardPtrKey<'a> {
+    Decision(usize),
+    Not(usize),
+    AllOf(usize),
+    AnyOf(usize),
+    MatchesValue(&'a ValuesPath, usize),
+}
+
+impl<'a> GuardPtrKey<'a> {
+    fn of(guard: &'a ConditionalGuard) -> Option<Self> {
+        match guard {
+            ConditionalGuard::Decision(graph) => {
+                Some(Self::Decision(std::sync::Arc::as_ptr(graph).addr()))
+            }
+            ConditionalGuard::Not(inner) => Some(Self::Not(std::sync::Arc::as_ptr(inner).addr())),
+            ConditionalGuard::AllOf(guards) => {
+                Some(Self::AllOf(std::sync::Arc::as_ptr(guards).addr()))
+            }
+            ConditionalGuard::AnyOf(guards) => {
+                Some(Self::AnyOf(std::sync::Arc::as_ptr(guards).addr()))
+            }
+            ConditionalGuard::MatchesValue { path, pattern } => Some(Self::MatchesValue(
+                path,
+                std::sync::Arc::as_ptr(pattern).addr(),
+            )),
+            _ => None,
+        }
+    }
+}
+
+/// Minimizes a disjunction of sorted, deduplicated [`ConditionalGuard`] rows while caching
+/// canonical IDs by shared `Arc` pointer to avoid repeated deep tree hashing.
+pub(crate) fn minimize_conditional_guard_disjunction(
+    keys: Vec<Vec<ConditionalGuard>>,
+) -> Vec<Vec<ConditionalGuard>> {
+    debug_assert!(keys.iter().all(|key| {
+        key.windows(2)
+            .all(|pair| matches!(pair, [left, right] if left < right))
+    }));
+    if keys.len() <= 1 {
+        return keys;
+    }
+    if keys.len() == 2 {
+        return minimize_two_keys(keys, guards_are_complementary);
+    }
+    let mut ids: ahash::AHashMap<&ConditionalGuard, usize> = ahash::AHashMap::with_capacity(64);
+    let mut ptr_ids: ahash::AHashMap<GuardPtrKey<'_>, usize> = ahash::AHashMap::with_capacity(32);
+    let mut distinct: Vec<(&ConditionalGuard, usize)> = Vec::new();
+    let indexed: Vec<Vec<(usize, &ConditionalGuard)>> = keys
+        .iter()
+        .map(|key| {
+            key.iter()
+                .map(|value| {
+                    let ptr_key = GuardPtrKey::of(value);
+                    let id = if let Some(ptr_key) = ptr_key
+                        && let Some(&existing) = ptr_ids.get(&ptr_key)
+                    {
+                        existing
+                    } else if let Some(&existing) = ids.get(value) {
+                        if let Some(ptr_key) = ptr_key {
+                            ptr_ids.insert(ptr_key, existing);
+                        }
+                        existing
+                    } else {
+                        let next_id = distinct.len();
+                        distinct.push((value, next_id));
+                        ids.insert(value, next_id);
+                        if let Some(ptr_key) = ptr_key {
+                            ptr_ids.insert(ptr_key, next_id);
+                        }
+                        next_id
+                    };
+                    (id, value)
+                })
+                .collect()
+        })
+        .collect();
+    distinct.sort_unstable_by_key(|&(value, _)| value);
+    let mut remap = vec![0_usize; distinct.len()];
+    for (rank, (_, original_id)) in distinct.into_iter().enumerate() {
+        if let Some(slot) = remap.get_mut(original_id) {
+            *slot = rank;
+        }
+    }
+    let ranked = indexed
+        .into_iter()
+        .map(|key| {
+            key.into_iter()
+                .map(|(id, value)| {
+                    Some(RankedLiteral {
+                        rank: *remap.get(id)?,
+                        value,
+                    })
+                })
+                .collect::<Option<Vec<_>>>()
+        })
+        .collect::<Option<Vec<_>>>();
+    let Some(ranked) = ranked else {
+        return minimize_ranked_disjunction(keys, guards_are_complementary, |_| None);
+    };
+    minimize_ranked_disjunction(
+        ranked,
+        |left, right| guards_are_complementary(left.value, right.value),
+        rank_mask,
+    )
+    .into_iter()
+    .map(|key| {
+        key.into_iter()
+            .map(|RankedLiteral { rank: _, value }| value.clone())
+            .collect()
+    })
+    .collect()
+}
+
 #[tracing::instrument(skip_all, level = "debug", fields(alternatives = keys.len(), ranks = tracing::field::Empty, masked = tracing::field::Empty))]
 pub(crate) fn minimize_disjunction_by<T: Clone + Ord + Hash>(
     keys: Vec<Vec<T>>,
@@ -101,28 +271,46 @@ pub(crate) fn minimize_disjunction_by<T: Clone + Ord + Hash>(
     if keys.len() <= 1 {
         return keys;
     }
-    let mut distinct = keys
-        .iter()
-        .flatten()
-        .collect::<ahash::AHashSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
-    distinct.sort();
-    let ranks = distinct
-        .into_iter()
-        .enumerate()
-        .map(|(rank, value)| (value, rank))
-        .collect::<ahash::AHashMap<_, _>>();
-    if tracing::enabled!(tracing::Level::DEBUG) {
-        tracing::Span::current().record("ranks", ranks.len());
+    if keys.len() == 2 {
+        return minimize_two_keys(keys, are_complementary);
     }
-    let ranked = keys
+    let mut ids: ahash::AHashMap<&T, usize> = ahash::AHashMap::with_capacity(64);
+    let mut distinct: Vec<(&T, usize)> = Vec::new();
+    let indexed: Vec<Vec<(usize, &T)>> = keys
         .iter()
         .map(|key| {
             key.iter()
                 .map(|value| {
+                    let id = if let Some(&existing) = ids.get(value) {
+                        existing
+                    } else {
+                        let next_id = distinct.len();
+                        distinct.push((value, next_id));
+                        ids.insert(value, next_id);
+                        next_id
+                    };
+                    (id, value)
+                })
+                .collect()
+        })
+        .collect();
+    distinct.sort_unstable_by_key(|&(value, _)| value);
+    let mut remap = vec![0_usize; distinct.len()];
+    for (rank, (_, original_id)) in distinct.into_iter().enumerate() {
+        if let Some(slot) = remap.get_mut(original_id) {
+            *slot = rank;
+        }
+    }
+    if tracing::enabled!(tracing::Level::DEBUG) {
+        tracing::Span::current().record("ranks", remap.len());
+    }
+    let ranked = indexed
+        .into_iter()
+        .map(|key| {
+            key.into_iter()
+                .map(|(id, value)| {
                     Some(RankedLiteral {
-                        rank: ranks.get(value).copied()?,
+                        rank: *remap.get(id)?,
                         value,
                     })
                 })
@@ -213,7 +401,7 @@ struct RowSlot<T> {
 struct ResolutionIndex<T> {
     hash_state: ahash::RandomState,
     slots: Vec<RowSlot<T>>,
-    live: BTreeMap<Vec<T>, usize>,
+    live: ahash::AHashMap<Vec<T>, usize>,
     pending: BTreeSet<Vec<T>>,
     postings: ahash::AHashMap<(usize, u64), Vec<usize>>,
 }
@@ -223,7 +411,7 @@ impl<T: Clone + Ord + Hash> ResolutionIndex<T> {
         let mut index = Self {
             hash_state: ahash::RandomState::new(),
             slots: Vec::with_capacity(initial.len()),
-            live: BTreeMap::new(),
+            live: ahash::AHashMap::with_capacity(initial.len()),
             pending: BTreeSet::new(),
             postings: ahash::AHashMap::new(),
         };
@@ -400,11 +588,12 @@ fn minimize_ranked_disjunction<T: Clone + Ord + Hash>(
         }
     }
 
-    let survivors = index
+    let mut survivors = index
         .live
         .into_values()
         .filter_map(|id| index.slots.get(id).map(|slot| slot.row.clone()))
         .collect::<Vec<_>>();
+    survivors.sort_by(|left, right| left.literals.cmp(&right.literals));
     let absorbed = subsumed_disjuncts(&survivors);
     survivors
         .into_iter()

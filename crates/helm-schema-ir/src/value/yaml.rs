@@ -2563,11 +2563,23 @@ impl LayoutBuilder<'_> {
             let mut count = 0_usize;
             'pairs: for left in &prefix.known {
                 for right in &delta.known {
-                    let combined = self.memo.normalize(Predicate::all(vec![
+                    let raw = Predicate::all(vec![
+                        ambient.clone(),
                         left.condition.clone(),
                         right.condition.clone(),
-                    ]));
-                    if self.feasible(ambient, &combined) {
+                    ]);
+                    let is_feasible = if self.memo.has_consistent_witness(&raw) {
+                        true
+                    } else if !self.memo.may_be_true(raw) {
+                        false
+                    } else {
+                        let combined = self.memo.normalize(Predicate::all(vec![
+                            left.condition.clone(),
+                            right.condition.clone(),
+                        ]));
+                        self.feasible(ambient, &combined)
+                    };
+                    if is_feasible {
                         count += 1;
                         if count > 32 {
                             break 'pairs;
@@ -2737,6 +2749,13 @@ impl LayoutBuilder<'_> {
         let mut append = |prefix: Cow<'_, LayoutContext>,
                           suffix: Cow<'_, LayoutContext>,
                           result: &mut LayoutContexts| {
+            if !self.memo.may_be_true(Predicate::all(vec![
+                ambient.clone(),
+                prefix.condition.clone(),
+                suffix.condition.clone(),
+            ])) {
+                return;
+            }
             let condition = self.memo.normalize(Predicate::all(vec![
                 prefix.condition.clone(),
                 suffix.condition.clone(),
@@ -2913,6 +2932,18 @@ impl LayoutBuilder<'_> {
                 unresolved.push(context.condition);
             }
         }
+        self.record_unresolved_layouts(&complete, unresolved);
+        complete
+    }
+
+    fn record_unresolved_layouts(
+        &mut self,
+        complete: &[CompletedLayout],
+        unresolved: Vec<Predicate>,
+    ) {
+        if unresolved.is_empty() {
+            return;
+        }
         let covered = self.memo.normalize(Predicate::Or(
             complete
                 .iter()
@@ -2927,7 +2958,6 @@ impl LayoutBuilder<'_> {
                 self.unknown.push(unknown);
             }
         }
-        complete
     }
 
     #[tracing::instrument(skip_all)]
@@ -3188,54 +3218,55 @@ impl LayoutContext {
                 None
             }
         };
-        let mut selections = self.selections.clone();
-        for selection in &mut selections {
-            let (Some(start), Some(end)) = (
+        let all_valid = self.selections.iter().all(|selection| {
+            translate(selection.range.start).is_some() && translate(selection.range.end).is_some()
+        }) && self.skeleton.segments.iter().all(|segment| {
+            segment.piece == piece
+                || (translate(segment.range.start).is_some()
+                    && translate(segment.range.end).is_some())
+        }) && self.terms.iter().enumerate().all(|(index, term)| {
+            index == piece || term.start < range.end || translate(term.start).is_some()
+        }) && self
+            .local_unknowns
+            .iter()
+            .all(|unknown| translate(unknown.at).is_some());
+        if !all_valid {
+            return false;
+        }
+        for selection in &mut self.selections {
+            if let (Some(start), Some(end)) = (
                 translate(selection.range.start),
                 translate(selection.range.end),
-            ) else {
-                return false;
-            };
-            selection.range = Span::new(start, end);
+            ) {
+                selection.range = Span::new(start, end);
+            }
         }
-        let mut segments = self.skeleton.segments.clone();
-        for segment in &mut segments {
+        for segment in &mut self.skeleton.segments {
             if segment.piece == piece {
                 segment.range = Span::new(range.start, range.start + spelling.len());
-            } else {
-                let (Some(start), Some(end)) =
-                    (translate(segment.range.start), translate(segment.range.end))
-                else {
-                    return false;
-                };
+            } else if let (Some(start), Some(end)) =
+                (translate(segment.range.start), translate(segment.range.end))
+            {
                 segment.range = Span::new(start, end);
             }
         }
-        let mut terms = self.terms.clone();
-        for (index, term) in terms.iter_mut().enumerate() {
+        for (index, term) in self.terms.iter_mut().enumerate() {
             if index == piece {
                 term.serializer = class;
-            } else if term.start >= range.end {
-                let Some(start) = translate(term.start) else {
-                    return false;
-                };
+            } else if term.start >= range.end
+                && let Some(start) = translate(term.start)
+            {
                 term.start = start;
             }
         }
-        let mut local_unknowns = self.local_unknowns.clone();
-        for unknown in &mut local_unknowns {
-            let Some(at) = translate(unknown.at) else {
-                return false;
-            };
-            unknown.at = at;
+        for unknown in &mut self.local_unknowns {
+            if let Some(at) = translate(unknown.at) {
+                unknown.at = at;
+            }
         }
         self.skeleton
             .text
             .replace_range(range.start..range.end, spelling);
-        self.skeleton.segments = segments;
-        self.terms = terms;
-        self.selections = selections;
-        self.local_unknowns = local_unknowns;
         true
     }
 
@@ -4308,6 +4339,7 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::SplitSegment(_)
             | super::relationship::ValueOperation::Numeric(_)
             | super::relationship::ValueOperation::Descriptor { kind_only: _ }
+            | super::relationship::ValueOperation::Item(_)
             | super::relationship::ValueOperation::Member(_)
             | super::relationship::ValueOperation::Copy
             | super::relationship::ValueOperation::Pick(_)
@@ -4348,6 +4380,7 @@ impl<'a> LexicalTransfers<'a> {
         {
             let mut query = super::relationship::RelationshipQuery::new(
                 self.input_objects,
+                memo,
                 self.remaining.min(1024),
             );
             let guard = query.original_unchanged_guard(path, &source.heap);
@@ -5939,7 +5972,7 @@ impl PayloadFacts for super::use_policy::RelationshipUse<'_> {
     fn string_map(&self) -> Predicate {
         Predicate::from(Guard::MatchesValue {
             path: self.source.as_ref().clone(),
-            pattern: helm_schema_core::ValuePattern::StringMap,
+            pattern: helm_schema_core::ValuePattern::StringMap.into(),
         })
     }
     fn line_break(&self) -> Predicate {
@@ -6494,7 +6527,7 @@ fn serialization_transfer(
         .serializer
         .is_some_and(|spelling| spelling.flow_node);
     let mut query =
-        super::relationship::RelationshipQuery::new(lexical.input_objects, lexical.remaining);
+        super::relationship::RelationshipQuery::new(lexical.input_objects, memo, lexical.remaining);
     // Constant arms resolve under their own bound, so their work never widens other facts.
     let mut arms = super::work::WorkBudget::new(CONSTANT_ARM_WORK);
     let mut judged = Judged::default();

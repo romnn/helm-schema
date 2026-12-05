@@ -316,7 +316,7 @@ fn quoting_raw_values_keeps_their_opener_condition_and_nil_omission() -> eyre::R
         Predicate::from(Guard::Absent { path: path.clone() }),
         Predicate::from(Guard::MatchesValue {
             path: path.clone(),
-            pattern: ValuePattern::TemplateActionFree,
+            pattern: ValuePattern::TemplateActionFree.into(),
         }),
     ])
     .negated();

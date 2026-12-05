@@ -42,8 +42,13 @@ pub(crate) fn project_execution_at_offset(
     let mut contract = ContractIr::default();
     let mut observed = execution.observed_facts().clone();
     let mut resource_outcomes = BTreeMap::new();
+    let guarded_rows = RefCell::default();
     for document in execution.placed_documents() {
-        let resources = crate::resource_identity::placed_resources(&document, execution);
+        let resources = crate::resource_identity::placed_resources_with_memo(
+            &document,
+            execution,
+            db.predicate_memo(),
+        );
         for resource in &resources {
             if let Some((choice, background, taken)) = opaque_resource_outcome(&resource.condition)
             {
@@ -76,7 +81,7 @@ pub(crate) fn project_execution_at_offset(
                 source_offset,
                 db,
                 resource_owners: RefCell::default(),
-                guarded_rows: RefCell::default(),
+                guarded_rows: &guarded_rows,
                 resources,
                 depth: 0,
             };
@@ -163,6 +168,8 @@ fn opaque_resource_outcome(condition: &Predicate) -> Option<(Predicate, Predicat
     Some((atom, Predicate::all(background), taken))
 }
 
+type GuardedRowCache = ahash::AHashMap<u64, Vec<(GuardDnf, Predicate, GuardDnf)>>;
+
 struct Projection<'a, 'inputs> {
     document: PlacedDocument<'a>,
     query: RefCell<crate::value::relationship::RelationshipQuery<'a, 'inputs>>,
@@ -172,7 +179,7 @@ struct Projection<'a, 'inputs> {
     db: &'a IrAnalysisDb,
     resources: Vec<PlacedResource>,
     resource_owners: RefCell<ahash::AHashMap<NodeIx, Rc<[usize]>>>,
-    guarded_rows: RefCell<ahash::AHashMap<(GuardDnf, Predicate), GuardDnf>>,
+    guarded_rows: &'a RefCell<GuardedRowCache>,
     depth: usize,
 }
 
@@ -317,47 +324,31 @@ impl<'a> Projection<'a, '_> {
         );
         for pair in pairs {
             if let Some(rows) = payloads.remove(pair) {
-                let Some(later_keys) = pairs
-                    .iter()
-                    .filter(|other| *other > pair)
-                    .filter_map(|other| {
-                        self.document
-                            .mapping_key(*other)
-                            .map(|key| self.literal_key(key))
-                    })
-                    .collect::<Option<BTreeSet<_>>>()
-                else {
-                    continue;
-                };
-                // A whole-input claim requires the other unknown member contributions to be inactive.
-                let unique = Predicate::all(
-                    active
-                        .iter()
-                        .filter(|(other, _)| *other != pair)
-                        .map(|(_, guard)| guard.negated())
-                        .collect(),
-                );
-                for mut row in rows {
-                    row.condition = self.guard(&row.condition, &unique);
-                    row.omitted_members
-                        .extend(later_keys.iter().cloned().map(|key| (key, Vec::new())));
-                    row.template_supplied_member_keys = siblings.clone();
-                    if !row.condition.is_never() {
-                        contract.push(row);
-                    }
-                }
+                self.emit_serialized_payload_rows(*pair, pairs, rows, &active, &siblings, contract);
                 continue;
             }
             let Some(key) = self.document.mapping_key(*pair) else {
                 continue;
             };
+            let splices = sequences.get(pair);
+            let has_hole_child = self
+                .document
+                .children(*pair)
+                .iter()
+                .any(|child| *child != key && self.document.has_hole(*child));
+            if splices.is_none() && !has_hole_child {
+                if self.document.literal_key(key).is_none() {
+                    let _ = self.mapping_child_path(key, path, ambient, contract);
+                }
+                continue;
+            }
             let child_path = self.mapping_child_path(key, path, ambient, contract);
             let survives = self.db.predicate_memo().normalize(Predicate::all(vec![
                 ambient.clone(),
                 self.document.placement_guard(key),
                 survivors.get(pair).cloned().unwrap_or(Predicate::False),
             ]));
-            if let Some(splices) = sequences.get(pair) {
+            if let Some(splices) = splices {
                 contract.extend(self.indentless_items(splices, &child_path, &survives));
             }
             for child in self
@@ -367,6 +358,46 @@ impl<'a> Projection<'a, '_> {
                 .filter(|child| **child != key)
             {
                 self.node(*child, &child_path, &survives, contract);
+            }
+        }
+    }
+
+    fn emit_serialized_payload_rows(
+        &self,
+        pair: NodeIx,
+        pairs: &[NodeIx],
+        rows: Vec<ContractUse>,
+        active: &BTreeMap<NodeIx, Predicate>,
+        siblings: &BTreeSet<String>,
+        contract: &mut Vec<ContractUse>,
+    ) {
+        let Some(later_keys) = pairs
+            .iter()
+            .filter(|other| **other > pair)
+            .filter_map(|other| {
+                self.document
+                    .mapping_key(*other)
+                    .map(|key| self.literal_key(key))
+            })
+            .collect::<Option<BTreeSet<_>>>()
+        else {
+            return;
+        };
+        // A whole-input claim requires the other unknown member contributions to be inactive.
+        let unique = Predicate::all(
+            active
+                .iter()
+                .filter(|(other, _)| **other != pair)
+                .map(|(_, guard)| guard.negated())
+                .collect(),
+        );
+        for mut row in rows {
+            row.condition = self.guard(&row.condition, &unique);
+            row.omitted_members
+                .extend(later_keys.iter().cloned().map(|key| (key, Vec::new())));
+            row.template_supplied_member_keys = siblings.clone();
+            if !row.condition.is_never() {
+                contract.push(row);
             }
         }
     }
@@ -522,7 +553,7 @@ impl<'a> Projection<'a, '_> {
                 if arm.member_selection.is_some() && arm.strip_marker {
                     conditions.push(Predicate::from(helm_schema_core::Guard::MatchesValue {
                         path: helm_schema_core::ValuesPath::default(),
-                        pattern: helm_schema_core::ValuePattern::MarkerFree,
+                        pattern: helm_schema_core::ValuePattern::MarkerFree.into(),
                     }));
                 }
                 if !member && self.document.flow_context(node) && !arm.flow_node {
@@ -618,7 +649,11 @@ impl<'a> Projection<'a, '_> {
         let mut result = Vec::new();
         for document in placement.placed_documents() {
             let resources = if path.0.is_empty() {
-                crate::resource_identity::placed_resources(&document, self.execution)
+                crate::resource_identity::placed_resources_with_memo(
+                    &document,
+                    self.execution,
+                    self.db.predicate_memo(),
+                )
             } else {
                 Vec::new()
             };
@@ -633,7 +668,7 @@ impl<'a> Projection<'a, '_> {
                         source_offset: self.source_offset,
                         db: self.db,
                         resource_owners: RefCell::default(),
-                        guarded_rows: RefCell::default(),
+                        guarded_rows: self.guarded_rows,
                         resources,
                         depth: self.depth + 1,
                     };
@@ -875,17 +910,35 @@ impl<'a> Projection<'a, '_> {
     }
 
     fn guard(&self, condition: &GuardDnf, guard: &Predicate) -> GuardDnf {
+        use std::hash::{BuildHasher, Hash, Hasher};
+
+        if condition.is_never() || *guard == Predicate::False {
+            return GuardDnf::never();
+        }
+        let mut hasher = ahash::RandomState::with_seeds(0, 0, 0, 0).build_hasher();
+        condition.hash(&mut hasher);
+        guard.hash(&mut hasher);
+        let key_hash = hasher.finish();
+        if let Some(entries) = self.guarded_rows.borrow().get(&key_hash)
+            && let Some((_, _, cached)) =
+                entries.iter().find(|(cached_condition, cached_guard, _)| {
+                    cached_condition == condition && cached_guard == guard
+                })
+        {
+            return cached.clone();
+        }
+        let computed = self
+            .db
+            .guard_condition(self.db.predicate_memo().normalize(Predicate::all(vec![
+                condition_predicate(condition),
+                guard.clone(),
+            ])));
         self.guarded_rows
             .borrow_mut()
-            .entry((condition.clone(), guard.clone()))
-            .or_insert_with(|| {
-                self.db
-                    .guard_condition(self.db.predicate_memo().normalize(Predicate::all(vec![
-                        condition_predicate(condition),
-                        guard.clone(),
-                    ])))
-            })
-            .clone()
+            .entry(key_hash)
+            .or_default()
+            .push((condition.clone(), guard.clone(), computed.clone()));
+        computed
     }
 
     fn resource_owners(&self, node: NodeIx) -> Rc<[usize]> {
@@ -949,8 +1002,10 @@ impl<'a> Projection<'a, '_> {
                 ))
             });
         row.provenance.extend(provenance);
-        row.provenance.sort();
-        row.provenance.dedup();
+        if row.provenance.len() > 1 {
+            row.provenance.sort();
+            row.provenance.dedup();
+        }
         if self.resources.is_empty() {
             return vec![row];
         }
@@ -958,26 +1013,32 @@ impl<'a> Projection<'a, '_> {
         if owners.is_empty() {
             return vec![row];
         }
+        let apply_resource = |mut row: ContractUse, resource: &PlacedResource| {
+            row.condition = self.guard(&row.condition, &resource.condition);
+            row.resource = Some(resource.resource.clone());
+            if row.merge_layers.is_none()
+                && !row.stringified
+                && row.omitted_members.is_empty()
+                && !row.path.0.is_empty()
+            {
+                row.condition = source_selection_guards(&row.condition, &row.source_expr);
+            }
+
+            if row.path.0.starts_with(&resource.path_prefix) {
+                row.path.0.drain(..resource.path_prefix.len());
+            }
+            row
+        };
+        if let [single] = owners.as_ref() {
+            return match self.resources.get(*single) {
+                Some(resource) => vec![apply_resource(row, resource)],
+                None => Vec::new(),
+            };
+        }
         owners
             .iter()
             .filter_map(|index| self.resources.get(*index))
-            .map(|resource| {
-                let mut row = row.clone();
-                row.condition = self.guard(&row.condition, &resource.condition);
-                row.resource = Some(resource.resource.clone());
-                if row.merge_layers.is_none()
-                    && !row.stringified
-                    && row.omitted_members.is_empty()
-                    && !row.path.0.is_empty()
-                {
-                    row.condition = source_selection_guards(&row.condition, &row.source_expr);
-                }
-
-                if row.path.0.starts_with(&resource.path_prefix) {
-                    row.path.0.drain(..resource.path_prefix.len());
-                }
-                row
-            })
+            .map(|resource| apply_resource(row.clone(), resource))
             .collect()
     }
 }

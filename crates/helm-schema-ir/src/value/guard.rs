@@ -1,5 +1,4 @@
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 
 use ahash::{AHashMap, AHashSet};
@@ -312,6 +311,112 @@ impl RetainedGuardNodes {
 }
 
 impl RetainedGuardNodes {
+    fn merge_sorted(
+        left: &[GuardNodeRange],
+        right: &[GuardNodeRange],
+        limit: usize,
+    ) -> Result<Self, super::BoundReason> {
+        let mut merged: Vec<GuardNodeRange> = Vec::with_capacity(left.len() + right.len());
+        let mut left_index = 0;
+        let mut right_index = 0;
+        let mut push_range = |range: GuardNodeRange| {
+            if let Some(previous) = merged.last_mut()
+                && previous.context == range.context
+                && range.first <= previous.last.saturating_add(1)
+            {
+                previous.last = previous.last.max(range.last);
+            } else {
+                merged.push(range);
+            }
+        };
+        while let (Some(&left_range), Some(&right_range)) =
+            (left.get(left_index), right.get(right_index))
+        {
+            if left_range <= right_range {
+                push_range(left_range);
+                left_index += 1;
+            } else {
+                push_range(right_range);
+                right_index += 1;
+            }
+        }
+        if let Some(rest) = left.get(left_index..) {
+            for &range in rest {
+                push_range(range);
+            }
+        }
+        if let Some(rest) = right.get(right_index..) {
+            for &range in rest {
+                push_range(range);
+            }
+        }
+        Self::from_sorted_disjoint(merged, limit)
+    }
+
+    fn insert_single(
+        &self,
+        single: GuardNodeRange,
+        limit: usize,
+    ) -> Result<Self, super::BoundReason> {
+        if let Some(last) = self.ranges.last()
+            && last.context == single.context
+        {
+            if single.first <= last.last {
+                if single.first >= last.first {
+                    return if self.count <= limit {
+                        Ok(self.clone())
+                    } else {
+                        Err(super::BoundReason::BudgetNodes)
+                    };
+                }
+            } else if single.first == last.last.saturating_add(1) {
+                let count = self
+                    .count
+                    .checked_add(1)
+                    .ok_or(super::BoundReason::BudgetNodes)?;
+                if count > limit {
+                    return Err(super::BoundReason::BudgetNodes);
+                }
+                let mut ranges = self.ranges.clone();
+                if let Some(tail) = ranges.last_mut() {
+                    tail.last = single.last;
+                }
+                return Ok(Self { ranges, count });
+            } else {
+                let count = self
+                    .count
+                    .checked_add(1)
+                    .ok_or(super::BoundReason::BudgetNodes)?;
+                if count > limit {
+                    return Err(super::BoundReason::BudgetNodes);
+                }
+                let mut ranges = Vec::with_capacity(self.ranges.len() + 1);
+                ranges.extend_from_slice(&self.ranges);
+                ranges.push(single);
+                return Ok(Self { ranges, count });
+            }
+        }
+        Self::merge_sorted(&self.ranges, &[single], limit)
+    }
+
+    fn from_sorted_disjoint(
+        ranges: Vec<GuardNodeRange>,
+        limit: usize,
+    ) -> Result<Self, super::BoundReason> {
+        let mut count = 0_usize;
+        for range in &ranges {
+            let length = usize::try_from(range.last - range.first + 1)
+                .map_err(|_| super::BoundReason::BudgetNodes)?;
+            count = count
+                .checked_add(length)
+                .ok_or(super::BoundReason::BudgetNodes)?;
+            if count > limit {
+                return Err(super::BoundReason::BudgetNodes);
+            }
+        }
+        Ok(Self { ranges, count })
+    }
+
     fn contains(&self, node: &DecisionNode) -> bool {
         let context = Rc::as_ptr(&node.queries) as usize;
         let index = self.ranges.partition_point(|range| {
@@ -334,6 +439,57 @@ impl DecisionNode {
                 Err(super::BoundReason::BudgetNodes)
             };
         }
+        if limit == 0 {
+            return Err(super::BoundReason::BudgetNodes);
+        }
+        // Newly constructed nodes whose immediate children are already certified merge in linear
+        // time without allocating traversal sets or re-sorting ranges.
+        let mut certified_children: [Option<&RetainedGuardNodes>; 3] = [None; 3];
+        let mut child_count = 0_usize;
+        let mut all_certified = true;
+        for child in [&self.yes, &self.no]
+            .into_iter()
+            .chain(self.test.runtime.iter())
+        {
+            if let RuntimeGuard::Branch(child) = child {
+                let Some(nodes) = child.retained_work.get() else {
+                    all_certified = false;
+                    break;
+                };
+                if nodes.count > limit {
+                    return Err(super::BoundReason::BudgetNodes);
+                }
+                if let Some(slot) = certified_children.get_mut(child_count) {
+                    *slot = Some(nodes);
+                    child_count += 1;
+                }
+            }
+        }
+        if all_certified {
+            let self_range = GuardNodeRange {
+                context: Rc::as_ptr(&self.queries) as usize,
+                first: self.id,
+                last: self.id,
+            };
+            let nodes = match certified_children {
+                [None, _, _] => RetainedGuardNodes {
+                    ranges: vec![self_range],
+                    count: 1,
+                },
+                [Some(first), None, _] => first.insert_single(self_range, limit)?,
+                [Some(first), Some(second), None] => {
+                    RetainedGuardNodes::merge_sorted(&first.ranges, &second.ranges, limit)?
+                        .insert_single(self_range, limit)?
+                }
+                [Some(first), Some(second), Some(third)] => {
+                    let pair =
+                        RetainedGuardNodes::merge_sorted(&first.ranges, &second.ranges, limit)?;
+                    RetainedGuardNodes::merge_sorted(&pair.ranges, &third.ranges, limit)?
+                        .insert_single(self_range, limit)?
+                }
+            };
+            return Ok(self.retained_work.get_or_init(|| Box::new(nodes)));
+        }
         // Certify requested roots only: a cold graph takes one walk, and a later root can union
         // certified descendants without constructing a transitive closure at every node.
         let mut pending = vec![self];
@@ -351,8 +507,7 @@ impl DecisionNode {
                 return Err(super::BoundReason::BudgetNodes);
             }
             if let Some(nodes) = node.retained_work.get() {
-                cached.ranges.extend_from_slice(&nodes.ranges);
-                cached = RetainedGuardNodes::new(cached.ranges, limit)?;
+                cached = RetainedGuardNodes::merge_sorted(&cached.ranges, &nodes.ranges, limit)?;
                 continue;
             }
             ranges.push(GuardNodeRange {
@@ -1421,7 +1576,7 @@ impl DecisionStore {
         no: &RuntimeGuard,
         work: &mut W,
     ) -> Result<RuntimeGuard, W::Error> {
-        self.choice_query(condition, yes, no, work, &mut BTreeMap::new())
+        self.choice_query(condition, yes, no, work, &mut AHashMap::new())
     }
 
     fn choice_query<W: GuardWork>(
@@ -1430,7 +1585,7 @@ impl DecisionStore {
         yes: &RuntimeGuard,
         no: &RuntimeGuard,
         work: &mut W,
-        results: &mut BTreeMap<ChoiceKey, RuntimeGuard>,
+        results: &mut AHashMap<ChoiceKey, RuntimeGuard>,
     ) -> Result<RuntimeGuard, W::Error> {
         if matches!(condition, RuntimeGuard::False) {
             return Ok(no.clone());

@@ -66,16 +66,90 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use ahash::AHashMap;
+use ahash::{AHashMap, AHashSet};
 use helm_schema_core::{Predicate, ValuesPath};
 
 use crate::losses::BoundReason;
 use crate::value::scalar_value::ScalarContent;
 use relationship::RawFormatInput;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Eq)]
 pub(crate) struct Value {
     node: Rc<ValueNode>,
+}
+
+impl PartialEq for Value {
+    fn eq(&self, other: &Self) -> bool {
+        if Rc::ptr_eq(&self.node, &other.node) {
+            return true;
+        }
+        match (self.node.as_ref(), other.node.as_ref()) {
+            (ValueNode::Leaf(left), ValueNode::Leaf(right)) => left == right,
+            (
+                ValueNode::Select {
+                    decision: left_decision,
+                    yes: left_yes,
+                    no: left_no,
+                },
+                ValueNode::Select {
+                    decision: right_decision,
+                    yes: right_yes,
+                    no: right_no,
+                },
+            ) => {
+                if !Rc::ptr_eq(left_decision, right_decision) && left_decision != right_decision {
+                    return false;
+                }
+                if Rc::ptr_eq(&left_yes.node, &right_yes.node)
+                    && Rc::ptr_eq(&left_no.node, &right_no.node)
+                {
+                    return true;
+                }
+                values_dag_eq(left_yes, right_yes, left_no, right_no)
+            }
+            _ => false,
+        }
+    }
+}
+
+fn values_dag_eq(left_yes: &Value, right_yes: &Value, left_no: &Value, right_no: &Value) -> bool {
+    let mut pending = vec![(left_no, right_no), (left_yes, right_yes)];
+    let mut seen: AHashSet<(*const ValueNode, *const ValueNode)> = AHashSet::new();
+    while let Some((left, right)) = pending.pop() {
+        if Rc::ptr_eq(&left.node, &right.node) {
+            continue;
+        }
+        match (left.node.as_ref(), right.node.as_ref()) {
+            (ValueNode::Leaf(left), ValueNode::Leaf(right)) => {
+                if left != right {
+                    return false;
+                }
+            }
+            (
+                ValueNode::Select {
+                    decision: left_decision,
+                    yes: ly,
+                    no: ln,
+                },
+                ValueNode::Select {
+                    decision: right_decision,
+                    yes: ry,
+                    no: rn,
+                },
+            ) => {
+                if !seen.insert((Rc::as_ptr(&left.node), Rc::as_ptr(&right.node))) {
+                    continue;
+                }
+                if !Rc::ptr_eq(left_decision, right_decision) && left_decision != right_decision {
+                    return false;
+                }
+                pending.push((ln, rn));
+                pending.push((ly, ry));
+            }
+            _ => return false,
+        }
+    }
+    true
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -531,7 +605,7 @@ enum ObjectData {
     },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Eq)]
 enum Field {
     Absent,
     Present(Value),
@@ -541,6 +615,80 @@ enum Field {
         no: Rc<Field>,
     },
     Unknown,
+}
+
+impl PartialEq for Field {
+    fn eq(&self, other: &Self) -> bool {
+        if std::ptr::eq(self, other) {
+            return true;
+        }
+        match (self, other) {
+            (Self::Absent, Self::Absent) | (Self::Unknown, Self::Unknown) => true,
+            (Self::Present(left), Self::Present(right)) => left == right,
+            (
+                Self::Select {
+                    decision: left_decision,
+                    yes: left_yes,
+                    no: left_no,
+                },
+                Self::Select {
+                    decision: right_decision,
+                    yes: right_yes,
+                    no: right_no,
+                },
+            ) => {
+                if !Rc::ptr_eq(left_decision, right_decision) && left_decision != right_decision {
+                    return false;
+                }
+                if Rc::ptr_eq(left_yes, right_yes) && Rc::ptr_eq(left_no, right_no) {
+                    return true;
+                }
+                fields_dag_eq(left_yes, right_yes, left_no, right_no)
+            }
+            _ => false,
+        }
+    }
+}
+
+fn fields_dag_eq(left_yes: &Field, right_yes: &Field, left_no: &Field, right_no: &Field) -> bool {
+    let mut pending = vec![(left_no, right_no), (left_yes, right_yes)];
+    let mut seen: AHashSet<(*const Field, *const Field)> = AHashSet::new();
+    while let Some((left, right)) = pending.pop() {
+        if std::ptr::eq(left, right) {
+            continue;
+        }
+        match (left, right) {
+            (Field::Absent, Field::Absent) | (Field::Unknown, Field::Unknown) => {}
+            (Field::Present(left), Field::Present(right)) => {
+                if left != right {
+                    return false;
+                }
+            }
+            (
+                Field::Select {
+                    decision: left_decision,
+                    yes: ly,
+                    no: ln,
+                },
+                Field::Select {
+                    decision: right_decision,
+                    yes: ry,
+                    no: rn,
+                },
+            ) => {
+                if !seen.insert((std::ptr::from_ref(left), std::ptr::from_ref(right))) {
+                    continue;
+                }
+                if !Rc::ptr_eq(left_decision, right_decision) && left_decision != right_decision {
+                    return false;
+                }
+                pending.push((ln, rn));
+                pending.push((ly, ry));
+            }
+            _ => return false,
+        }
+    }
+    true
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

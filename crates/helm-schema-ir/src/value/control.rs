@@ -340,7 +340,7 @@ fn input_member_pass(
             if pass.repeats_under_action_free_members(entry, scope, &member) {
                 Guard::MatchesValue {
                     path: collection.clone(),
-                    pattern: helm_schema_core::ValuePattern::TemplateActionFree,
+                    pattern: helm_schema_core::ValuePattern::TemplateActionFree.into(),
                 }
             } else {
                 Guard::AtMostOneMember {
@@ -1282,17 +1282,27 @@ fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeI
             RangeInput::Summary(RangeSummary { first, member })
         }
         // A member references only what the collection reaches when the range begins.
-        None => RangeInput::Summary(RangeSummary {
-            first: None,
-            member: Value::with_influences(
+        None => {
+            let member = Value::with_influences(
                 Value::leaf(Datum::Unknown(super::UnknownValue {
                     types: super::TypeCoverage::Unresolved,
                     aliases: super::operations::member_aliases(&value, state),
                 })),
                 value.inputs(),
                 lost!(flat Range),
-            ),
-        }),
+            );
+            let source = state.heap.freeze(&value);
+            let member = if two_variables || matches!(source.go_type(), GoType::Map | GoType::Slice)
+            {
+                member.derived(source, super::relationship::ValueOperation::Item(None))
+            } else {
+                member
+            };
+            RangeInput::Summary(RangeSummary {
+                first: None,
+                member,
+            })
+        }
     }
 }
 

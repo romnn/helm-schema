@@ -14,7 +14,11 @@ use crate::generation_decisions::{
 use crate::merge::{intersect_schema_list, merge_schema_list};
 use crate::provider_resolution::ProviderSchemaResolutions;
 use crate::provider_schema::ProviderSchemaCandidate;
-use crate::resolve_policy::{ResolvePolicy, ValuePathSchemaFacts, ValuePathSchemaInputs};
+#[cfg(test)]
+use crate::resolve_policy::ValuePathSchemaInputs;
+use crate::resolve_policy::{
+    PolicyOutcome, ResolvePolicy, ValuePathSchemaFacts, ValuePathSchemaValues,
+};
 use crate::schema_model::{empty_schema, guard_value_to_json, is_empty_schema, type_schema};
 use crate::schema_node::SchemaNode;
 use crate::values_yaml::{ValuesYamlPathFacts, ValuesYamlPathInfo, build_values_yaml_path_info};
@@ -243,26 +247,21 @@ fn resolve_path_evidence(
     } else {
         declared_types
     };
-    let (policy_inputs, provider_schema_candidate) = build_path_schema_inputs(
+    let (shared, provider_schema_candidate) =
+        build_shared_path_schema_values(value_path, evidence, provider_resolutions);
+    let PolicyOutcomes {
+        independent_base_contract,
+        independent_contract,
+        structural,
+        effective,
+    } = resolve_policy_outcomes(
         value_path,
         evidence,
         values_yaml_info,
         declared_types,
         has_runtime_default,
-        provider_resolutions,
+        shared,
     );
-    let (structural_policy_inputs, _) = build_path_schema_inputs(
-        value_path,
-        evidence,
-        None,
-        declared_types,
-        false,
-        provider_resolutions,
-    );
-    let (independent_base_contract, independent_contract) =
-        independent_base_contract(value_path, &structural_policy_inputs);
-    let structural = ResolvePolicy::resolve_schema_for_value_path(structural_policy_inputs);
-    let effective = ResolvePolicy::resolve_schema_for_value_path(policy_inputs);
     let mut schema = effective.schema;
     if let Some(values_yaml_info) = values_yaml_info {
         for declared_default in &values_yaml_info.declared_defaults {
@@ -297,9 +296,150 @@ fn resolve_path_evidence(
     (resolved, resolution)
 }
 
+struct PolicyOutcomes {
+    independent_base_contract: Option<IndependentBaseContract>,
+    independent_contract: IndependentQualification,
+    structural: PolicyOutcome,
+    effective: PolicyOutcome,
+}
+
+fn resolve_policy_outcomes(
+    value_path: &ValuesPath,
+    evidence: &ContractPathSchemaEvidence,
+    values_yaml_info: Option<&ValuesYamlPathInfo>,
+    declared_types: DeclaredTypes,
+    has_runtime_default: bool,
+    shared: SharedPathSchemaValues,
+) -> PolicyOutcomes {
+    let SharedPathSchemaValues {
+        provider: provider_schema,
+        guard_predicate: guard_predicate_schema,
+        type_hint: type_hint_schema,
+        guarded_type_hint: guarded_type_hint_schema,
+        fallback_type_hint: fallback_type_hint_schema,
+    } = shared;
+    let mut structural_values_yaml_facts = ValuesYamlPathFacts::absent();
+    structural_values_yaml_facts.declared_types = declared_types;
+    let structural_facts = ValuePathSchemaFacts::new(evidence.facts, structural_values_yaml_facts);
+
+    let needs_effective_resolve = values_yaml_info.is_some() || has_runtime_default;
+    let all_hints_and_guards_empty = is_empty_schema(&guard_predicate_schema)
+        && is_empty_schema(&type_hint_schema)
+        && is_empty_schema(&guarded_type_hint_schema)
+        && is_empty_schema(&fallback_type_hint_schema);
+    let provider_non_empty = !is_empty_schema(&provider_schema);
+    let needs_separate_independent = !all_hints_and_guards_empty
+        && (structural_facts
+            .contract
+            .has_non_self_guarded_string_contract
+            || provider_non_empty)
+        && value_path
+            .segments()
+            .all(|segment| segment.literal().is_some());
+
+    let separate_independent = needs_separate_independent.then(|| {
+        independent_base_contract_from_provider_outcome(
+            value_path,
+            structural_facts,
+            provider_non_empty,
+            None,
+            Some(&provider_schema),
+        )
+    });
+
+    let (structural, effective) = if needs_effective_resolve {
+        let structural =
+            ResolvePolicy::resolve_schema_for_value_path_values(ValuePathSchemaValues {
+                facts: structural_facts,
+                provider_schema: provider_schema.clone(),
+                values_yaml_schema: empty_schema(),
+                guard_predicate_schema: guard_predicate_schema.clone(),
+                type_hint_schema: type_hint_schema.clone(),
+                guarded_type_hint_schema: guarded_type_hint_schema.clone(),
+                fallback_type_hint_schema: fallback_type_hint_schema.clone(),
+            });
+        let mut effective_values_yaml_facts = values_yaml_info.map_or_else(
+            ValuesYamlPathFacts::absent,
+            super::values_yaml::ValuesYamlPathInfo::facts,
+        );
+        effective_values_yaml_facts.has_runtime_default = has_runtime_default;
+        effective_values_yaml_facts.declared_types = declared_types;
+        let effective_facts =
+            ValuePathSchemaFacts::new(evidence.facts, effective_values_yaml_facts);
+        let values_yaml_schema = values_yaml_info
+            .map(|path_info| path_info.schema.clone())
+            .unwrap_or_else(empty_schema);
+        let effective =
+            ResolvePolicy::resolve_schema_for_value_path_values(ValuePathSchemaValues {
+                facts: effective_facts,
+                provider_schema,
+                values_yaml_schema,
+                guard_predicate_schema,
+                type_hint_schema,
+                guarded_type_hint_schema,
+                fallback_type_hint_schema,
+            });
+        (structural, effective)
+    } else {
+        let structural =
+            ResolvePolicy::resolve_schema_for_value_path_values(ValuePathSchemaValues {
+                facts: structural_facts,
+                provider_schema,
+                values_yaml_schema: empty_schema(),
+                guard_predicate_schema,
+                type_hint_schema,
+                guarded_type_hint_schema,
+                fallback_type_hint_schema,
+            });
+        let effective = structural.clone();
+        (structural, effective)
+    };
+
+    let (independent_base_contract, independent_contract) =
+        separate_independent.unwrap_or_else(|| {
+            independent_base_contract_from_provider_outcome(
+                value_path,
+                structural_facts,
+                provider_non_empty,
+                Some(&structural),
+                None,
+            )
+        });
+
+    PolicyOutcomes {
+        independent_base_contract,
+        independent_contract,
+        structural,
+        effective,
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn independent_base_contract(
     value_path: &ValuesPath,
     inputs: &ValuePathSchemaInputs,
+) -> (Option<IndependentBaseContract>, IndependentQualification) {
+    let ValuePathSchemaInputs::Complete {
+        facts,
+        provider_schema,
+        ..
+    } = inputs;
+    let provider_value = provider_schema.clone().into_value();
+    independent_base_contract_from_provider_outcome(
+        value_path,
+        *facts,
+        !is_empty_schema(&provider_value),
+        None,
+        Some(&provider_value),
+    )
+}
+
+fn independent_base_contract_from_provider_outcome(
+    value_path: &ValuesPath,
+    facts: ValuePathSchemaFacts,
+    provider_non_empty: bool,
+    reusable_outcome: Option<&PolicyOutcome>,
+    provider_schema: Option<&Value>,
 ) -> (Option<IndependentBaseContract>, IndependentQualification) {
     let Some(literal_path) = value_path
         .segments()
@@ -308,14 +448,9 @@ pub(crate) fn independent_base_contract(
     else {
         return (None, IndependentQualification::WildcardPath);
     };
-    let ValuePathSchemaInputs::Complete {
-        facts,
-        provider_schema,
-        ..
-    } = inputs;
     let channels = IndependentChannels {
         strict_string: facts.contract.has_non_self_guarded_string_contract,
-        provider: !provider_schema.is_empty_schema(),
+        provider: provider_non_empty,
     };
     if !channels.strict_string && !channels.provider {
         return (None, IndependentQualification::NoIndependentConsumer);
@@ -323,16 +458,19 @@ pub(crate) fn independent_base_contract(
     // Provider transformations resolve separately from the raw-string
     // obligation: independent consumers intersect, while hints merge alternatives.
     // Tested kinds and literal fallback hints do not qualify.
-    let provider_contract =
-        ResolvePolicy::resolve_schema_for_value_path(ValuePathSchemaInputs::Complete {
-            facts: *facts,
-            provider_schema: provider_schema.clone(),
-            values_yaml_schema: SchemaNode::empty(),
-            guard_predicate_schema: SchemaNode::empty(),
-            type_hint_schema: SchemaNode::empty(),
-            guarded_type_hint_schema: SchemaNode::empty(),
-            fallback_type_hint_schema: SchemaNode::empty(),
-        });
+    let provider_contract = if let Some(outcome) = reusable_outcome {
+        outcome.clone()
+    } else {
+        ResolvePolicy::resolve_schema_for_value_path_values(ValuePathSchemaValues {
+            facts,
+            provider_schema: provider_schema.cloned().unwrap_or_else(empty_schema),
+            values_yaml_schema: empty_schema(),
+            guard_predicate_schema: empty_schema(),
+            type_hint_schema: empty_schema(),
+            guarded_type_hint_schema: empty_schema(),
+            fallback_type_hint_schema: empty_schema(),
+        })
+    };
     let evaluation = provider_contract.evaluation;
     let schema = if channels.strict_string {
         intersect_schema_list(vec![provider_contract.schema, type_schema("string")])
@@ -388,44 +526,33 @@ fn provider_schemas_for_path_evidence(
     provider_schemas
 }
 
-fn build_path_schema_inputs(
+struct SharedPathSchemaValues {
+    provider: Value,
+    guard_predicate: Value,
+    type_hint: Value,
+    guarded_type_hint: Value,
+    fallback_type_hint: Value,
+}
+
+fn build_shared_path_schema_values(
     value_path: &ValuesPath,
     evidence: &ContractPathSchemaEvidence,
-    values_yaml_info: Option<&ValuesYamlPathInfo>,
-    declared_types: DeclaredTypes,
-    has_runtime_default: bool,
     provider_resolutions: &ProviderSchemaResolutions,
-) -> (ValuePathSchemaInputs, Option<ProviderSchemaCandidate>) {
+) -> (SharedPathSchemaValues, Option<ProviderSchemaCandidate>) {
     let provider_schemas = provider_schemas_for_path_evidence(evidence, provider_resolutions);
-    let (provider_schema, provider_schema_candidate) =
+    let (provider, provider_schema_candidate) =
         provider_schema_for_path(provider_schemas, metadata_schema(evidence));
-    let mut values_yaml_facts = values_yaml_info.map_or_else(
-        ValuesYamlPathFacts::absent,
-        super::values_yaml::ValuesYamlPathInfo::facts,
-    );
-    values_yaml_facts.has_runtime_default = has_runtime_default;
-    values_yaml_facts.declared_types = declared_types;
-    let facts = ValuePathSchemaFacts::new(evidence.facts, values_yaml_facts);
-    let values_yaml_schema = values_yaml_info
-        .map(|path_info| path_info.schema.clone())
-        .unwrap_or_else(empty_schema);
 
     (
-        ValuePathSchemaInputs::Complete {
-            facts,
-            provider_schema: SchemaNode::from_value(provider_schema),
-            values_yaml_schema: SchemaNode::from_value(values_yaml_schema),
-            guard_predicate_schema: SchemaNode::from_value(guard_predicate_schema(
+        SharedPathSchemaValues {
+            provider,
+            guard_predicate: guard_predicate_schema(
                 &value_path.encode(),
                 &evidence.guard_predicates,
-            )),
-            type_hint_schema: SchemaNode::from_value(type_hint_schema(&evidence.type_hints)),
-            guarded_type_hint_schema: SchemaNode::from_value(type_hint_schema(
-                &evidence.guarded_type_hints,
-            )),
-            fallback_type_hint_schema: SchemaNode::from_value(type_hint_schema(
-                &evidence.fallback_type_hints,
-            )),
+            ),
+            type_hint: type_hint_schema(&evidence.type_hints),
+            guarded_type_hint: type_hint_schema(&evidence.guarded_type_hints),
+            fallback_type_hint: type_hint_schema(&evidence.fallback_type_hints),
         },
         provider_schema_candidate,
     )

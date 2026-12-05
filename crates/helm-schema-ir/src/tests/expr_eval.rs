@@ -795,6 +795,7 @@ fn integer_index_on_known_list_stays_positional() {
 #[test]
 fn get_on_a_positional_item_demands_nothing_of_every_item() -> eyre::Result<()> {
     use crate::tests::guard_oracle::predicate_holds;
+    use helm_schema_core::FailValueRequirement;
     let result = observe(
         "{{ $context := index (.Values.contexts | toJson | fromJsonArray) 0 }}",
         r#"get $context "creds""#,
@@ -806,35 +807,83 @@ fn get_on_a_positional_item_demands_nothing_of_every_item() -> eyre::Result<()> 
                 .contains(&ValuesPath::parse("contexts.*"))
         })
     }));
-    let aborts = |document: &serde_json::Value| -> eyre::Result<bool> {
-        for conditions in result.member_conditions() {
-            if predicate_holds(&Predicate::all(conditions.as_slice().to_vec()), document)? {
-                return Ok(true);
-            }
+    let demands = result
+        .facts
+        .consumptions
+        .iter()
+        .filter_map(|fact| {
+            let ConsumptionDomain::Known {
+                preimage: FailValueRequirement::AtIndex { index, requirement },
+                requires_presence,
+            } = &fact.domain
+            else {
+                return None;
+            };
+            Some((
+                fact.path.clone(),
+                *index,
+                requirement.as_ref().clone(),
+                *requires_presence,
+            ))
+        })
+        .collect::<BTreeSet<_>>();
+    sim_assert_eq!(have: demands, want: BTreeSet::from([(
+        ValuesPath::parse("contexts"), 0,
+        FailValueRequirement::MemberHost { handled_kinds: vec!["null".to_owned()], complete_domain: true },
+        false,
+    )]));
+    let scalar0 = serde_json::json!({"contexts": [3, {"creds": "c"}]});
+    let mut reached = false;
+    for fact in &result.facts.consumptions {
+        if fact.path == ValuesPath::parse("contexts")
+            && matches!(
+                &fact.domain,
+                ConsumptionDomain::Known {
+                    preimage: FailValueRequirement::AtIndex { index: 0, .. },
+                    ..
+                }
+            )
+        {
+            reached |= predicate_holds(&fact.test_condition(), &scalar0)?;
         }
-        Ok(false)
-    };
-    sim_assert_eq!(have: aborts(&serde_json::json!({"contexts": [{"creds": "c"}, 3]}))?, want: false);
-    sim_assert_eq!(have: aborts(&serde_json::json!({"contexts": [3, {"creds": "c"}]}))?, want: true);
+    }
+    assert!(
+        reached,
+        "the ordinal-zero requirement must execute on {scalar0}"
+    );
     Ok(())
 }
 
 #[test]
-fn grouped_selector_requires_an_object_only_when_receiver_is_present() {
+fn grouped_selector_requires_an_object_only_when_receiver_is_present() -> eyre::Result<()> {
+    use crate::tests::guard_oracle::predicate_holds;
     let result = observe("", "(.Values.resources.limits).memory");
     sim_assert_eq!(have: result.paths(), want: paths(&["resources.limits.memory"]));
-    assert!(
-        result.member_conditions().contains(
-            &vec![
-                Predicate::from(Guard::Absent {
-                    path: ValuesPath::parse("resources.limits")
-                })
-                .negated(),
-                typed("resources.limits", "object").negated()
-            ]
-            .into()
-        )
+    let failure = Predicate::Or(
+        result
+            .member_conditions()
+            .into_iter()
+            .map(|condition| Predicate::all(condition.as_slice().to_vec()))
+            .collect(),
     );
+    for (resources, aborts) in [
+        (serde_json::json!({}), false),
+        (serde_json::json!({"limits": null}), false),
+        (serde_json::json!({"limits": {}}), false),
+        (serde_json::json!({"limits": {"memory": "small"}}), false),
+        (serde_json::json!({"limits": false}), true),
+        (serde_json::json!({"limits": 0}), true),
+        (serde_json::json!({"limits": ""}), true),
+        (serde_json::json!({"limits": []}), true),
+        (serde_json::json!({"limits": "scalar"}), true),
+        (serde_json::json!({"limits": 3}), true),
+        (serde_json::json!({"limits": true}), true),
+        (serde_json::json!({"limits": [1]}), true),
+        (serde_json::json!({"limits": 1.5}), true),
+    ] {
+        sim_assert_eq!(have: predicate_holds(&failure, &serde_json::json!({"resources": resources}))?, want: aborts, "{resources}");
+    }
+    Ok(())
 }
 
 #[test]

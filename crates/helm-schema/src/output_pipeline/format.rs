@@ -31,24 +31,60 @@ pub struct DefaultSchemaOutput {
 ///
 /// Returns an error if JSON serialization fails.
 pub fn serialize_default_schema_json(schema: &Value) -> EngineResult<DefaultSchemaOutput> {
-    let mut bytes = serde_json::to_vec_pretty(schema)?;
-    bytes.push(b'\n');
-    let compacted = bytes.len() > HELM_MAX_CHART_FILE_BYTES;
+    let mut writer = BoundedVecWriter {
+        bytes: Vec::new(),
+        max_len: HELM_MAX_CHART_FILE_BYTES.saturating_sub(1),
+        exceeded: false,
+    };
+    let pretty_result = serde_json::to_writer_pretty(&mut writer, schema);
+    let compacted = if writer.exceeded {
+        true
+    } else {
+        pretty_result?;
+        false
+    };
     let mut readable_names = BTreeMap::new();
     let mut names_changed = false;
-    if compacted {
+    let bytes = if compacted {
+        drop(writer);
         let shortened = helm_schema_json_schema_minify::shorten_definition_names(schema);
-        bytes = serde_json::to_vec(&shortened.schema)?;
-        bytes.push(b'\n');
+        let mut compact = serde_json::to_vec(&shortened.schema)?;
+        compact.push(b'\n');
         readable_names = shortened.readable_names;
         names_changed = shortened.shortened;
-    }
+        compact
+    } else {
+        let mut pretty = writer.bytes;
+        pretty.push(b'\n');
+        pretty
+    };
     Ok(DefaultSchemaOutput {
         bytes,
         compacted,
         shortened: names_changed,
         readable_names,
     })
+}
+
+struct BoundedVecWriter {
+    bytes: Vec<u8>,
+    max_len: usize,
+    exceeded: bool,
+}
+
+impl Write for BoundedVecWriter {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if self.bytes.len().saturating_add(buf.len()) > self.max_len {
+            self.exceeded = true;
+            return Err(std::io::Error::other("pretty schema exceeds limit"));
+        }
+        self.bytes.extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 /// Measurements of the exact final document written for Helm to compile.

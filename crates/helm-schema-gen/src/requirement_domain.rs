@@ -81,7 +81,9 @@ fn requirement_admits_kind(
         FailValueRequirement::SchemaTypeEvenNull(required) => {
             json_value_kinds_for_schema_type(required).contains(&kind)
         }
-        FailValueRequirement::TruthyImpliesSchemaType(_)
+        FailValueRequirement::AtIndex { .. }
+        | FailValueRequirement::AtField { .. }
+        | FailValueRequirement::TruthyImpliesSchemaType(_)
         | FailValueRequirement::HelmFalsy
         | FailValueRequirement::FieldHelmFalsy { .. }
         | FailValueRequirement::FieldNotEquals { .. }
@@ -162,6 +164,8 @@ fn requirement_integer_range_constraint(
         FailValueRequirement::NotEquals(
             GuardValue::String(_) | GuardValue::Bool(_) | GuardValue::Null,
         )
+        | FailValueRequirement::AtIndex { .. }
+        | FailValueRequirement::AtField { .. }
         | FailValueRequirement::FieldHelmFalsy { .. }
         | FailValueRequirement::FieldNotEquals { .. }
         | FailValueRequirement::When {

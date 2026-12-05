@@ -204,13 +204,18 @@ impl Executor<'_> {
             return exits.finish();
         }
         let Some(live) = state.selector_entry_domain(&value) else {
-            let inputs = state.heap.freeze(&value).inputs();
-            let member = super::heap::unknown_member(
-                std::slice::from_ref(&value),
-                inputs,
-                lost!(flat Selector),
-            );
-            return normal(state, member);
+            let mut state = state;
+            let receiver = path.iter().fold(consumed, |receiver, key| {
+                if receiver.operation_preimage().is_some() {
+                    state.record_requirement(
+                        &receiver,
+                        &super::Predicate::True,
+                        super::query::RequirementKind::MapArgument { allows_nil: true },
+                    );
+                }
+                state.unknown_field(&receiver, key)
+            });
+            return normal(state, receiver);
         };
         if state.heap.freeze(&state.consumed(&value)).go_type() == super::kinds::GoType::Nil {
             return normal(state, Value::invalid());

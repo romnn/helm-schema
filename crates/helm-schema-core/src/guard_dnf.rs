@@ -89,7 +89,7 @@ impl GuardDnf {
             })
             .collect::<Vec<_>>();
         tracing::Span::current().record("alternatives", keys.len());
-        minimize_disjunction_by(keys, crate::guard_algebra::guards_are_complementary)
+        crate::guard_algebra::minimize_conditional_guard_disjunction(keys)
     }
 
     /// Normalizes guard rows while retaining shared branch prefixes.
@@ -333,11 +333,28 @@ impl<'de> Deserialize<'de> for GuardDnf {
 pub(crate) fn normalize_disjunction(
     conjunctions: impl IntoIterator<Item = impl IntoIterator<Item = Predicate>>,
 ) -> Vec<Vec<Predicate>> {
+    let (disjunction, _) = normalize_disjunction_reporting_drops(conjunctions);
+    disjunction
+}
+
+pub(crate) fn normalize_disjunction_reporting_drops(
+    conjunctions: impl IntoIterator<Item = impl IntoIterator<Item = Predicate>>,
+) -> (Vec<Vec<Predicate>>, bool) {
+    let mut dropped_any = false;
     let keys = conjunctions
         .into_iter()
-        .filter_map(normalize_conjunction)
+        .filter_map(|conjunction| {
+            let normalized = normalize_conjunction(conjunction);
+            if normalized.is_none() {
+                dropped_any = true;
+            }
+            normalized
+        })
         .collect::<Vec<_>>();
-    minimize_disjunction_by(keys, predicates_are_complementary)
+    (
+        minimize_disjunction_by(keys, predicates_are_complementary),
+        dropped_any,
+    )
 }
 
 #[tracing::instrument(skip_all, level = "debug")]
@@ -345,83 +362,149 @@ fn normalize_conjunction(
     predicates: impl IntoIterator<Item = Predicate>,
 ) -> Option<Vec<Predicate>> {
     let predicates = Conjunction::new(predicates).into_vec();
+    // `Conjunction::new` returns strictly sorted, deduplicated predicates with
+    // `True` and nested `And` already eliminated, so a `Vec` preserves canonical order.
+    let mut normalized: Vec<Predicate> = Vec::with_capacity(predicates.len());
+    let mut typed_or_eq_guards: Vec<usize> = Vec::new();
+    let mut negated: BTreeMap<Predicate, Predicate> = BTreeMap::new();
+    let mut paths: BTreeMap<crate::ValuesPath, Vec<usize>> = BTreeMap::new();
     let indexed = predicates.len() >= 32;
-    let mut normalized = BTreeSet::new();
-    let mut negated = BTreeMap::new();
-    let mut paths: BTreeMap<_, Vec<Predicate>> = BTreeMap::new();
+    let mut has_or = false;
+    let mut has_approx_subset = false;
     for predicate in predicates {
         match predicate.kind() {
             PredicateKind::False => return None,
             PredicateKind::Or(predicates) if disjunction_is_tautology(predicates) => continue,
             _ => {}
         }
-        // Contradictions require structural complements or guards with a shared values path.
-        // Keep the original comparison direction, including nested raw negations.
-        let contradictory = if indexed {
-            negated
-                .get(&predicate)
-                .is_some_and(|other| predicates_are_contradictory(&predicate, other))
-                || matches!(predicate.kind(), PredicateKind::Not(inner)
-                    if normalized.get(inner).is_some_and(|other|
-                        predicates_are_contradictory(&predicate, other)))
-                || matches!(predicate.kind(), PredicateKind::Guard(guard)
-                    if guard.value_paths().iter().any(|path|
-                        paths.get(path).is_some_and(|others| others.iter().any(|other|
-                            predicates_are_contradictory(&predicate, other)))))
-        } else {
-            normalized
-                .iter()
-                .any(|other| predicates_are_contradictory(&predicate, other))
-        };
+        let contradictory = predicate_contradicts_normalized(
+            &predicate,
+            &normalized,
+            &typed_or_eq_guards,
+            &negated,
+            &paths,
+            indexed,
+        );
         if contradictory {
             return None;
         }
-        if indexed {
-            match predicate.kind() {
-                PredicateKind::Not(inner) => {
+        let next_index = normalized.len();
+        match predicate.kind() {
+            PredicateKind::Guard(guard) if guard_can_contradict_guard(guard) => {
+                if indexed {
+                    for path in guard.value_paths() {
+                        paths.entry(path).or_default().push(next_index);
+                    }
+                } else {
+                    typed_or_eq_guards.push(next_index);
+                }
+            }
+            PredicateKind::Not(inner) => {
+                // Only `And`/`Or` or nested `Not` can sort after `Not(inner)`.
+                if matches!(
+                    inner.kind(),
+                    PredicateKind::Not(_) | PredicateKind::And(_) | PredicateKind::Or(_)
+                ) {
                     negated.insert(inner.clone(), predicate.clone());
                 }
-                PredicateKind::Guard(guard) => {
-                    for path in guard.value_paths() {
-                        paths.entry(path).or_default().push(predicate.clone());
-                    }
-                }
-                _ => {}
             }
+            PredicateKind::Or(_) => {
+                has_or = true;
+            }
+            PredicateKind::Approximate {
+                sound_subset: Some(_),
+                ..
+            } => {
+                has_approx_subset = true;
+            }
+            _ => {}
         }
-        normalized.insert(predicate);
+        normalized.push(predicate);
     }
-    let absorbed_disjunctions = normalized
-        .iter()
-        .filter(|predicate| match predicate.kind() {
-            PredicateKind::Or(alternatives) => alternatives
-                .iter()
-                .any(|alternative| normalized.contains(alternative)),
-            _ => false,
-        })
-        .cloned()
-        .collect::<Vec<_>>();
-    for predicate in absorbed_disjunctions {
-        normalized.remove(&predicate);
+    if has_or {
+        let absorbed: Vec<Predicate> = normalized
+            .iter()
+            .filter(|predicate| match predicate.kind() {
+                PredicateKind::Or(alternatives) => alternatives
+                    .iter()
+                    .any(|alternative| normalized.binary_search(alternative).is_ok()),
+                _ => false,
+            })
+            .cloned()
+            .collect();
+        if !absorbed.is_empty() {
+            normalized.retain(|predicate| absorbed.binary_search(predicate).is_err());
+        }
     }
-    drop_implied_approximations(&mut normalized);
-    Some(normalized.into_iter().collect())
+    if has_approx_subset {
+        drop_implied_approximations(&mut normalized);
+    }
+    Some(normalized)
 }
 
-fn drop_implied_approximations(predicates: &mut BTreeSet<Predicate>) {
-    if !predicates.iter().any(|predicate| {
-        matches!(
-            predicate.kind(),
-            PredicateKind::Approximate {
-                marker: _,
-                paths: _,
-                role: _,
-                sound_subset: Some(_),
+fn guard_can_contradict_guard(guard: &Guard) -> bool {
+    matches!(
+        guard,
+        Guard::Eq { .. }
+            | Guard::NotEq { .. }
+            | Guard::MatchesPattern { .. }
+            | Guard::TypeIs { .. }
+    )
+}
+
+fn predicate_contradicts_normalized(
+    predicate: &Predicate,
+    normalized: &[Predicate],
+    typed_or_eq_guards: &[usize],
+    negated: &BTreeMap<Predicate, Predicate>,
+    paths: &BTreeMap<crate::ValuesPath, Vec<usize>>,
+    indexed: bool,
+) -> bool {
+    // Contradictions require structural complements (`Not`) or guards from
+    // `{Eq, NotEq, MatchesPattern, TypeIs}` on a shared values path.
+    // Because `predicates` is sorted by `predicate_kind_rank` (`Guard` < `Not` < `Or`),
+    // a `Guard` never sees a `Not` before it, and only typed/eq guards can contradict
+    // earlier guards.
+    match predicate.kind() {
+        PredicateKind::Guard(guard) => {
+            if !guard_can_contradict_guard(guard) {
+                return false;
             }
-        )
-    }) {
-        return;
+            if indexed {
+                guard.value_paths().iter().any(|path| {
+                    paths.get(path).is_some_and(|indices| {
+                        indices.iter().any(|&index| {
+                            normalized
+                                .get(index)
+                                .is_some_and(|other| predicates_are_contradictory(predicate, other))
+                        })
+                    })
+                })
+            } else {
+                typed_or_eq_guards.iter().any(|&index| {
+                    normalized
+                        .get(index)
+                        .is_some_and(|other| predicates_are_contradictory(predicate, other))
+                })
+            }
+        }
+        PredicateKind::Not(inner) => {
+            normalized
+                .binary_search(inner)
+                .ok()
+                .and_then(|index| normalized.get(index))
+                .is_some_and(|other| predicates_are_contradictory(predicate, other))
+                || negated
+                    .get(predicate)
+                    .is_some_and(|other| predicates_are_contradictory(predicate, other))
+        }
+        _ => negated
+            .get(predicate)
+            .is_some_and(|other| predicates_are_contradictory(predicate, other)),
     }
+}
+
+fn drop_implied_approximations(predicates: &mut Vec<Predicate>) {
     let exact = Predicate::all(
         predicates
             .iter()
@@ -532,7 +615,7 @@ fn predicates_are_contradictory(left: &Predicate, right: &Predicate) -> bool {
     }
 }
 
-fn guard_value_has_schema_type(value: &crate::GuardValue, schema_type: &str) -> bool {
+pub(crate) fn guard_value_has_schema_type(value: &crate::GuardValue, schema_type: &str) -> bool {
     match value {
         crate::GuardValue::String(_) => schema_type == "string",
         crate::GuardValue::Bool(_) => schema_type == "boolean",

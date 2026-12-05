@@ -2726,7 +2726,8 @@ fn map_truth(source: &FrozenValue, include_nil: bool) -> Option<Predicate> {
         pattern: helm_schema_core::ValuePattern::Object {
             keys: Box::new(helm_schema_core::ValuePattern::Any),
             values: Box::new(helm_schema_core::ValuePattern::Null),
-        },
+        }
+        .into(),
     });
     Some(Predicate::all(vec![nonempty, all_nil.negated()]))
 }

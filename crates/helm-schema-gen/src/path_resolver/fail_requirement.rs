@@ -88,7 +88,7 @@ pub(crate) fn fail_requirement_schema<'a>(
                 target_path,
                 allow_integer,
             }
-            | helm_schema_core::ContractRequirementTarget::MembersAtWhereTruthy {
+            | helm_schema_core::ContractRequirementTarget::MembersAtWhere {
                 target_path,
                 allow_integer,
                 ..
@@ -126,17 +126,17 @@ pub(crate) fn fail_requirement_schema<'a>(
                     // separate absence claim's fact (an empty target path
                     // carries exactly that claim, as its own required
                     // member).
-                    helm_schema_core::ContractRequirementTarget::MembersAtWhereTruthy {
-                        guard_path,
-                        ..
-                    } => serde_json::json!({
-                        "if": required_object_path_schema(
-                            guard_path,
-                            crate::condition_encoding::helm_truthy_condition_schema().into_value(),
-                            false,
-                        ),
-                        "then": optional_leaf_object_path_schema(target_path, requirement, *allow_integer),
-                    }),
+                    helm_schema_core::ContractRequirementTarget::MembersAtWhere {
+                        guard, ..
+                    } => {
+                        let Some(condition) = member_condition_schema(guard) else {
+                            continue;
+                        };
+                        serde_json::json!({
+                            "if": condition,
+                            "then": optional_leaf_object_path_schema(target_path, requirement, *allow_integer),
+                        })
+                    }
                     _ if tolerant_leaf => {
                         optional_leaf_object_path_schema(target_path, requirement, *allow_integer)
                     }
@@ -295,6 +295,21 @@ fn fail_value_requirement_schema(
     let mut required_members: Vec<&str> = Vec::new();
     for requirement in requirements {
         match requirement {
+            FailValueRequirement::AtField { key, requirement } => {
+                let field = fail_value_requirement_schema(
+                    std::slice::from_ref(requirement.as_ref()),
+                    crate::requirement_domain::RequirementPosition::Member,
+                );
+                parts.push(serde_json::json!({ "properties": { key: field } }));
+            }
+            FailValueRequirement::AtIndex { index, requirement } => {
+                let mut prefix = vec![Value::Bool(true); *index];
+                prefix.push(fail_value_requirement_schema(
+                    std::slice::from_ref(requirement.as_ref()),
+                    crate::requirement_domain::RequirementPosition::Member,
+                ));
+                parts.push(serde_json::json!({ "minItems": prefix.len(), "items": prefix }));
+            }
             FailValueRequirement::SchemaType(schema_type) => {
                 if position == crate::requirement_domain::RequirementPosition::Member {
                     parts.push(type_schema(schema_type));
@@ -462,26 +477,9 @@ fn fail_value_requirement_schema(
                 parts.push(node);
             }
             FailValueRequirement::When { guard, requirement } => {
-                let mut cache = ConditionFragmentCache::default();
-                let missing = serde_yaml::Value::Null;
-                let absence = AbsenceDefaults {
-                    runtime_defaults: &missing,
-                    dependency_refill: &missing,
-                    dependency_roots: &std::collections::BTreeSet::new(),
-                };
-                if cache.encodes_fully(guard, &[], &missing, absence)
-                    && let Some(condition) = cache
-                        .clauses(
-                            std::slice::from_ref(guard),
-                            &[],
-                            &missing,
-                            absence,
-                            ConditionPolarity::Exact,
-                        )
-                        .pop()
-                {
+                if let Some(condition) = member_condition_schema(guard) {
                     parts.push(serde_json::json!({
-                        "if": condition.into_value(),
+                        "if": condition,
                         "then": fail_value_requirement_schema(
                             std::slice::from_ref(requirement.as_ref()),
                             position,
@@ -543,4 +541,27 @@ fn fail_value_requirement_schema(
         1 => conjuncts.remove(0),
         _ => serde_json::json!({ "allOf": conjuncts }),
     }
+}
+
+fn member_condition_schema(guard: &helm_schema_core::ConditionalGuard) -> Option<Value> {
+    let mut cache = ConditionFragmentCache::default();
+    let missing = serde_yaml::Value::Null;
+    let absence = AbsenceDefaults {
+        runtime_defaults: &missing,
+        dependency_refill: &missing,
+        dependency_roots: &std::collections::BTreeSet::new(),
+    };
+    if !cache.encodes_fully(guard, &[], &missing, absence) {
+        return None;
+    }
+    cache
+        .clauses(
+            std::slice::from_ref(guard),
+            &[],
+            &missing,
+            absence,
+            ConditionPolarity::Exact,
+        )
+        .pop()
+        .map(SchemaNode::into_value)
 }
