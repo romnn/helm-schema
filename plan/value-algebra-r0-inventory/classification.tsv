@@ -89,12 +89,15 @@ field:contract_normalization.rs:SubsumptionBucket.truthy_paths	K	transient per-b
 field:contract_signal_builder/conditional_overlays.rs:GuardProjectionKey.predicate	K	immutable predicate graph node in one conditional-guard projection	query-local DAG translation keyed by predicate and target-context mode	keep		Slice 3 shared predicate audit, 2026-10-28	
 field:contract_signal_builder/conditional_overlays.rs:GuardProjectionKey.target	K	Separates guard projections by the typed source target.	Row guard projection key	keep		Slice 3 R3 carrier audit	
 field:contract_signal_builder/conditional_overlays.rs:RowGuardEvidence.paths	K	cached value paths of one canonical projected guard	derived guard projection held for one signal derivation	keep		step 5b m7u+m7w landing, 2026-11-25	
+field:contract_signal_builder/conditional_overlays.rs:RowGuardQueries.conditionally_optional_paths	K	memoized conditionally optional paths of one predicate	signal-local cache keyed by structural predicate	keep		p6 row guard path query memo	
 field:contract_signal_builder/conditional_overlays.rs:RowGuardQueries.document_predicates	K	document-level terminal eligibility of one immutable predicate	terminal capture projection	keep		validity-s1	
 field:contract_signal_builder/conditional_overlays.rs:RowGuardQueries.evidence	K	memoized target-free predicate projection and path inventory	signal-local cache keyed by structural predicate	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:contract_signal_builder/conditional_overlays.rs:RowGuardQueries.positive	K	positive terminal projection and wildcard inventory	per terminal predicate DAG	keep		validity-s1	
 field:contract_signal_builder/conditional_overlays.rs:RowGuardQueries.projections	K	Retains the lowered guard for each projection key.	Row guard projection memo	keep		Slice 3 R3 carrier audit	
 field:contract_signal_builder/conditional_overlays.rs:RowGuardQueries.type_tests	K	memoized paths tested for type by one predicate	signal-local cache keyed by structural predicate	keep		step 5b m7u+m7w landing, 2026-11-25	
+field:contract_signal_builder/conditional_overlays.rs:RowGuardQueries.value_paths	K	memoized collected value paths of one predicate	signal-local cache keyed by structural predicate	keep		p6 row guard path query memo	
 field:contract_signal_builder/contract_rows.rs:ContractPathAccumulator.fallback_type_hints	X	contract builder	-	keep		rework2	
+field:contract_signal_builder/contract_rows.rs:ContractPathAccumulator.guard_evidence_seen	K	pointer-keyed seen index for deduplicating RowGuardEvidence without linear scans	contract row accumulator deduplication index	keep		p6 contract row guard dedup index	
 field:contract_signal_builder/contract_rows.rs:ContractPathAccumulator.guarded_fallback_type_hints	X	contract builder	-	keep		rework2	
 field:contract_signal_builder/contract_rows.rs:ContractPathAccumulator.guarded_type_hints	X	contract builder	-	keep		rework2	
 field:contract_signal_builder/contract_rows.rs:ContractPathAccumulator.type_hints	X	contract builder	-	keep		rework2	

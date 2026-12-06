@@ -15,12 +15,57 @@
 
 use std::{
     cell::{Cell, RefCell, RefMut},
+    collections::HashMap,
+    hash::{BuildHasherDefault, Hasher},
     rc::Rc,
 };
 
-use ahash::{AHashMap, AHashSet};
+use ahash::AHashSet;
 
 use super::RuntimeGuard;
+
+/// Fast non-cryptographic hasher with `SplitMix64` avalanche for dense integer/tuple BDD keys.
+#[derive(Default)]
+pub(super) struct FastIntHasher(u64);
+
+impl Hasher for FastIntHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        let mut h = self.0;
+        h ^= h >> 30;
+        h = h.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        h ^ (h >> 27)
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = (self.0 ^ u64::from(byte)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+
+    #[inline]
+    fn write_u8(&mut self, value: u8) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(value)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    #[inline]
+    fn write_u32(&mut self, value: u32) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(value)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    #[inline]
+    fn write_u64(&mut self, value: u64) {
+        self.0 = (self.0.rotate_left(5) ^ value).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, value: usize) {
+        self.0 = (self.0.rotate_left(5) ^ (value as u64)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+}
+
+pub(super) type FastIntMap<K, V> = HashMap<K, V, BuildHasherDefault<FastIntHasher>>;
 
 /// Steps one form construction or one compatibility walk may take.
 const MAX_CANONICAL_WORK: usize = 16_384;
@@ -48,9 +93,9 @@ struct FormNode {
 
 pub(super) struct CanonicalGuards {
     nodes: Vec<FormNode>,
-    unique: AHashMap<FormNode, u32>,
+    unique: FastIntMap<FormNode, u32>,
     /// The form of each runtime guard node by its id; `None` when its allowance ran out.
-    forms: AHashMap<u64, Option<u32>>,
+    forms: FastIntMap<u64, Option<u32>>,
     /// Completed constructions and their cold charges, keyed by operand forms.
     /// Form ids name one diagram within a generation, and `start_query` clears both tables.
     composed: ProofMemo<[u32; 3], u32>,
@@ -405,8 +450,31 @@ struct WorkNode {
     upper_bound: u32,
 }
 
+fn check_fast_root_hit<T>(work: &WorkNode, value: T, allowance: usize) -> FastOutcome<T> {
+    if let Some(count) = work.cold {
+        return if count.get() <= allowance {
+            FastOutcome::Done(value)
+        } else {
+            FastOutcome::Exhausted
+        };
+    }
+    if usize::try_from(work.upper_bound).is_ok_and(|bound| bound <= allowance) {
+        FastOutcome::Done(value)
+    } else {
+        FastOutcome::NeedsExact
+    }
+}
+
+struct IteFrame {
+    id: WorkId,
+    decision: u64,
+    low: [u32; 3],
+    high: Option<Completed<u32>>,
+}
+
 enum FastOutcome<T> {
     Done(T),
+    Exhausted,
     NeedsExact,
 }
 
@@ -452,7 +520,7 @@ struct ProofQuery<'marks, T> {
     root: Option<WorkId>,
     certificates: usize,
     /// Query-local values survive persistent eviction without retaining duplicate certificates.
-    retained: AHashMap<WorkId, T>,
+    retained: FastIntMap<WorkId, T>,
 }
 
 impl<'marks, T: Copy> ProofQuery<'marks, T> {
@@ -467,7 +535,7 @@ impl<'marks, T: Copy> ProofQuery<'marks, T> {
             visited_count: 0,
             root: None,
             certificates,
-            retained: AHashMap::new(),
+            retained: FastIntMap::default(),
         }
     }
 
@@ -584,7 +652,7 @@ struct Prepared<T> {
 
 /// Direct work dependencies survive value eviction; expanded certificates are bounded accelerators.
 struct ProofMemo<K, T> {
-    keys: AHashMap<K, WorkId>,
+    keys: FastIntMap<K, WorkId>,
     entries: Vec<WorkEntry<T>>,
     completed: Vec<WorkId>,
     storage: Rc<WorkStorage>,
@@ -594,7 +662,7 @@ struct ProofMemo<K, T> {
 impl<K, T> Default for ProofMemo<K, T> {
     fn default() -> Self {
         Self {
-            keys: AHashMap::new(),
+            keys: FastIntMap::default(),
             entries: Vec::new(),
             completed: Vec::new(),
             storage: Rc::default(),
@@ -806,8 +874,8 @@ impl Default for CanonicalGuards {
     fn default() -> Self {
         Self {
             nodes: Vec::new(),
-            unique: AHashMap::new(),
-            forms: AHashMap::new(),
+            unique: FastIntMap::default(),
+            forms: FastIntMap::default(),
             composed: ProofMemo::default(),
             compatible: ProofMemo::default(),
             memo_capacity: usize::MAX,
@@ -828,10 +896,12 @@ impl CanonicalGuards {
         self.nodes.get(index).copied()
     }
 
+    #[cfg(test)]
     fn top(&self, form: u32) -> Option<u64> {
         self.node(form).map(|node| node.decision)
     }
 
+    #[cfg(test)]
     fn cofactors(&self, form: u32, decision: u64) -> (u32, u32) {
         match self.node(form) {
             Some(node) if node.decision == decision => (node.no, node.yes),
@@ -881,7 +951,13 @@ impl CanonicalGuards {
             return Some(value);
         }
         self.composed.start_query(MAX_CANONICAL_GENERATION);
-        if let Some(entry) = self.composed.get(&operands)
+        if self.memo_capacity == usize::MAX {
+            match self.ite_fast(operands, allowance) {
+                FastOutcome::Done(value) => return Some(value),
+                FastOutcome::Exhausted => return None,
+                FastOutcome::NeedsExact => {}
+            }
+        } else if let Some(entry) = self.composed.get(&operands)
             && let Some(work) = entry.work()
         {
             if let Some(count) = work.cold {
@@ -891,21 +967,10 @@ impl CanonicalGuards {
                 return entry.value();
             }
         }
-        if self.memo_capacity == usize::MAX
-            && let FastOutcome::Done(value) = self.ite_fast(operands, allowance)
-        {
-            return Some(value);
-        }
         self.ite_exact(operands, &mut { allowance })
     }
 
     fn ite_fast(&mut self, mut operands: [u32; 3], allowance: usize) -> FastOutcome<u32> {
-        struct IteFrame {
-            id: WorkId,
-            decision: u64,
-            low: [u32; 3],
-            high: Option<Completed<u32>>,
-        }
         let mut pending: Vec<IteFrame> = Vec::new();
         let mut used_upper: usize = 0;
         loop {
@@ -924,6 +989,9 @@ impl CanonicalGuards {
                     else {
                         return FastOutcome::NeedsExact;
                     };
+                    if pending.is_empty() {
+                        return check_fast_root_hit(work, value, allowance);
+                    }
                     let bound = usize::try_from(work.upper_bound).unwrap_or(usize::MAX);
                     used_upper = used_upper.saturating_add(bound);
                     if used_upper > allowance {
@@ -1058,7 +1126,9 @@ impl CanonicalGuards {
                         value,
                         id: Some(id),
                     }
-                } else if let Some(&value) = query.retained.get(&id) {
+                } else if !query.retained.is_empty()
+                    && let Some(&value) = query.retained.get(&id)
+                {
                     Completed {
                         value,
                         id: Some(id),
@@ -1132,7 +1202,13 @@ impl CanonicalGuards {
             return Some(value);
         }
         self.compatible.start_query(super::MAX_GUARD_MEMO_ENTRIES);
-        if let Some(entry) = self.compatible.get(&[left, right])
+        if self.memo_capacity == usize::MAX {
+            match self.joint_fast(left, right, allowance) {
+                FastOutcome::Done(value) => return Some(value),
+                FastOutcome::Exhausted => return None,
+                FastOutcome::NeedsExact => {}
+            }
+        } else if let Some(entry) = self.compatible.get(&[left, right])
             && let Some(work) = entry.work()
         {
             if let Some(count) = work.cold {
@@ -1141,11 +1217,6 @@ impl CanonicalGuards {
             if usize::try_from(work.upper_bound).is_ok_and(|bound| bound <= allowance) {
                 return entry.value();
             }
-        }
-        if self.memo_capacity == usize::MAX
-            && let FastOutcome::Done(value) = self.joint_fast(left, right, allowance)
-        {
-            return Some(value);
         }
         self.joint_exact(left, right, &mut { allowance })
     }
@@ -1179,6 +1250,9 @@ impl CanonicalGuards {
                     else {
                         return FastOutcome::NeedsExact;
                     };
+                    if pending.is_empty() {
+                        return check_fast_root_hit(work, value, allowance);
+                    }
                     let bound = usize::try_from(work.upper_bound).unwrap_or(usize::MAX);
                     used_upper = used_upper.saturating_add(bound);
                     if used_upper > allowance {
@@ -1193,15 +1267,23 @@ impl CanonicalGuards {
                     if used_upper > allowance {
                         return FastOutcome::NeedsExact;
                     }
-                    let Some(left_top) = self.top(left.form) else {
+                    let Some(left_node) = self.node(left.form) else {
                         return FastOutcome::NeedsExact;
                     };
-                    let Some(right_top) = self.top(right.form) else {
+                    let Some(right_node) = self.node(right.form) else {
                         return FastOutcome::NeedsExact;
                     };
-                    let decision = left_top.max(right_top);
-                    let (left_no, left_yes) = self.cofactors(left.form, decision);
-                    let (right_no, right_yes) = self.cofactors(right.form, decision);
+                    let decision = left_node.decision.max(right_node.decision);
+                    let (left_no, left_yes) = if left_node.decision == decision {
+                        (left_node.no, left_node.yes)
+                    } else {
+                        (left.form, left.form)
+                    };
+                    let (right_no, right_yes) = if right_node.decision == decision {
+                        (right_node.no, right_node.yes)
+                    } else {
+                        (right.form, right.form)
+                    };
                     pending.push(JointFrame {
                         id,
                         low: [
@@ -1304,7 +1386,9 @@ impl CanonicalGuards {
                         value,
                         id: Some(id),
                     }
-                } else if let Some(&value) = query.retained.get(&id) {
+                } else if !query.retained.is_empty()
+                    && let Some(&value) = query.retained.get(&id)
+                {
                     Completed {
                         value,
                         id: Some(id),
@@ -1312,9 +1396,19 @@ impl CanonicalGuards {
                 } else {
                     query.root.get_or_insert(id);
                     query.visit(id)?;
-                    let decision = self.top(left.form)?.max(self.top(right.form)?);
-                    let (left_no, left_yes) = self.cofactors(left.form, decision);
-                    let (right_no, right_yes) = self.cofactors(right.form, decision);
+                    let left_node = self.node(left.form)?;
+                    let right_node = self.node(right.form)?;
+                    let decision = left_node.decision.max(right_node.decision);
+                    let (left_no, left_yes) = if left_node.decision == decision {
+                        (left_node.no, left_node.yes)
+                    } else {
+                        (left.form, left.form)
+                    };
+                    let (right_no, right_yes) = if right_node.decision == decision {
+                        (right_node.no, right_node.yes)
+                    } else {
+                        (right.form, right.form)
+                    };
                     pending.push(JointFrame {
                         id,
                         low: [
@@ -1372,8 +1466,9 @@ impl CanonicalGuards {
         if let Some(form) = self.forms.get(&root.id) {
             return *form;
         }
-        let mut pending = vec![(guard, 0)];
-        'form: while let Some((guard, start)) = pending.pop() {
+        let mut pending = vec![(guard, 0usize, [None; 3])];
+        let mut last_form = None;
+        'form: while let Some((guard, start, mut resolved)) = pending.pop() {
             let RuntimeGuard::Branch(node) = guard else {
                 continue;
             };
@@ -1385,51 +1480,119 @@ impl CanonicalGuards {
             }
             let parts = [Some(&node.no), Some(&node.yes), node.test.runtime.as_ref()];
             for (position, part) in parts.into_iter().enumerate().skip(start) {
-                let Some(part @ RuntimeGuard::Branch(child)) = part else {
-                    continue;
-                };
-                if !std::ptr::eq(Rc::as_ptr(&child.queries), context) {
-                    return None;
-                }
-                match self.forms.get(&child.id) {
-                    Some(Some(_)) => {}
-                    Some(None) => {
-                        self.forms.insert(node.id, None);
-                        continue 'form;
+                match part {
+                    None => {}
+                    Some(RuntimeGuard::False) => {
+                        if let Some(slot) = resolved.get_mut(position) {
+                            *slot = Some(FALSE);
+                        }
                     }
-                    None => {
-                        pending.push((guard, position));
-                        pending.push((part, 0));
-                        continue 'form;
+                    Some(RuntimeGuard::True) => {
+                        if let Some(slot) = resolved.get_mut(position) {
+                            *slot = Some(TRUE);
+                        }
+                    }
+                    Some(part @ RuntimeGuard::Branch(child)) => {
+                        if !std::ptr::eq(Rc::as_ptr(&child.queries), context) {
+                            return None;
+                        }
+                        match self.forms.get(&child.id) {
+                            Some(Some(form)) => {
+                                if let Some(slot) = resolved.get_mut(position) {
+                                    *slot = Some(*form);
+                                }
+                            }
+                            Some(None) => {
+                                self.forms.insert(node.id, None);
+                                if pending.is_empty() {
+                                    last_form = None;
+                                }
+                                continue 'form;
+                            }
+                            None => {
+                                pending.push((guard, position, resolved));
+                                pending.push((part, 0, [None; 3]));
+                                continue 'form;
+                            }
+                        }
                     }
                 }
             }
-            let form = self.compose(
-                node.test.id,
-                [node.test.runtime.as_ref(), Some(&node.yes), Some(&node.no)],
-            );
+            let [no_form, yes_form, test_form] = resolved;
+            let form = self.compose_resolved(node.test.id, [test_form, yes_form, no_form]);
             if form.is_none() {
                 let _bound =
                     tracing::debug_span!(target: "helm_schema_ir::counters", "canonical_bound")
                         .entered();
             }
             self.forms.insert(node.id, form);
+            if pending.is_empty() {
+                last_form = form;
+            }
         }
-        self.known(guard)
+        last_form
+    }
+
+    /// The form of a node from its parts' resolved forms: its test (`None` means an input
+    /// decision that is its own variable), then its two arms.
+    fn compose_resolved(&mut self, decision: u64, parts: [Option<u32>; 3]) -> Option<u32> {
+        if let [None, Some(yes), Some(no)] = parts {
+            let test = self.make(decision, FALSE, TRUE);
+            let operands = [test, yes, no];
+            if let Some(value) = Self::terminal_ite(operands) {
+                return Some(value);
+            }
+            if self.memo_capacity == usize::MAX {
+                let yes_node = self.node(yes);
+                let no_node = self.node(no);
+                if yes_node.is_none_or(|node| node.decision <= decision)
+                    && no_node.is_none_or(|node| node.decision <= decision)
+                {
+                    self.composed.start_query(MAX_CANONICAL_GENERATION);
+                    if let Some(Prepared { id, value }) = self.composed.prepare(operands) {
+                        if let Some(value) = value {
+                            return Some(value);
+                        }
+                        let yes_hi = yes_node
+                            .filter(|node| node.decision == decision)
+                            .map_or(yes, |node| node.yes);
+                        let no_lo = no_node
+                            .filter(|node| node.decision == decision)
+                            .map_or(no, |node| node.no);
+                        let result = self.make(decision, no_lo, yes_hi);
+                        if self.composed.store_fast(id, result, [None, None]).is_some() {
+                            return Some(result);
+                        }
+                    }
+                }
+            }
+            return self.ite_bounded(operands, MAX_CANONICAL_WORK);
+        }
+        let [test_form, yes_form, no_form] = parts;
+        let test = test_form.unwrap_or_else(|| self.make(decision, FALSE, TRUE));
+        let yes = yes_form?;
+        let no = no_form?;
+        self.ite_bounded([test, yes, no], MAX_CANONICAL_WORK)
     }
 
     /// The form of a node from its parts' forms: its test (an input decision is its own
     /// variable), then its two arms.
+    #[cfg(test)]
     fn compose(&mut self, decision: u64, parts: [Option<&RuntimeGuard>; 3]) -> Option<u32> {
-        let mut forms = [FALSE; 3];
-        for (slot, part) in forms.iter_mut().zip(parts) {
-            *slot = if let Some(part) = part {
-                self.known(part)?
-            } else {
-                self.make(decision, FALSE, TRUE)
-            };
-        }
-        self.ite_bounded(forms, MAX_CANONICAL_WORK)
+        let [test_part, yes_part, no_part] = parts;
+        let test_form = match test_part {
+            Some(part) => Some(self.known(part)?),
+            None => None,
+        };
+        let yes_form = match yes_part {
+            Some(part) => Some(self.known(part)?),
+            None => None,
+        };
+        let no_form = match no_part {
+            Some(part) => Some(self.known(part)?),
+            None => None,
+        };
+        self.compose_resolved(decision, [test_form, yes_form, no_form])
     }
 
     /// Starts the tables over when they are full. Called once per query, before any of its
@@ -1518,6 +1681,19 @@ impl CanonicalGuards {
     ) -> Option<bool> {
         self.start_query();
         let form = self.form(guard, context)?;
+        if form <= TRUE {
+            return Some((form == TRUE) == value);
+        }
+        if let Some(node) = self.node(form) {
+            if node.decision < atom.decision {
+                // Reduced internal nodes take both truth values and are independent of higher variables.
+                return Some(true);
+            }
+            if node.decision == atom.decision {
+                let arm = if atom.taken { node.yes } else { node.no };
+                return Some(arm > TRUE || (arm == TRUE) == value);
+            }
+        }
         let decision = self.make(atom.decision, FALSE, TRUE);
         self.joint_bounded(
             Polar { form, value },

@@ -303,6 +303,8 @@ impl ContractPathAccumulator {
         let ContractPathAccumulator {
             referenced,
             guard_predicates,
+            guard_evidence_seen: _,
+            guard_predicates_seen: _,
             facts: mut path_facts,
             requiredness,
             type_hints,
