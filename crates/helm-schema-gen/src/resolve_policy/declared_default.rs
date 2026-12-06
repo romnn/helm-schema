@@ -1,4 +1,6 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
+
+use ahash::AHashMap;
 
 use super::{
     HELM_TRUTHY_DEFINITION_NAME, PLAIN_SCALAR_NULL_TOKEN_PATTERN, SchemaNode, Value,
@@ -15,7 +17,7 @@ use super::{
 /// retained for the whole generation, one per distinct self-contained document.
 #[derive(Default)]
 pub(crate) struct ConditionalSchemaAcceptanceMemo {
-    pub(crate) validators: HashMap<Value, Option<jsonschema::Validator>>,
+    pub(crate) validators: AHashMap<Value, Option<jsonschema::Validator>>,
 }
 
 impl ConditionalSchemaAcceptanceMemo {

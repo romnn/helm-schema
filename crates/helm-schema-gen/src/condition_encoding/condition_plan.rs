@@ -1,6 +1,8 @@
 use std::cmp::Ordering;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
+
+use ahash::AHashMap;
 
 use crate::schema_node::SchemaNode;
 
@@ -333,7 +335,7 @@ impl EncodedConditionPlan {
             return row.flat_schema();
         }
         let mut disjuncts = Vec::new();
-        let mut shared = HashMap::new();
+        let mut shared = AHashMap::new();
         for row in self.rows.iter() {
             let Some(prefix) = row
                 .prefix

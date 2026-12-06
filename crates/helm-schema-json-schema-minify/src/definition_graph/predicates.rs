@@ -49,16 +49,20 @@ pub(super) type FastIntMap<K, V> = HashMap<K, V, BuildHasherDefault<FastIntHashe
 #[inline]
 fn mix_triple(a: u32, b: u32, c: u32) -> u64 {
     let ab = (u64::from(a) << 32) | u64::from(b);
-    let h =
+    let mut h =
         ab.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ u64::from(c).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    h ^ (h >> 32)
+    h ^= h >> 30;
+    h = h.wrapping_mul(0x94d0_49bb_1331_11eb);
+    h ^ (h >> 31)
 }
 
 #[inline]
 fn mix_pair(a: u32, b: u32) -> u64 {
     let ab = (u64::from(a) << 32) | u64::from(b);
-    let h = ab.wrapping_mul(0x9e37_79b9_7f4a_7c15);
-    h ^ (h >> 32)
+    let mut h = ab.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    h ^= h >> 30;
+    h = h.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    h ^ (h >> 31)
 }
 
 /// A complemented edge in the decision diagram. Slot zero is the true terminal.

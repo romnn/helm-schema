@@ -1,5 +1,6 @@
 use std::borrow::Cow;
-use std::collections::HashMap;
+
+use ahash::AHashMap;
 
 use super::{
     BTreeMap, BTreeSet, ConditionalGuard, ConditionalPathOverlay, EmissionClass, EmissionReport,
@@ -316,7 +317,7 @@ fn requirement_implication_scope(
     graph: &RequirementCondition,
     target: &ValuesPath,
 ) -> Option<ImplicationScope> {
-    let mut scopes = HashMap::<usize, ImplicationScope>::new();
+    let mut scopes = AHashMap::<usize, ImplicationScope>::new();
     for id in graph.reachable_ids() {
         let scope = match graph.node(id)? {
             RequirementConditionNode::False => ImplicationScope::IMPOSSIBLE,
@@ -401,7 +402,7 @@ fn supported_requirement(
         return Some(RequirementAdmission::Unchanged);
     }
     let mut builder = RequirementConditionBuilder::default();
-    let mut mapped = HashMap::new();
+    let mut mapped = AHashMap::new();
     for id in order {
         let root = match graph.node(id)? {
             RequirementConditionNode::True => RequirementConditionBuilder::TRUE,

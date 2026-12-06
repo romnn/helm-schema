@@ -124,19 +124,21 @@ pub(crate) fn extract_repeated_subschemas_with_scope(
     if fingerprint_counts.is_empty() {
         return (schema, BTreeSet::new());
     }
-    let mut candidates = AHashMap::new();
-    collect_exact_candidates(
-        &schema,
-        &metadata,
-        protected_ref,
-        min_ref_bytes,
-        true,
-        has_scoped,
-        &fingerprint_counts,
-        &mut candidates,
-    );
-    let existing_names = existing_definition_names(&schema, keyword);
-    let planned = plan_definitions(existing_names, candidates, keyword);
+    let planned = {
+        let mut candidates = AHashMap::new();
+        collect_exact_candidates(
+            &schema,
+            &metadata,
+            protected_ref,
+            min_ref_bytes,
+            true,
+            has_scoped,
+            &fingerprint_counts,
+            &mut candidates,
+        );
+        let existing_names = existing_definition_names(&schema, keyword);
+        plan_definitions(existing_names, candidates, keyword)
+    };
     if planned.is_empty() {
         return (schema, BTreeSet::new());
     }
@@ -182,9 +184,9 @@ struct CandidateFingerprint {
 }
 
 #[derive(Debug)]
-struct ExactCandidate {
-    schema: Value,
-    canonical: String,
+struct ExactCandidate<'a> {
+    schema: &'a Value,
+    byte_len: usize,
     occurrences: usize,
 }
 
@@ -261,15 +263,15 @@ fn collect_candidate_fingerprints(
     clippy::too_many_arguments,
     reason = "internal recursive walker threading immutable extraction context"
 )]
-fn collect_exact_candidates(
-    schema: &Value,
+fn collect_exact_candidates<'a>(
+    schema: &'a Value,
     metadata: &SchemaMetadataIndex,
     protected: Option<&AHashSet<usize>>,
     min_ref_bytes: usize,
     is_root: bool,
     has_scoped: bool,
     selected: &AHashMap<CandidateFingerprint, usize>,
-    candidates: &mut AHashMap<CandidateFingerprint, Vec<ExactCandidate>>,
+    candidates: &mut AHashMap<CandidateFingerprint, Vec<ExactCandidate<'a>>>,
 ) {
     if !is_root && has_scoped && has_reference_scope(schema) {
         return;
@@ -282,13 +284,13 @@ fn collect_exact_candidates(
         let bucket = candidates.entry(fingerprint).or_default();
         if let Some(candidate) = bucket
             .iter_mut()
-            .find(|candidate| candidate.schema == *schema)
+            .find(|candidate| exact_value_eq(candidate.schema, schema))
         {
             candidate.occurrences += 1;
         } else {
             bucket.push(ExactCandidate {
-                schema: schema.clone(),
-                canonical: helm_schema_json_schema_walk::canonical_json_string(schema),
+                schema,
+                byte_len: fingerprint.byte_len,
                 occurrences: 1,
             });
         }
@@ -313,10 +315,10 @@ fn collect_exact_candidates(
 
 fn plan_definitions(
     mut existing_names: BTreeSet<String>,
-    candidates: AHashMap<CandidateFingerprint, Vec<ExactCandidate>>,
+    candidates: AHashMap<CandidateFingerprint, Vec<ExactCandidate<'_>>>,
     keyword: DefinitionsKeyword,
 ) -> PlannedDefinitions {
-    let mut repeated: Vec<(CandidateFingerprint, ExactCandidate)> = candidates
+    let mut repeated: Vec<(CandidateFingerprint, ExactCandidate<'_>)> = candidates
         .into_iter()
         .flat_map(|(fingerprint, candidates)| {
             candidates
@@ -325,28 +327,42 @@ fn plan_definitions(
                 .map(move |candidate| (fingerprint, candidate))
         })
         .collect();
-    // Largest subtree first (the canonical string is the subtree, so its
-    // length is the subtree's byte size), then most occurrences.
-    repeated.sort_by(|(_, left), (_, right)| {
+    // Largest subtree first, then most occurrences; tie-break by canonical JSON
+    // string only within groups sharing identical `(byte_len, occurrences)`.
+    repeated.sort_unstable_by(|(_, left), (_, right)| {
         right
-            .canonical
-            .len()
-            .cmp(&left.canonical.len())
+            .byte_len
+            .cmp(&left.byte_len)
             .then_with(|| right.occurrences.cmp(&left.occurrences))
-            .then_with(|| left.canonical.cmp(&right.canonical))
     });
+    let mut group_start = 0usize;
+    while group_start < repeated.len() {
+        let Some((_, first)) = repeated.get(group_start) else {
+            break;
+        };
+        let key = (first.byte_len, first.occurrences);
+        let mut group_end = group_start + 1;
+        while let Some((_, next)) = repeated.get(group_end) {
+            if (next.byte_len, next.occurrences) != key {
+                break;
+            }
+            group_end += 1;
+        }
+        if group_end - group_start > 1
+            && let Some(group) = repeated.get_mut(group_start..group_end)
+        {
+            group.sort_by_cached_key(|(_, candidate)| {
+                helm_schema_json_schema_walk::canonical_json_string(candidate.schema)
+            });
+        }
+        group_start = group_end;
+    }
 
     let mut planned = PlannedDefinitions::default();
     let mut next_id = 1usize;
     for (fingerprint, candidate) in repeated {
         let (id, following_id) = next_planning_id(&existing_names, next_id);
-        if estimated_savings(
-            candidate.canonical.len(),
-            candidate.occurrences,
-            &id,
-            keyword,
-        ) <= 0
-        {
+        if estimated_savings(candidate.byte_len, candidate.occurrences, &id, keyword) <= 0 {
             continue;
         }
         existing_names.insert(id.clone());
@@ -356,7 +372,7 @@ fn plan_definitions(
             .entry(fingerprint)
             .or_default()
             .push(PlannedDefinition {
-                schema: candidate.schema,
+                schema: candidate.schema.clone(),
                 id,
             });
     }

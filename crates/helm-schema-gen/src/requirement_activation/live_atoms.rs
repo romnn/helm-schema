@@ -1,9 +1,11 @@
 //! Symbolic live atom frontiers for one guarded-default projection.
 
 use std::cell::RefCell;
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::rc::Rc;
+
+use ahash::AHashMap;
 
 // A cache hit saves a second walk when a transition adds a fresh guard atom.
 const RECENT_ATOMS: usize = 4;
@@ -66,7 +68,7 @@ impl Fingerprint {
 
 struct AtomMembership {
     ordinal: usize,
-    outcomes: HashMap<AtomSet, bool>,
+    outcomes: AHashMap<AtomSet, bool>,
 }
 
 #[derive(Default)]
@@ -91,7 +93,7 @@ impl MembershipQueries {
         }
         self.recent.push_front(AtomMembership {
             ordinal,
-            outcomes: HashMap::new(),
+            outcomes: AHashMap::new(),
         });
     }
 }
@@ -213,10 +215,10 @@ impl SetComparison {
 /// Roots in the same bucket still require exact equivalence checks.
 pub(super) struct AtomSets {
     nodes: Vec<Node>,
-    leaves: HashMap<Rc<[usize]>, AtomSet>,
-    unions: HashMap<(AtomSet, AtomSet), AtomSet>,
-    frontiers: HashMap<Fingerprint, Vec<AtomSet>>,
-    representatives: HashMap<AtomSet, AtomSet>,
+    leaves: AHashMap<Rc<[usize]>, AtomSet>,
+    unions: AHashMap<(AtomSet, AtomSet), AtomSet>,
+    frontiers: AHashMap<Fingerprint, Vec<AtomSet>>,
+    representatives: AHashMap<AtomSet, AtomSet>,
     comparison: SetComparison,
     membership: RefCell<MembershipQueries>,
 }
@@ -228,10 +230,10 @@ impl AtomSets {
                 shape: Shape::Empty,
                 bounds: Bounds::EMPTY,
             }],
-            leaves: HashMap::new(),
-            unions: HashMap::new(),
-            frontiers: HashMap::new(),
-            representatives: HashMap::new(),
+            leaves: AHashMap::new(),
+            unions: AHashMap::new(),
+            frontiers: AHashMap::new(),
+            representatives: AHashMap::new(),
             comparison: SetComparison {
                 marks: vec![[0; 2]; atom_count],
                 generation: 0,

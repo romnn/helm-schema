@@ -35,10 +35,11 @@
 
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use ahash::{AHashMap, AHashSet};
 use serde_json::Value;
 
 use crate::condition_encoding::{
@@ -58,23 +59,23 @@ enum DefinitionSource {
 }
 
 struct SourceMaps<T> {
-    provider: HashMap<String, T>,
-    condition: HashMap<String, T>,
-    builtin: HashMap<String, T>,
+    provider: AHashMap<String, T>,
+    condition: AHashMap<String, T>,
+    builtin: AHashMap<String, T>,
 }
 
 impl<T> Default for SourceMaps<T> {
     fn default() -> Self {
         Self {
-            provider: HashMap::new(),
-            condition: HashMap::new(),
-            builtin: HashMap::new(),
+            provider: AHashMap::new(),
+            condition: AHashMap::new(),
+            builtin: AHashMap::new(),
         }
     }
 }
 
 impl<T> SourceMaps<T> {
-    fn map(&self, source: DefinitionSource) -> &HashMap<String, T> {
+    fn map(&self, source: DefinitionSource) -> &AHashMap<String, T> {
         match source {
             DefinitionSource::Provider => &self.provider,
             DefinitionSource::Condition => &self.condition,
@@ -82,7 +83,7 @@ impl<T> SourceMaps<T> {
         }
     }
 
-    fn map_mut(&mut self, source: DefinitionSource) -> &mut HashMap<String, T> {
+    fn map_mut(&mut self, source: DefinitionSource) -> &mut AHashMap<String, T> {
         match source {
             DefinitionSource::Provider => &mut self.provider,
             DefinitionSource::Condition => &mut self.condition,
@@ -145,7 +146,7 @@ enum ConstraintJudge {
 impl ConstraintValidator {
     pub(crate) fn is_valid(&self, instance: &Value) -> bool {
         let addr = std::ptr::from_ref(instance).addr();
-        let mut verdicts = HashMap::new();
+        let mut verdicts = AHashMap::new();
         self.evaluate(instance, |judge, instance| {
             judge.is_valid_cached(instance, addr, &mut verdicts)
         })
@@ -208,8 +209,11 @@ impl Judge {
         &self,
         instance: &Value,
         instance_addr: usize,
-        verdicts: &mut HashMap<(usize, u64), bool>,
+        verdicts: &mut AHashMap<(usize, u64), bool>,
     ) -> bool {
+        if let JudgeKind::Bool(value) = self.kind {
+            return value;
+        }
         let key = (instance_addr, self.id);
         if let Some(&valid) = verdicts.get(&key) {
             return valid;
@@ -307,7 +311,7 @@ impl Judge {
         properties: &[(String, Rc<Self>)],
         additional_properties: Option<&Self>,
         property_names: Option<&Self>,
-        verdicts: &mut HashMap<(usize, u64), bool>,
+        verdicts: &mut AHashMap<(usize, u64), bool>,
     ) -> bool {
         let Value::Object(map) = instance else {
             return !require_object;
@@ -327,7 +331,7 @@ impl Judge {
             && property_names.is_none_or(|names| {
                 // Ephemeral key values live on the stack and reuse the same address
                 // across iterations, so each key uses a cleared local verdict map.
-                let mut key_verdicts = HashMap::new();
+                let mut key_verdicts = AHashMap::new();
                 map.keys().all(|name| {
                     key_verdicts.clear();
                     let key_value = Value::String(name.clone());
@@ -347,7 +351,7 @@ impl Judge {
         max_items: Option<usize>,
         items: &[Rc<Self>],
         additional_items: Option<&Self>,
-        verdicts: &mut HashMap<(usize, u64), bool>,
+        verdicts: &mut AHashMap<(usize, u64), bool>,
     ) -> bool {
         let Value::Array(elements) = instance else {
             return !require_array;
@@ -453,28 +457,30 @@ struct ScopeJudgeContext<'a, 's> {
     conditions: &'a BTreeMap<String, Value>,
     expanding: &'a mut Vec<String>,
     closed_providers_ok: bool,
-    local_cache: HashMap<(&'s str, DefinitionSource), Option<Rc<Judge>>>,
+    local_cache: AHashMap<(&'s str, DefinitionSource), Option<Rc<Judge>>>,
 }
 
 /// The compiled parts of one generation's lint constraints.
 pub(crate) struct LintValidators<'a> {
     providers: &'a BTreeMap<String, Value>,
-    builtins: BTreeMap<String, Value>,
+    provider_names: AHashSet<&'a str>,
+    builtins: AHashMap<String, Value>,
     references: RefCell<SourceMaps<BodyReferences>>,
     /// Whether each definition body is a valid draft-07 schema.
     meta_valid: RefCell<SourceMaps<bool>>,
-    parts: RefCell<HashMap<PartKey, Option<Rc<Judge>>>>,
+    parts: RefCell<AHashMap<PartKey, Option<Rc<Judge>>>>,
     /// Judges for immutable condition definitions whose transitive references stay within
     /// `conditions` and `builtins` without document-relative pointers or collisions.
-    closed_conditions: RefCell<HashMap<String, ClosedCondition>>,
+    closed_conditions: RefCell<AHashMap<String, ClosedCondition>>,
     /// Judges for immutable provider definitions whose transitive references stay within
     /// `providers` and unshadowed `builtins` without document-relative pointers or collisions.
-    closed_providers: RefCell<HashMap<String, ClosedCondition>>,
+    closed_providers: RefCell<AHashMap<String, ClosedCondition>>,
     providers_reference_external: OnceCell<bool>,
-    prefixes: RefCell<HashMap<usize, Rc<PrefixJudge>>>,
+    shadowed_cache: Cell<Option<(usize, usize, bool)>>,
+    prefixes: RefCell<AHashMap<usize, Rc<PrefixJudge>>>,
     next_judge_id: Cell<u64>,
     /// Cached verdicts for long-lived immutable lint documents keyed by `(instance_addr, judge_id)`.
-    stable_verdicts: RefCell<HashMap<(usize, u64), bool>>,
+    stable_verdicts: RefCell<AHashMap<(usize, u64), bool>>,
 }
 
 impl<'a> LintValidators<'a> {
@@ -489,20 +495,24 @@ impl<'a> LintValidators<'a> {
     }
 
     pub(crate) fn new(providers: &'a BTreeMap<String, Value>) -> Self {
-        let mut builtins = serialized_definition_bodies();
+        let mut builtins: AHashMap<String, Value> =
+            serialized_definition_bodies().into_iter().collect();
         builtins.insert(
             HELM_TRUTHY_DEFINITION_NAME.to_owned(),
             helm_truthy_definition_schema(),
         );
+        let provider_names = providers.keys().map(String::as_str).collect();
         Self {
             providers,
+            provider_names,
             builtins,
             references: RefCell::default(),
             meta_valid: RefCell::default(),
-            parts: RefCell::new(HashMap::new()),
+            parts: RefCell::new(AHashMap::new()),
             closed_conditions: RefCell::default(),
             closed_providers: RefCell::default(),
             providers_reference_external: OnceCell::new(),
+            shadowed_cache: Cell::new(None),
             prefixes: RefCell::default(),
             next_judge_id: Cell::new(1),
             stable_verdicts: RefCell::default(),
@@ -515,6 +525,7 @@ impl<'a> LintValidators<'a> {
         self.closed_providers.get_mut().clear();
         self.parts.get_mut().clear();
         self.stable_verdicts.get_mut().clear();
+        self.shadowed_cache.set(None);
     }
 
     /// Evaluates `validator` against an immutable lint document whose address remains valid
@@ -723,7 +734,7 @@ impl<'a> LintValidators<'a> {
         }
         for (name, source) in &scope {
             // Built-in names and provider collisions may resolve differently in a wider scope.
-            if self.providers.contains_key(name)
+            if self.provider_names.contains(name.as_str())
                 || *source == DefinitionSource::Provider
                 || (self.builtins.contains_key(name) && *source != DefinitionSource::Builtin)
             {
@@ -755,7 +766,7 @@ impl<'a> LintValidators<'a> {
                 let references = self.body_references(name, DefinitionSource::Provider, conditions);
                 references.document_relative
                     || references.names.iter().any(|referenced| {
-                        !self.providers.contains_key(referenced)
+                        !self.provider_names.contains(referenced.as_str())
                             && !references
                                 .builtins
                                 .iter()
@@ -766,7 +777,19 @@ impl<'a> LintValidators<'a> {
     }
 
     fn providers_or_builtins_shadowed(&self, conditions: &BTreeMap<String, Value>) -> bool {
-        self.builtins
+        if conditions.is_empty() {
+            return false;
+        }
+        let conditions_addr = std::ptr::from_ref(conditions).addr();
+        let conditions_len = conditions.len();
+        if let Some((cached_addr, cached_len, shadowed)) = self.shadowed_cache.get()
+            && cached_addr == conditions_addr
+            && (cached_len == conditions_len || shadowed)
+        {
+            return shadowed;
+        }
+        let shadowed = self
+            .builtins
             .keys()
             .any(|name| conditions.contains_key(name))
             || if self.providers.len() <= conditions.len() {
@@ -776,8 +799,11 @@ impl<'a> LintValidators<'a> {
             } else {
                 conditions
                     .keys()
-                    .any(|name| self.providers.contains_key(name))
-            }
+                    .any(|name| self.provider_names.contains(name.as_str()))
+            };
+        self.shadowed_cache
+            .set(Some((conditions_addr, conditions_len, shadowed)));
+        shadowed
     }
 
     /// Compiles a schema using only cached closed definitions and unshadowed built-ins.
@@ -804,7 +830,7 @@ impl<'a> LintValidators<'a> {
                 };
             }
             if providers_unshadowed
-                && self.providers.contains_key(target)
+                && self.provider_names.contains(target)
                 && !self.builtins.contains_key(target)
             {
                 return match self.closed_provider_judge(
@@ -817,7 +843,7 @@ impl<'a> LintValidators<'a> {
                     ClosedCondition::NotClosed => Err(()),
                 };
             }
-            if self.builtins.contains_key(target) && !self.providers.contains_key(target) {
+            if self.builtins.contains_key(target) && !self.provider_names.contains(target) {
                 return self.part_closed(schema, conditions, providers_unshadowed);
             }
             return Err(());
@@ -952,7 +978,7 @@ impl<'a> LintValidators<'a> {
         let Some(body) = conditions.get(name) else {
             return ClosedCondition::NotClosed;
         };
-        if self.providers.contains_key(name)
+        if self.provider_names.contains(name)
             || self.builtins.contains_key(name)
             || !self.body_meta_valid(name, DefinitionSource::Condition, conditions)
         {
@@ -969,10 +995,11 @@ impl<'a> LintValidators<'a> {
                     .iter()
                     .any(|builtin| builtin == referenced)
                 {
-                    !self.providers.contains_key(referenced) && !conditions.contains_key(referenced)
+                    !self.provider_names.contains(referenced.as_str())
+                        && !conditions.contains_key(referenced)
                 } else {
                     conditions.contains_key(referenced)
-                        && !self.providers.contains_key(referenced)
+                        && !self.provider_names.contains(referenced.as_str())
                         && !self.builtins.contains_key(referenced)
                 }
             });
@@ -1028,9 +1055,10 @@ impl<'a> LintValidators<'a> {
                     .iter()
                     .any(|builtin| builtin == referenced)
                 {
-                    !self.providers.contains_key(referenced) && !conditions.contains_key(referenced)
+                    !self.provider_names.contains(referenced.as_str())
+                        && !conditions.contains_key(referenced)
                 } else {
-                    self.providers.contains_key(referenced)
+                    self.provider_names.contains(referenced.as_str())
                         && !self.builtins.contains_key(referenced)
                         && !conditions.contains_key(referenced)
                 }
@@ -1067,17 +1095,17 @@ impl<'a> LintValidators<'a> {
         let mut reached = BTreeMap::new();
         for name in &referenced {
             if self.references_builtin(schema, name)
-                && !self.providers.contains_key(name)
+                && !self.provider_names.contains(name.as_str())
                 && !conditions.contains_key(name)
             {
                 reached.insert(name.clone(), DefinitionSource::Builtin);
             } else if conditions.contains_key(name)
-                && !self.providers.contains_key(name)
+                && !self.provider_names.contains(name.as_str())
                 && !self.builtins.contains_key(name)
             {
                 reached.insert(name.clone(), DefinitionSource::Condition);
             } else if providers_unshadowed
-                && self.providers.contains_key(name)
+                && self.provider_names.contains(name.as_str())
                 && !self.builtins.contains_key(name)
                 && !conditions.contains_key(name)
             {
@@ -1095,19 +1123,21 @@ impl<'a> LintValidators<'a> {
             }
             for target in body_refs.names.iter() {
                 let target_source = if body_refs.builtins.iter().any(|builtin| builtin == target) {
-                    if self.providers.contains_key(target) || conditions.contains_key(target) {
+                    if self.provider_names.contains(target.as_str())
+                        || conditions.contains_key(target)
+                    {
                         return Err(());
                     }
                     DefinitionSource::Builtin
                 } else if source == DefinitionSource::Condition
                     && conditions.contains_key(target)
-                    && !self.providers.contains_key(target)
+                    && !self.provider_names.contains(target.as_str())
                     && !self.builtins.contains_key(target)
                 {
                     DefinitionSource::Condition
                 } else if providers_unshadowed
                     && source == DefinitionSource::Provider
-                    && self.providers.contains_key(target)
+                    && self.provider_names.contains(target.as_str())
                     && !self.builtins.contains_key(target)
                     && !conditions.contains_key(target)
                 {
@@ -1216,7 +1246,7 @@ impl<'a> LintValidators<'a> {
             conditions,
             expanding,
             closed_providers_ok,
-            local_cache: HashMap::new(),
+            local_cache: AHashMap::new(),
         };
         let mut hit_expanding = false;
         self.judge_in_scope(schema, &mut context, &mut hit_expanding)
@@ -1446,20 +1476,9 @@ impl<'a> LintValidators<'a> {
     }
 }
 
-fn is_plain_unencoded_def_segment_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || b"-._!$&'()*+,;=:@?".contains(&byte)
-}
-
 fn root_definition_reference_name(reference: &str) -> Option<Cow<'_, str>> {
-    if let Some(rest) = reference
-        .strip_prefix("#/definitions/")
-        .or_else(|| reference.strip_prefix("#/$defs/"))
-        && rest.bytes().all(is_plain_unencoded_def_segment_byte)
-    {
-        return Some(Cow::Borrowed(rest));
-    }
-    let parsed = helm_schema_json_schema_walk::parse_definition_reference(reference)?;
-    parsed.suffix.is_empty().then_some(Cow::Owned(parsed.name))
+    let parsed = helm_schema_json_schema_walk::parse_definition_reference_parts(reference)?;
+    parsed.suffix.is_empty().then_some(parsed.name)
 }
 
 fn sole_root_reference(schema: &Value) -> Option<Cow<'_, str>> {
@@ -1859,13 +1878,19 @@ fn structural_object_schema(
         let Value::Array(items) = value else {
             return None;
         };
-        let mut seen = BTreeSet::new();
-        for item in items {
-            let name = item.as_str()?;
-            if !seen.insert(name) {
-                return None;
-            }
+        if items.len() == 1 {
+            let name = items.first()?.as_str()?;
             required.push(name.to_owned());
+        } else if items.len() > 1 {
+            let mut seen = BTreeSet::new();
+            required.reserve(items.len());
+            for item in items {
+                let name = item.as_str()?;
+                if !seen.insert(name) {
+                    return None;
+                }
+                required.push(name.to_owned());
+            }
         }
     }
     let mut properties = Vec::new();
@@ -1912,19 +1937,11 @@ fn collect_references(value: &Value, names: &mut Vec<String>) -> bool {
                         document_relative = true;
                     }
                     ("$ref", Value::String(reference)) => {
-                        if let Some(rest) = reference
-                            .strip_prefix("#/definitions/")
-                            .or_else(|| reference.strip_prefix("#/$defs/"))
-                            && rest.bytes().all(is_plain_unencoded_def_segment_byte)
-                        {
-                            names.push(rest.to_owned());
-                        } else {
-                            match helm_schema_json_schema_walk::parse_definition_reference(
-                                reference,
-                            ) {
-                                Some(parsed) => names.push(parsed.name),
-                                None => document_relative = true,
-                            }
+                        match helm_schema_json_schema_walk::parse_definition_reference_parts(
+                            reference,
+                        ) {
+                            Some(parsed) => names.push(parsed.name.into_owned()),
+                            None => document_relative = true,
                         }
                     }
                     (_, Value::Object(_) | Value::Array(_)) => {

@@ -149,7 +149,7 @@ impl RequirementGuard {
 }
 
 /// Identity of one unresolved choice in one interpreter scope.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RequirementChoice {
     /// Canonical interpreter scope assigned before BDD ordering.
     pub scope: String,

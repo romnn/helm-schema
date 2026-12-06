@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use ahash::{AHashMap, AHashSet};
+
 use helm_schema_core::{ProviderOrigin, ProviderSchemaSource};
 use helm_schema_json_schema_minify::DefinitionOrigin;
 use helm_schema_json_schema_walk::{GENERATED_DEFINITIONS, SchemaMetadataIndex};
@@ -125,20 +127,24 @@ pub(crate) fn prune_unreachable_provider_definitions(
     document: &SchemaDocument,
     definitions_by_name: &mut BTreeMap<String, Value>,
 ) -> usize {
-    let mut reachable = std::collections::HashSet::<&str>::new();
+    if definitions_by_name.is_empty() {
+        return 0;
+    }
+    let def_index: AHashMap<&str, &Value> = definitions_by_name
+        .iter()
+        .map(|(name, body)| (name.as_str(), body))
+        .collect();
+    let mut reachable = AHashSet::<&str>::with_capacity(definitions_by_name.len());
     let mut pending = Vec::<&str>::new();
     document.visit_embedded_values(&mut |value| {
-        collect_referenced_definitions_borrowed(
-            value,
-            definitions_by_name,
-            &mut reachable,
-            &mut pending,
-        );
+        collect_referenced_definitions_borrowed(value, &def_index, &mut reachable, &mut pending);
     });
-    close_over_definition_references_borrowed(&mut reachable, &mut pending, definitions_by_name);
+    close_over_definition_references_borrowed(&mut reachable, &mut pending, &def_index);
 
-    let keep: std::collections::HashSet<String> =
-        reachable.into_iter().map(str::to_owned).collect();
+    if reachable.len() == definitions_by_name.len() {
+        return 0;
+    }
+    let keep: AHashSet<String> = reachable.into_iter().map(str::to_owned).collect();
     let before = definitions_by_name.len();
     definitions_by_name.retain(|name, _| keep.contains(name));
     before - definitions_by_name.len()
@@ -149,15 +155,28 @@ pub(crate) fn definitions_reachable_from(
     schema: &Value,
     definitions_by_name: &BTreeMap<String, Value>,
 ) -> BTreeMap<String, Value> {
-    let mut reachable = std::collections::HashSet::<&str>::new();
+    if definitions_by_name.is_empty() {
+        return BTreeMap::new();
+    }
+    let mut reachable = AHashSet::<&str>::new();
     let mut pending = Vec::<&str>::new();
-    collect_referenced_definitions_borrowed(
+    collect_referenced_definitions_from_map(
         schema,
         definitions_by_name,
         &mut reachable,
         &mut pending,
     );
-    close_over_definition_references_borrowed(&mut reachable, &mut pending, definitions_by_name);
+    while let Some(name) = pending.pop() {
+        let Some(definition) = definitions_by_name.get(name) else {
+            continue;
+        };
+        collect_referenced_definitions_from_map(
+            definition,
+            definitions_by_name,
+            &mut reachable,
+            &mut pending,
+        );
+    }
     let mut definitions = BTreeMap::new();
     for name in reachable {
         if let Some(definition) = definitions_by_name.get(name) {
@@ -167,32 +186,27 @@ pub(crate) fn definitions_reachable_from(
     definitions
 }
 
-fn close_over_definition_references_borrowed<'a>(
-    reachable: &mut std::collections::HashSet<&'a str>,
-    pending: &mut Vec<&'a str>,
-    definitions_by_name: &'a BTreeMap<String, Value>,
-) {
-    while let Some(name) = pending.pop() {
-        let Some(definition) = definitions_by_name.get(name) else {
-            continue;
-        };
-        collect_referenced_definitions_borrowed(
-            definition,
-            definitions_by_name,
-            reachable,
-            pending,
-        );
-    }
-}
-
-fn collect_referenced_definitions_borrowed<'a>(
+fn collect_referenced_definitions_from_map<'a>(
     value: &Value,
     definitions_by_name: &'a BTreeMap<String, Value>,
-    reachable: &mut std::collections::HashSet<&'a str>,
+    reachable: &mut AHashSet<&'a str>,
     pending: &mut Vec<&'a str>,
 ) {
     match value {
         Value::Object(object) => {
+            if object.len() == 1
+                && let Some((key, child)) = object.iter().next()
+                && key == "$ref"
+            {
+                if let Value::String(reference) = child
+                    && let Some(name) = root_definition_name(reference)
+                    && let Some((stored, _)) = definitions_by_name.get_key_value(name.as_ref())
+                    && reachable.insert(stored.as_str())
+                {
+                    pending.push(stored.as_str());
+                }
+                return;
+            }
             for (key, child) in object {
                 if key == "$ref"
                     && let Value::String(reference) = child
@@ -204,7 +218,7 @@ fn collect_referenced_definitions_borrowed<'a>(
                         pending.push(stored.as_str());
                     }
                 } else if matches!(child, Value::Object(_) | Value::Array(_)) {
-                    collect_referenced_definitions_borrowed(
+                    collect_referenced_definitions_from_map(
                         child,
                         definitions_by_name,
                         reachable,
@@ -216,7 +230,7 @@ fn collect_referenced_definitions_borrowed<'a>(
         Value::Array(items) => {
             for item in items {
                 if matches!(item, Value::Object(_) | Value::Array(_)) {
-                    collect_referenced_definitions_borrowed(
+                    collect_referenced_definitions_from_map(
                         item,
                         definitions_by_name,
                         reachable,
@@ -229,22 +243,70 @@ fn collect_referenced_definitions_borrowed<'a>(
     }
 }
 
-fn is_unencoded_fragment_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@/?".contains(&byte)
+fn close_over_definition_references_borrowed<'a>(
+    reachable: &mut AHashSet<&'a str>,
+    pending: &mut Vec<&'a str>,
+    def_index: &AHashMap<&'a str, &'a Value>,
+) {
+    while let Some(name) = pending.pop() {
+        let Some(&definition) = def_index.get(name) else {
+            continue;
+        };
+        collect_referenced_definitions_borrowed(definition, def_index, reachable, pending);
+    }
+}
+
+fn collect_referenced_definitions_borrowed<'a>(
+    value: &Value,
+    def_index: &AHashMap<&'a str, &'a Value>,
+    reachable: &mut AHashSet<&'a str>,
+    pending: &mut Vec<&'a str>,
+) {
+    match value {
+        Value::Object(object) => {
+            if object.len() == 1
+                && let Some((key, child)) = object.iter().next()
+                && key == "$ref"
+            {
+                if let Value::String(reference) = child
+                    && let Some(name) = root_definition_name(reference)
+                    && let Some((&stored, _)) = def_index.get_key_value(name.as_ref())
+                    && reachable.insert(stored)
+                {
+                    pending.push(stored);
+                }
+                return;
+            }
+            for (key, child) in object {
+                if key == "$ref"
+                    && let Value::String(reference) = child
+                {
+                    if let Some(name) = root_definition_name(reference)
+                        && let Some((&stored, _)) = def_index.get_key_value(name.as_ref())
+                        && reachable.insert(stored)
+                    {
+                        pending.push(stored);
+                    }
+                } else if matches!(child, Value::Object(_) | Value::Array(_)) {
+                    collect_referenced_definitions_borrowed(child, def_index, reachable, pending);
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                if matches!(item, Value::Object(_) | Value::Array(_)) {
+                    collect_referenced_definitions_borrowed(item, def_index, reachable, pending);
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 fn root_definition_name(reference: &str) -> Option<std::borrow::Cow<'_, str>> {
-    if let Some(rest) = reference.strip_prefix("#/definitions/")
-        && rest.bytes().all(is_unencoded_fragment_byte)
-    {
-        let name = rest.split_once('/').map_or(rest, |(first, _)| first);
-        if !name.contains('~') {
-            return Some(std::borrow::Cow::Borrowed(name));
-        }
-    }
-    helm_schema_json_schema_walk::parse_definition_reference(reference)
+    helm_schema_json_schema_walk::parse_definition_reference_parts(reference)
         .filter(|parsed| parsed.keyword == GENERATED_DEFINITIONS)
-        .map(|parsed| std::borrow::Cow::Owned(parsed.name))
+        .map(|parsed| parsed.name)
 }
 
 #[derive(Debug)]
@@ -262,7 +324,7 @@ pub(crate) fn extract_repeated_provider_payloads(
     origins: &mut BTreeMap<String, Vec<DefinitionOrigin>>,
 ) -> BTreeMap<String, Value> {
     let metadata = SchemaMetadataIndex::new(schema);
-    let mut counts = std::collections::HashMap::<(u128, usize), usize>::new();
+    let mut counts = AHashMap::<(u128, usize), usize>::new();
     visit_repeated_core_hashes(schema, &metadata, &mut |fingerprint| {
         if fingerprint.1 >= MIN_SHARED_PROVIDER_PAYLOAD_BYTES {
             *counts.entry(fingerprint).or_insert(0) += 1;
@@ -330,7 +392,7 @@ fn visit_repeated_core_hashes(
 fn collect_selected_schema_cores(
     schema: &Value,
     metadata: &SchemaMetadataIndex,
-    counts: &std::collections::HashMap<(u128, usize), usize>,
+    counts: &AHashMap<(u128, usize), usize>,
     payloads: &mut BTreeMap<String, RepeatedPayload>,
 ) {
     let Value::Object(object) = schema else {
@@ -356,7 +418,7 @@ fn collect_selected_schema_cores(
 fn replace_repeated_schema_cores(
     schema: &mut Value,
     metadata: &SchemaMetadataIndex,
-    counts: &std::collections::HashMap<(u128, usize), usize>,
+    counts: &AHashMap<(u128, usize), usize>,
     selected: &BTreeMap<String, (String, Value)>,
     used: &mut BTreeSet<String>,
 ) {

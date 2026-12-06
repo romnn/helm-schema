@@ -1,4 +1,6 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
+
+use ahash::{AHashMap, AHashSet};
 
 use helm_schema_core::{Segment, ValuesPath};
 use serde_json::{Map, Value};
@@ -746,7 +748,7 @@ fn conditional_entry(condition: Value, then_schema: SchemaNode) -> SchemaNode {
 /// Classifies type tests in one append-only scope of private condition definitions.
 #[derive(Default)]
 pub(crate) struct TypePartitionMemo {
-    known: HashMap<String, bool>,
+    known: AHashMap<String, bool>,
     definition_visits: usize,
 }
 
@@ -767,7 +769,7 @@ impl TypePartitionMemo {
         definitions: &BTreeMap<String, Value>,
     ) -> bool {
         let mut pending = vec![TypePartitionStep::Check(condition)];
-        let mut active = HashSet::new();
+        let mut active = AHashSet::new();
         loop {
             let Some(step) = pending.pop() else {
                 return true;
@@ -787,7 +789,7 @@ impl TypePartitionMemo {
                 // Private conditions live only in the generated dialect's container.
                 let Some(reference) = reference
                     .as_str()
-                    .and_then(helm_schema_json_schema_walk::parse_definition_reference)
+                    .and_then(helm_schema_json_schema_walk::parse_definition_reference_parts)
                     .filter(|reference| {
                         reference.keyword == helm_schema_json_schema_walk::GENERATED_DEFINITIONS
                             && reference.suffix.is_empty()
@@ -795,13 +797,13 @@ impl TypePartitionMemo {
                 else {
                     break;
                 };
-                if let Some(&known) = self.known.get(&reference.name) {
+                if let Some(&known) = self.known.get(reference.name.as_ref()) {
                     if known {
                         continue;
                     }
                     break;
                 }
-                let Some((name, body)) = definitions.get_key_value(&reference.name) else {
+                let Some((name, body)) = definitions.get_key_value(reference.name.as_ref()) else {
                     // A later append can resolve this reference and its active ancestors.
                     return false;
                 };

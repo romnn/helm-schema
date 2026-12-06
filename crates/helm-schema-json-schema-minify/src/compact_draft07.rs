@@ -13,7 +13,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use ahash::{AHashMap, AHashSet};
 use helm_schema_json_schema_walk::{
     DefinitionReferenceParts, DefinitionsKeyword, ReferenceSiblings, canonical_json_string,
-    parse_definition_reference_parts, visit_subschemas, visit_subschemas_mut,
+    compact_json_byte_len, parse_definition_reference_parts, visit_subschemas,
+    visit_subschemas_mut,
 };
 use serde_json::{Map, Value};
 
@@ -1174,7 +1175,8 @@ fn merge_if_then_in_all_of(arms: Vec<Value>, depth: usize) -> Vec<Value> {
 struct FactorPartTable<'a> {
     by_hash: AHashMap<u64, ExactValueBucket<u32>>,
     values: Vec<&'a Value>,
-    canonical: Vec<String>,
+    byte_lens: Vec<usize>,
+    canonical: Vec<Option<String>>,
 }
 
 impl<'a> FactorPartTable<'a> {
@@ -1193,18 +1195,50 @@ impl<'a> FactorPartTable<'a> {
                 }
                 let id = u32::try_from(self.values.len()).unwrap_or(u32::MAX);
                 self.values.push(value);
-                self.canonical.push(canonical_json_string(value));
+                self.byte_lens.push(0);
+                self.canonical.push(None);
                 entry.get_mut().push(id);
                 id
             }
             std::collections::hash_map::Entry::Vacant(entry) => {
                 let id = u32::try_from(self.values.len()).unwrap_or(u32::MAX);
                 self.values.push(value);
-                self.canonical.push(canonical_json_string(value));
+                self.byte_lens.push(0);
+                self.canonical.push(None);
                 entry.insert(ExactValueBucket::One(id));
                 id
             }
         }
+    }
+
+    fn byte_len(&mut self, id: u32) -> Option<usize> {
+        let index = id as usize;
+        let cached = *self.byte_lens.get(index)?;
+        if cached != 0 {
+            return Some(cached);
+        }
+        let value = *self.values.get(index)?;
+        let len = compact_json_byte_len(value);
+        if let Some(slot) = self.byte_lens.get_mut(index) {
+            *slot = len;
+        }
+        Some(len)
+    }
+
+    fn ensure_canonical(&mut self, id: u32) -> Option<()> {
+        let index = id as usize;
+        if self.canonical.get(index)?.is_none() {
+            let value = *self.values.get(index)?;
+            let encoded = canonical_json_string(value);
+            if let Some(slot) = self.canonical.get_mut(index) {
+                *slot = Some(encoded);
+            }
+        }
+        Some(())
+    }
+
+    fn canonical_str(&self, id: u32) -> Option<&str> {
+        self.canonical.get(id as usize)?.as_deref()
     }
 }
 
@@ -1302,7 +1336,7 @@ struct FactorContext<'a> {
 }
 
 fn build_factored_group(
-    table: &FactorPartTable<'_>,
+    table: &mut FactorPartTable<'_>,
     parts_per_arm: &[Vec<u32>],
     kept_indices: &[usize],
     group_positions: &[usize],
@@ -1326,11 +1360,16 @@ fn build_factored_group(
     }
 
     let mut common_ordered = common_ids.clone();
-    common_ordered.sort_unstable_by(|&a, &b| {
-        let left = table.canonical.get(a as usize).map(String::as_str);
-        let right = table.canonical.get(b as usize).map(String::as_str);
-        left.cmp(&right)
-    });
+    if common_ordered.len() > 1 {
+        for &id in &common_ordered {
+            let _ = table.ensure_canonical(id);
+        }
+        common_ordered.sort_unstable_by(|&a, &b| {
+            let left = table.canonical_str(a);
+            let right = table.canonical_str(b);
+            left.cmp(&right)
+        });
+    }
     let common_values: Vec<Value> = common_ordered
         .iter()
         .filter_map(|&id| table.values.get(id as usize).map(|value| (*value).clone()))
@@ -1428,7 +1467,7 @@ fn is_sole_inner_junction(arm: &Value, inner: &str) -> bool {
 }
 
 fn select_best_factor_group(
-    table: &FactorPartTable<'_>,
+    table: &mut FactorPartTable<'_>,
     parts_per_arm: &[Vec<u32>],
     active: &[usize],
     occurrences: &mut [Vec<usize>],
@@ -1460,20 +1499,24 @@ fn select_best_factor_group(
             continue;
         };
         if positions.len() >= 2
-            && let Some(key) = table.canonical.get(id as usize)
+            && let Some(key_len) = table.byte_len(id)
         {
-            let gross = (positions.len() - 1).saturating_mul(key.len() + 1);
+            let gross = (positions.len() - 1).saturating_mul(key_len + 1);
             if gross > 16 {
                 let is_better = match best {
                     None => true,
-                    Some((best_id, best_score)) => {
-                        gross > best_score
-                            || (gross == best_score
-                                && table
-                                    .canonical
-                                    .get(best_id as usize)
-                                    .is_some_and(|best_key| key.as_str() < best_key.as_str()))
-                    }
+                    Some((best_id, best_score)) => match gross.cmp(&best_score) {
+                        std::cmp::Ordering::Greater => true,
+                        std::cmp::Ordering::Equal => {
+                            let _ = table.ensure_canonical(id);
+                            let _ = table.ensure_canonical(best_id);
+                            table
+                                .canonical_str(id)
+                                .zip(table.canonical_str(best_id))
+                                .is_some_and(|(key, best_key)| key < best_key)
+                        }
+                        std::cmp::Ordering::Less => false,
+                    },
                 };
                 if is_better {
                     best = Some((id, gross));
@@ -1508,7 +1551,7 @@ fn factor_distributive(
     };
 
     let (active, result, subsumed, factored_any) = {
-        let (table, parts_per_arm, kept_indices) = split_and_subsume_arms(&arms, inner);
+        let (mut table, parts_per_arm, kept_indices) = split_and_subsume_arms(&arms, inner);
         let subsumed = kept_indices.len() != orig_len;
         if kept_indices.len() <= 1 || max_levels == 0 {
             (kept_indices, Vec::new(), subsumed, false)
@@ -1549,7 +1592,7 @@ fn factor_distributive(
                 }
 
                 let Some(best_id) = select_best_factor_group(
-                    &table,
+                    &mut table,
                     &parts_per_arm,
                     &active,
                     &mut occurrences,
@@ -1560,9 +1603,13 @@ fn factor_distributive(
                 let Some(group_positions) = occurrences.get(best_id as usize) else {
                     break;
                 };
-                let Some(factored) =
-                    build_factored_group(&table, &parts_per_arm, &active, group_positions, &ctx)
-                else {
+                let Some(factored) = build_factored_group(
+                    &mut table,
+                    &parts_per_arm,
+                    &active,
+                    group_positions,
+                    &ctx,
+                ) else {
                     break;
                 };
 
@@ -2273,14 +2320,15 @@ fn substitute_and_splice(
 }
 
 #[derive(Default)]
-struct PairInterner {
+struct PairInterner<'a> {
     by_hash: AHashMap<u64, ExactValueBucket<u32>>,
-    keys: Vec<String>,
-    values: Vec<Value>,
+    values: Vec<&'a Value>,
+    byte_lens: Vec<usize>,
+    keys: Vec<Option<String>>,
 }
 
-impl PairInterner {
-    fn intern(&mut self, value: &Value) -> u32 {
+impl<'a> PairInterner<'a> {
+    fn intern(&mut self, value: &'a Value) -> u32 {
         let hash = exact_value_hash(value);
         match self.by_hash.entry(hash) {
             std::collections::hash_map::Entry::Occupied(mut entry) => {
@@ -2293,66 +2341,106 @@ impl PairInterner {
                         return id;
                     }
                 }
-                let id = u32::try_from(self.keys.len()).unwrap_or(u32::MAX);
-                self.keys.push(canonical_json_string(value));
-                self.values.push(value.clone());
+                let id = u32::try_from(self.values.len()).unwrap_or(u32::MAX);
+                self.values.push(value);
+                self.byte_lens.push(0);
+                self.keys.push(None);
                 entry.get_mut().push(id);
                 id
             }
             std::collections::hash_map::Entry::Vacant(entry) => {
-                let id = u32::try_from(self.keys.len()).unwrap_or(u32::MAX);
-                self.keys.push(canonical_json_string(value));
-                self.values.push(value.clone());
+                let id = u32::try_from(self.values.len()).unwrap_or(u32::MAX);
+                self.values.push(value);
+                self.byte_lens.push(0);
+                self.keys.push(None);
                 entry.insert(ExactValueBucket::One(id));
                 id
             }
         }
     }
+
+    fn byte_len(&mut self, id: u32) -> Option<usize> {
+        let index = id as usize;
+        let cached = *self.byte_lens.get(index)?;
+        if cached != 0 {
+            return Some(cached);
+        }
+        let value = *self.values.get(index)?;
+        let len = compact_json_byte_len(value);
+        if let Some(slot) = self.byte_lens.get_mut(index) {
+            *slot = len;
+        }
+        Some(len)
+    }
+
+    fn ensure_key(&mut self, id: u32) -> Option<()> {
+        let index = id as usize;
+        if self.keys.get(index)?.is_none() {
+            let value = *self.values.get(index)?;
+            let encoded = canonical_json_string(value);
+            if let Some(slot) = self.keys.get_mut(index) {
+                *slot = Some(encoded);
+            }
+        }
+        Some(())
+    }
+
+    fn key_str(&self, id: u32) -> Option<&str> {
+        self.keys.get(id as usize)?.as_deref()
+    }
 }
 
 fn rank_junction_pairs(
-    interner: &PairInterner,
+    interner: &mut PairInterner<'_>,
     pair_counts: AHashMap<(u8, u32, u32), usize>,
 ) -> Vec<((u8, u32, u32), usize)> {
-    let mut ranked: Vec<((u8, u32, u32), usize)> = pair_counts
-        .into_iter()
-        .filter_map(|((kw_tag, raw_a, raw_b), count)| {
-            if count < 3 {
-                return None;
-            }
-            let left_key = interner.keys.get(raw_a as usize)?;
-            let right_key = interner.keys.get(raw_b as usize)?;
-            let (left, right, left_len, right_len) = if left_key <= right_key {
-                (raw_a, raw_b, left_key.len(), right_key.len())
-            } else {
-                (raw_b, raw_a, right_key.len(), left_key.len())
-            };
-            let pair_bytes = left_len + right_len + 1;
-            let saved = pair_bytes
-                .saturating_sub(REF_ARM_COST)
-                .saturating_mul(count);
-            let overhead = left_len + right_len + 22;
-            (saved > overhead).then_some(((kw_tag, left, right), count))
-        })
-        .collect();
-    ranked.sort_unstable_by(
+    let mut candidates: Vec<((u8, u32, u32), usize)> = Vec::new();
+    for ((kw_tag, raw_a, raw_b), count) in pair_counts {
+        if count < 3 {
+            continue;
+        }
+        let (Some(len_a), Some(len_b)) = (interner.byte_len(raw_a), interner.byte_len(raw_b))
+        else {
+            continue;
+        };
+        let pair_bytes = len_a + len_b + 1;
+        let saved = pair_bytes
+            .saturating_sub(REF_ARM_COST)
+            .saturating_mul(count);
+        let overhead = len_a + len_b + 22;
+        if saved <= overhead {
+            continue;
+        }
+        let _ = interner.ensure_key(raw_a);
+        let _ = interner.ensure_key(raw_b);
+        let (Some(key_a), Some(key_b)) = (interner.key_str(raw_a), interner.key_str(raw_b)) else {
+            continue;
+        };
+        let (left, right) = if key_a <= key_b {
+            (raw_a, raw_b)
+        } else {
+            (raw_b, raw_a)
+        };
+        candidates.push(((kw_tag, left, right), count));
+    }
+    candidates.sort_unstable_by(
         |((left_kw, left_a, left_b), left_count), ((right_kw, right_a, right_b), right_count)| {
             right_count.cmp(left_count).then_with(|| {
                 let left_s = (
                     left_kw,
-                    interner.keys.get(*left_a as usize).map(String::as_str),
-                    interner.keys.get(*left_b as usize).map(String::as_str),
+                    interner.key_str(*left_a),
+                    interner.key_str(*left_b),
                 );
                 let right_s = (
                     right_kw,
-                    interner.keys.get(*right_a as usize).map(String::as_str),
-                    interner.keys.get(*right_b as usize).map(String::as_str),
+                    interner.key_str(*right_a),
+                    interner.key_str(*right_b),
                 );
                 left_s.cmp(&right_s)
             })
         },
     );
-    ranked
+    candidates
 }
 
 fn repair_junction_pairs(
@@ -2365,63 +2453,68 @@ fn repair_junction_pairs(
     let mut next_id = 1usize;
 
     for _ in 0..3 {
-        let mut interner = PairInterner::default();
-        let mut pair_counts: AHashMap<(u8, u32, u32), usize> = AHashMap::new();
-        let mut ids_scratch: Vec<u32> = Vec::new();
+        let (chosen_all_of, chosen_any_of, new_defs) = {
+            let mut interner = PairInterner::default();
+            let mut pair_counts: AHashMap<(u8, u32, u32), usize> = AHashMap::new();
+            let mut ids_scratch: Vec<u32> = Vec::new();
 
-        scan_junction_pairs(
-            schema,
-            true,
-            has_scoped,
-            &mut interner,
-            &mut pair_counts,
-            &mut ids_scratch,
-        );
+            scan_junction_pairs(
+                schema,
+                true,
+                has_scoped,
+                &mut interner,
+                &mut pair_counts,
+                &mut ids_scratch,
+            );
 
-        let ranked = rank_junction_pairs(&interner, pair_counts);
+            let ranked = rank_junction_pairs(&mut interner, pair_counts);
 
-        let mut chosen_all_of: BTreeMap<(String, String), (Value, Value, Value)> = BTreeMap::new();
-        let mut chosen_any_of: BTreeMap<(String, String), (Value, Value, Value)> = BTreeMap::new();
-        let mut new_defs: Vec<(String, Value)> = Vec::new();
-        let mut used_elements: AHashSet<(u8, u32)> = AHashSet::new();
+            let mut chosen_all_of: BTreeMap<(String, String), (Value, Value, Value)> =
+                BTreeMap::new();
+            let mut chosen_any_of: BTreeMap<(String, String), (Value, Value, Value)> =
+                BTreeMap::new();
+            let mut new_defs: Vec<(String, Value)> = Vec::new();
+            let mut used_elements: AHashSet<(u8, u32)> = AHashSet::new();
 
-        for ((kw_tag, left_id, right_id), _) in ranked {
-            if used_elements.contains(&(kw_tag, left_id))
-                || used_elements.contains(&(kw_tag, right_id))
-            {
-                continue;
+            for ((kw_tag, left_id, right_id), _) in ranked {
+                if used_elements.contains(&(kw_tag, left_id))
+                    || used_elements.contains(&(kw_tag, right_id))
+                {
+                    continue;
+                }
+                let (Some(left_key), Some(right_key), Some(&left_val), Some(&right_val)) = (
+                    interner.key_str(left_id),
+                    interner.key_str(right_id),
+                    interner.values.get(left_id as usize),
+                    interner.values.get(right_id as usize),
+                ) else {
+                    continue;
+                };
+                used_elements.insert((kw_tag, left_id));
+                used_elements.insert((kw_tag, right_id));
+
+                let (id, following) = next_planning_id(&existing, next_id);
+                existing.insert(id.clone());
+                next_id = following;
+                anonymous.entry(id.clone()).or_default();
+                private.insert(id.clone());
+
+                let kw = if kw_tag == 0 { "allOf" } else { "anyOf" };
+                let body = Value::Object(Map::from_iter([(
+                    kw.to_owned(),
+                    Value::Array(vec![left_val.clone(), right_val.clone()]),
+                )]));
+                new_defs.push((id.clone(), body));
+                let reference = reference_schema(&id, DefinitionsKeyword::Definitions);
+                let entry_val = (left_val.clone(), right_val.clone(), reference);
+                if kw_tag == 0 {
+                    chosen_all_of.insert((left_key.to_owned(), right_key.to_owned()), entry_val);
+                } else {
+                    chosen_any_of.insert((left_key.to_owned(), right_key.to_owned()), entry_val);
+                }
             }
-            let (Some(left_key), Some(right_key), Some(left_val), Some(right_val)) = (
-                interner.keys.get(left_id as usize),
-                interner.keys.get(right_id as usize),
-                interner.values.get(left_id as usize),
-                interner.values.get(right_id as usize),
-            ) else {
-                continue;
-            };
-            used_elements.insert((kw_tag, left_id));
-            used_elements.insert((kw_tag, right_id));
-
-            let (id, following) = next_planning_id(&existing, next_id);
-            existing.insert(id.clone());
-            next_id = following;
-            anonymous.entry(id.clone()).or_default();
-            private.insert(id.clone());
-
-            let kw = if kw_tag == 0 { "allOf" } else { "anyOf" };
-            let body = Value::Object(Map::from_iter([(
-                kw.to_owned(),
-                Value::Array(vec![left_val.clone(), right_val.clone()]),
-            )]));
-            new_defs.push((id.clone(), body));
-            let reference = reference_schema(&id, DefinitionsKeyword::Definitions);
-            let entry_val = (left_val.clone(), right_val.clone(), reference);
-            if kw_tag == 0 {
-                chosen_all_of.insert((left_key.clone(), right_key.clone()), entry_val);
-            } else {
-                chosen_any_of.insert((left_key.clone(), right_key.clone()), entry_val);
-            }
-        }
+            (chosen_all_of, chosen_any_of, new_defs)
+        };
 
         if new_defs.is_empty() {
             break;
@@ -2519,11 +2612,11 @@ impl PairReplacementIndex {
     }
 }
 
-fn scan_junction_pairs(
-    node: &Value,
+fn scan_junction_pairs<'a>(
+    node: &'a Value,
     is_root: bool,
     has_scoped: bool,
-    interner: &mut PairInterner,
+    interner: &mut PairInterner<'a>,
     counts: &mut AHashMap<(u8, u32, u32), usize>,
     ids: &mut Vec<u32>,
 ) {

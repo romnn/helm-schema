@@ -1,5 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
+
+use ahash::{AHashMap, AHashSet};
 
 use helm_schema_core::{
     ConditionalGuard, Predicate, PredicateKind, PredicateResidualAtom, PredicateResidualNode,
@@ -80,10 +82,10 @@ struct ActivationPartition<'a> {
     solver: PredicateResiduals<'a>,
     atom_sets: AtomSets,
     builder: RequirementConditionBuilder,
-    copies: HashMap<usize, usize>,
-    guards: HashMap<usize, GuardResiduals>,
-    live: HashMap<usize, LiveAtoms>,
-    memo: HashMap<ResidualVisit, ResidualRoots>,
+    copies: AHashMap<usize, usize>,
+    guards: AHashMap<usize, GuardResiduals>,
+    live: AHashMap<usize, LiveAtoms>,
+    memo: AHashMap<ResidualVisit, ResidualRoots>,
 }
 
 /// Groups proof paths by the guarded default documents they entail.
@@ -124,7 +126,7 @@ pub(crate) fn partition_activation(
             | RequirementConditionNode::And(_)
             | RequirementConditionNode::Or(_) => None,
         })
-        .collect::<HashMap<_, _>>();
+        .collect::<AHashMap<_, _>>();
     let mut solver = PredicateResiduals::new(
         activations
             .iter()
@@ -149,10 +151,10 @@ pub(crate) fn partition_activation(
         atom_sets: AtomSets::new(solver.atom_count()),
         solver,
         builder: RequirementConditionBuilder::default(),
-        copies: HashMap::new(),
-        guards: HashMap::new(),
-        live: HashMap::new(),
-        memo: HashMap::new(),
+        copies: AHashMap::new(),
+        guards: AHashMap::new(),
+        live: AHashMap::new(),
+        memo: AHashMap::new(),
     };
     for id in order {
         partition.prepare(id, predicates.get(&id))?;
@@ -199,7 +201,7 @@ pub(crate) fn partition_activation(
 
 fn direct_activations(proof: &Predicate, activations: &[GuardedActivation]) -> Rc<[usize]> {
     let mut terms = vec![proof];
-    let mut seen = HashSet::new();
+    let mut seen = AHashSet::new();
     let mut proved = BTreeSet::new();
     while let Some(term) = terms.pop() {
         if !seen.insert(std::ptr::from_ref(term)) {

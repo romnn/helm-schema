@@ -1,6 +1,7 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use ahash::AHashMap;
 use serde_json::Value;
 
 use crate::condition_encoding::{EncodedConditionPlan, EncodedConjunction};
@@ -169,7 +170,7 @@ impl RequirementRecipe<'_> {
 /// Records shared builder operations without cloning or normalizing borrowed guards.
 struct RequirementRecipes<'graph> {
     nodes: Vec<RequirementRecipe<'graph>>,
-    interned: HashMap<RequirementRecipe<'graph>, usize>,
+    interned: AHashMap<RequirementRecipe<'graph>, usize>,
 }
 
 impl<'graph> RequirementRecipes<'graph> {
@@ -179,7 +180,7 @@ impl<'graph> RequirementRecipes<'graph> {
     fn new() -> Self {
         Self {
             nodes: vec![RequirementRecipe::False, RequirementRecipe::True],
-            interned: HashMap::new(),
+            interned: AHashMap::new(),
         }
     }
 
@@ -326,7 +327,7 @@ pub(crate) fn partition_requirement<Context: Clone + Default + Ord>(
     join: impl Fn(&Context, &Context) -> Context,
 ) -> Option<Vec<RequirementPartition<Context>>> {
     let mut recipes = RequirementRecipes::new();
-    let mut partitions = HashMap::<usize, ConditionsByContext<Context>>::new();
+    let mut partitions = AHashMap::<usize, ConditionsByContext<Context>>::new();
     let source_nodes = graph.reachable_ids();
     let mut max_node_contexts = 0;
     let mut complete = true;
@@ -406,7 +407,7 @@ pub(crate) fn partition_requirement<Context: Clone + Default + Ord>(
 
 fn partition_conjunction<Context: Clone + Default + Ord>(
     children: &[usize],
-    partitions: &HashMap<usize, ConditionsByContext<Context>>,
+    partitions: &AHashMap<usize, ConditionsByContext<Context>>,
     join: &impl Fn(&Context, &Context) -> Context,
     recipes: &mut RequirementRecipes<'_>,
     work: &mut PartitionWork<'_>,
@@ -527,7 +528,7 @@ impl GuardPaths {
 
     fn collect_cached<'a>(
         guards: impl IntoIterator<Item = &'a ConditionalGuard>,
-        cache: &mut HashMap<helm_schema_core::Validity, Self>,
+        cache: &mut AHashMap<helm_schema_core::Validity, Self>,
     ) -> Self {
         Self::collect(guards, |head| {
             cache
@@ -538,14 +539,44 @@ impl GuardPaths {
     }
 
     fn include(&mut self, path: &ValuesPath) {
-        let mut segments = path
-            .segments()
-            .map(Segment::encode_component)
-            .collect::<Vec<_>>();
-        self.blocks_refill |= segments.iter().any(|part| part == "*" || part == "global");
-        intersect_prefix(&mut self.common, &segments);
-        segments.pop();
-        intersect_prefix(&mut self.parents, &segments);
+        let segments = path.as_slice();
+        if !self.blocks_refill {
+            self.blocks_refill = segments
+                .iter()
+                .any(|segment| segment.is_each_member() || segment.literal() == Some("global"));
+        }
+        match &mut self.common {
+            Some(common) => {
+                let length = common
+                    .iter()
+                    .zip(segments)
+                    .take_while(|(left, right)| segment_matches_encoded(right, left))
+                    .count();
+                common.truncate(length);
+            }
+            None => {
+                self.common = Some(segments.iter().map(Segment::encode_component).collect());
+            }
+        }
+        let parent_segments = segments.split_last().map_or(&[][..], |(_, parent)| parent);
+        match &mut self.parents {
+            Some(parents) => {
+                let length = parents
+                    .iter()
+                    .zip(parent_segments)
+                    .take_while(|(left, right)| segment_matches_encoded(right, left))
+                    .count();
+                parents.truncate(length);
+            }
+            None => {
+                self.parents = Some(
+                    parent_segments
+                        .iter()
+                        .map(Segment::encode_component)
+                        .collect(),
+                );
+            }
+        }
     }
 
     fn extend(&mut self, other: Self) {
@@ -561,6 +592,15 @@ impl GuardPaths {
             intersect_prefix(&mut self.parents, &parents);
         }
         self.blocks_refill |= blocks_refill;
+    }
+}
+
+fn segment_matches_encoded(segment: &Segment, encoded: &str) -> bool {
+    match segment {
+        Segment::EachMember => encoded == "*",
+        Segment::Literal(value) if value == "*" => encoded == r"\*",
+        Segment::Literal(value) if !value.as_bytes().contains(&b'\\') => value == encoded,
+        Segment::Literal(_) => segment.encode_component() == encoded,
     }
 }
 
@@ -580,14 +620,14 @@ fn intersect_prefix(common: &mut Option<Vec<String>>, path: &[String]) {
 struct PrefixPaths {
     prefix: GuardPrefix,
     paths: GuardPaths,
-    refill_truth: BTreeMap<usize, bool>,
+    refill_truth: AHashMap<usize, bool>,
 }
 
 /// Paths read by terminal guards during one immutable document projection.
 #[derive(Default)]
 pub(crate) struct TerminalPathCache {
-    prefixes: BTreeMap<usize, PrefixPaths>,
-    validity_paths: HashMap<helm_schema_core::Validity, GuardPaths>,
+    prefixes: AHashMap<usize, PrefixPaths>,
+    validity_paths: AHashMap<helm_schema_core::Validity, GuardPaths>,
 }
 
 impl TerminalPathCache {
@@ -596,7 +636,7 @@ impl TerminalPathCache {
         let cached = self.prefixes.entry(address).or_insert_with(|| PrefixPaths {
             prefix: prefix.clone(),
             paths: GuardPaths::collect_cached(prefix.canonical().iter(), &mut self.validity_paths),
-            refill_truth: BTreeMap::new(),
+            refill_truth: AHashMap::new(),
         });
         debug_assert!(cached.prefix.shares_storage(prefix));
         cached
@@ -686,7 +726,7 @@ struct TerminalBatch {
 
 /// Consequences already judged against their individual runtime and lint contexts.
 pub(crate) struct TerminalEmissions {
-    classes: HashMap<TerminalKey, Rc<TerminalClass>>,
+    classes: AHashMap<TerminalKey, Rc<TerminalClass>>,
     rows: Vec<TerminalRow>,
     coalescible: bool,
 }
@@ -694,7 +734,7 @@ pub(crate) struct TerminalEmissions {
 impl Default for TerminalEmissions {
     fn default() -> Self {
         Self {
-            classes: HashMap::new(),
+            classes: AHashMap::new(),
             rows: Vec::new(),
             coalescible: true,
         }

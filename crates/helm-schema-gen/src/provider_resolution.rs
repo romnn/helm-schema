@@ -1,8 +1,10 @@
 use std::{
     cell::OnceCell,
-    collections::{BTreeMap, BTreeSet, HashMap},
+    collections::{BTreeMap, BTreeSet},
     sync::Arc,
 };
+
+use ahash::AHashMap;
 
 use helm_schema_core::{
     ContractSchemaSignals, DYNAMIC_MAPPING_KEY_SEGMENT, ProviderSchemaFragment, ProviderSchemaUse,
@@ -73,7 +75,7 @@ impl ProviderSchemaResolutions {
                 }
             }
         }
-        let mut candidates = HashMap::<CandidateKey, Option<Arc<ProviderSchemaCandidate>>>::new();
+        let mut candidates = AHashMap::<CandidateKey, Option<Arc<ProviderSchemaCandidate>>>::new();
         for evidence in contract_schema_signals
             .schema_evidence_by_value_path()
             .values()
@@ -90,7 +92,7 @@ impl ProviderSchemaResolutions {
             .values()
         {
             for overlay in &evidence.conditional_overlays {
-                let mut overlay_candidates = HashMap::new();
+                let mut overlay_candidates = AHashMap::new();
                 for use_ in &overlay.evidence.provider_schema_uses {
                     insert_candidate(&mut by_use, &mut overlay_candidates, use_);
                 }
@@ -201,7 +203,7 @@ fn insert_resolution(
 
 fn insert_candidate(
     resolutions: &mut BTreeMap<ProviderSchemaUse, ProviderSchemaResolution>,
-    candidates: &mut HashMap<CandidateKey, Option<Arc<ProviderSchemaCandidate>>>,
+    candidates: &mut AHashMap<CandidateKey, Option<Arc<ProviderSchemaCandidate>>>,
     use_: &ProviderSchemaUse,
 ) {
     if use_.merge_layers.is_some() || use_.range_key {

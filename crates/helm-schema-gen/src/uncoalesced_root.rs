@@ -2,9 +2,11 @@
 
 use std::borrow::Cow;
 use std::cell::{OnceCell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
+
+use ahash::{AHashMap, AHashSet};
 
 use helm_schema_core::{
     ConditionalGuard, GuardConjunction, GuardPrefix, RequirementCondition,
@@ -284,13 +286,13 @@ pub(crate) struct UncoalescedRootGate<'a> {
     relaxed: Vec<LintWithdrawal>,
     conditions: RefCell<ConditionFragmentCache>,
     validators: LintValidators<'a>,
-    floor_prefixes: RefCell<BTreeMap<usize, Rc<FloorPrefixFacts>>>,
+    floor_prefixes: RefCell<AHashMap<usize, Rc<FloorPrefixFacts>>>,
     floor_overrides: RefCell<FloorOverrideCache>,
-    tested_guard_paths: RefCell<HashMap<CompoundGuardId, TestedGuardPaths>>,
-    dependency_guard_ignores: RefCell<HashMap<(CompoundGuardId, ValuesPath, usize, usize), bool>>,
-    floor_validity_holds: RefCell<HashMap<helm_schema_core::Validity, bool>>,
-    floor_compound_holds: RefCell<HashMap<CompoundGuardId, (ConditionalGuard, bool)>>,
-    validity_overlaps_unknown: RefCell<HashMap<helm_schema_core::Validity, bool>>,
+    tested_guard_paths: RefCell<AHashMap<CompoundGuardId, TestedGuardPaths>>,
+    dependency_guard_ignores: RefCell<AHashMap<(CompoundGuardId, ValuesPath, usize, usize), bool>>,
+    floor_validity_holds: RefCell<AHashMap<helm_schema_core::Validity, bool>>,
+    floor_compound_holds: RefCell<AHashMap<CompoundGuardId, (ConditionalGuard, bool)>>,
+    validity_overlaps_unknown: RefCell<AHashMap<helm_schema_core::Validity, bool>>,
 }
 
 impl<'a> UncoalescedRootGate<'a> {
@@ -328,7 +330,7 @@ impl<'a> UncoalescedRootGate<'a> {
             relaxed: Vec::new(),
             conditions: RefCell::new(conditions),
             validators: LintValidators::new(definitions),
-            floor_prefixes: RefCell::new(BTreeMap::new()),
+            floor_prefixes: RefCell::new(AHashMap::new()),
             floor_overrides: RefCell::default(),
             tested_guard_paths: RefCell::default(),
             dependency_guard_ignores: RefCell::default(),
@@ -482,12 +484,12 @@ impl<'a> UncoalescedRootGate<'a> {
     /// and before they are materialized into the output document.
     pub(crate) fn finish_terminal_lint(&mut self) {
         self.finish_conditional_lint();
-        *self.floor_prefixes.get_mut() = BTreeMap::new();
+        *self.floor_prefixes.get_mut() = AHashMap::new();
         *self.floor_overrides.get_mut() = FloorOverrideCache::default();
-        *self.tested_guard_paths.get_mut() = HashMap::new();
-        *self.floor_validity_holds.get_mut() = HashMap::new();
-        *self.floor_compound_holds.get_mut() = HashMap::new();
-        *self.validity_overlaps_unknown.get_mut() = HashMap::new();
+        *self.tested_guard_paths.get_mut() = AHashMap::new();
+        *self.floor_validity_holds.get_mut() = AHashMap::new();
+        *self.floor_compound_holds.get_mut() = AHashMap::new();
+        *self.validity_overlaps_unknown.get_mut() = AHashMap::new();
         self.conditions.get_mut().clear_pre_materialization_caches();
     }
 
@@ -1244,7 +1246,7 @@ impl<'a> UncoalescedRootGate<'a> {
     fn tested_guard_paths(&self, guard: &ConditionalGuard) -> Rc<BTreeSet<ValuesPath>> {
         let collect = || {
             let mut paths = guard.value_paths();
-            collect_tested_keys(guard, &mut paths, &mut HashSet::new());
+            collect_tested_keys(guard, &mut paths, &mut AHashSet::new());
             Rc::new(paths)
         };
         let Some(id) = CompoundGuardId::of(guard) else {
@@ -1712,7 +1714,7 @@ fn requirement_on_lint_floor(
     floor: &YamlValue,
 ) -> Option<ConditionalGuard> {
     let mut builder = RequirementConditionBuilder::default();
-    let mut projected = HashMap::<usize, usize>::new();
+    let mut projected = AHashMap::<usize, usize>::new();
     for id in graph.reachable_ids() {
         let result = match graph.node(id)? {
             RequirementConditionNode::False => RequirementConditionBuilder::FALSE,
@@ -1827,7 +1829,7 @@ fn requirement_requires_a_deciding_absence(
         ConditionalGuard::Absent { path } => deciding_paths.contains(path),
         _ => false,
     };
-    let mut possible = HashMap::<usize, bool>::new();
+    let mut possible = AHashMap::<usize, bool>::new();
     for id in graph.reachable_ids() {
         let Some(node) = graph.node(id) else {
             return false;
@@ -1859,13 +1861,16 @@ fn requirement_requires_a_deciding_absence(
 /// needed to switch it on. A guard over ranged members, or one the typed
 /// evaluator cannot decide, counts as switchable.
 fn holds_on(guard: &ConditionalGuard, floor: &YamlValue) -> bool {
-    if guard_has_each_member(guard, &mut HashSet::new()) {
+    if guard_has_each_member(guard, &mut AHashSet::new()) {
         return false;
     }
     crate::condition_encoding::evaluate_guard_on_known_values(guard, floor) == Some(true)
 }
 
-fn guard_has_each_member(guard: &ConditionalGuard, visited: &mut HashSet<CompoundGuardId>) -> bool {
+fn guard_has_each_member(
+    guard: &ConditionalGuard,
+    visited: &mut AHashSet<CompoundGuardId>,
+) -> bool {
     if let Some(id) = CompoundGuardId::of(guard)
         && !visited.insert(id)
     {
@@ -1925,7 +1930,7 @@ fn guard_has_each_member(guard: &ConditionalGuard, visited: &mut HashSet<Compoun
 fn collect_tested_keys(
     guard: &ConditionalGuard,
     paths: &mut BTreeSet<ValuesPath>,
-    visited: &mut HashSet<CompoundGuardId>,
+    visited: &mut AHashSet<CompoundGuardId>,
 ) {
     if let Some(id) = CompoundGuardId::of(guard)
         && !visited.insert(id)

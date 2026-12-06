@@ -508,13 +508,13 @@ fn digest_collisions_still_require_exact_canonical_identity() {
         fingerprint,
         vec![
             ExactCandidate {
-                schema: first.clone(),
-                canonical: first_canonical,
+                schema: &first,
+                byte_len: first_canonical.len(),
                 occurrences: 3,
             },
             ExactCandidate {
-                schema: second.clone(),
-                canonical: second_canonical,
+                schema: &second,
+                byte_len: second_canonical.len(),
                 occurrences: 3,
             },
         ],

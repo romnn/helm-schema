@@ -1375,6 +1375,8 @@ struct BddScratch {
     unique_nodes: GenU64Map,
     apply_cache: GenU64Map,
     negation_cache: GenDirectMap,
+    op_memo: GenDirectMap,
+    var_cache: GenDirectMap,
     collect_visited: GenUsizeSet,
     built_identity: GenU64Map,
 }
@@ -1457,6 +1459,8 @@ impl Drop for BddTables {
             mut unique_nodes,
             mut apply_cache,
             mut negation_cache,
+            mut op_memo,
+            mut var_cache,
             mut collect_visited,
             mut built_identity,
         } = std::mem::take(&mut self.scratch);
@@ -1464,6 +1468,8 @@ impl Drop for BddTables {
         unique_nodes.clear();
         apply_cache.clear();
         negation_cache.clear();
+        op_memo.clear();
+        var_cache.clear();
         collect_visited.clear();
         built_identity.clear();
         let cap_limit = self.tier.max_capacity();
@@ -1479,6 +1485,12 @@ impl Drop for BddTables {
         if negation_cache.capacity() > cap_limit {
             negation_cache = GenDirectMap::default();
         }
+        if op_memo.capacity() > cap_limit {
+            op_memo = GenDirectMap::default();
+        }
+        if var_cache.capacity() > cap_limit {
+            var_cache = GenDirectMap::default();
+        }
         if collect_visited.capacity() > cap_limit {
             collect_visited = GenUsizeSet::default();
         }
@@ -1490,6 +1502,8 @@ impl Drop for BddTables {
             unique_nodes,
             apply_cache,
             negation_cache,
+            op_memo,
+            var_cache,
             collect_visited,
             built_identity,
         };
@@ -3205,10 +3219,13 @@ impl<'input> PredicateResiduals<'input> {
         keep_atom: impl Fn(PredicateResidualAtom) -> bool,
     ) -> Option<PredicateResidualNode> {
         let PredicateResidualNode(node) = node;
+        if node <= TRUE {
+            return Some(PredicateResidualNode(node));
+        }
         let committed = self.begin_operation();
-        let root = self
-            .bdd
-            .forget_where(node, &keep_atom, &mut AHashMap::new());
+        self.bdd.tables.scratch.op_memo.clear();
+        self.bdd.tables.scratch.var_cache.clear();
+        let root = self.bdd.forget_where(node, &keep_atom);
         self.finish_operation(committed, root, "forget")
     }
 
@@ -3288,19 +3305,30 @@ impl PredicateBdd<'_> {
             self.discard_operation_nodes(committed);
             return root;
         };
-        let mut reachable = AHashSet::new();
+        let new_count = self.tables.scratch.nodes.len().saturating_sub(committed);
+        // 0 = unreachable, 1 = reachable, later overwritten with the compacted node id (>= 2).
+        let mut state = vec![0_u32; new_count];
+        let mut reachable_count = 0usize;
         let mut pending = vec![root];
         while let Some(id) = pending.pop() {
-            if id < first_new || !reachable.insert(id) {
+            let Some(offset) = id.checked_sub(first_new) else {
+                continue;
+            };
+            let Some(slot) = state.get_mut(offset) else {
+                continue;
+            };
+            if *slot != 0 {
                 continue;
             }
+            *slot = 1;
+            reachable_count += 1;
             let Some(node) = self.node(id) else {
                 self.discard_operation_nodes(committed);
                 return None;
             };
             pending.extend([node.when_false as usize, node.when_true as usize]);
         }
-        if reachable.len() == self.tables.scratch.nodes.len() - committed {
+        if reachable_count == new_count {
             return Some(root);
         }
         let new_nodes = self.tables.scratch.nodes.split_off(committed);
@@ -3314,10 +3342,8 @@ impl PredicateBdd<'_> {
             }
         }
         // Allocation order places every new child before its parent.
-        let mut remapped = AHashMap::new();
         for (offset, node) in new_nodes.into_iter().enumerate() {
-            let id = first_new + offset;
-            if !reachable.contains(&id) {
+            if state.get(offset).copied().unwrap_or(0) == 0 {
                 continue;
             }
             let BddNode {
@@ -3326,14 +3352,15 @@ impl PredicateBdd<'_> {
                 when_true,
                 depth,
             } = node;
-            let when_false = remapped
-                .get(&(when_false as usize))
-                .copied()
-                .unwrap_or(when_false as usize);
-            let when_true = remapped
-                .get(&(when_true as usize))
-                .copied()
-                .unwrap_or(when_true as usize);
+            let remap = |child: usize, table: &[u32]| {
+                child
+                    .checked_sub(first_new)
+                    .and_then(|child_offset| table.get(child_offset).copied())
+                    .filter(|&mapped| mapped >= 2)
+                    .map_or(child, |mapped| mapped as usize)
+            };
+            let when_false = remap(when_false as usize, &state);
+            let when_true = remap(when_true as usize, &state);
             let node = BddNode {
                 variable,
                 when_false: u32::try_from(when_false).ok()?,
@@ -3341,15 +3368,18 @@ impl PredicateBdd<'_> {
                 depth,
             };
             let compacted = self.tables.scratch.nodes.len() + 2;
+            let compacted_u32 = u32::try_from(compacted).ok()?;
             self.tables.scratch.nodes.push(node);
             let key = pack_unique_node(variable as usize, when_false, when_true)?;
-            self.tables
-                .scratch
-                .unique_nodes
-                .insert(key, u32::try_from(compacted).ok()?);
-            remapped.insert(id, compacted);
+            self.tables.scratch.unique_nodes.insert(key, compacted_u32);
+            if let Some(slot) = state.get_mut(offset) {
+                *slot = compacted_u32;
+            }
         }
-        remapped.get(&root).copied()
+        root.checked_sub(first_new)
+            .and_then(|offset| state.get(offset).copied())
+            .filter(|&mapped| mapped >= 2)
+            .map(|mapped| mapped as usize)
     }
 
     fn discard_operation_nodes(&mut self, committed: usize) {
@@ -3368,14 +3398,13 @@ impl PredicateBdd<'_> {
         &mut self,
         root: usize,
         keep_atom: &impl Fn(PredicateResidualAtom) -> bool,
-        memo: &mut AHashMap<usize, usize>,
     ) -> Option<usize> {
         self.remaining_work = self.remaining_work.checked_sub(1)?;
         if root <= TRUE {
             return Some(root);
         }
-        if let Some(&projected) = memo.get(&root) {
-            return Some(projected);
+        if let Some(projected) = self.tables.scratch.op_memo.get(root) {
+            return Some(projected as usize);
         }
         let BddNode {
             variable,
@@ -3384,14 +3413,27 @@ impl PredicateBdd<'_> {
             depth: _,
         } = self.node(root)?;
         let variable = variable as usize;
-        let when_false = self.forget_where(when_false as usize, keep_atom, memo)?;
-        let when_true = self.forget_where(when_true as usize, keep_atom, memo)?;
-        let projected = if keep_atom(PredicateResidualAtom(variable)) {
+        let when_false = self.forget_where(when_false as usize, keep_atom)?;
+        let when_true = self.forget_where(when_true as usize, keep_atom)?;
+        let keep = if let Some(cached) = self.tables.scratch.var_cache.get(variable) {
+            cached != 0
+        } else {
+            let keep = keep_atom(PredicateResidualAtom(variable));
+            self.tables
+                .scratch
+                .var_cache
+                .insert(variable, u32::from(keep));
+            keep
+        };
+        let projected = if keep {
             self.make_node(variable, when_false, when_true)?
         } else {
             self.apply(BooleanOp::Or, when_false, when_true)?
         };
-        memo.insert(root, projected);
+        self.tables
+            .scratch
+            .op_memo
+            .insert(root, u32::try_from(projected).ok()?);
         Some(projected)
     }
 
@@ -3399,29 +3441,41 @@ impl PredicateBdd<'_> {
         &mut self,
         root: usize,
         member: Option<&crate::ValuesPath>,
-        memo: &mut AHashMap<usize, usize>,
     ) -> Option<usize> {
         if root <= TRUE {
             return Some(root);
         }
-        if let Some(projected) = memo.get(&root) {
-            return Some(*projected);
+        if let Some(projected) = self.tables.scratch.op_memo.get(root) {
+            return Some(projected as usize);
         }
         self.remaining_work = self.remaining_work.checked_sub(1)?;
         let node = self.node(root)?;
-        let yes = self.project_unresolved(node.when_true as usize, member, memo)?;
-        let no = self.project_unresolved(node.when_false as usize, member, memo)?;
-        let atom = self.atoms.get(node.variable as usize).copied()?;
-        let known = atom
-            .to_guard()
-            .and_then(|guard| crate::ConditionalGuard::try_from(&guard).ok())
-            .filter(|guard| guard.scoped_requirement_encoding_cost(member).is_some());
-        let projected = if known.is_some() {
-            self.make_node(node.variable as usize, no, yes)?
+        let yes = self.project_unresolved(node.when_true as usize, member)?;
+        let no = self.project_unresolved(node.when_false as usize, member)?;
+        let variable = node.variable as usize;
+        let known = if let Some(cached) = self.tables.scratch.var_cache.get(variable) {
+            cached != 0
+        } else {
+            let atom = self.atoms.get(variable).copied()?;
+            let known = atom
+                .to_guard()
+                .and_then(|guard| crate::ConditionalGuard::try_from(&guard).ok())
+                .is_some_and(|guard| guard.scoped_requirement_encoding_cost(member).is_some());
+            self.tables
+                .scratch
+                .var_cache
+                .insert(variable, u32::from(known));
+            known
+        };
+        let projected = if known {
+            self.make_node(variable, no, yes)?
         } else {
             self.apply(BooleanOp::And, no, yes)?
         };
-        memo.insert(root, projected);
+        self.tables
+            .scratch
+            .op_memo
+            .insert(root, u32::try_from(projected).ok()?);
         Some(projected)
     }
 
@@ -3429,28 +3483,37 @@ impl PredicateBdd<'_> {
         &mut self,
         root: usize,
         decisions: &mut Vec<crate::RequirementDecision>,
-        memo: &mut AHashMap<usize, usize>,
+        var_tests: &mut AHashMap<usize, crate::ConditionalGuard>,
     ) -> Option<usize> {
         if root <= TRUE {
             return Some(root);
         }
-        if let Some(exported) = memo.get(&root) {
-            return Some(*exported);
+        if let Some(exported) = self.tables.scratch.op_memo.get(root) {
+            return Some(exported as usize);
         }
         self.remaining_work = self.remaining_work.checked_sub(1)?;
         let node = self.node(root)?;
-        let when_true = self.export_decisions(node.when_true as usize, decisions, memo)?;
-        let when_false = self.export_decisions(node.when_false as usize, decisions, memo)?;
-        let test =
-            crate::ConditionalGuard::try_from(&self.atoms.get(node.variable as usize)?.to_guard()?)
-                .ok()?;
+        let when_true = self.export_decisions(node.when_true as usize, decisions, var_tests)?;
+        let when_false = self.export_decisions(node.when_false as usize, decisions, var_tests)?;
+        let variable = node.variable as usize;
+        let test = if let Some(cached) = var_tests.get(&variable) {
+            cached.clone()
+        } else {
+            let guard =
+                crate::ConditionalGuard::try_from(&self.atoms.get(variable)?.to_guard()?).ok()?;
+            var_tests.insert(variable, guard.clone());
+            guard
+        };
         let id = decisions.len() + 2;
         decisions.push(crate::RequirementDecision {
             test,
             when_true,
             when_false,
         });
-        memo.insert(root, id);
+        self.tables
+            .scratch
+            .op_memo
+            .insert(root, u32::try_from(id).ok()?);
         Some(id)
     }
 }
@@ -3488,17 +3551,21 @@ impl<'input, 'budget> RequirementBdd<'input, 'budget> {
         });
         *remaining = remaining.saturating_sub(before - allowance);
         inventory?;
-        let atoms: BTreeSet<_> = atoms
+        let mut sorted_atoms: Vec<_> = atoms
             .iter()
             .map(|atom| match atom {
                 crate::RequirementAtom::Value(guard) => GuardAtom::new(guard),
                 crate::RequirementAtom::Choice(choice) => GuardAtom::Choice(choice),
             })
             .collect();
+        sorted_atoms.sort_unstable();
+        sorted_atoms.dedup();
+        let tables = BddTables::take();
         let initial_work = allowance;
         Some(Self {
-            bdd: PredicateBdd::from_atoms(
-                atoms,
+            bdd: PredicateBdd::from_sorted_atoms(
+                sorted_atoms,
+                tables,
                 // Predicate inventory already identifies subgraphs by content. Import the
                 // same canonical subgraphs regardless of the retained occurrence's sharing.
                 PredicateBuilds::Structural(AHashMap::new()),
@@ -3635,8 +3702,13 @@ impl<'input, 'budget> RequirementBdd<'input, 'budget> {
     /// Universally eliminates unresolved tests in this same bounded cone.
     pub fn project(&mut self, node: crate::RequirementNode) -> Option<crate::RequirementNode> {
         let crate::RequirementNode(node) = node;
+        if node <= TRUE {
+            return Some(crate::RequirementNode(node));
+        }
+        self.bdd.tables.scratch.op_memo.clear();
+        self.bdd.tables.scratch.var_cache.clear();
         self.bdd
-            .project_unresolved(node, self.member, &mut AHashMap::new())
+            .project_unresolved(node, self.member)
             .map(crate::RequirementNode)
     }
 
@@ -3644,18 +3716,27 @@ impl<'input, 'budget> RequirementBdd<'input, 'budget> {
     #[must_use]
     pub fn finish(mut self, root: crate::RequirementNode) -> Option<crate::ConditionalGuard> {
         let crate::RequirementNode(root) = root;
-        let projected = self
-            .bdd
-            .project_unresolved(root, self.member, &mut AHashMap::new())?;
+        let projected = if root <= TRUE {
+            root
+        } else {
+            self.bdd.tables.scratch.op_memo.clear();
+            self.bdd.tables.scratch.var_cache.clear();
+            self.bdd.project_unresolved(root, self.member)?
+        };
         let mut graph = crate::RequirementGuard {
             decisions: Vec::new(),
             root: FALSE,
             projection_exact: root == projected,
         };
         let root = projected;
-        graph.root = self
-            .bdd
-            .export_decisions(root, &mut graph.decisions, &mut AHashMap::new())?;
+        graph.root = if root <= TRUE {
+            root
+        } else {
+            self.bdd.tables.scratch.op_memo.clear();
+            let mut var_tests = AHashMap::new();
+            self.bdd
+                .export_decisions(root, &mut graph.decisions, &mut var_tests)?
+        };
         graph.check_export_budget(&mut self.bdd.remaining_work, self.member)?;
         Some(crate::ConditionalGuard::Decision(std::sync::Arc::new(
             graph,
