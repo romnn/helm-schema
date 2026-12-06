@@ -52,3 +52,31 @@ fn suffix_references_preserve_junction_arm_indexes() -> eyre::Result<()> {
     assert!(!validator.is_valid(&json!({"parent":0, "arm":1})));
     Ok(())
 }
+
+#[test]
+fn unreachable_definition_does_not_block_single_use_junction_inlining() {
+    let mut document = SchemaDocument::new_root_object(RootPolicy::Open);
+    referenced_property(&mut document, "parent", "#/definitions/parent");
+    let mut definitions = BTreeMap::from([
+        (
+            "parent".to_owned(),
+            json!({"anyOf":[reference("child"), {"const":2}]}),
+        ),
+        (
+            "child".to_owned(),
+            json!({"anyOf":[{"const":0}, {"const":1}]}),
+        ),
+        (
+            "dead".to_owned(),
+            json!({"anyOf":[reference("child"), {"const":9}]}),
+        ),
+    ]);
+    compact(&document, &mut definitions);
+    sim_assert_eq!(
+        have: definitions,
+        want: BTreeMap::from([(
+            "parent".to_owned(),
+            json!({"anyOf":[{"const":0}, {"const":1}, {"const":2}]}),
+        )])
+    );
+}

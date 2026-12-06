@@ -568,6 +568,43 @@ fn extraction_and_shortening_follow_the_declared_dialect() -> eyre::Result<()> {
 
 #[test]
 fn logical_sort_digest_ref_fast_path_matches_generic_fnv1a() {
+    fn generic_fnv1a(value: &Value) -> u128 {
+        fn update(hash: u128, value: &Value) -> u128 {
+            match value {
+                Value::String(s) => {
+                    let h = fnv_update_bytes(hash, &[3]);
+                    let h = fnv_update_bytes(
+                        h,
+                        &u64::try_from(s.len()).unwrap_or(u64::MAX).to_be_bytes(),
+                    );
+                    fnv_update_bytes(h, s.as_bytes())
+                }
+                Value::Object(map) => {
+                    let mut h = fnv_update_bytes(hash, &[5]);
+                    h = fnv_update_bytes(
+                        h,
+                        &u64::try_from(map.len()).unwrap_or(u64::MAX).to_be_bytes(),
+                    );
+                    let mut keys: Vec<_> = map.keys().collect();
+                    keys.sort();
+                    for key in keys {
+                        h = fnv_update_bytes(
+                            h,
+                            &u64::try_from(key.len()).unwrap_or(u64::MAX).to_be_bytes(),
+                        );
+                        h = fnv_update_bytes(h, key.as_bytes());
+                        if let Some(val) = map.get(key) {
+                            h = update(h, val);
+                        }
+                    }
+                    h
+                }
+                _ => hash,
+            }
+        }
+        update(FNV_OFFSET, value)
+    }
+
     for reference in [
         "",
         "#/definitions/foo",
@@ -575,21 +612,46 @@ fn logical_sort_digest_ref_fast_path_matches_generic_fnv1a() {
         "https://example.test/schema.json#anchor",
     ] {
         let ref_obj = json!({"$ref": reference});
-        // Compute reference FNV-1a directly through a generic two-step trace.
-        let mut expected = FNV_OFFSET;
-        expected = fnv_update_bytes(expected, &[5]);
-        expected = fnv_update_bytes(expected, &1u64.to_be_bytes());
-        expected = fnv_update_bytes(expected, &4u64.to_be_bytes());
-        expected = fnv_update_bytes(expected, b"$ref");
-        expected = fnv_update_bytes(expected, &[3]);
-        expected = fnv_update_bytes(
-            expected,
-            &u64::try_from(reference.len())
-                .unwrap_or(u64::MAX)
-                .to_be_bytes(),
-        );
-        expected = fnv_update_bytes(expected, reference.as_bytes());
-        sim_assert_eq!(have: logical_sort_digest(&ref_obj), want: expected);
+        sim_assert_eq!(have: logical_sort_digest(&ref_obj), want: generic_fnv1a(&ref_obj));
+        let not_ref = json!({"not": {"$ref": reference}});
+        sim_assert_eq!(have: logical_sort_digest(&not_ref), want: generic_fnv1a(&not_ref));
+    }
+    for kind in [
+        "null",
+        "boolean",
+        "integer",
+        "number",
+        "string",
+        "array",
+        "object",
+        "custom-type",
+    ] {
+        let type_obj = json!({"type": kind});
+        sim_assert_eq!(have: logical_sort_digest(&type_obj), want: generic_fnv1a(&type_obj));
+    }
+}
+
+#[test]
+fn has_reference_scope_sorted_fast_path_matches_key_scan() {
+    let cases = [
+        json!({}),
+        json!({"type": "string"}),
+        json!({"properties": {}, "required": ["a"], "type": "object"}),
+        json!({"allOf": [], "anyOf": []}),
+        json!({"$ref": "#/definitions/x"}),
+        json!({"$ref": "#/definitions/x", "type": "string"}),
+        json!({"$id": "https://example.test/root"}),
+        json!({"id": "https://example.test/root", "type": "object"}),
+        json!({"allOf": [], "id": "#a", "type": "object"}),
+        json!({"#comment": "before-dollar", "$id": "#a"}),
+        json!({"": "empty-key", "$schema": "http://json-schema.org/draft-07/schema#"}),
+        json!({"#comment": "before-dollar", "type": "string"}),
+    ];
+    for schema in &cases {
+        let expected = schema
+            .as_object()
+            .is_some_and(|map| map.keys().any(|key| is_reference_scope_keyword(key)));
+        sim_assert_eq!(have: has_reference_scope(schema), want: expected);
     }
 }
 

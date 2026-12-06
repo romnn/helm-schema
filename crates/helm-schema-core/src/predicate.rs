@@ -566,8 +566,22 @@ impl PartialOrd for Predicate {
 
 impl Ord for Predicate {
     fn cmp(&self, other: &Self) -> Ordering {
-        if self == other {
-            return Ordering::Equal;
+        match (&self.0, &other.0) {
+            (PredicateStorage::True, PredicateStorage::True)
+            | (PredicateStorage::False, PredicateStorage::False) => return Ordering::Equal,
+            (PredicateStorage::Shared(left), PredicateStorage::Shared(right)) => {
+                if Arc::ptr_eq(left, right) {
+                    return Ordering::Equal;
+                }
+                if left.structural_hash == right.structural_hash
+                    && left.syntax_size == right.syntax_size
+                    && left.syntax_size > DIRECT_WALK_NODES
+                    && self == other
+                {
+                    return Ordering::Equal;
+                }
+            }
+            _ => {}
         }
         predicate_kind_rank(self.kind())
             .cmp(&predicate_kind_rank(other.kind()))
@@ -659,7 +673,7 @@ impl Conjunction {
         for predicate in predicates {
             append(predicate, &mut canonical, &mut visited);
         }
-        canonical.sort();
+        canonical.sort_unstable();
         canonical.dedup();
         Self(canonical)
     }
@@ -1183,7 +1197,9 @@ impl Predicate {
             }
             PredicateKind::Guard(guard) => {
                 if !optional || matches!(guard, Guard::NotEq { .. } | Guard::Absent { .. }) {
-                    out.extend(guard.value_paths());
+                    guard.visit_value_paths(&mut |path| {
+                        out.insert(path.clone());
+                    });
                 }
             }
             PredicateKind::Not(inner) => {

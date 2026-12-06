@@ -455,6 +455,56 @@ impl Guard {
         }
     }
 
+    /// Visits every `.Values.*` path referenced by this guard without allocating.
+    pub fn visit_value_paths(&self, visit: &mut impl FnMut(&ValuesPath)) {
+        match self {
+            Guard::Truthy { path }
+            | Guard::Not { path }
+            | Guard::Eq { path, .. }
+            | Guard::NotEq { path, .. }
+            | Guard::Absent { path }
+            | Guard::MatchesPattern { path, .. }
+            | Guard::CollectionPattern {
+                path,
+                domain: _,
+                quantifier: _,
+                pattern: _,
+            }
+            | Guard::MatchesValue { path, pattern: _ }
+            | Guard::NotMatchesPattern { path, .. }
+            | Guard::RangeKeyPrefix { path, .. }
+            | Guard::RangeKeyEquals { path, .. }
+            | Guard::RangeKeyMatches { path, .. }
+            | Guard::Range { path }
+            | Guard::With { path }
+            | Guard::Default { path }
+            | Guard::TypeIs { path, .. }
+            | Guard::NotTypeIs { path, .. }
+            | Guard::IntGt { path, .. }
+            | Guard::IntLt { path, .. }
+            | Guard::AtMostOneMember { path }
+            | Guard::MinMembers { path, .. }
+            | Guard::HasKey { path, .. }
+            | Guard::NotHasKey { path, .. }
+            | Guard::ContainsEquals { path, .. }
+            | Guard::ContainsMemberEquals { path, .. }
+            | Guard::ContainsTruthyMember { path, .. } => visit(path),
+            Guard::Or { paths } => {
+                for path in paths {
+                    visit(path);
+                }
+            }
+            Guard::AnyOf { alternatives } => {
+                for alternative in alternatives {
+                    for guard in alternative {
+                        guard.visit_value_paths(visit);
+                    }
+                }
+            }
+            Guard::Validity(_) => {}
+        }
+    }
+
     /// Return all `.Values.*` paths referenced by this guard.
     #[must_use]
     pub fn value_paths(&self) -> Vec<ValuesPath> {

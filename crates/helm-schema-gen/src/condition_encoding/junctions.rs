@@ -1,9 +1,10 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
-use ahash::AHashMap;
+use ahash::{AHashMap, AHashSet};
 use helm_schema_json_schema_walk::{
-    GENERATED_DEFINITIONS, ReferenceSiblings, parse_definition_reference_parts, visit_subschemas,
+    GENERATED_DEFINITIONS, SchemaTraversalContext, parse_definition_reference_parts,
+    schema_child_context_for_keyword,
 };
 use serde_json::Value;
 
@@ -15,11 +16,10 @@ mod tests;
 
 #[tracing::instrument(skip_all)]
 pub(super) fn compact(document: &SchemaDocument, definitions: &mut BTreeMap<String, Value>) {
-    {
+    let uses = {
         let _span = tracing::info_span!("prune_condition_definitions").entered();
-        crate::provider_definitions::prune_unreachable_provider_definitions(document, definitions);
-    }
-    let uses = junction_uses(document, definitions);
+        prune_and_count_junction_uses(document, definitions)
+    };
     flatten_condition_junctions(definitions, &uses);
 }
 
@@ -91,12 +91,13 @@ fn pure_junction(value: &Value) -> Option<(&'static str, &[Value])> {
     if object.len() != 1 {
         return None;
     }
-    for keyword in ["allOf", "anyOf"] {
-        if let Some(items) = object.get(keyword).and_then(Value::as_array) {
-            return Some((keyword, items));
-        }
-    }
-    None
+    let (key, val) = object.iter().next()?;
+    let keyword = match key.as_str() {
+        "allOf" => "allOf",
+        "anyOf" => "anyOf",
+        _ => return None,
+    };
+    Some((keyword, val.as_array()?.as_slice()))
 }
 
 fn parse_generated_definition_ref(reference: &str) -> Option<(Cow<'_, str>, bool)> {
@@ -109,7 +110,11 @@ fn condition_junction_reference(value: &Value) -> Option<Cow<'_, str>> {
     if object.len() != 1 {
         return None;
     }
-    let (name, has_suffix) = parse_generated_definition_ref(object.get("$ref")?.as_str()?)?;
+    let (key, val) = object.iter().next()?;
+    if key != "$ref" {
+        return None;
+    }
+    let (name, has_suffix) = parse_generated_definition_ref(val.as_str()?)?;
     (!has_suffix).then_some(name)
 }
 
@@ -119,42 +124,98 @@ struct JunctionUses {
     descendant_addressed: bool,
 }
 
+/// Fused single-pass reachability pruning and schema-position junction-use counting.
+///
+/// Reaches definitions via any `$ref` in `document` or reachable definitions (matching
+/// `prune_unreachable_provider_definitions`), while counting `JunctionUses` strictly at
+/// schema positions inside `document` and reachable definitions (matching `junction_uses`
+/// run after pruning).
 #[tracing::instrument(skip_all)]
-fn junction_uses(
+fn prune_and_count_junction_uses(
     document: &SchemaDocument,
-    definitions: &BTreeMap<String, Value>,
+    definitions: &mut BTreeMap<String, Value>,
 ) -> AHashMap<String, JunctionUses> {
-    let mut uses = definitions
-        .iter()
-        .filter_map(|(name, body)| {
-            let (keyword, _) = pure_junction(body)?;
-            Some((
-                name.clone(),
-                JunctionUses {
-                    keyword,
-                    whole: 0,
-                    descendant_addressed: false,
-                },
-            ))
-        })
-        .collect::<AHashMap<_, _>>();
-    if !uses.is_empty() {
-        document.visit_embedded_values(&mut |value| count_junction_uses(value, &mut uses));
-        for body in definitions.values() {
-            count_junction_uses(body, &mut uses);
-        }
+    if definitions.is_empty() {
+        return AHashMap::new();
     }
-    uses
+    let (keep_names, owned_uses) = {
+        let def_index: AHashMap<&str, &Value> = definitions
+            .iter()
+            .map(|(name, body)| (name.as_str(), body))
+            .collect();
+        let mut uses: AHashMap<&str, JunctionUses> = definitions
+            .iter()
+            .filter_map(|(name, body)| {
+                let (keyword, _) = pure_junction(body)?;
+                Some((
+                    name.as_str(),
+                    JunctionUses {
+                        keyword,
+                        whole: 0,
+                        descendant_addressed: false,
+                    },
+                ))
+            })
+            .collect();
+        let mut reachable = AHashSet::<&str>::with_capacity(definitions.len());
+        let mut pending = Vec::<&str>::new();
+        document.visit_embedded_values(&mut |value| {
+            visit_value_fused(
+                value,
+                true,
+                &def_index,
+                &mut reachable,
+                &mut pending,
+                &mut uses,
+            );
+        });
+        while let Some(name) = pending.pop() {
+            let Some(&body) = def_index.get(name) else {
+                continue;
+            };
+            visit_value_fused(
+                body,
+                true,
+                &def_index,
+                &mut reachable,
+                &mut pending,
+                &mut uses,
+            );
+        }
+        let owned_uses = uses
+            .into_iter()
+            .filter(|(name, _)| reachable.contains(name))
+            .map(|(name, usage)| (name.to_owned(), usage))
+            .collect::<AHashMap<_, _>>();
+        let keep_names = (reachable.len() != definitions.len()).then(|| {
+            reachable
+                .into_iter()
+                .map(str::to_owned)
+                .collect::<AHashSet<_>>()
+        });
+        (keep_names, owned_uses)
+    };
+    if let Some(keep) = keep_names {
+        definitions.retain(|name, _| keep.contains(name));
+    }
+    owned_uses
 }
 
-fn count_junction_uses(value: &Value, uses: &mut AHashMap<String, JunctionUses>) {
-    let Some(object) = value.as_object() else {
-        return;
-    };
-    if let Some(reference) = object.get("$ref").and_then(Value::as_str) {
-        if let Some((name, has_suffix)) = parse_generated_definition_ref(reference)
-            && let Some(usage) = uses.get_mut(name.as_ref())
-        {
+fn record_ref<'a>(
+    reference: &str,
+    in_schema: bool,
+    def_index: &AHashMap<&'a str, &'a Value>,
+    reachable: &mut AHashSet<&'a str>,
+    pending: &mut Vec<&'a str>,
+    uses: &mut AHashMap<&'a str, JunctionUses>,
+) {
+    if let Some((name, has_suffix)) = parse_generated_definition_ref(reference)
+        && let Some((&stored, _)) = def_index.get_key_value(name.as_ref())
+    {
+        if reachable.insert(stored) {
+            pending.push(stored);
+        }
+        if in_schema && let Some(usage) = uses.get_mut(stored) {
             if has_suffix {
                 // An addressed junction keeps its body as well as its definition name.
                 usage.descendant_addressed = true;
@@ -162,11 +223,113 @@ fn count_junction_uses(value: &Value, uses: &mut AHashMap<String, JunctionUses>)
                 usage.whole += 1;
             }
         }
-        if object.len() == 1 {
-            return;
-        }
     }
-    visit_subschemas(value, ReferenceSiblings::Visit, &mut |child| {
-        count_junction_uses(child, uses);
-    });
+}
+
+fn visit_value_fused<'a>(
+    value: &Value,
+    in_schema: bool,
+    def_index: &AHashMap<&'a str, &'a Value>,
+    reachable: &mut AHashSet<&'a str>,
+    pending: &mut Vec<&'a str>,
+    uses: &mut AHashMap<&'a str, JunctionUses>,
+) {
+    match value {
+        Value::Object(object) => {
+            if object.len() == 1
+                && let Some((key, child)) = object.iter().next()
+                && key == "$ref"
+            {
+                if let Value::String(reference) = child {
+                    record_ref(reference, in_schema, def_index, reachable, pending, uses);
+                }
+                return;
+            }
+            for (key, child) in object {
+                if key == "$ref"
+                    && let Value::String(reference) = child
+                {
+                    record_ref(reference, in_schema, def_index, reachable, pending, uses);
+                    continue;
+                }
+                if !matches!(child, Value::Object(_) | Value::Array(_)) {
+                    continue;
+                }
+                if !in_schema {
+                    visit_value_fused(child, false, def_index, reachable, pending, uses);
+                    continue;
+                }
+                match schema_child_context_for_keyword(key) {
+                    SchemaTraversalContext::Schema => match child {
+                        Value::Array(items) => {
+                            for item in items {
+                                match item {
+                                    Value::Object(_) => visit_value_fused(
+                                        item, true, def_index, reachable, pending, uses,
+                                    ),
+                                    Value::Array(_) => visit_value_fused(
+                                        item, false, def_index, reachable, pending, uses,
+                                    ),
+                                    _ => {}
+                                }
+                            }
+                        }
+                        Value::Object(_) => {
+                            visit_value_fused(child, true, def_index, reachable, pending, uses);
+                        }
+                        _ => {}
+                    },
+                    SchemaTraversalContext::SchemaArray => match child {
+                        Value::Array(items) => {
+                            for item in items {
+                                match item {
+                                    Value::Object(_) => visit_value_fused(
+                                        item, true, def_index, reachable, pending, uses,
+                                    ),
+                                    Value::Array(_) => visit_value_fused(
+                                        item, false, def_index, reachable, pending, uses,
+                                    ),
+                                    _ => {}
+                                }
+                            }
+                        }
+                        Value::Object(_) => {
+                            visit_value_fused(child, false, def_index, reachable, pending, uses);
+                        }
+                        _ => {}
+                    },
+                    SchemaTraversalContext::SchemaMapValues => match child {
+                        Value::Object(entries) => {
+                            for entry in entries.values() {
+                                match entry {
+                                    Value::Object(_) => visit_value_fused(
+                                        entry, true, def_index, reachable, pending, uses,
+                                    ),
+                                    Value::Array(_) => visit_value_fused(
+                                        entry, false, def_index, reachable, pending, uses,
+                                    ),
+                                    _ => {}
+                                }
+                            }
+                        }
+                        Value::Array(_) => {
+                            visit_value_fused(child, false, def_index, reachable, pending, uses);
+                        }
+                        _ => {}
+                    },
+                    SchemaTraversalContext::Data | SchemaTraversalContext::Ref => {
+                        visit_value_fused(child, false, def_index, reachable, pending, uses);
+                    }
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                if matches!(item, Value::Object(_) | Value::Array(_)) {
+                    visit_value_fused(item, false, def_index, reachable, pending, uses);
+                }
+            }
+        }
+        _ => {}
+    }
 }

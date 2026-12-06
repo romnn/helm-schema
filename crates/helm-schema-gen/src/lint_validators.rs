@@ -168,8 +168,76 @@ struct Judge {
     kind: JudgeKind,
 }
 
+const TYPE_NULL: u8 = 1 << 0;
+const TYPE_BOOLEAN: u8 = 1 << 1;
+const TYPE_INTEGER: u8 = 1 << 2;
+const TYPE_NUMBER: u8 = 1 << 3;
+const TYPE_STRING: u8 = 1 << 4;
+const TYPE_ARRAY: u8 = 1 << 5;
+const TYPE_OBJECT: u8 = 1 << 6;
+
+#[inline]
+fn single_type_bit(name: &str) -> Option<u8> {
+    match name {
+        "null" => Some(TYPE_NULL),
+        "boolean" => Some(TYPE_BOOLEAN),
+        "integer" => Some(TYPE_INTEGER),
+        "number" => Some(TYPE_NUMBER),
+        "string" => Some(TYPE_STRING),
+        "array" => Some(TYPE_ARRAY),
+        "object" => Some(TYPE_OBJECT),
+        _ => None,
+    }
+}
+
+fn parse_type_mask(value: &Value) -> Option<u8> {
+    match value {
+        Value::String(name) => single_type_bit(name),
+        Value::Array(items) if !items.is_empty() => {
+            let mut mask = 0u8;
+            for item in items {
+                let bit = single_type_bit(item.as_str()?)?;
+                if mask & bit != 0 {
+                    return None;
+                }
+                mask |= bit;
+            }
+            Some(mask)
+        }
+        _ => None,
+    }
+}
+
+#[inline]
+fn matches_type_mask(mask: u8, instance: &Value) -> bool {
+    match instance {
+        Value::Null => mask & TYPE_NULL != 0,
+        Value::Bool(_) => mask & TYPE_BOOLEAN != 0,
+        Value::String(_) => mask & TYPE_STRING != 0,
+        Value::Array(_) => mask & TYPE_ARRAY != 0,
+        Value::Object(_) => mask & TYPE_OBJECT != 0,
+        Value::Number(number) => {
+            if mask & TYPE_NUMBER != 0 {
+                true
+            } else if mask & TYPE_INTEGER != 0 {
+                number.is_i64()
+                    || number.is_u64()
+                    || number
+                        .as_f64()
+                        .is_some_and(|float| float.is_finite() && float.fract() == 0.0)
+            } else {
+                false
+            }
+        }
+    }
+}
+
 enum JudgeKind {
     Bool(bool),
+    TypeMask(u8),
+    ConstNull,
+    ConstBool(bool),
+    ConstString(String),
     Part(jsonschema::Validator),
     AllOf(Vec<Rc<Judge>>),
     AnyOf(Vec<Rc<Judge>>),
@@ -211,15 +279,42 @@ impl Judge {
         instance_addr: usize,
         verdicts: &mut AHashMap<(usize, u64), bool>,
     ) -> bool {
-        if let JudgeKind::Bool(value) = self.kind {
-            return value;
+        if let Some(valid) = self.is_valid_leaf(instance) {
+            return valid;
         }
         let key = (instance_addr, self.id);
         if let Some(&valid) = verdicts.get(&key) {
             return valid;
         }
-        let valid = match &self.kind {
+        let valid = self.eval_uncached(instance, instance_addr, verdicts);
+        verdicts.insert(key, valid);
+        valid
+    }
+
+    #[inline]
+    fn is_valid_leaf(&self, instance: &Value) -> Option<bool> {
+        match &self.kind {
+            JudgeKind::Bool(value) => Some(*value),
+            JudgeKind::TypeMask(mask) => Some(matches_type_mask(*mask, instance)),
+            JudgeKind::ConstNull => Some(instance.is_null()),
+            JudgeKind::ConstBool(expected) => Some(instance.as_bool() == Some(*expected)),
+            JudgeKind::ConstString(expected) => Some(instance.as_str() == Some(expected.as_str())),
+            _ => None,
+        }
+    }
+
+    fn eval_uncached(
+        &self,
+        instance: &Value,
+        instance_addr: usize,
+        verdicts: &mut AHashMap<(usize, u64), bool>,
+    ) -> bool {
+        match &self.kind {
             JudgeKind::Bool(value) => *value,
+            JudgeKind::TypeMask(mask) => matches_type_mask(*mask, instance),
+            JudgeKind::ConstNull => instance.is_null(),
+            JudgeKind::ConstBool(expected) => instance.as_bool() == Some(*expected),
+            JudgeKind::ConstString(expected) => instance.as_str() == Some(expected.as_str()),
             JudgeKind::Part(validator) => validator.is_valid(instance),
             JudgeKind::AllOf(members) => members
                 .iter()
@@ -299,9 +394,7 @@ impl Judge {
                 }),
                 _ => !*require_array,
             },
-        };
-        verdicts.insert(key, valid);
-        valid
+        }
     }
 
     fn is_valid_object_properties(
@@ -376,6 +469,10 @@ impl Judge {
 /// A draft-07 structural combinator whose children can be judged independently.
 enum StructuralSchema<'v> {
     Bool(bool),
+    TypeMask(u8),
+    ConstNull,
+    ConstBool(bool),
+    ConstString(&'v str),
     Junction(Junction, &'v [Value]),
     Not(&'v Value),
     IfThenElse {
@@ -475,6 +572,8 @@ pub(crate) struct LintValidators<'a> {
     /// Judges for immutable provider definitions whose transitive references stay within
     /// `providers` and unshadowed `builtins` without document-relative pointers or collisions.
     closed_providers: RefCell<AHashMap<String, ClosedCondition>>,
+    /// Judges for unshadowed self-contained built-ins (such as `helm-truthy` / serialized helpers).
+    unshadowed_builtins: RefCell<AHashMap<String, Option<Rc<Judge>>>>,
     providers_reference_external: OnceCell<bool>,
     shadowed_cache: Cell<Option<(usize, usize, bool)>>,
     prefixes: RefCell<AHashMap<usize, Rc<PrefixJudge>>>,
@@ -511,6 +610,7 @@ impl<'a> LintValidators<'a> {
             parts: RefCell::new(AHashMap::new()),
             closed_conditions: RefCell::default(),
             closed_providers: RefCell::default(),
+            unshadowed_builtins: RefCell::default(),
             providers_reference_external: OnceCell::new(),
             shadowed_cache: Cell::new(None),
             prefixes: RefCell::default(),
@@ -523,6 +623,7 @@ impl<'a> LintValidators<'a> {
         self.prefixes.get_mut().clear();
         self.closed_conditions.get_mut().clear();
         self.closed_providers.get_mut().clear();
+        self.unshadowed_builtins.get_mut().clear();
         self.parts.get_mut().clear();
         self.stable_verdicts.get_mut().clear();
         self.shadowed_cache.set(None);
@@ -844,7 +945,18 @@ impl<'a> LintValidators<'a> {
                 };
             }
             if self.builtins.contains_key(target) && !self.provider_names.contains(target) {
-                return self.part_closed(schema, conditions, providers_unshadowed);
+                if let Some(cached) = self.unshadowed_builtins.borrow().get(target).cloned() {
+                    return Ok(cached);
+                }
+                let result = self.part_closed(schema, conditions, providers_unshadowed)?;
+                let body_refs = self.body_references(target, DefinitionSource::Builtin, conditions);
+                if !body_refs.document_relative && body_refs.names.iter().all(|name| name == target)
+                {
+                    self.unshadowed_builtins
+                        .borrow_mut()
+                        .insert(target.to_owned(), result.clone());
+                }
+                return Ok(result);
             }
             return Err(());
         }
@@ -861,103 +973,8 @@ impl<'a> LintValidators<'a> {
         structural: StructuralSchema<'v>,
         mut compile: impl FnMut(&'v Value) -> Result<Option<Rc<Judge>>, E>,
     ) -> Result<Option<Rc<Judge>>, E> {
-        let kind = match structural {
-            StructuralSchema::Bool(value) => JudgeKind::Bool(value),
-            StructuralSchema::Not(inner) => {
-                let Some(inner) = compile(inner)? else {
-                    return Ok(None);
-                };
-                JudgeKind::Not(inner)
-            }
-            StructuralSchema::Junction(junction, members) => {
-                let mut judges = Vec::with_capacity(members.len());
-                for member in members {
-                    let Some(judge) = compile(member)? else {
-                        return Ok(None);
-                    };
-                    judges.push(judge);
-                }
-                junction.judge_kind(judges)
-            }
-            StructuralSchema::IfThenElse {
-                condition,
-                then,
-                else_,
-            } => {
-                let Some(kind) = compile_if_then_else_judge(condition, then, else_, &mut compile)?
-                else {
-                    return Ok(None);
-                };
-                kind
-            }
-            StructuralSchema::ObjectProperties {
-                require_object,
-                required,
-                properties,
-                additional_properties,
-                property_names,
-            } => {
-                let Some(kind) = compile_object_properties_judge(
-                    require_object,
-                    required,
-                    properties,
-                    additional_properties,
-                    property_names,
-                    &mut compile,
-                )?
-                else {
-                    return Ok(None);
-                };
-                kind
-            }
-            StructuralSchema::CollectionItems {
-                require_array,
-                items,
-                additional_properties,
-            } => {
-                let Some(kind) = compile_collection_items_judge(
-                    require_array,
-                    items,
-                    additional_properties,
-                    &mut compile,
-                )?
-                else {
-                    return Ok(None);
-                };
-                kind
-            }
-            StructuralSchema::TupleItems {
-                require_array,
-                min_items,
-                max_items,
-                items,
-                additional_items,
-            } => {
-                let Some(kind) = compile_tuple_items_judge(
-                    require_array,
-                    min_items,
-                    max_items,
-                    items,
-                    additional_items,
-                    &mut compile,
-                )?
-                else {
-                    return Ok(None);
-                };
-                kind
-            }
-            StructuralSchema::ContainsItems {
-                require_array,
-                contains,
-            } => {
-                let Some(contains) = compile(contains)? else {
-                    return Ok(None);
-                };
-                JudgeKind::ContainsItems {
-                    require_array,
-                    contains,
-                }
-            }
+        let Some(kind) = compile_structural_kind(structural, &mut compile)? else {
+            return Ok(None);
         };
         Ok(Some(self.new_judge(kind)))
     }
@@ -1494,75 +1511,117 @@ fn sole_root_reference(schema: &Value) -> Option<Cow<'_, str>> {
     root_definition_reference_name(reference)
 }
 
-/// Conservative fast proof that `schema` satisfies the Draft-07 meta-schema without invoking
-/// `jsonschema::draft7::meta::is_valid`; returns `false` for any non-structural leaf.
-fn fast_draft7_meta_valid(schema: &Value) -> bool {
-    if let Value::Object(object) = schema
-        && object.len() == 1
-        && let Some(Value::String(reference)) = object.get("$ref")
-        && reference.starts_with("#/definitions/")
-        && reference.bytes().all(|byte| {
-            byte.is_ascii_graphic()
-                && !matches!(
-                    byte,
-                    b'<' | b'>' | b'"' | b'{' | b'}' | b'|' | b'\\' | b'^' | b'`'
-                )
-        })
-    {
+fn is_unique_string_array(items: &[Value]) -> bool {
+    if items.len() <= 1 {
+        return items.first().is_none_or(Value::is_string);
+    }
+    if items.len() <= 16 {
+        for (idx, item) in items.iter().enumerate() {
+            let Some(text) = item.as_str() else {
+                return false;
+            };
+            for prev in items.get(..idx).unwrap_or_default() {
+                if prev.as_str() == Some(text) {
+                    return false;
+                }
+            }
+        }
         return true;
     }
-    let Some(structural) = structural_schema(schema) else {
+    let mut seen = AHashSet::with_capacity(items.len());
+    items
+        .iter()
+        .all(|item| item.as_str().is_some_and(|text| seen.insert(text)))
+}
+
+fn is_fast_valid_enum(items: &[Value]) -> bool {
+    if items.is_empty() {
         return false;
-    };
-    match structural {
-        StructuralSchema::Bool(_) => true,
-        StructuralSchema::Not(inner) => fast_draft7_meta_valid(inner),
-        StructuralSchema::Junction(_, members) => members.iter().all(fast_draft7_meta_valid),
-        StructuralSchema::IfThenElse {
-            condition,
-            then,
-            else_,
-        } => {
-            fast_draft7_meta_valid(condition)
-                && then.is_none_or(fast_draft7_meta_valid)
-                && else_.is_none_or(fast_draft7_meta_valid)
-        }
-        StructuralSchema::ObjectProperties {
-            require_object: _,
-            required: _,
-            properties,
-            additional_properties,
-            property_names,
-        } => {
-            properties
-                .into_iter()
-                .all(|(_, child)| fast_draft7_meta_valid(child))
-                && additional_properties.is_none_or(fast_draft7_meta_valid)
-                && property_names.is_none_or(fast_draft7_meta_valid)
-        }
-        StructuralSchema::CollectionItems {
-            require_array: _,
-            items,
-            additional_properties,
-        } => {
-            fast_draft7_meta_valid(items)
-                && additional_properties.is_none_or(fast_draft7_meta_valid)
-        }
-        StructuralSchema::TupleItems {
-            require_array: _,
-            min_items: _,
-            max_items: _,
-            items,
-            additional_items,
-        } => {
-            items.iter().all(fast_draft7_meta_valid)
-                && additional_items.is_none_or(fast_draft7_meta_valid)
-        }
-        StructuralSchema::ContainsItems {
-            require_array: _,
-            contains,
-        } => fast_draft7_meta_valid(contains),
     }
+    if items.len() == 1 {
+        return true;
+    }
+    if items.len() > 16 {
+        return false;
+    }
+    for (idx, item) in items.iter().enumerate() {
+        if !matches!(item, Value::Null | Value::Bool(_) | Value::String(_)) {
+            return false;
+        }
+        for prev in items.get(..idx).unwrap_or_default() {
+            if prev == item {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Conservative zero-allocation fast proof that `schema` satisfies the Draft-07 meta-schema
+/// without invoking `jsonschema::draft7::meta::is_valid`; returns `false` for any keyword
+/// requiring regex compilation, URI-reference parsing, or general JSON uniqueness checking.
+fn fast_draft7_meta_valid(schema: &Value) -> bool {
+    let object = match schema {
+        Value::Bool(_) => return true,
+        Value::Object(object) => object,
+        _ => return false,
+    };
+    for (key, value) in object {
+        let ok = match key.as_str() {
+            "$ref" => value.as_str().is_some_and(|reference| {
+                reference
+                    .strip_prefix("#/definitions/")
+                    .is_some_and(|rest| {
+                        rest.bytes().all(|byte| {
+                            byte.is_ascii_alphanumeric()
+                                || matches!(byte, b'-' | b'_' | b'.' | b'/' | b'~')
+                        })
+                    })
+            }),
+            "type" => parse_type_mask(value).is_some(),
+            "const" | "default" => true,
+            "description" | "title" | "$comment" | "format" => value.is_string(),
+            "readOnly" | "writeOnly" | "uniqueItems" => value.is_boolean(),
+            "examples" => value.is_array(),
+            "minLength" | "maxLength" | "minItems" | "maxItems" | "minProperties"
+            | "maxProperties" => value.as_u64().is_some(),
+            "minimum" | "maximum" | "exclusiveMinimum" | "exclusiveMaximum" => value.is_number(),
+            "multipleOf" => value
+                .as_f64()
+                .is_some_and(|divisor| divisor > 0.0 && divisor.is_finite()),
+            "required" => value
+                .as_array()
+                .is_some_and(|items| is_unique_string_array(items)),
+            "enum" => value
+                .as_array()
+                .is_some_and(|items| is_fast_valid_enum(items)),
+            "allOf" | "anyOf" | "oneOf" => value
+                .as_array()
+                .is_some_and(|items| !items.is_empty() && items.iter().all(fast_draft7_meta_valid)),
+            "not"
+            | "if"
+            | "then"
+            | "else"
+            | "additionalProperties"
+            | "additionalItems"
+            | "contains"
+            | "propertyNames" => fast_draft7_meta_valid(value),
+            "items" => match value {
+                Value::Array(items) => {
+                    !items.is_empty() && items.iter().all(fast_draft7_meta_valid)
+                }
+                other => fast_draft7_meta_valid(other),
+            },
+            "properties" | "definitions" => value
+                .as_object()
+                .is_some_and(|map| map.values().all(fast_draft7_meta_valid)),
+            other => other.starts_with("x-"),
+        };
+        if !ok {
+            return false;
+        }
+    }
+    true
 }
 
 #[tracing::instrument(skip_all, fields(definitions = definitions.len()))]
@@ -1607,6 +1666,18 @@ fn structural_schema(schema: &Value) -> Option<StructuralSchema<'_>> {
     if object.len() == 1 {
         let (keyword, value) = object.iter().next()?;
         match (keyword.as_str(), value) {
+            ("type", value) => {
+                if let Some(mask) = parse_type_mask(value) {
+                    return Some(StructuralSchema::TypeMask(mask));
+                }
+            }
+            ("const", Value::Null) => return Some(StructuralSchema::ConstNull),
+            ("const", Value::Bool(expected)) => {
+                return Some(StructuralSchema::ConstBool(*expected));
+            }
+            ("const", Value::String(expected)) => {
+                return Some(StructuralSchema::ConstString(expected.as_str()));
+            }
             ("allOf", Value::Array(members))
                 if !members.is_empty() && members.iter().all(is_schema_value) =>
             {
@@ -1670,6 +1741,99 @@ enum CompiledBranch {
     Absent,
     Present(Rc<Judge>),
     Unclosed,
+}
+
+fn compile_structural_kind<'v, E>(
+    structural: StructuralSchema<'v>,
+    compile: &mut impl FnMut(&'v Value) -> Result<Option<Rc<Judge>>, E>,
+) -> Result<Option<JudgeKind>, E> {
+    let kind = match structural {
+        StructuralSchema::Bool(value) => JudgeKind::Bool(value),
+        StructuralSchema::TypeMask(mask) => JudgeKind::TypeMask(mask),
+        StructuralSchema::ConstNull => JudgeKind::ConstNull,
+        StructuralSchema::ConstBool(value) => JudgeKind::ConstBool(value),
+        StructuralSchema::ConstString(value) => JudgeKind::ConstString(value.to_owned()),
+        StructuralSchema::Not(inner) => {
+            let Some(inner) = compile(inner)? else {
+                return Ok(None);
+            };
+            JudgeKind::Not(inner)
+        }
+        StructuralSchema::Junction(junction, members) => {
+            let mut judges = Vec::with_capacity(members.len());
+            for member in members {
+                let Some(judge) = compile(member)? else {
+                    return Ok(None);
+                };
+                judges.push(judge);
+            }
+            junction.judge_kind(judges)
+        }
+        StructuralSchema::IfThenElse {
+            condition,
+            then,
+            else_,
+        } => {
+            return compile_if_then_else_judge(condition, then, else_, compile);
+        }
+        StructuralSchema::ObjectProperties {
+            require_object,
+            required,
+            properties,
+            additional_properties,
+            property_names,
+        } => {
+            return compile_object_properties_judge(
+                require_object,
+                required,
+                properties,
+                additional_properties,
+                property_names,
+                compile,
+            );
+        }
+        StructuralSchema::CollectionItems {
+            require_array,
+            items,
+            additional_properties,
+        } => {
+            return compile_collection_items_judge(
+                require_array,
+                items,
+                additional_properties,
+                compile,
+            );
+        }
+        StructuralSchema::TupleItems {
+            require_array,
+            min_items,
+            max_items,
+            items,
+            additional_items,
+        } => {
+            return compile_tuple_items_judge(
+                require_array,
+                min_items,
+                max_items,
+                items,
+                additional_items,
+                compile,
+            );
+        }
+        StructuralSchema::ContainsItems {
+            require_array,
+            contains,
+        } => {
+            let Some(contains) = compile(contains)? else {
+                return Ok(None);
+            };
+            JudgeKind::ContainsItems {
+                require_array,
+                contains,
+            }
+        }
+    };
+    Ok(Some(kind))
 }
 
 fn compile_if_then_else_judge<'v, E>(

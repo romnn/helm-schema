@@ -615,6 +615,7 @@ impl SchemaNode {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn references(&self, reference: &str) -> bool {
         match self {
             Self::Object {
@@ -1074,6 +1075,7 @@ impl SchemaKeywords {
             .any(|schema| schema.has_negated_pattern(pattern))
     }
 
+    #[cfg(test)]
     fn references(&self, reference: &str) -> bool {
         self.reference.as_deref() == Some(reference)
             || self.properties.as_ref().is_some_and(|properties| {

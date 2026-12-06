@@ -19,6 +19,20 @@ pub(super) struct Equivalence {
 }
 
 impl Equivalence {
+    pub(super) fn with_capacity(definitions: usize) -> Self {
+        Self {
+            diagrams: Predicates::with_capacity(definitions),
+            atoms: AHashMap::default(),
+            references: AHashMap::with_capacity(definitions),
+            names: FastIntMap::with_capacity_and_hasher(
+                definitions,
+                std::hash::BuildHasherDefault::default(),
+            ),
+            leaves: FastIntMap::default(),
+            type_object_predicate: None,
+        }
+    }
+
     pub(super) fn define(&mut self, body: &mut Value, reference: &str) {
         if let Some(predicate) = self.reduce(body, true) {
             self.references.insert(reference.to_owned(), predicate);

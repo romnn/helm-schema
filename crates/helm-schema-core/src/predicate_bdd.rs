@@ -925,11 +925,14 @@ fn normalize_literal_conjunction(predicate: &Predicate) -> Option<Predicate> {
         })
         .collect::<Option<Vec<_>>>()?;
     let normalized = predicate_from_disjunction([literals]);
+    let norm_size = normalized.syntax_size();
+    let orig_size = predicate.syntax_size();
     Some(
-        [predicate.clone(), normalized]
-            .into_iter()
-            .min_by_key(|candidate| (candidate.syntax_size(), candidate.clone()))
-            .unwrap_or(Predicate::False),
+        if norm_size < orig_size || (norm_size == orig_size && normalized < *predicate) {
+            normalized
+        } else {
+            predicate.clone()
+        },
     )
 }
 
@@ -1780,7 +1783,7 @@ fn simplify_structure_uncached(predicate: Predicate, memo: &PredicateMemo) -> Pr
                 [left, right] => left < right,
                 _ => true,
             }) {
-                alternatives.sort();
+                alternatives.sort_unstable();
                 alternatives.dedup();
             }
             if alternatives.len() >= 2
@@ -1851,7 +1854,7 @@ fn simplify_and_structure(
         [left, right] => left < right,
         _ => true,
     }) {
-        factors.sort();
+        factors.sort_unstable();
         factors.dedup();
     }
     if has_approx_subset {
@@ -2133,6 +2136,25 @@ impl<'a> PredicateBdd<'a> {
         }
     }
 
+    #[inline]
+    fn apply_child(&mut self, op: BooleanOp, left: usize, right: usize) -> Option<usize> {
+        let terminal = match op {
+            BooleanOp::And if left == FALSE || right == FALSE => Some(FALSE),
+            BooleanOp::And if left == TRUE => Some(right),
+            BooleanOp::And if right == TRUE => Some(left),
+            BooleanOp::Or if left == TRUE || right == TRUE => Some(TRUE),
+            BooleanOp::Or if left == FALSE => Some(right),
+            BooleanOp::Or if right == FALSE => Some(left),
+            _ if left == right => Some(left),
+            _ => None,
+        };
+        if let Some(terminal) = terminal {
+            self.remaining_work = self.remaining_work.checked_sub(1)?;
+            return Some(terminal);
+        }
+        self.apply(op, left, right)
+    }
+
     fn apply(&mut self, op: BooleanOp, mut left: usize, mut right: usize) -> Option<usize> {
         self.remaining_work = self.remaining_work.checked_sub(1)?;
         if left > right {
@@ -2165,8 +2187,8 @@ impl<'a> PredicateBdd<'a> {
         };
         let (left_false, left_true) = cofactors(left, left_node);
         let (right_false, right_true) = cofactors(right, right_node);
-        let when_false = self.apply(op, left_false, right_false)?;
-        let when_true = self.apply(op, left_true, right_true)?;
+        let when_false = self.apply_child(op, left_false, right_false)?;
+        let when_true = self.apply_child(op, left_true, right_true)?;
         let result = self.make_node(variable as usize, when_false, when_true)?;
         self.tables
             .scratch

@@ -219,9 +219,9 @@ impl PlannedDefinitions {
 
 #[inline]
 fn is_pure_ref_object(schema: &Value) -> bool {
-    schema
-        .as_object()
-        .is_some_and(|object| object.len() == 1 && object.contains_key("$ref"))
+    schema.as_object().is_some_and(|object| {
+        object.len() == 1 && object.keys().next().map(String::as_str) == Some("$ref")
+    })
 }
 
 fn collect_candidate_fingerprints(
@@ -969,9 +969,33 @@ fn is_reference_scope_keyword(key: &str) -> bool {
 
 #[inline]
 fn has_reference_scope(schema: &Value) -> bool {
-    schema
-        .as_object()
-        .is_some_and(|object| object.keys().any(|key| is_reference_scope_keyword(key)))
+    let Some(object) = schema.as_object() else {
+        return false;
+    };
+    let len = object.len();
+    if len == 0 {
+        return false;
+    }
+    if len == 1 {
+        return object
+            .keys()
+            .next()
+            .is_some_and(|key| is_reference_scope_keyword(key));
+    }
+    if map_is_always_sorted()
+        && let (Some(first), Some(last)) = (object.keys().next(), object.keys().next_back())
+    {
+        if first.as_str() > "id" || last.as_str() < "$anchor" {
+            return false;
+        }
+        if first.as_bytes().first().is_some_and(|&byte| byte > b'$') {
+            if last.as_str() < "id" {
+                return false;
+            }
+            return first == "id" || last == "id" || object.contains_key("id");
+        }
+    }
+    object.keys().any(|key| is_reference_scope_keyword(key))
 }
 
 /// Whether a subschema starts a resource that resolves its own `#` references.
@@ -1114,6 +1138,44 @@ const LOGICAL_SORT_REF_PREFIX: u128 = {
     fnv_update_bytes(h, &[3])
 };
 
+/// Precomputed FNV-1a prefix for `{"not": {"$ref": <string>}}` up through the string tag `[3]`.
+const LOGICAL_SORT_NOT_REF_PREFIX: u128 = {
+    let mut h = FNV_OFFSET;
+    h = fnv_update_bytes(h, &[5]);
+    h = fnv_update_bytes(h, &1u64.to_be_bytes());
+    h = fnv_update_bytes(h, &3u64.to_be_bytes());
+    h = fnv_update_bytes(h, b"not");
+    h = fnv_update_bytes(h, &[5]);
+    h = fnv_update_bytes(h, &1u64.to_be_bytes());
+    h = fnv_update_bytes(h, &4u64.to_be_bytes());
+    h = fnv_update_bytes(h, b"$ref");
+    fnv_update_bytes(h, &[3])
+};
+
+/// Precomputed FNV-1a prefix for `{"type": <string>}` up through the string tag `[3]`.
+const LOGICAL_SORT_TYPE_PREFIX: u128 = {
+    let mut h = FNV_OFFSET;
+    h = fnv_update_bytes(h, &[5]);
+    h = fnv_update_bytes(h, &1u64.to_be_bytes());
+    h = fnv_update_bytes(h, &4u64.to_be_bytes());
+    h = fnv_update_bytes(h, b"type");
+    fnv_update_bytes(h, &[3])
+};
+
+const fn fnv_type_string_digest(name: &[u8]) -> u128 {
+    let len = name.len() as u64;
+    let h = fnv_update_bytes(LOGICAL_SORT_TYPE_PREFIX, &len.to_be_bytes());
+    fnv_update_bytes(h, name)
+}
+
+const LOGICAL_SORT_TYPE_NULL: u128 = fnv_type_string_digest(b"null");
+const LOGICAL_SORT_TYPE_BOOLEAN: u128 = fnv_type_string_digest(b"boolean");
+const LOGICAL_SORT_TYPE_INTEGER: u128 = fnv_type_string_digest(b"integer");
+const LOGICAL_SORT_TYPE_NUMBER: u128 = fnv_type_string_digest(b"number");
+const LOGICAL_SORT_TYPE_STRING: u128 = fnv_type_string_digest(b"string");
+const LOGICAL_SORT_TYPE_ARRAY: u128 = fnv_type_string_digest(b"array");
+const LOGICAL_SORT_TYPE_OBJECT: u128 = fnv_type_string_digest(b"object");
+
 fn fnv_update_number(hash: &mut u128, value: &serde_json::Number) {
     if let Some(n) = value.as_u64() {
         let mut buf = [0u8; 24];
@@ -1220,11 +1282,41 @@ fn logical_sort_digest(value: &Value) -> u128 {
 
     if let Value::Object(object) = value
         && object.len() == 1
-        && let Some(Value::String(reference)) = object.get("$ref")
+        && let Some((key, val)) = object.iter().next()
     {
-        let mut hash = LOGICAL_SORT_REF_PREFIX;
-        fnv_update_sized_mut(&mut hash, reference.as_bytes());
-        return hash;
+        match (key.as_str(), val) {
+            ("$ref", Value::String(reference)) => {
+                let mut hash = LOGICAL_SORT_REF_PREFIX;
+                fnv_update_sized_mut(&mut hash, reference.as_bytes());
+                return hash;
+            }
+            ("type", Value::String(kind)) => {
+                return match kind.as_str() {
+                    "null" => LOGICAL_SORT_TYPE_NULL,
+                    "boolean" => LOGICAL_SORT_TYPE_BOOLEAN,
+                    "integer" => LOGICAL_SORT_TYPE_INTEGER,
+                    "number" => LOGICAL_SORT_TYPE_NUMBER,
+                    "string" => LOGICAL_SORT_TYPE_STRING,
+                    "array" => LOGICAL_SORT_TYPE_ARRAY,
+                    "object" => LOGICAL_SORT_TYPE_OBJECT,
+                    other => {
+                        let mut hash = LOGICAL_SORT_TYPE_PREFIX;
+                        fnv_update_sized_mut(&mut hash, other.as_bytes());
+                        hash
+                    }
+                };
+            }
+            ("not", Value::Object(inner)) if inner.len() == 1 => {
+                if let Some((inner_key, Value::String(reference))) = inner.iter().next()
+                    && inner_key == "$ref"
+                {
+                    let mut hash = LOGICAL_SORT_NOT_REF_PREFIX;
+                    fnv_update_sized_mut(&mut hash, reference.as_bytes());
+                    return hash;
+                }
+            }
+            _ => {}
+        }
     }
 
     let mut hash = FNV_OFFSET;

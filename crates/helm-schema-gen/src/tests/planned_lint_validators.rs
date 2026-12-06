@@ -246,3 +246,117 @@ fn missing_and_document_relative_references_use_the_legacy_compilation() {
             .all(|entry| entry.closed.is_none())
     );
 }
+
+#[test]
+fn fast_draft7_meta_valid_is_sound_against_draft7_metaschema() {
+    let cases = [
+        json!(true),
+        json!(false),
+        json!({}),
+        json!({"type": "string"}),
+        json!({"type": ["null", "integer", "string"]}),
+        json!({"type": ["string", "string"]}),
+        json!({"type": []}),
+        json!({"type": "bogus"}),
+        json!({"const": "abc"}),
+        json!({"const": null}),
+        json!({"const": 42}),
+        json!({"enum": ["a", "b", null, true]}),
+        json!({"enum": ["a", "a"]}),
+        json!({"enum": []}),
+        json!({"enum": [1, 1.0]}),
+        json!({"type": "string", "minLength": 0, "maxLength": 10, "format": "uri"}),
+        json!({"type": "string", "minLength": -1}),
+        json!({"type": "number", "minimum": -5.5, "maximum": 10, "multipleOf": 0.5}),
+        json!({"type": "number", "multipleOf": 0}),
+        json!({"type": "number", "multipleOf": -2}),
+        json!({"type": "object", "required": ["a", "b"], "properties": {"a": {"type": "integer"}}, "x-kubernetes-int-or-string": true}),
+        json!({"type": "object", "required": ["a", "a"]}),
+        json!({"type": "object", "required": []}),
+        json!({"type": "object", "title": 5}),
+        json!({"$ref": "#/definitions/helm-condition-0"}),
+        json!({"$ref": "#/definitions/bad%ZZ"}),
+        json!({"items": []}),
+        json!({"items": [{"type": "string"}]}),
+        json!({"allOf": []}),
+        json!({"allOf": [{"type": "string"}, {"minLength": 1}]}),
+        json!({"description": "doc", "default": {"nested": [1, 2]}, "readOnly": false, "examples": ["x"]}),
+        json!({"examples": "not-an-array"}),
+    ];
+    for schema in &cases {
+        let fast = super::fast_draft7_meta_valid(schema);
+        let oracle = jsonschema::draft7::meta::is_valid(schema);
+        assert!(
+            !fast || oracle,
+            "fast_draft7_meta_valid returned true for invalid Draft-07 schema: {schema}"
+        );
+    }
+    assert!(super::fast_draft7_meta_valid(&json!({
+        "type": "object",
+        "description": "d",
+        "required": ["a"],
+        "properties": {"a": {"type": ["string", "null"], "minLength": 1}},
+        "x-kubernetes-preserve-unknown-fields": true,
+    })));
+}
+
+#[test]
+fn type_mask_and_const_scalar_judges_match_jsonschema() -> eyre::Result<()> {
+    let schemas = [
+        json!({"type": "null"}),
+        json!({"type": "boolean"}),
+        json!({"type": "integer"}),
+        json!({"type": "number"}),
+        json!({"type": "string"}),
+        json!({"type": "array"}),
+        json!({"type": "object"}),
+        json!({"type": ["null", "integer"]}),
+        json!({"type": ["string", "boolean", "number"]}),
+        json!({"const": null}),
+        json!({"const": true}),
+        json!({"const": false}),
+        json!({"const": "enabled"}),
+        json!({"const": ""}),
+    ];
+    let instances = [
+        json!(null),
+        json!(true),
+        json!(false),
+        json!(0),
+        json!(-0),
+        json!(0.0),
+        json!(-0.0),
+        json!(1),
+        json!(1.0),
+        json!(1.5),
+        json!(-42),
+        json!(1e20),
+        json!(""),
+        json!("enabled"),
+        json!("other"),
+        json!([]),
+        json!([1]),
+        json!({}),
+        json!({"a": 1}),
+    ];
+    let providers = BTreeMap::new();
+    let validators = LintValidators::new(&providers);
+    let conditions = BTreeMap::new();
+    for schema in &schemas {
+        let doc = json!({
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "allOf": [{"if": true, "then": schema}],
+        });
+        let oracle = jsonschema::validator_for(&doc)?;
+        let judge = validators
+            .constraint_validator(&json!(true), schema, &conditions)
+            .ok_or_eyre("compile structural leaf")?;
+        for instance in &instances {
+            sim_assert_eq!(
+                have: judge.is_valid(instance),
+                want: oracle.is_valid(instance)
+            );
+        }
+    }
+    Ok(())
+}

@@ -109,19 +109,23 @@ impl Digest128 {
 struct PtrHasher(u64);
 
 impl Hasher for PtrHasher {
+    #[inline]
     fn finish(&self) -> u64 {
         self.0
     }
 
+    #[inline]
     fn write(&mut self, bytes: &[u8]) {
         for &byte in bytes {
             self.0 = self.0.wrapping_mul(0x517c_c1b7_2722_0a95) ^ u64::from(byte);
         }
     }
 
+    #[inline]
     fn write_usize(&mut self, value: usize) {
-        let shifted = u64::try_from(value).unwrap_or(u64::MAX) >> 3;
-        self.0 = shifted.wrapping_mul(0x517c_c1b7_2722_0a95);
+        let mut mixed = u64::try_from(value).unwrap_or(u64::MAX) >> 3;
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(MIX_B);
+        self.0 = mixed ^ (mixed >> 27);
     }
 }
 
@@ -718,25 +722,36 @@ pub struct DefinitionReferenceParts<'a> {
 /// Parses a local definition reference without allocating on plain unescaped
 /// `#/definitions/<name>` and `#/$defs/<name>` pointers.
 #[must_use]
+#[inline]
 pub fn parse_definition_reference_parts(reference: &str) -> Option<DefinitionReferenceParts<'_>> {
     // Fast path: plain unescaped `#/definitions/<name>` or `#/$defs/<name>` with no suffix.
-    if let Some((keyword, rest)) = reference
-        .strip_prefix("#/definitions/")
-        .map(|rest| (DefinitionsKeyword::Definitions, rest))
-        .or_else(|| {
-            reference
+    let bytes = reference.as_bytes();
+    if bytes.len() >= 8 && bytes.first() == Some(&b'#') && bytes.get(1) == Some(&b'/') {
+        let matched = match bytes.get(2) {
+            Some(&b'd') => reference
+                .strip_prefix("#/definitions/")
+                .map(|rest| (DefinitionsKeyword::Definitions, rest)),
+            Some(&b'$') => reference
                 .strip_prefix("#/$defs/")
-                .map(|rest| (DefinitionsKeyword::Defs, rest))
-        })
-        && rest.bytes().all(is_plain_def_name_byte)
-    {
-        return Some(DefinitionReferenceParts {
-            keyword,
-            name: Cow::Borrowed(rest),
-            suffix: Cow::Borrowed(""),
-        });
+                .map(|rest| (DefinitionsKeyword::Defs, rest)),
+            _ => None,
+        };
+        if let Some((keyword, rest)) = matched
+            && rest.bytes().all(is_plain_def_name_byte)
+        {
+            return Some(DefinitionReferenceParts {
+                keyword,
+                name: Cow::Borrowed(rest),
+                suffix: Cow::Borrowed(""),
+            });
+        }
     }
 
+    parse_definition_reference_parts_slow(reference)
+}
+
+#[cold]
+fn parse_definition_reference_parts_slow(reference: &str) -> Option<DefinitionReferenceParts<'_>> {
     let fragment = decoded_local_reference_fragment(reference)?;
     let (container, rest) = fragment.strip_prefix('/')?.split_once('/')?;
     let keyword = DefinitionsKeyword::ALL
@@ -840,49 +855,46 @@ const fn fragment_byte_flags(byte: u8) -> u8 {
     }
 }
 
-macro_rules! fragment_lut_table {
-    ($($hi:expr),+ $(,)?) => {
-        [
-            $(
-                fragment_byte_flags($hi | 0x0),
-                fragment_byte_flags($hi | 0x1),
-                fragment_byte_flags($hi | 0x2),
-                fragment_byte_flags($hi | 0x3),
-                fragment_byte_flags($hi | 0x4),
-                fragment_byte_flags($hi | 0x5),
-                fragment_byte_flags($hi | 0x6),
-                fragment_byte_flags($hi | 0x7),
-                fragment_byte_flags($hi | 0x8),
-                fragment_byte_flags($hi | 0x9),
-                fragment_byte_flags($hi | 0xa),
-                fragment_byte_flags($hi | 0xb),
-                fragment_byte_flags($hi | 0xc),
-                fragment_byte_flags($hi | 0xd),
-                fragment_byte_flags($hi | 0xe),
-                fragment_byte_flags($hi | 0xf),
-            )+
-        ]
-    };
+const fn ascii_bitmask(bit: u8, high_half: bool) -> u64 {
+    let base = if high_half { 64u8 } else { 0u8 };
+    let mut mask = 0u64;
+    let mut offset = 0u8;
+    while offset < 64 {
+        if fragment_byte_flags(base + offset) & bit != 0 {
+            mask |= 1u64 << offset;
+        }
+        offset += 1;
+    }
+    mask
 }
 
-const FRAGMENT_BYTE_LUT: [u8; 256] = fragment_lut_table!(
-    0x00, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xa0, 0xb0, 0xc0, 0xd0, 0xe0, 0xf0,
-);
+const FRAGMENT_LO_MASK: u64 = ascii_bitmask(FRAGMENT_BIT, false);
+const FRAGMENT_HI_MASK: u64 = ascii_bitmask(FRAGMENT_BIT, true);
+const PLAIN_NAME_LO_MASK: u64 = ascii_bitmask(PLAIN_NAME_BIT, false);
+const PLAIN_NAME_HI_MASK: u64 = ascii_bitmask(PLAIN_NAME_BIT, true);
 
 /// Whether `byte` may appear unencoded in an RFC 3986 fragment: an
 /// unreserved or sub-delimiter character, `:`, `@`, `/` or `?`.
 #[inline]
-fn is_unencoded_fragment_byte(byte: u8) -> bool {
-    FRAGMENT_BYTE_LUT
-        .get(usize::from(byte))
-        .is_some_and(|&bits| bits & FRAGMENT_BIT != 0)
+const fn is_unencoded_fragment_byte(byte: u8) -> bool {
+    if byte < 64 {
+        (FRAGMENT_LO_MASK >> byte) & 1 != 0
+    } else if byte < 128 {
+        (FRAGMENT_HI_MASK >> (byte - 64)) & 1 != 0
+    } else {
+        false
+    }
 }
 
 #[inline]
-fn is_plain_def_name_byte(byte: u8) -> bool {
-    FRAGMENT_BYTE_LUT
-        .get(usize::from(byte))
-        .is_some_and(|&bits| bits & PLAIN_NAME_BIT != 0)
+const fn is_plain_def_name_byte(byte: u8) -> bool {
+    if byte < 64 {
+        (PLAIN_NAME_LO_MASK >> byte) & 1 != 0
+    } else if byte < 128 {
+        (PLAIN_NAME_HI_MASK >> (byte - 64)) & 1 != 0
+    } else {
+        false
+    }
 }
 
 /// Describes how a JSON value is interpreted while traversing a schema.
@@ -902,24 +914,71 @@ pub enum SchemaTraversalContext {
 
 /// Returns the traversal context for a JSON Schema keyword's value.
 #[must_use]
+#[inline]
 pub fn schema_child_context_for_keyword(key: &str) -> SchemaTraversalContext {
-    match key {
-        "properties" | "patternProperties" | "$defs" | "definitions" | "dependencies"
-        | "dependentSchemas" => SchemaTraversalContext::SchemaMapValues,
-        "allOf" | "anyOf" | "oneOf" | "prefixItems" => SchemaTraversalContext::SchemaArray,
-        "additionalItems"
-        | "additionalProperties"
-        | "contains"
-        | "contentSchema"
-        | "else"
-        | "if"
-        | "items"
-        | "not"
-        | "propertyNames"
-        | "then"
-        | "unevaluatedItems"
-        | "unevaluatedProperties" => SchemaTraversalContext::Schema,
-        "$ref" => SchemaTraversalContext::Ref,
+    match key.as_bytes().first() {
+        Some(&b'a') => match key {
+            "allOf" | "anyOf" => SchemaTraversalContext::SchemaArray,
+            "additionalProperties" | "additionalItems" => SchemaTraversalContext::Schema,
+            _ => SchemaTraversalContext::Data,
+        },
+        Some(&b'p') => match key {
+            "properties" | "patternProperties" => SchemaTraversalContext::SchemaMapValues,
+            "prefixItems" => SchemaTraversalContext::SchemaArray,
+            "propertyNames" => SchemaTraversalContext::Schema,
+            _ => SchemaTraversalContext::Data,
+        },
+        Some(&b'$') => match key {
+            "$ref" => SchemaTraversalContext::Ref,
+            "$defs" => SchemaTraversalContext::SchemaMapValues,
+            _ => SchemaTraversalContext::Data,
+        },
+        Some(&b'i') => match key {
+            "if" | "items" => SchemaTraversalContext::Schema,
+            _ => SchemaTraversalContext::Data,
+        },
+        Some(&b't') => {
+            if key == "then" {
+                SchemaTraversalContext::Schema
+            } else {
+                SchemaTraversalContext::Data
+            }
+        }
+        Some(&b'e') => {
+            if key == "else" {
+                SchemaTraversalContext::Schema
+            } else {
+                SchemaTraversalContext::Data
+            }
+        }
+        Some(&b'n') => {
+            if key == "not" {
+                SchemaTraversalContext::Schema
+            } else {
+                SchemaTraversalContext::Data
+            }
+        }
+        Some(&b'd') => match key {
+            "definitions" | "dependencies" | "dependentSchemas" => {
+                SchemaTraversalContext::SchemaMapValues
+            }
+            _ => SchemaTraversalContext::Data,
+        },
+        Some(&b'o') => {
+            if key == "oneOf" {
+                SchemaTraversalContext::SchemaArray
+            } else {
+                SchemaTraversalContext::Data
+            }
+        }
+        Some(&b'c') => match key {
+            "contains" | "contentSchema" => SchemaTraversalContext::Schema,
+            _ => SchemaTraversalContext::Data,
+        },
+        Some(&b'u') => match key {
+            "unevaluatedItems" | "unevaluatedProperties" => SchemaTraversalContext::Schema,
+            _ => SchemaTraversalContext::Data,
+        },
         _ => SchemaTraversalContext::Data,
     }
 }

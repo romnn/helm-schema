@@ -500,8 +500,47 @@ fn recursive_serialized_strings(
 }
 
 pub(crate) fn references_serialized_schema(schema: &Value, name: &str) -> bool {
+    let is_plain_name = name
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'));
+    if is_plain_name {
+        return references_plain_definition_name(schema, name);
+    }
     let target = helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(name);
     references_definition_target(schema, &target)
+}
+
+fn references_plain_definition_name(schema: &Value, name: &str) -> bool {
+    if let Some(object) = schema.as_object() {
+        if object.len() == 1
+            && let Some((key, val)) = object.iter().next()
+            && key == "$ref"
+        {
+            return val
+                .as_str()
+                .and_then(|reference| reference.strip_prefix("#/definitions/"))
+                == Some(name);
+        }
+        if object
+            .get("$ref")
+            .and_then(Value::as_str)
+            .and_then(|reference| reference.strip_prefix("#/definitions/"))
+            == Some(name)
+        {
+            return true;
+        }
+    }
+    let mut found = false;
+    helm_schema_json_schema_walk::visit_subschemas(
+        schema,
+        helm_schema_json_schema_walk::ReferenceSiblings::Visit,
+        &mut |child| {
+            if !found {
+                found = references_plain_definition_name(child, name);
+            }
+        },
+    );
+    found
 }
 
 fn references_definition_target(schema: &Value, target: &str) -> bool {

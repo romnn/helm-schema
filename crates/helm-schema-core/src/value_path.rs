@@ -82,6 +82,14 @@ impl PartialOrd for Segment {
 
 impl Ord for Segment {
     fn cmp(&self, other: &Self) -> Ordering {
+        if let (Self::Literal(left), Self::Literal(right)) = (self, other)
+            && left != "*"
+            && right != "*"
+            && !left.as_bytes().contains(&b'\\')
+            && !right.as_bytes().contains(&b'\\')
+        {
+            return left.cmp(right);
+        }
         EncodedSegmentBytes::new(self).cmp(EncodedSegmentBytes::new(other))
     }
 }

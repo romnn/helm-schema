@@ -64,7 +64,8 @@ pub(crate) fn compact_with_canonical_junctions_with_mode(
         } else {
             crate::compact_draft07::can_share_predicates(schema)
         };
-    let mut meanings = can_share.then(equivalence::Equivalence::default);
+    let mut meanings =
+        can_share.then(|| equivalence::Equivalence::with_capacity(graph.vertices.len()));
     let order = graph.finish_order();
     graph.protect_cycles(&order);
     tracing::Span::current().record("definitions", graph.vertices.len() - 1);

@@ -42,15 +42,20 @@ struct FloorPrefixFacts {
     held_prefix: GuardPrefix,
     table_paths: BTreeSet<ValuesPath>,
     anchored_bases: RefCell<BTreeMap<ValuesPath, Rc<Value>>>,
-    dependency_boundaries: RefCell<BTreeMap<DependencyBoundaryKey, BTreeSet<ValuesPath>>>,
+    dependency_boundaries: RefCell<Vec<(DependencyBoundaryKey, CachedPrefixBoundaries)>>,
 }
 
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
+#[derive(PartialEq, Eq)]
 struct DependencyBoundaryKey {
-    anchor: ValuesPath,
     roots: BTreeSet<Vec<String>>,
     composed: usize,
     runtime: usize,
+}
+
+struct CachedPrefixBoundaries {
+    touched_roots: Vec<ValuesPath>,
+    member_boundaries: BTreeSet<ValuesPath>,
+    member_leaves: BTreeSet<ValuesPath>,
 }
 
 struct TestedGuardPaths {
@@ -1155,13 +1160,20 @@ impl<'a> UncoalescedRootGate<'a> {
         guards: &GuardConjunction,
         encoding: GuardEncoding<'_>,
     ) -> Vec<GuardConjunction> {
-        if self.uncoalesced_root.is_none() || encoding.absence.dependency_roots.is_empty() {
+        let Some(raw) = self
+            .uncoalesced_root
+            .filter(|_| !encoding.absence.dependency_roots.is_empty())
+        else {
             return Vec::new();
-        }
-        let Some((index, ConditionalGuard::AnyOf(arms))) = guards
-            .iter()
-            .enumerate()
-            .find(|(_, guard)| matches!(guard, ConditionalGuard::AnyOf(_)))
+        };
+        let Some((index, target_guard, arms)) =
+            guards.iter().enumerate().find_map(|(offset, guard)| {
+                if let ConditionalGuard::AnyOf(arms) = guard {
+                    Some((offset, guard, arms))
+                } else {
+                    None
+                }
+            })
         else {
             return Vec::new();
         };
@@ -1174,30 +1186,139 @@ impl<'a> UncoalescedRootGate<'a> {
         if joint.is_empty() {
             return Vec::new();
         }
+        let parsed_roots = parse_dependency_roots(encoding.absence.dependency_roots);
+        let shared_boundaries = self.shared_omission_boundaries(
+            raw,
+            &anchor,
+            guards,
+            index,
+            target_guard,
+            &parsed_roots,
+            encoding,
+        );
         let mut independent = Vec::new();
+        let mut arm_boundaries = BTreeSet::new();
         for arm in arms.iter() {
-            let mut row = guards
-                .iter()
-                .enumerate()
-                .filter(|(offset, _)| *offset != index)
-                .map(|(_, guard)| guard.clone())
-                .collect::<Vec<_>>();
-            if let ConditionalGuard::AllOf(members) = arm {
-                row.extend(members.iter().cloned());
-            } else {
-                row.push(arm.clone());
-            }
-            let row = GuardConjunction::from(row);
-            let boundaries = self.dependency_boundary_paths(&anchor, &row, encoding);
+            arm_boundaries.clear();
+            self.collect_arm_dependency_boundaries(
+                raw,
+                &anchor,
+                arm,
+                &parsed_roots,
+                encoding,
+                &mut arm_boundaries,
+            );
+            let boundaries = dependency_boundary_leaves(shared_boundaries.union(&arm_boundaries));
             if joint.iter().any(|path| {
                 !boundaries
                     .iter()
                     .any(|kept| kept == path || kept.is_descendant_of(path))
             }) {
-                independent.push(row);
+                let mut row = guards
+                    .iter()
+                    .enumerate()
+                    .filter(|(offset, _)| *offset != index)
+                    .map(|(_, guard)| guard.clone())
+                    .collect::<Vec<_>>();
+                if let ConditionalGuard::AllOf(members) = arm {
+                    row.extend(members.iter().cloned());
+                } else {
+                    row.push(arm.clone());
+                }
+                independent.push(GuardConjunction::from(row));
             }
         }
         independent
+    }
+
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "internal helper sharing parsed dependency roots across terminal omission arms"
+    )]
+    fn shared_omission_boundaries(
+        &self,
+        raw: &Value,
+        anchor: &ValuesPath,
+        guards: &GuardConjunction,
+        index: usize,
+        target_guard: &ConditionalGuard,
+        parsed_roots: &[ValuesPath],
+        encoding: GuardEncoding<'_>,
+    ) -> BTreeSet<ValuesPath> {
+        if let Some(((prefix, extras), (_, floor))) =
+            guards.canonical_parts().zip(self.lint_floor.as_ref())
+            && prefix.canonical().binary_search(target_guard).is_err()
+        {
+            let mut combined = BTreeSet::new();
+            let facts = self.floor_prefix_facts(prefix, floor);
+            self.with_prefix_boundaries(&facts, raw, parsed_roots, encoding, |cached| {
+                combined.clone_from(&cached.member_boundaries);
+                for root in &cached.touched_roots {
+                    if anchor != root && !anchor.is_descendant_of(root) {
+                        combined.insert(root.clone());
+                    }
+                }
+            });
+            let mut skipped_target = false;
+            for guard in extras {
+                if !skipped_target && guard == target_guard {
+                    skipped_target = true;
+                    continue;
+                }
+                self.collect_guard_dependency_boundaries(
+                    raw,
+                    anchor,
+                    guard,
+                    parsed_roots,
+                    encoding,
+                    &mut combined,
+                );
+            }
+            return combined;
+        }
+        self.collect_dependency_boundaries_with_roots(
+            raw,
+            anchor,
+            guards
+                .iter()
+                .enumerate()
+                .filter(|(offset, _)| *offset != index)
+                .map(|(_, guard)| guard),
+            parsed_roots,
+            encoding,
+        )
+    }
+
+    fn collect_arm_dependency_boundaries(
+        &self,
+        raw: &Value,
+        anchor: &ValuesPath,
+        arm: &ConditionalGuard,
+        parsed_roots: &[ValuesPath],
+        encoding: GuardEncoding<'_>,
+        boundaries: &mut BTreeSet<ValuesPath>,
+    ) {
+        if let ConditionalGuard::AllOf(members) = arm {
+            for member in members.iter() {
+                self.collect_guard_dependency_boundaries(
+                    raw,
+                    anchor,
+                    member,
+                    parsed_roots,
+                    encoding,
+                    boundaries,
+                );
+            }
+        } else {
+            self.collect_guard_dependency_boundaries(
+                raw,
+                anchor,
+                arm,
+                parsed_roots,
+                encoding,
+                boundaries,
+            );
+        }
     }
 
     /// The inputs whose absence can select a dependency refill or a default
@@ -1224,23 +1345,118 @@ impl<'a> UncoalescedRootGate<'a> {
         let Some(((prefix, extras), (_, floor))) =
             guards.canonical_parts().zip(self.lint_floor.as_ref())
         else {
-            let boundaries = self.collect_dependency_boundaries(raw, anchor, guards, encoding);
+            let parsed_roots = parse_dependency_roots(dependency_roots);
+            let boundaries = self.collect_dependency_boundaries_with_roots(
+                raw,
+                anchor,
+                guards,
+                &parsed_roots,
+                encoding,
+            );
             return dependency_boundary_leaves(boundaries.iter());
         };
-        let extra_boundaries = self.collect_dependency_boundaries(raw, anchor, extras, encoding);
+        let mut parsed_roots = None;
+        let extra_boundaries = if extras.is_empty() {
+            BTreeSet::new()
+        } else {
+            let roots =
+                parsed_roots.get_or_insert_with(|| parse_dependency_roots(dependency_roots));
+            self.collect_dependency_boundaries_with_roots(raw, anchor, extras, roots, encoding)
+        };
         let facts = self.floor_prefix_facts(prefix, floor);
+        let composed = std::ptr::from_ref(encoding.values_yaml_doc).addr();
+        let runtime = std::ptr::from_ref(encoding.absence.runtime_defaults).addr();
         let mut cached = facts.dependency_boundaries.borrow_mut();
-        let boundaries = cached
-            .entry(DependencyBoundaryKey {
-                anchor: anchor.clone(),
-                roots: dependency_roots.clone(),
-                composed: std::ptr::from_ref(encoding.values_yaml_doc).addr(),
-                runtime: std::ptr::from_ref(encoding.absence.runtime_defaults).addr(),
-            })
-            .or_insert_with(|| {
-                self.collect_dependency_boundaries(raw, anchor, prefix.canonical().iter(), encoding)
-            });
-        dependency_boundary_leaves(boundaries.union(&extra_boundaries))
+        let entry_idx = if let Some(pos) = cached.iter().position(|(key, _)| {
+            key.composed == composed && key.runtime == runtime && key.roots == *dependency_roots
+        }) {
+            pos
+        } else {
+            let roots =
+                parsed_roots.get_or_insert_with(|| parse_dependency_roots(dependency_roots));
+            let computed = self.collect_prefix_dependency_boundaries(
+                raw,
+                prefix.canonical().iter(),
+                roots,
+                encoding,
+            );
+            cached.push((
+                DependencyBoundaryKey {
+                    roots: dependency_roots.clone(),
+                    composed,
+                    runtime,
+                },
+                computed,
+            ));
+            cached.len() - 1
+        };
+        let Some((_, prefix_boundaries)) = cached.get(entry_idx) else {
+            return BTreeSet::new();
+        };
+        let mut has_active_root = false;
+        for root in &prefix_boundaries.touched_roots {
+            if anchor != root && !anchor.is_descendant_of(root) {
+                has_active_root = true;
+                break;
+            }
+        }
+        if !has_active_root && extra_boundaries.is_empty() {
+            return prefix_boundaries.member_leaves.clone();
+        }
+        if !has_active_root {
+            return dependency_boundary_leaves(
+                prefix_boundaries.member_boundaries.union(&extra_boundaries),
+            );
+        }
+        let mut merged = prefix_boundaries.member_boundaries.clone();
+        for root in &prefix_boundaries.touched_roots {
+            if anchor != root && !anchor.is_descendant_of(root) {
+                merged.insert(root.clone());
+            }
+        }
+        if extra_boundaries.is_empty() {
+            dependency_boundary_leaves(merged.iter())
+        } else {
+            dependency_boundary_leaves(merged.union(&extra_boundaries))
+        }
+    }
+
+    fn with_prefix_boundaries(
+        &self,
+        facts: &FloorPrefixFacts,
+        raw: &Value,
+        parsed_roots: &[ValuesPath],
+        encoding: GuardEncoding<'_>,
+        visit: impl FnOnce(&CachedPrefixBoundaries),
+    ) {
+        let dependency_roots = encoding.absence.dependency_roots;
+        let composed = std::ptr::from_ref(encoding.values_yaml_doc).addr();
+        let runtime = std::ptr::from_ref(encoding.absence.runtime_defaults).addr();
+        let mut cached = facts.dependency_boundaries.borrow_mut();
+        let entry_idx = if let Some(pos) = cached.iter().position(|(key, _)| {
+            key.composed == composed && key.runtime == runtime && key.roots == *dependency_roots
+        }) {
+            pos
+        } else {
+            let computed = self.collect_prefix_dependency_boundaries(
+                raw,
+                facts.prefix.canonical().iter(),
+                parsed_roots,
+                encoding,
+            );
+            cached.push((
+                DependencyBoundaryKey {
+                    roots: dependency_roots.clone(),
+                    composed,
+                    runtime,
+                },
+                computed,
+            ));
+            cached.len() - 1
+        };
+        if let Some((_, entry)) = cached.get(entry_idx) {
+            visit(entry);
+        }
     }
 
     fn tested_guard_paths(&self, guard: &ConditionalGuard) -> Rc<BTreeSet<ValuesPath>> {
@@ -1307,20 +1523,15 @@ impl<'a> UncoalescedRootGate<'a> {
         deciding
     }
 
-    fn collect_dependency_boundaries<'guard>(
+    fn collect_prefix_dependency_boundaries<'guard>(
         &self,
         raw: &Value,
-        anchor: &ValuesPath,
         guards: impl IntoIterator<Item = &'guard ConditionalGuard>,
+        roots: &[ValuesPath],
         encoding: GuardEncoding<'_>,
-    ) -> BTreeSet<ValuesPath> {
-        let mut boundaries = BTreeSet::new();
-        let roots = encoding
-            .absence
-            .dependency_roots
-            .iter()
-            .map(|root| ValuesPath::from_segments(root.iter().cloned().map(Segment::from)))
-            .collect::<Vec<_>>();
+    ) -> CachedPrefixBoundaries {
+        let mut touched = vec![false; roots.len()];
+        let mut member_boundaries = BTreeSet::new();
         let composed_addr = std::ptr::from_ref(encoding.values_yaml_doc).addr();
         let runtime_addr = std::ptr::from_ref(encoding.absence.runtime_defaults).addr();
         for guard in guards {
@@ -1328,56 +1539,168 @@ impl<'a> UncoalescedRootGate<'a> {
             let mut presence = None;
             for path in self.tested_guard_paths(guard).iter() {
                 let mut under_dependency = false;
-                for root in &roots {
+                for (root_idx, root) in roots.iter().enumerate() {
                     if path != root && !path.is_descendant_of(root) {
                         continue;
                     }
                     under_dependency = true;
-                    // A missing dependency root can be recreated before template execution.
-                    if anchor != root && !anchor.is_descendant_of(root) {
-                        boundaries.insert(root.clone());
+                    if let Some(slot) = touched.get_mut(root_idx) {
+                        *slot = true;
                     }
                 }
-                if under_dependency {
-                    let segments = path.as_slice();
-                    if presence_at(raw, segments) != Presence::Value
-                        && presence_at(self.coalesced_defaults, segments) == Presence::Value
-                    {
-                        let ignores = if let Some(id) = guard_id {
-                            let key = (id, path.clone(), composed_addr, runtime_addr);
-                            if let Some(&cached) = self.dependency_guard_ignores.borrow().get(&key)
-                            {
-                                cached
-                            } else {
-                                let result = presence
-                                    .get_or_insert_with(|| DependencyPresence::new(guard))
-                                    .ignores(
-                                        path,
-                                        encoding.values_yaml_doc,
-                                        encoding.absence.runtime_defaults,
-                                    );
-                                self.dependency_guard_ignores
-                                    .borrow_mut()
-                                    .insert(key, result);
-                                result
-                            }
-                        } else {
-                            presence
-                                .get_or_insert_with(|| DependencyPresence::new(guard))
-                                .ignores(
-                                    path,
-                                    encoding.values_yaml_doc,
-                                    encoding.absence.runtime_defaults,
-                                )
-                        };
-                        if !ignores {
-                            boundaries.insert(path.clone());
-                        }
-                    }
+                if under_dependency
+                    && self.is_non_ignored_dependency_member(
+                        raw,
+                        path,
+                        guard,
+                        guard_id,
+                        &mut presence,
+                        composed_addr,
+                        runtime_addr,
+                        encoding,
+                    )
+                {
+                    member_boundaries.insert(path.clone());
                 }
             }
         }
+        let touched_roots = roots
+            .iter()
+            .zip(touched)
+            .filter(|&(_, was_touched)| was_touched)
+            .map(|(root, _)| root.clone())
+            .collect();
+        let member_leaves = dependency_boundary_leaves(member_boundaries.iter());
+        CachedPrefixBoundaries {
+            touched_roots,
+            member_boundaries,
+            member_leaves,
+        }
+    }
+
+    fn collect_dependency_boundaries<'guard>(
+        &self,
+        raw: &Value,
+        anchor: &ValuesPath,
+        guards: impl IntoIterator<Item = &'guard ConditionalGuard>,
+        encoding: GuardEncoding<'_>,
+    ) -> BTreeSet<ValuesPath> {
+        let roots = parse_dependency_roots(encoding.absence.dependency_roots);
+        self.collect_dependency_boundaries_with_roots(raw, anchor, guards, &roots, encoding)
+    }
+
+    fn collect_dependency_boundaries_with_roots<'guard>(
+        &self,
+        raw: &Value,
+        anchor: &ValuesPath,
+        guards: impl IntoIterator<Item = &'guard ConditionalGuard>,
+        roots: &[ValuesPath],
+        encoding: GuardEncoding<'_>,
+    ) -> BTreeSet<ValuesPath> {
+        let mut boundaries = BTreeSet::new();
+        for guard in guards {
+            self.collect_guard_dependency_boundaries(
+                raw,
+                anchor,
+                guard,
+                roots,
+                encoding,
+                &mut boundaries,
+            );
+        }
         boundaries
+    }
+
+    fn collect_guard_dependency_boundaries(
+        &self,
+        raw: &Value,
+        anchor: &ValuesPath,
+        guard: &ConditionalGuard,
+        roots: &[ValuesPath],
+        encoding: GuardEncoding<'_>,
+        boundaries: &mut BTreeSet<ValuesPath>,
+    ) {
+        let composed_addr = std::ptr::from_ref(encoding.values_yaml_doc).addr();
+        let runtime_addr = std::ptr::from_ref(encoding.absence.runtime_defaults).addr();
+        let guard_id = CompoundGuardId::of(guard);
+        let mut presence = None;
+        for path in self.tested_guard_paths(guard).iter() {
+            let mut under_dependency = false;
+            for root in roots {
+                if path != root && !path.is_descendant_of(root) {
+                    continue;
+                }
+                under_dependency = true;
+                // A missing dependency root can be recreated before template execution.
+                if anchor != root && !anchor.is_descendant_of(root) {
+                    boundaries.insert(root.clone());
+                }
+            }
+            if under_dependency
+                && self.is_non_ignored_dependency_member(
+                    raw,
+                    path,
+                    guard,
+                    guard_id,
+                    &mut presence,
+                    composed_addr,
+                    runtime_addr,
+                    encoding,
+                )
+            {
+                boundaries.insert(path.clone());
+            }
+        }
+    }
+
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "internal helper sharing per-guard presence cache across prefix and flat walks"
+    )]
+    fn is_non_ignored_dependency_member<'guard>(
+        &self,
+        raw: &Value,
+        path: &ValuesPath,
+        guard: &'guard ConditionalGuard,
+        guard_id: Option<CompoundGuardId>,
+        presence: &mut Option<DependencyPresence<'guard>>,
+        composed_addr: usize,
+        runtime_addr: usize,
+        encoding: GuardEncoding<'_>,
+    ) -> bool {
+        let segments = path.as_slice();
+        if presence_at(raw, segments) == Presence::Value
+            || presence_at(self.coalesced_defaults, segments) != Presence::Value
+        {
+            return false;
+        }
+        let ignores = if let Some(id) = guard_id {
+            let key = (id, path.clone(), composed_addr, runtime_addr);
+            if let Some(&cached) = self.dependency_guard_ignores.borrow().get(&key) {
+                cached
+            } else {
+                let result = presence
+                    .get_or_insert_with(|| DependencyPresence::new(guard))
+                    .ignores(
+                        path,
+                        encoding.values_yaml_doc,
+                        encoding.absence.runtime_defaults,
+                    );
+                self.dependency_guard_ignores
+                    .borrow_mut()
+                    .insert(key, result);
+                result
+            }
+        } else {
+            presence
+                .get_or_insert_with(|| DependencyPresence::new(guard))
+                .ignores(
+                    path,
+                    encoding.values_yaml_doc,
+                    encoding.absence.runtime_defaults,
+                )
+        };
+        !ignores
     }
 
     /// Adds the constraint's paths whose presence differs between `judged`
@@ -1772,6 +2095,13 @@ fn requirement_on_lint_floor(
     Some(ConditionalGuard::Requirement(
         builder.freeze().root(root, false),
     ))
+}
+
+fn parse_dependency_roots(roots: &BTreeSet<Vec<String>>) -> Vec<ValuesPath> {
+    roots
+        .iter()
+        .map(|root| ValuesPath::from_segments(root.iter().cloned().map(Segment::from)))
+        .collect()
 }
 
 fn dependency_boundary_leaves<'a>(

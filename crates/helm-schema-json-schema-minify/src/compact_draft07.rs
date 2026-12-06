@@ -12,8 +12,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ahash::{AHashMap, AHashSet};
 use helm_schema_json_schema_walk::{
-    DefinitionReferenceParts, DefinitionsKeyword, ReferenceSiblings, canonical_json_string,
-    compact_json_byte_len, parse_definition_reference_parts, visit_subschemas,
+    DefinitionReferenceParts, DefinitionsKeyword, ReferenceSiblings, SchemaTraversalContext,
+    canonical_json_string, compact_json_byte_len, map_is_always_sorted,
+    parse_definition_reference_parts, schema_child_context_for_keyword, visit_subschemas,
     visit_subschemas_mut,
 };
 use serde_json::{Map, Value};
@@ -325,18 +326,33 @@ fn private_definition_keys(
         .collect()
 }
 
+#[inline]
 pub(super) fn pure_def_ref_borrowed(value: &Value) -> Option<Cow<'_, str>> {
     let object = value.as_object()?;
     if object.len() != 1 {
         return None;
     }
-    let reference = object.get("$ref")?.as_str()?;
+    let (key, val) = object.iter().next()?;
+    if key != "$ref" {
+        return None;
+    }
+    let reference = val.as_str()?;
     let DefinitionReferenceParts {
         keyword,
         name,
         suffix,
     } = parse_definition_reference_parts(reference)?;
     (keyword == DefinitionsKeyword::Definitions && suffix.is_empty()).then_some(name)
+}
+
+#[inline]
+fn pure_ref_str(value: &Value) -> Option<&str> {
+    let object = value.as_object()?;
+    if object.len() != 1 {
+        return None;
+    }
+    let (key, val) = object.iter().next()?;
+    (key == "$ref").then(|| val.as_str()).flatten()
 }
 
 fn is_true_schema(value: &Value) -> bool {
@@ -402,108 +418,211 @@ fn simplify_root_junctions(schema: &mut Value) -> bool {
     changed
 }
 
-fn simplify_node(node: &mut Value, is_root: bool, depth: usize, has_scoped: bool) -> bool {
-    if !is_root && has_scoped && has_reference_scope(node) {
-        return false;
+/// Simplifies a single-key schema object when its sole keyword has a direct handler.
+/// Returns `Some(changed)` when handled, or `None` to fall back to the general path.
+fn simplify_single_key_node(node: &mut Value, depth: usize, has_scoped: bool) -> Option<bool> {
+    let object = node.as_object_mut()?;
+    if object.len() != 1 {
+        return None;
     }
-    let Some(object) = node.as_object_mut() else {
-        return false;
-    };
-
-    // Fast path for single-key objects (the vast majority of schema nodes).
-    if object.len() == 1
-        && let Some((key, value)) = object.iter_mut().next()
-    {
-        let child_depth = depth.saturating_add(2);
-        match key.as_str() {
-            "$ref" | "type" | "const" | "enum" | "required" | "pattern" | "description"
-            | "title" | "default" | "format" | "minimum" | "maximum" | "exclusiveMinimum"
-            | "exclusiveMaximum" | "multipleOf" | "minLength" | "maxLength" | "minItems"
-            | "maxItems" | "uniqueItems" | "minProperties" | "maxProperties" => {
-                return false;
+    let (key, value) = object.iter_mut().next()?;
+    let child_depth = depth.saturating_add(2);
+    match key.as_str() {
+        "$ref" | "type" | "const" | "enum" | "required" | "pattern" | "description" | "title"
+        | "default" | "format" | "minimum" | "maximum" | "exclusiveMinimum"
+        | "exclusiveMaximum" | "multipleOf" | "minLength" | "maxLength" | "minItems"
+        | "maxItems" | "uniqueItems" | "minProperties" | "maxProperties" => Some(false),
+        "not" => {
+            let mut changed = false;
+            if value.is_object() || value.is_boolean() {
+                changed |= simplify_node(value, false, child_depth, has_scoped);
             }
-            "not" => {
-                let mut changed = false;
-                if value.is_object() || value.is_boolean() {
-                    changed |= simplify_node(value, false, child_depth, has_scoped);
-                }
-                if simplify_not_shallow(node) {
-                    return true;
-                }
-                return changed;
+            if simplify_not_shallow(node) {
+                return Some(true);
             }
-            "allOf" | "anyOf" => {
-                let mut changed = false;
-                if let Value::Array(items) = value {
+            Some(changed)
+        }
+        "allOf" | "anyOf" => {
+            let mut changed = false;
+            if let Value::Array(items) = value {
+                for item in items {
+                    if item.is_object() || item.is_boolean() {
+                        changed |= simplify_node(item, false, child_depth, has_scoped);
+                    }
+                }
+            }
+            changed |= simplify_junctions_shallow(node, depth);
+            Some(changed)
+        }
+        "properties" => {
+            let mut changed = false;
+            if let Value::Object(props) = value {
+                for child in props.values_mut() {
+                    if child.is_object() || child.is_boolean() {
+                        changed |= simplify_node(child, false, child_depth, has_scoped);
+                    }
+                }
+            }
+            Some(changed)
+        }
+        "items" => {
+            let mut changed = false;
+            match value {
+                Value::Array(items) => {
                     for item in items {
                         if item.is_object() || item.is_boolean() {
                             changed |= simplify_node(item, false, child_depth, has_scoped);
                         }
                     }
                 }
-                changed |= simplify_junctions_shallow(node, depth);
-                return changed;
+                _ if value.is_object() || value.is_boolean() => {
+                    changed |= simplify_node(value, false, child_depth, has_scoped);
+                }
+                _ => {}
             }
-            "properties" => {
-                let mut changed = false;
-                if let Value::Object(props) = value {
-                    for child in props.values_mut() {
-                        if child.is_object() || child.is_boolean() {
-                            changed |= simplify_node(child, false, child_depth, has_scoped);
-                        }
+            Some(changed)
+        }
+        "additionalProperties" => {
+            if is_true_schema(value) {
+                object.clear();
+                return Some(true);
+            }
+            if value.is_object() || value.is_boolean() {
+                return Some(simplify_node(value, false, child_depth, has_scoped));
+            }
+            Some(false)
+        }
+        _ => None,
+    }
+}
+
+fn simplify_child_schema_value(
+    key: &str,
+    value: &mut Value,
+    child_depth: usize,
+    has_scoped: bool,
+) -> bool {
+    let mut changed = false;
+    match schema_child_context_for_keyword(key) {
+        SchemaTraversalContext::Schema => match value {
+            Value::Array(items) => {
+                for item in items {
+                    if item.is_object() || item.is_boolean() {
+                        changed |= simplify_node(item, false, child_depth, has_scoped);
                     }
                 }
-                return changed;
             }
-            "additionalProperties" => {
-                if is_true_schema(value) {
-                    object.clear();
-                    return true;
-                }
-                if value.is_object() || value.is_boolean() {
-                    return simplify_node(value, false, child_depth, has_scoped);
-                }
-                return false;
+            _ if value.is_object() || value.is_boolean() => {
+                changed |= simplify_node(value, false, child_depth, has_scoped);
             }
             _ => {}
+        },
+        SchemaTraversalContext::SchemaArray => {
+            if let Value::Array(items) = value {
+                for item in items {
+                    if item.is_object() || item.is_boolean() {
+                        changed |= simplify_node(item, false, child_depth, has_scoped);
+                    }
+                }
+            }
         }
+        SchemaTraversalContext::SchemaMapValues => {
+            if let Value::Object(map) = value {
+                for child in map.values_mut() {
+                    if child.is_object() || child.is_boolean() {
+                        changed |= simplify_node(child, false, child_depth, has_scoped);
+                    }
+                }
+            }
+        }
+        SchemaTraversalContext::Data | SchemaTraversalContext::Ref => {}
+    }
+    changed
+}
+
+fn simplify_node(node: &mut Value, is_root: bool, depth: usize, has_scoped: bool) -> bool {
+    if !is_root && has_scoped && has_reference_scope(node) {
+        return false;
+    }
+    if let Some(changed) = simplify_single_key_node(node, depth, has_scoped) {
+        return changed;
+    }
+    let Some(object) = node.as_object_mut() else {
+        return false;
+    };
+    if object.is_empty() {
+        return false;
     }
 
     let mut changed = false;
+    let mut has_ref = false;
+    let mut has_true_additional_props = false;
+    let mut has_if = false;
+    let mut has_junction = false;
+    let child_depth = depth.saturating_add(2);
+
+    // Single pass over keys: inspect structural flags and recurse into child subschemas.
+    for (key, value) in object.iter_mut() {
+        let key_str = key.as_str();
+        match key_str {
+            "$ref" => has_ref = true,
+            "additionalProperties" => {
+                if is_true_schema(value) {
+                    has_true_additional_props = true;
+                } else if value.is_object() || value.is_boolean() {
+                    changed |= simplify_node(value, false, child_depth, has_scoped);
+                }
+            }
+            "if" => {
+                has_if = true;
+                if value.is_object() || value.is_boolean() {
+                    changed |= simplify_node(value, false, child_depth, has_scoped);
+                }
+            }
+            "allOf" | "anyOf" => {
+                if let Value::Array(items) = value {
+                    has_junction = true;
+                    for item in items {
+                        if item.is_object() || item.is_boolean() {
+                            changed |= simplify_node(item, false, child_depth, has_scoped);
+                        }
+                    }
+                }
+            }
+            _ => {
+                changed |= simplify_child_schema_value(key_str, value, child_depth, has_scoped);
+            }
+        }
+    }
 
     // Strip no-op `"additionalProperties": {}` or `true` in Draft-07.
-    if !object.contains_key("$ref")
-        && object
-            .get("additionalProperties")
-            .is_some_and(is_true_schema)
-    {
+    if !has_ref && has_true_additional_props {
         object.remove("additionalProperties");
         changed = true;
     }
-
-    // Recurse into child subschemas.
-    let child_depth = depth.saturating_add(2);
-    visit_subschemas_mut(node, ReferenceSiblings::Visit, &mut |child| {
-        changed |= simplify_node(child, false, child_depth, has_scoped);
-    });
+    let single_key_now = object.len() == 1;
 
     // Double negation and constant negation.
-    if simplify_not_shallow(node) {
+    if single_key_now && simplify_not_shallow(node) {
         return true;
     }
 
     // Pure `if`/`then`/`else` algebraic rewrites (loop shallowly without re-walking children).
-    while let Some(rewritten) = simplify_if_then_else(node) {
-        *node = rewritten;
-        changed = true;
-        simplify_not_shallow(node);
-        if let Some(cond) = node.get_mut("if") {
-            simplify_junctions_shallow(cond, depth.saturating_add(2));
+    if has_if {
+        while let Some(rewritten) = simplify_if_then_else(node) {
+            *node = rewritten;
+            changed = true;
+            simplify_not_shallow(node);
+            if let Some(cond) = node.get_mut("if") {
+                simplify_junctions_shallow(cond, depth.saturating_add(2));
+            }
+            simplify_junctions_shallow(node, depth);
         }
-        simplify_junctions_shallow(node, depth);
     }
 
-    changed |= simplify_junctions_shallow(node, depth);
+    if has_junction {
+        changed |= simplify_junctions_shallow(node, depth);
+    }
     changed
 }
 
@@ -1748,10 +1867,17 @@ fn dedup_private_definitions(
 fn rewrite_def_refs(node: &mut Value, remap: &AHashMap<String, String>, has_scoped: bool) {
     if let Some(object) = node.as_object()
         && object.len() == 1
-        && object.contains_key("$ref")
+        && let Some((key, val)) = object.iter().next()
+        && key == "$ref"
     {
-        if let Some(target) = pure_def_ref_borrowed(node)
-            && let Some(replacement) = remap.get(target.as_ref())
+        if let Some(reference) = val.as_str()
+            && let Some(DefinitionReferenceParts {
+                keyword: DefinitionsKeyword::Definitions,
+                name,
+                suffix,
+            }) = parse_definition_reference_parts(reference)
+            && suffix.is_empty()
+            && let Some(replacement) = remap.get(name.as_ref())
         {
             let replacement = DefinitionsKeyword::Definitions.reference(replacement);
             if let Some(object) = node.as_object_mut() {
@@ -1824,8 +1950,6 @@ fn collect_usage_walk<'a>(
     has_scoped: bool,
     usage: &mut AHashMap<Cow<'a, str>, UsageCounts>,
 ) {
-    use helm_schema_json_schema_walk::{SchemaTraversalContext, schema_child_context_for_keyword};
-
     if !is_root && has_scoped && has_reference_scope(node) {
         return;
     }
@@ -1833,17 +1957,22 @@ fn collect_usage_walk<'a>(
         return;
     };
     if object.len() == 1
-        && let Some(reference) = object.get("$ref").and_then(Value::as_str)
+        && let Some((key, val)) = object.iter().next()
+        && key == "$ref"
     {
-        record_usage_ref(reference, depth, Some(junction), usage);
+        if let Some(reference) = val.as_str() {
+            record_usage_ref(reference, depth, Some(junction), usage);
+        }
         return;
-    }
-    if let Some(reference) = object.get("$ref").and_then(Value::as_str) {
-        record_usage_ref(reference, depth, None, usage);
     }
     let next_depth = depth.saturating_add(2);
     for (key, value) in object {
         match schema_child_context_for_keyword(key) {
+            SchemaTraversalContext::Ref => {
+                if let Some(reference) = value.as_str() {
+                    record_usage_ref(reference, depth, None, usage);
+                }
+            }
             SchemaTraversalContext::Schema => match value {
                 Value::Array(values) => {
                     for child in values {
@@ -1908,7 +2037,7 @@ fn collect_usage_walk<'a>(
                     }
                 }
             }
-            SchemaTraversalContext::Data | SchemaTraversalContext::Ref => {}
+            SchemaTraversalContext::Data => {}
         }
     }
 }
@@ -1968,9 +2097,17 @@ fn direct_def_refs_borrowed<'a>(
 ) {
     if let Some(object) = node.as_object()
         && object.len() == 1
-        && object.contains_key("$ref")
+        && let Some((key, val)) = object.iter().next()
+        && key == "$ref"
     {
-        if let Some(name) = pure_def_ref_borrowed(node) {
+        if let Some(reference) = val.as_str()
+            && let Some(DefinitionReferenceParts {
+                keyword: DefinitionsKeyword::Definitions,
+                name,
+                suffix,
+            }) = parse_definition_reference_parts(reference)
+            && suffix.is_empty()
+        {
             out.insert(name);
         }
         return;
@@ -1990,9 +2127,16 @@ fn collect_direct_def_ref_ids(
 ) {
     if let Some(object) = node.as_object()
         && object.len() == 1
-        && object.contains_key("$ref")
+        && let Some((key, val)) = object.iter().next()
+        && key == "$ref"
     {
-        if let Some(name) = pure_def_ref_borrowed(node)
+        if let Some(reference) = val.as_str()
+            && let Some(DefinitionReferenceParts {
+                keyword: DefinitionsKeyword::Definitions,
+                name,
+                suffix,
+            }) = parse_definition_reference_parts(reference)
+            && suffix.is_empty()
             && let Some(&target_id) = name_to_id.get(name.as_ref())
         {
             out.push(target_id);
@@ -2113,12 +2257,31 @@ fn cyclic_definitions(defs: &Map<String, Value>, has_scoped: bool) -> AHashSet<S
     cyclic
 }
 
+/// Allocation-free decimal length of a `u64`.
+#[inline]
+const fn u64_decimal_len(mut value: u64) -> usize {
+    let mut len = 1;
+    while value >= 10 {
+        value /= 10;
+        len += 1;
+    }
+    len
+}
+
 /// Allocation-free estimate of compact JSON byte length for inlining cost comparisons.
 fn json_byte_len(value: &Value) -> usize {
     match value {
         Value::Null | Value::Bool(true) => 4,
         Value::Bool(false) => 5,
-        Value::Number(num) => num.to_string().len(),
+        Value::Number(num) => {
+            if let Some(u) = num.as_u64() {
+                u64_decimal_len(u)
+            } else if let Some(i) = num.as_i64() {
+                usize::from(i < 0) + u64_decimal_len(i.unsigned_abs())
+            } else {
+                num.to_string().len()
+            }
+        }
         Value::String(text) => text.len() + 2,
         Value::Array(items) => {
             2 + items.len().saturating_sub(1) + items.iter().map(json_byte_len).sum::<usize>()
@@ -2131,6 +2294,57 @@ fn json_byte_len(value: &Value) -> usize {
                     .sum::<usize>()
         }
     }
+}
+
+/// Bounded variant of [`json_byte_len`], returning `None` as soon as the running total
+/// exceeds `limit`.
+fn json_byte_len_bounded(value: &Value, limit: usize) -> Option<usize> {
+    fn accumulate(value: &Value, total: &mut usize, limit: usize) -> bool {
+        let added = match value {
+            Value::Null | Value::Bool(true) => 4,
+            Value::Bool(false) => 5,
+            Value::Number(num) => {
+                if let Some(u) = num.as_u64() {
+                    u64_decimal_len(u)
+                } else if let Some(i) = num.as_i64() {
+                    usize::from(i < 0) + u64_decimal_len(i.unsigned_abs())
+                } else {
+                    num.to_string().len()
+                }
+            }
+            Value::String(text) => text.len().saturating_add(2),
+            Value::Array(items) => {
+                *total = total.saturating_add(2 + items.len().saturating_sub(1));
+                if *total > limit {
+                    return false;
+                }
+                for item in items {
+                    if !accumulate(item, total, limit) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            Value::Object(map) => {
+                *total = total.saturating_add(2 + map.len().saturating_sub(1));
+                if *total > limit {
+                    return false;
+                }
+                for (key, val) in map {
+                    *total = total.saturating_add(key.len().saturating_add(3));
+                    if *total > limit || !accumulate(val, total, limit) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        };
+        *total = total.saturating_add(added);
+        *total <= limit
+    }
+
+    let mut total = 0usize;
+    accumulate(value, &mut total, limit).then_some(total)
 }
 
 fn inline_unprofitable_waves(
@@ -2159,28 +2373,40 @@ fn is_profitable_to_inline(body: &Value, counts: UsageCounts) -> bool {
     if uses == 1 {
         return true;
     }
-    let body_len = json_byte_len(body);
-    let def_cost = body_len + 7 + REF_ARM_COST.saturating_mul(uses);
-    let spliced_cost = if let Some(object) = body.as_object()
+    let same = if let Some(object) = body.as_object()
         && object.len() == 1
+        && let Some((key, val)) = object.iter().next()
+        && val.is_array()
     {
-        if object.get("allOf").is_some_and(Value::is_array) {
-            let inner_len = body_len.saturating_sub(11);
-            let same = counts.in_all_of;
-            let other = uses.saturating_sub(same);
-            inner_len
-                .saturating_mul(same)
-                .saturating_add(body_len.saturating_mul(other))
-        } else if object.get("anyOf").is_some_and(Value::is_array) {
-            let inner_len = body_len.saturating_sub(11);
-            let same = counts.in_any_of;
-            let other = uses.saturating_sub(same);
-            inner_len
-                .saturating_mul(same)
-                .saturating_add(body_len.saturating_mul(other))
-        } else {
-            body_len.saturating_mul(uses)
+        match key.as_str() {
+            "allOf" => counts.in_all_of,
+            "anyOf" => counts.in_any_of,
+            _ => 0,
         }
+    } else {
+        0
+    };
+    // For `body_len >= 11`, `spliced_cost = body_len * uses - 11 * same` and
+    // `def_cost = body_len + 7 + REF_ARM_COST * uses`, so `spliced_cost <= def_cost`
+    // requires `body_len <= (7 + REF_ARM_COST * uses + 11 * same) / (uses - 1)`.
+    let max_body_len = (7u128 + (REF_ARM_COST as u128) * (uses as u128) + 11u128 * (same as u128))
+        / ((uses - 1) as u128);
+    let body_len = match usize::try_from(max_body_len) {
+        Ok(limit) => {
+            let Some(len) = json_byte_len_bounded(body, limit.max(11)) else {
+                return false;
+            };
+            len
+        }
+        Err(_) => json_byte_len(body),
+    };
+    let def_cost = body_len + 7 + REF_ARM_COST.saturating_mul(uses);
+    let spliced_cost = if same > 0 {
+        let inner_len = body_len.saturating_sub(11);
+        let other = uses.saturating_sub(same);
+        inner_len
+            .saturating_mul(same)
+            .saturating_add(body_len.saturating_mul(other))
     } else {
         body_len.saturating_mul(uses)
     };
@@ -2210,13 +2436,12 @@ fn inline_unprofitable_definitions(
                 continue;
             }
             if cyclic.contains(name)
+                || !is_profitable_to_inline(body, counts)
                 || value_height_exceeds(body, MAX_JSON_DEPTH.saturating_sub(counts.max_site_depth))
             {
                 continue;
             }
-            if is_profitable_to_inline(body, counts) {
-                candidates.push(name.as_str());
-            }
+            candidates.push(name.as_str());
         }
 
         // Choose an independent set in the reference graph so one substitution pass
@@ -2270,6 +2495,26 @@ fn inline_unprofitable_definitions(
     true
 }
 
+fn splice_nested_junction(items: &mut Vec<Value>, kw: &str) {
+    if items.iter().any(|item| {
+        item.as_object()
+            .is_some_and(|child| child.len() == 1 && child.get(kw).is_some_and(Value::is_array))
+    }) {
+        let mut rebuilt = Vec::with_capacity(items.len());
+        for mut item in std::mem::take(items) {
+            if let Value::Object(ref mut child) = item
+                && child.len() == 1
+                && let Some(Value::Array(nested)) = child.get_mut(kw)
+            {
+                rebuilt.append(nested);
+            } else {
+                rebuilt.push(item);
+            }
+        }
+        *items = rebuilt;
+    }
+}
+
 fn substitute_and_splice(
     node: &mut Value,
     bodies: &AHashMap<String, Value>,
@@ -2281,39 +2526,68 @@ fn substitute_and_splice(
     }
     if let Some(object) = node.as_object()
         && object.len() == 1
-        && object.contains_key("$ref")
+        && let Some((key, val)) = object.iter().next()
     {
-        if let Some(name) = pure_def_ref_borrowed(node)
-            && let Some(replacement) = bodies.get(name.as_ref())
-        {
-            node.clone_from(replacement);
+        match key.as_str() {
+            "$ref" => {
+                if let Some(reference) = val.as_str()
+                    && let Some(DefinitionReferenceParts {
+                        keyword: DefinitionsKeyword::Definitions,
+                        name,
+                        suffix,
+                    }) = parse_definition_reference_parts(reference)
+                    && suffix.is_empty()
+                    && let Some(replacement) = bodies.get(name.as_ref())
+                {
+                    node.clone_from(replacement);
+                }
+                return;
+            }
+            "allOf" | "anyOf" => {
+                if let Some(object) = node.as_object_mut()
+                    && let Some((key, Value::Array(items))) = object.iter_mut().next()
+                {
+                    let kw = if key == "allOf" { "allOf" } else { "anyOf" };
+                    for item in items.iter_mut() {
+                        if item.is_object() || item.is_boolean() {
+                            substitute_and_splice(item, bodies, false, has_scoped);
+                        }
+                    }
+                    splice_nested_junction(items, kw);
+                }
+                return;
+            }
+            "not" => {
+                if let Some(object) = node.as_object_mut()
+                    && let Some((_, inner)) = object.iter_mut().next()
+                    && (inner.is_object() || inner.is_boolean())
+                {
+                    substitute_and_splice(inner, bodies, false, has_scoped);
+                }
+                return;
+            }
+            "type" | "const" | "enum" | "required" | "pattern" | "description" | "title"
+            | "default" | "format" | "minimum" | "maximum" | "exclusiveMinimum"
+            | "exclusiveMaximum" | "multipleOf" | "minLength" | "maxLength" | "minItems"
+            | "maxItems" | "uniqueItems" | "minProperties" | "maxProperties" => {
+                return;
+            }
+            _ => {}
         }
-        return;
     }
     visit_subschemas_mut(node, ReferenceSiblings::Visit, &mut |child| {
         substitute_and_splice(child, bodies, false, has_scoped);
     });
-    if let Some(object) = node.as_object_mut() {
+    if let Some(object) = node.as_object_mut()
+        && (!map_is_always_sorted()
+            || object
+                .keys()
+                .next()
+                .is_some_and(|first| first.as_str() <= "anyOf"))
+    {
         for kw in ["allOf", "anyOf"] {
-            if let Some(Value::Array(items)) = object.get_mut(kw)
-                && items.iter().any(|item| {
-                    item.as_object().is_some_and(|child| {
-                        child.len() == 1 && child.get(kw).is_some_and(Value::is_array)
-                    })
-                })
-            {
-                let mut rebuilt = Vec::with_capacity(items.len());
-                for mut item in std::mem::take(items) {
-                    if let Value::Object(ref mut child) = item
-                        && child.len() == 1
-                        && let Some(Value::Array(nested)) = child.get_mut(kw)
-                    {
-                        rebuilt.append(nested);
-                    } else {
-                        rebuilt.push(item);
-                    }
-                }
-                *items = rebuilt;
+            if let Some(Value::Array(items)) = object.get_mut(kw) {
+                splice_nested_junction(items, kw);
             }
         }
     }
@@ -2544,39 +2818,50 @@ struct ChosenPair {
     left: Value,
     right: Value,
     reference: Value,
+    same_sides: bool,
 }
 
-/// Disjoint pair-replacement index keyed by exact value hash so
-/// `apply_pair_replacements` is `O(arms)` per junction with zero JSON serialization.
+/// Disjoint pair-replacement index keyed by pure `$ref` string and exact value hash so
+/// `apply_pair_replacements` is `O(arms)` per junction with zero JSON serialization or rescanning.
 struct PairReplacementIndex {
     pairs: Vec<ChosenPair>,
+    ref_to_pair: AHashMap<String, (usize, bool)>,
     element_to_pair: AHashMap<u64, ExactValueBucket<(usize, bool)>>,
 }
 
 impl PairReplacementIndex {
     fn from_map(map: BTreeMap<(String, String), (Value, Value, Value)>) -> Self {
         let mut pairs = Vec::with_capacity(map.len());
-        let mut element_to_pair: AHashMap<u64, ExactValueBucket<(usize, bool)>> =
-            AHashMap::with_capacity(map.len() * 2);
+        let mut ref_to_pair: AHashMap<String, (usize, bool)> = AHashMap::new();
+        let mut element_to_pair: AHashMap<u64, ExactValueBucket<(usize, bool)>> = AHashMap::new();
         for (_, (left, right, reference)) in map {
             let index = pairs.len();
-            let left_hash = exact_value_hash(&left);
-            let right_hash = exact_value_hash(&right);
-            match element_to_pair.entry(left_hash) {
-                std::collections::hash_map::Entry::Occupied(mut e) => {
-                    e.get_mut().push((index, false));
-                }
-                std::collections::hash_map::Entry::Vacant(e) => {
-                    e.insert(ExactValueBucket::One((index, false)));
-                }
-            }
-            if !exact_value_eq(&left, &right) {
-                match element_to_pair.entry(right_hash) {
+            let same_sides = exact_value_eq(&left, &right);
+            if let Some(ref_str) = pure_ref_str(&left) {
+                ref_to_pair.insert(ref_str.to_owned(), (index, false));
+            } else {
+                let left_hash = exact_value_hash(&left);
+                match element_to_pair.entry(left_hash) {
                     std::collections::hash_map::Entry::Occupied(mut e) => {
-                        e.get_mut().push((index, true));
+                        e.get_mut().push((index, false));
                     }
                     std::collections::hash_map::Entry::Vacant(e) => {
-                        e.insert(ExactValueBucket::One((index, true)));
+                        e.insert(ExactValueBucket::One((index, false)));
+                    }
+                }
+            }
+            if !same_sides {
+                if let Some(ref_str) = pure_ref_str(&right) {
+                    ref_to_pair.insert(ref_str.to_owned(), (index, true));
+                } else {
+                    let right_hash = exact_value_hash(&right);
+                    match element_to_pair.entry(right_hash) {
+                        std::collections::hash_map::Entry::Occupied(mut e) => {
+                            e.get_mut().push((index, true));
+                        }
+                        std::collections::hash_map::Entry::Vacant(e) => {
+                            e.insert(ExactValueBucket::One((index, true)));
+                        }
                     }
                 }
             }
@@ -2584,10 +2869,12 @@ impl PairReplacementIndex {
                 left,
                 right,
                 reference,
+                same_sides,
             });
         }
         Self {
             pairs,
+            ref_to_pair,
             element_to_pair,
         }
     }
@@ -2597,14 +2884,20 @@ impl PairReplacementIndex {
     }
 
     #[inline]
-    fn lookup_pair(&self, value: &Value) -> Option<usize> {
+    fn lookup_pair(&self, value: &Value) -> Option<(usize, bool)> {
+        if let Some(ref_str) = pure_ref_str(value) {
+            return self.ref_to_pair.get(ref_str).copied();
+        }
+        if self.element_to_pair.is_empty() {
+            return None;
+        }
         let hash = exact_value_hash(value);
         let bucket = self.element_to_pair.get(&hash)?;
         for &(pair_idx, is_right) in bucket.as_slice() {
             if let Some(pair) = self.pairs.get(pair_idx) {
                 let target = if is_right { &pair.right } else { &pair.left };
                 if exact_value_eq(target, value) {
-                    return Some(pair_idx);
+                    return Some((pair_idx, is_right));
                 }
             }
         }
@@ -2658,38 +2951,47 @@ fn scan_junction_pairs<'a>(
 }
 
 fn replace_pairs_in_array(items: &mut Vec<Value>, index: &PairReplacementIndex) {
-    let mut hits: Vec<(usize, u8)> = Vec::new();
-    for item in items.iter() {
-        if let Some(pair_idx) = index.lookup_pair(item) {
-            if let Some((_, count)) = hits.iter_mut().find(|(id, _)| *id == pair_idx) {
-                *count = count.saturating_add(1);
-            } else {
-                hits.push((pair_idx, 1));
-            }
-        }
+    struct PairHit {
+        pair_idx: usize,
+        left_pos: Option<usize>,
+        right_pos: Option<usize>,
     }
-    let mut candidate_pairs: Vec<usize> = hits
-        .into_iter()
-        .filter_map(|(pair_idx, count)| (count >= 2).then_some(pair_idx))
-        .collect();
-    if candidate_pairs.is_empty() {
-        return;
-    }
-    candidate_pairs.sort_unstable();
-    for pair_idx in candidate_pairs {
-        let Some(ChosenPair {
-            left,
-            right,
-            reference,
-        }) = index.pairs.get(pair_idx)
-        else {
+
+    let mut hits: Vec<PairHit> = Vec::new();
+    for (pos, item) in items.iter().enumerate() {
+        let Some((pair_idx, is_right)) = index.lookup_pair(item) else {
             continue;
         };
-        let left_pos = items.iter().position(|item| exact_value_eq(item, left));
-        let right_pos = items.iter().position(|item| exact_value_eq(item, right));
-        if let (Some(left_pos), Some(right_pos)) = (left_pos, right_pos)
-            && left_pos != right_pos
+        if index
+            .pairs
+            .get(pair_idx)
+            .is_some_and(|pair| pair.same_sides)
         {
+            continue;
+        }
+        if let Some(hit) = hits.iter_mut().find(|hit| hit.pair_idx == pair_idx) {
+            if is_right {
+                hit.right_pos.get_or_insert(pos);
+            } else {
+                hit.left_pos.get_or_insert(pos);
+            }
+        } else {
+            hits.push(PairHit {
+                pair_idx,
+                left_pos: (!is_right).then_some(pos),
+                right_pos: is_right.then_some(pos),
+            });
+        }
+    }
+    let mut matched: Vec<(usize, usize, usize)> = hits
+        .into_iter()
+        .filter_map(|hit| Some((hit.pair_idx, hit.left_pos?, hit.right_pos?)))
+        .collect();
+    if matched.is_empty() {
+        return;
+    }
+    if let &[(pair_idx, left_pos, right_pos)] = matched.as_slice() {
+        if let Some(pair) = index.pairs.get(pair_idx) {
             let (high, low) = if left_pos > right_pos {
                 (left_pos, right_pos)
             } else {
@@ -2697,7 +2999,33 @@ fn replace_pairs_in_array(items: &mut Vec<Value>, index: &PairReplacementIndex) 
             };
             items.remove(high);
             items.remove(low);
-            items.push(reference.clone());
+            items.push(pair.reference.clone());
+        }
+        return;
+    }
+    matched.sort_unstable_by_key(|&(pair_idx, _, _)| pair_idx);
+    let mut removed: Vec<usize> = Vec::with_capacity(matched.len() * 2);
+    for &(_, left_pos, right_pos) in &matched {
+        removed.push(left_pos);
+        removed.push(right_pos);
+    }
+    removed.sort_unstable();
+    removed.dedup();
+    let mut remove_cursor = 0usize;
+    let mut idx = 0usize;
+    items.retain(|_| {
+        let current = idx;
+        idx += 1;
+        if removed.get(remove_cursor) == Some(&current) {
+            remove_cursor += 1;
+            false
+        } else {
+            true
+        }
+    });
+    for (pair_idx, _, _) in matched {
+        if let Some(pair) = index.pairs.get(pair_idx) {
+            items.push(pair.reference.clone());
         }
     }
 }

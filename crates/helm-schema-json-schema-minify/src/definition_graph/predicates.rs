@@ -138,6 +138,24 @@ pub(super) struct Predicates {
 }
 
 impl Predicates {
+    pub(super) fn with_capacity(definitions: usize) -> Self {
+        let initial = definitions.saturating_mul(4).clamp(64, 131_072);
+        Self {
+            decisions: Vec::with_capacity(initial),
+            interned: FastIntMap::with_capacity_and_hasher(initial, BuildHasherDefault::default()),
+            selections: FastIntMap::with_capacity_and_hasher(
+                initial.saturating_mul(2),
+                BuildHasherDefault::default(),
+            ),
+            next_variable: 0,
+            kind_bits: None,
+            masks: FastIntMap::default(),
+            properties: AHashMap::default(),
+            child_variables: FastIntMap::default(),
+            projected: FastIntMap::default(),
+        }
+    }
+
     #[inline]
     fn decision(&self, edge: Predicate) -> Option<Decision> {
         self.decisions

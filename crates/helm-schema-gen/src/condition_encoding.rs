@@ -2526,34 +2526,58 @@ fn build_default_aware_leaf_condition_fragment(
     Some(SchemaNode::any_of(vec![absent, explicit]))
 }
 
-pub(crate) fn value_references_helm_truthy(value: &Value) -> bool {
-    let target =
-        helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(HELM_TRUTHY_DEFINITION_NAME);
-    if !value_contains_ref_string(value, &target) {
-        return false;
-    }
-    if let Value::Object(object) = value
-        && object.len() == 1
-        && object.get("$ref").and_then(Value::as_str) == Some(target.as_str())
-    {
-        return true;
-    }
-    SchemaNode::from_value(value.clone()).references(&target)
-}
+const HELM_TRUTHY_REFERENCE: &str = "#/definitions/t";
 
-fn value_contains_ref_string(value: &Value, target: &str) -> bool {
-    match value {
-        Value::Object(object) => {
-            object.get("$ref").and_then(Value::as_str) == Some(target)
-                || object
-                    .values()
-                    .any(|child| value_contains_ref_string(child, target))
-        }
-        Value::Array(items) => items
-            .iter()
-            .any(|item| value_contains_ref_string(item, target)),
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => false,
+const _: () = {
+    assert!(matches!(HELM_TRUTHY_DEFINITION_NAME.as_bytes(), b"t"));
+    assert!(matches!(
+        helm_schema_json_schema_walk::GENERATED_DEFINITIONS
+            .as_str()
+            .as_bytes(),
+        b"definitions"
+    ));
+};
+
+pub(crate) fn value_references_helm_truthy(value: &Value) -> bool {
+    let Value::Object(object) = value else {
+        return false;
+    };
+    if object.len() == 1
+        && let Some((key, child)) = object.iter().next()
+        && key == "$ref"
+    {
+        return child.as_str() == Some(HELM_TRUTHY_REFERENCE);
     }
+    for (key, child) in object {
+        match key.as_str() {
+            "$ref" => {
+                if child.as_str() == Some(HELM_TRUTHY_REFERENCE) {
+                    return true;
+                }
+            }
+            "properties" => {
+                if let Value::Object(properties) = child
+                    && properties.values().any(value_references_helm_truthy)
+                {
+                    return true;
+                }
+            }
+            "additionalProperties" | "items" | "not" | "if" | "then" | "else" => {
+                if value_references_helm_truthy(child) {
+                    return true;
+                }
+            }
+            "allOf" | "anyOf" | "oneOf" => {
+                if let Value::Array(items) = child
+                    && items.iter().any(value_references_helm_truthy)
+                {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 fn path_starts_with_ancestor(path: &ValuesPath, ancestor: &[String]) -> bool {
