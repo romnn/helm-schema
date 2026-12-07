@@ -355,7 +355,86 @@ impl KnownDeclaredTypesTightening {
 /// Shrink-only roster of declared-types tightenings observed against `ROSTER_BASELINE` or an
 /// external baseline. Unrostered or over-cap `TighteningMatchedDeclaredTypesPolicy` flips fail
 /// adjudication on both `round74` and `external`.
-const KNOWN_DECLARED_TYPES_TIGHTENINGS: &[KnownDeclaredTypesTightening] = &[];
+const KNOWN_DECLARED_TYPES_TIGHTENINGS: &[KnownDeclaredTypesTightening] = &[
+    KnownDeclaredTypesTightening {
+        chart: "kube-prometheus-stack",
+        probe: "defaultRules.appNamespacesOperator <- empty object item",
+        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
+        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
+    },
+    KnownDeclaredTypesTightening {
+        chart: "kube-prometheus-stack",
+        probe: "defaultRules.appNamespacesOperator <- number",
+        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
+        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
+    },
+    KnownDeclaredTypesTightening {
+        chart: "kube-prometheus-stack",
+        probe: "defaultRules.appNamespacesOperator <- true",
+        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
+        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
+    },
+    KnownDeclaredTypesTightening {
+        chart: "kube-prometheus-stack",
+        probe: "defaultRules.appNamespacesOperator <- unknown object member",
+        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
+        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
+    },
+    KnownDeclaredTypesTightening {
+        chart: "kube-prometheus-stack",
+        probe: "defaultRules.appNamespacesTarget <- empty array",
+        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
+        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
+    },
+    KnownDeclaredTypesTightening {
+        chart: "kube-prometheus-stack",
+        probe: "defaultRules.appNamespacesTarget <- empty object",
+        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
+        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
+    },
+    KnownDeclaredTypesTightening {
+        chart: "kube-prometheus-stack",
+        probe: "defaultRules.appNamespacesTarget <- empty object item",
+        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
+        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
+    },
+    KnownDeclaredTypesTightening {
+        chart: "kube-prometheus-stack",
+        probe: "defaultRules.appNamespacesTarget <- false",
+        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
+        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
+    },
+    KnownDeclaredTypesTightening {
+        chart: "kube-prometheus-stack",
+        probe: "defaultRules.appNamespacesTarget <- integer",
+        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
+        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
+    },
+    KnownDeclaredTypesTightening {
+        chart: "kube-prometheus-stack",
+        probe: "defaultRules.appNamespacesTarget <- number",
+        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
+        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
+    },
+    KnownDeclaredTypesTightening {
+        chart: "kube-prometheus-stack",
+        probe: "defaultRules.appNamespacesTarget <- true",
+        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
+        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
+    },
+    KnownDeclaredTypesTightening {
+        chart: "kube-prometheus-stack",
+        probe: "defaultRules.appNamespacesTarget <- unknown object member",
+        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
+        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
+    },
+    KnownDeclaredTypesTightening {
+        chart: "kube-prometheus-stack",
+        probe: "namespaceOverride <- unknown object member",
+        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
+        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
+    },
+];
 const MAX_DECLARED_TYPES_TIGHTENINGS: usize = KNOWN_DECLARED_TYPES_TIGHTENINGS.len();
 
 #[derive(Clone, Copy)]
