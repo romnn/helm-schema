@@ -67,6 +67,51 @@ impl Layers {
             alias_reach: OnceCell::new(),
         }
     }
+
+    /// Whether every live arm of this layer tree under `guard` has an unknown (widened) base.
+    pub(super) fn is_widened_under(
+        &self,
+        guard: &super::guard::RuntimeGuard,
+        depth: usize,
+    ) -> bool {
+        if depth == 0 {
+            return false;
+        }
+        match &self.base {
+            Base::Unknown(_, _) => true,
+            Base::Select {
+                decision,
+                yes,
+                no,
+                unknown_inputs: _,
+            } => match guard.implies_test(decision) {
+                Some(true) => yes.is_widened_under(guard, depth - 1),
+                Some(false) => no.is_widened_under(guard, depth - 1),
+                None => {
+                    yes.is_widened_under(guard, depth - 1) && no.is_widened_under(guard, depth - 1)
+                }
+            },
+            Base::Closed
+            | Base::Input
+            | Base::Copy {
+                source: _,
+                depth: _,
+            }
+            | Base::DecodedInput(_) => false,
+        }
+    }
+}
+
+/// Whether `remainder` is widened on every live arm of `guard`.
+pub(super) fn remainder_is_widened(
+    remainder: &Remainder,
+    guard: &super::guard::RuntimeGuard,
+) -> bool {
+    match remainder {
+        Remainder::Unknown { inputs: _ } => true,
+        Remainder::Layered(layers) => layers.is_widened_under(guard, 32),
+        Remainder::Closed | Remainder::Input | Remainder::Open => false,
+    }
 }
 
 impl PartialEq for Layers {
@@ -371,9 +416,6 @@ impl State {
                 Base::DecodedInput(path) => key.map_or(Field::Unknown, |key| {
                     self.decoded_input_field(object, path, key)
                 }),
-                Base::Select { decision, .. } if !query.accepts_decision(decision) => {
-                    Field::Unknown
-                }
                 Base::Select {
                     decision,
                     yes,
@@ -392,6 +434,7 @@ impl State {
                         query,
                         depth + 1,
                     ),
+                    None if !query.accepts_decision(decision) => Field::Unknown,
                     None => Field::select(
                         Rc::clone(decision),
                         self.resolve_layers_at(object, heap, path, yes, query, depth + 1),
@@ -588,15 +631,30 @@ impl State {
         depth: usize,
     ) -> Field {
         // A copy child allocated after `heap` was frozen was pristine at that version: its
-        // initial storage is what the frozen read sees.
+        // initial storage is what the frozen read sees. An unallocated input object inherits
+        // whatever remainder its ancestors hold in `heap` itself, never another branch's state.
         let storage = heap.object(id).or_else(|| {
-            self.heap
-                .arena
-                .derived
-                .borrow()
-                .get(id)
-                .filter(|_| !heap.has_allocated_object(id))
-                .cloned()
+            if let Some(path) = heap.input_paths.get(id).cloned() {
+                let remainder = self
+                    .derived_input_remainder_at(heap, &path)
+                    .unwrap_or(Remainder::Input);
+                Some(Rc::new(ObjectVersion {
+                    revision: heap.id,
+                    multiplicity: Multiplicity::Singleton,
+                    data: ObjectData::Map {
+                        fields: Rc::default(),
+                        remainder,
+                    },
+                }))
+            } else {
+                self.heap
+                    .arena
+                    .derived
+                    .borrow()
+                    .get(id)
+                    .filter(|_| !heap.has_allocated_object(id))
+                    .cloned()
+            }
         });
         let Some(storage) = storage else {
             return Field::Unknown;
@@ -894,40 +952,66 @@ impl State {
 
     /// Whether a member holds a map, the case where mergo recurses instead of assigning.
     fn map_test(&self, value: &Value) -> Rc<FrozenTest> {
-        let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
+        let mut budget = 64_usize;
+        self.map_test_within(value, &mut budget)
+    }
+
+    fn map_test_within(&self, value: &Value, budget: &mut usize) -> Rc<FrozenTest> {
+        let Some(next) = budget.checked_sub(1) else {
             return self.unknown_test();
         };
-        match datum {
-            Datum::Map { view: _, target: _ } => self.constant_test(true),
-            Datum::Unknown(UnknownValue { types, aliases: _ }) => match types {
-                TypeCoverage::Map(_) => self.constant_test(true),
-                TypeCoverage::InputNonMap | TypeCoverage::Scalar(_) | TypeCoverage::Sequence => {
-                    self.constant_test(false)
+        *budget = next;
+        match value.node.as_ref() {
+            ValueNode::Select {
+                decision: _,
+                yes,
+                no,
+            } => {
+                let yes = self.map_test_within(yes, budget);
+                let Some(outcome) = yes.constant_outcome() else {
+                    return self.unknown_test();
+                };
+                let no = self.map_test_within(no, budget);
+                if no.constant_outcome() == Some(outcome) {
+                    yes
+                } else {
+                    self.unknown_test()
                 }
-                TypeCoverage::Unresolved => origin.identity.as_ref().map_or_else(
-                    || self.unknown_test(),
-                    |path| {
-                        let object = Predicate::from(Guard::TypeIs {
-                            path: path.clone(),
-                            schema_type: "object".to_owned(),
-                        });
-                        self.heap
-                            .arena
-                            .decision(object.clone(), object.negated(), Coverage::Exact)
-                    },
-                ),
-            },
-            Datum::Text(_)
-            | Datum::Scalar {
-                go_type: _,
-                content: _,
             }
-            | Datum::Sequence(_)
-            | Datum::Strings(_)
-            | Datum::Slot {
-                backing: _,
-                index: _,
-            } => self.constant_test(false),
+            ValueNode::Leaf(Leaf { datum, origin }) => match datum {
+                Datum::Map { view: _, target: _ } => self.constant_test(true),
+                Datum::Unknown(UnknownValue { types, aliases: _ }) => match types {
+                    TypeCoverage::Map(_) => self.constant_test(true),
+                    TypeCoverage::InputNonMap
+                    | TypeCoverage::Scalar(_)
+                    | TypeCoverage::Sequence => self.constant_test(false),
+                    TypeCoverage::Unresolved => origin.identity.as_ref().map_or_else(
+                        || self.unknown_test(),
+                        |path| {
+                            let object = Predicate::from(Guard::TypeIs {
+                                path: path.clone(),
+                                schema_type: "object".to_owned(),
+                            });
+                            self.heap.arena.decision(
+                                object.clone(),
+                                object.negated(),
+                                Coverage::Exact,
+                            )
+                        },
+                    ),
+                },
+                Datum::Text(_)
+                | Datum::Scalar {
+                    go_type: _,
+                    content: _,
+                }
+                | Datum::Sequence(_)
+                | Datum::Strings(_)
+                | Datum::Slot {
+                    backing: _,
+                    index: _,
+                } => self.constant_test(false),
+            },
         }
     }
 
@@ -1229,7 +1313,7 @@ impl State {
                         aliases: _,
                     }),
                 origin,
-            }) => {
+            }) if origin.derivation.is_none() => {
                 let path = origin.identity.clone()?;
                 Some(self.input_object(&path))
             }
@@ -1393,10 +1477,18 @@ impl State {
         children
     }
 
-    /// The remainder of the input map at `path` when its parent's merge layers reach it.
+    /// The remainder of the input map at `path` when its parent's layers or widening reach it.
     pub(super) fn derived_input_remainder(&mut self, path: &ValuesPath) -> Option<Remainder> {
-        if !self.heap.arena.layered.get() {
+        if !self.heap.arena.layered.get() && !self.heap.arena.widened_input.get() {
             return None;
+        }
+        let has_merges = {
+            let input_objects = self.heap.arena.input_objects.borrow();
+            ancestor_has_merges_in(&self.heap.version, &input_objects, path)
+        };
+        if !has_merges {
+            let input_objects = self.heap.arena.input_objects.borrow();
+            return input_remainder_without_merges(&self.heap.version, &input_objects, path);
         }
         let parent = path.parent()?;
         let key = path.segments().last()?.literal()?.to_owned();
@@ -1418,18 +1510,89 @@ impl State {
         if let ObjectData::Widened { inputs, reachable } = &storage.data {
             return Some(unknown_members(inputs, reachable));
         }
-        let ObjectData::Map {
-            fields,
-            remainder: Remainder::Layered(layers),
-        } = &storage.data
-        else {
+        let ObjectData::Map { fields, remainder } = &storage.data else {
             return None;
         };
         if fields.contains_key(&key) {
             return None;
         }
-        let child = self.child_layers(layers, &key)?;
-        Some(Remainder::Layered(Rc::new(child)))
+        match remainder {
+            Remainder::Unknown { inputs } => Some(Remainder::Unknown {
+                inputs: Rc::clone(inputs),
+            }),
+            Remainder::Layered(layers) => {
+                let child = self.child_layers(layers, &key)?;
+                Some(Remainder::Layered(Rc::new(child)))
+            }
+            Remainder::Closed | Remainder::Input | Remainder::Open => None,
+        }
+    }
+
+    /// The remainder of the input map at `path` in a specific `heap` version, without allocating
+    /// intermediate parent objects in `self.heap`.
+    pub(super) fn derived_input_remainder_at(
+        &mut self,
+        heap: &Rc<super::HeapVersion>,
+        path: &ValuesPath,
+    ) -> Option<Remainder> {
+        if !self.heap.arena.layered.get()
+            && !self.heap.arena.widened_input.get()
+            && !heap.store.has_unknown_write()
+        {
+            return None;
+        }
+        let (storage, keys) = {
+            let input_objects = self.heap.arena.input_objects.borrow();
+            nearest_allocated_ancestor(heap, &input_objects, path)
+        };
+        let Some((storage, keys)) = storage.zip(Some(keys)) else {
+            return heap.store.epoch_inputs().map(|inputs| Remainder::Unknown {
+                inputs: Rc::clone(inputs),
+            });
+        };
+        let first_key = keys.last()?;
+        match &storage.data {
+            ObjectData::Widened { inputs, reachable } => Some(unknown_members(inputs, reachable)),
+            ObjectData::Map { fields, remainder } => {
+                if fields.contains_key(first_key) {
+                    return None;
+                }
+                match remainder {
+                    Remainder::Unknown { inputs } => Some(Remainder::Unknown {
+                        inputs: Rc::clone(inputs),
+                    }),
+                    Remainder::Layered(layers) => {
+                        if layers.merges.is_empty() {
+                            return match &layers.base {
+                                Base::Unknown(_, _)
+                                | Base::Select {
+                                    decision: _,
+                                    yes: _,
+                                    no: _,
+                                    unknown_inputs: _,
+                                } => Some(Remainder::Layered(Rc::clone(layers))),
+                                Base::Closed
+                                | Base::Input
+                                | Base::Copy {
+                                    source: _,
+                                    depth: _,
+                                }
+                                | Base::DecodedInput(_) => None,
+                            };
+                        }
+                        let mut segments = keys.iter().rev();
+                        let first = segments.next()?;
+                        let mut current = self.child_layers(layers, first)?;
+                        for key in segments {
+                            current = self.child_layers(&current, key)?;
+                        }
+                        Some(Remainder::Layered(Rc::new(current)))
+                    }
+                    Remainder::Closed | Remainder::Input | Remainder::Open => None,
+                }
+            }
+            ObjectData::Strings(_) | ObjectData::Opaque { reachable: _ } => None,
+        }
     }
 
     /// The share of a parent's layers that reaches its nested map at `key`.
@@ -1854,12 +2017,26 @@ impl State {
     }
 }
 
-/// Whether a leaf is known not to be a map (Sprig's `merge` aborts on it).
+/// Whether a value is known not to be a map on every arm (Sprig's `merge` aborts on it).
 pub(super) fn is_known_nonmap(value: &Value) -> bool {
-    matches!(
-        value.node.as_ref(),
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Unknown(UnknownValue {
+    let mut budget = 64_usize;
+    is_known_nonmap_within(value, &mut budget)
+}
+
+fn is_known_nonmap_within(value: &Value, budget: &mut usize) -> bool {
+    let Some(next) = budget.checked_sub(1) else {
+        return false;
+    };
+    *budget = next;
+    match value.node.as_ref() {
+        ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } => is_known_nonmap_within(yes, budget) && is_known_nonmap_within(no, budget),
+        ValueNode::Leaf(Leaf { datum, origin: _ }) => matches!(
+            datum,
+            Datum::Unknown(UnknownValue {
                 types: TypeCoverage::InputNonMap | TypeCoverage::Scalar(_) | TypeCoverage::Sequence,
                 aliases: _,
             }) | Datum::Scalar {
@@ -1867,10 +2044,9 @@ pub(super) fn is_known_nonmap(value: &Value) -> bool {
                 content: _,
             } | Datum::Text(_)
                 | Datum::Sequence(_)
-                | Datum::Strings(_),
-            origin: _,
-        })
-    )
+                | Datum::Strings(_)
+        ),
+    }
 }
 
 /// The map arm of a merge operand: Sprig's `merge` aborts on a non-map, so the arm that is not
@@ -2180,16 +2356,11 @@ impl Layers {
                 decision,
                 yes,
                 no,
-                unknown_inputs,
+                unknown_inputs: _,
             } => {
                 let yes = yes.contents(path, depth + 1, active, fact);
                 let no = no.contents(path, depth + 1, active, fact);
-                let selected = fact.select(decision, yes, no);
-                if unknown_inputs.is_some() {
-                    fact.join(vec![selected, fact.unknown()])
-                } else {
-                    selected
-                }
+                fact.select(decision, yes, no)
             }
         };
         let mut results = vec![base];
@@ -2232,6 +2403,194 @@ impl Layers {
                 depth: _,
             }
             | Base::DecodedInput(_) => None,
+        }
+    }
+
+    /// Projects an unallocated descendant `value` through any conditionally or unconditionally
+    /// widened base arm across `ancestors` (from shallowest to deepest), returning `None` when no
+    /// live arm of any ancestor widens it.
+    ///
+    /// Walking all layered ancestors in one joint pass shares `enclosing` decisions across levels,
+    /// so repeated widening on the same decision across `""`, `a`, `a.b` stays linear instead of
+    /// multiplying by the number of ancestors. `wrap_widened` wraps only the widened leaf arms,
+    /// leaving unwidened arms untouched.
+    pub(super) fn project_widened_ancestors(
+        ancestors: &[&Self],
+        value: &Value,
+        guard: &super::guard::RuntimeGuard,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+        wrap_widened: &mut dyn FnMut(Value) -> Value,
+    ) -> Option<Value> {
+        let mut remaining = 64_usize;
+        Self::project_widened_ancestors_inner(
+            ancestors,
+            value,
+            guard,
+            enclosing,
+            wrap_widened,
+            &mut remaining,
+        )
+    }
+
+    fn project_widened_ancestors_inner(
+        ancestors: &[&Self],
+        value: &Value,
+        guard: &super::guard::RuntimeGuard,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+        wrap_widened: &mut dyn FnMut(Value) -> Value,
+        remaining: &mut usize,
+    ) -> Option<Value> {
+        let (head, tail) = ancestors.split_first()?;
+        head.project_widened_layer_inner(tail, value, guard, enclosing, wrap_widened, remaining)
+    }
+
+    fn widened_projection_leaf(
+        value: &Value,
+        extra_inputs: &BTreeSet<ValuesPath>,
+        aliases: super::Reach,
+        wrap_widened: &mut dyn FnMut(Value) -> Value,
+    ) -> Value {
+        let mut combined = value.inputs();
+        combined.extend(extra_inputs.iter().cloned());
+        wrap_widened(Value::with_influences(
+            Value::leaf(Datum::Unknown(UnknownValue {
+                types: TypeCoverage::Unresolved,
+                aliases,
+            })),
+            combined,
+            lost!(flat FieldAccess),
+        ))
+    }
+
+    fn project_widened_select(
+        decision: &Rc<FrozenTest>,
+        arms: (&Self, &Self),
+        tail: &[&Self],
+        value: &Value,
+        guard: &super::guard::RuntimeGuard,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+        ctx: (&mut dyn FnMut(Value) -> Value, &mut usize),
+    ) -> Option<Value> {
+        let (yes, no) = arms;
+        let (wrap_widened, remaining) = ctx;
+        let decided = enclosing
+            .iter()
+            .rev()
+            .find_map(|(known, taken)| known.implies_outcome(*taken, decision))
+            .or_else(|| guard.implies_test(decision));
+        match decided {
+            Some(true) => yes.project_widened_layer_inner(
+                tail,
+                value,
+                guard,
+                enclosing,
+                wrap_widened,
+                remaining,
+            ),
+            Some(false) => no.project_widened_layer_inner(
+                tail,
+                value,
+                guard,
+                enclosing,
+                wrap_widened,
+                remaining,
+            ),
+            None => {
+                enclosing.push((Rc::clone(decision), true));
+                let yes_value = yes.project_widened_layer_inner(
+                    tail,
+                    value,
+                    guard,
+                    enclosing,
+                    wrap_widened,
+                    remaining,
+                );
+                enclosing.pop();
+                enclosing.push((Rc::clone(decision), false));
+                let no_value = no.project_widened_layer_inner(
+                    tail,
+                    value,
+                    guard,
+                    enclosing,
+                    wrap_widened,
+                    remaining,
+                );
+                enclosing.pop();
+                match (yes_value, no_value) {
+                    (None, None) => None,
+                    (yes_value, no_value) => Some(Value::select(
+                        Rc::clone(decision),
+                        yes_value.unwrap_or_else(|| value.clone()),
+                        no_value.unwrap_or_else(|| value.clone()),
+                    )),
+                }
+            }
+        }
+    }
+
+    fn project_widened_layer_inner(
+        &self,
+        tail: &[&Self],
+        value: &Value,
+        guard: &super::guard::RuntimeGuard,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+        wrap_widened: &mut dyn FnMut(Value) -> Value,
+        remaining: &mut usize,
+    ) -> Option<Value> {
+        let Some(unknown_inputs) = self.unknown_inputs() else {
+            return Self::project_widened_ancestors_inner(
+                tail,
+                value,
+                guard,
+                enclosing,
+                wrap_widened,
+                remaining,
+            );
+        };
+        if *remaining == 0 {
+            return Some(Self::widened_projection_leaf(
+                value,
+                unknown_inputs,
+                self.references(),
+                wrap_widened,
+            ));
+        }
+        *remaining -= 1;
+        match &self.base {
+            Base::Unknown(inputs, reachable) => Some(Self::widened_projection_leaf(
+                value,
+                inputs,
+                reachable.clone(),
+                wrap_widened,
+            )),
+            Base::Select {
+                decision,
+                yes,
+                no,
+                unknown_inputs: _,
+            } => Self::project_widened_select(
+                decision,
+                (yes, no),
+                tail,
+                value,
+                guard,
+                enclosing,
+                (wrap_widened, remaining),
+            ),
+            Base::Closed
+            | Base::Input
+            | Base::Copy {
+                source: _,
+                depth: _,
+            }
+            | Base::DecodedInput(_) => Self::project_widened_ancestors_inner(
+                tail,
+                value,
+                guard,
+                enclosing,
+                wrap_widened,
+                remaining,
+            ),
         }
     }
 
@@ -2307,8 +2666,117 @@ impl State {
         {
             return Some(id);
         }
+        if !self.heap.arena.layered.get() {
+            return None;
+        }
+        let has_merges = {
+            let input_objects = self.heap.arena.input_objects.borrow();
+            ancestor_has_merges_in(&self.heap.version, &input_objects, path)
+        };
+        if !has_merges {
+            return None;
+        }
         self.derived_input_remainder(path)?;
         Some(self.input_object(path))
+    }
+}
+
+/// The nearest ancestor of `path` allocated in `heap`, together with the literal keys from `path`
+/// up to that ancestor (innermost first).
+fn nearest_allocated_ancestor(
+    heap: &super::HeapVersion,
+    input_objects: &BTreeMap<ValuesPath, super::InputBacking>,
+    path: &ValuesPath,
+) -> (Option<Rc<ObjectVersion>>, Vec<String>) {
+    let mut keys = Vec::new();
+    let mut current = path.clone();
+    while let Some(parent) = current.parent() {
+        let Some(key) = current
+            .segments()
+            .last()
+            .and_then(|segment| segment.literal())
+        else {
+            return (None, Vec::new());
+        };
+        keys.push(key.to_owned());
+        if let Some(backing) = input_objects.get(&parent)
+            && heap.has_allocated_object(&backing.object)
+            && let Some(storage) = heap.object(&backing.object)
+        {
+            return (Some(storage), keys);
+        }
+        current = parent;
+    }
+    (None, Vec::new())
+}
+
+/// Whether `path`'s nearest allocated ancestor in `heap` carries open merge layers reaching `path`.
+pub(super) fn ancestor_has_merges_in(
+    heap: &super::HeapVersion,
+    input_objects: &BTreeMap<ValuesPath, super::InputBacking>,
+    path: &ValuesPath,
+) -> bool {
+    let (Some(storage), keys) = nearest_allocated_ancestor(heap, input_objects, path) else {
+        return false;
+    };
+    let Some(first_key) = keys.last() else {
+        return false;
+    };
+    matches!(
+        &storage.data,
+        ObjectData::Map {
+            fields,
+            remainder: Remainder::Layered(layers),
+        } if !fields.contains_key(first_key) && !layers.merges.is_empty()
+    )
+}
+
+/// The remainder an unallocated input object at `path` inherits in `heap` when no ancestor
+/// carries merge layers (widening and conditional widening bases only).
+pub(super) fn input_remainder_without_merges(
+    heap: &super::HeapVersion,
+    input_objects: &BTreeMap<ValuesPath, super::InputBacking>,
+    path: &ValuesPath,
+) -> Option<Remainder> {
+    let (storage, keys) = nearest_allocated_ancestor(heap, input_objects, path);
+    let Some(storage) = storage else {
+        return heap.store.epoch_inputs().map(|inputs| Remainder::Unknown {
+            inputs: Rc::clone(inputs),
+        });
+    };
+    let first_key = keys.last()?;
+    match &storage.data {
+        ObjectData::Widened { inputs, reachable } => Some(unknown_members(inputs, reachable)),
+        ObjectData::Map { fields, remainder } => {
+            if fields.contains_key(first_key) {
+                return None;
+            }
+            match remainder {
+                Remainder::Unknown { inputs } => Some(Remainder::Unknown {
+                    inputs: Rc::clone(inputs),
+                }),
+                Remainder::Layered(layers) if layers.merges.is_empty() => match &layers.base {
+                    Base::Unknown(_, _)
+                    | Base::Select {
+                        decision: _,
+                        yes: _,
+                        no: _,
+                        unknown_inputs: _,
+                    } => Some(Remainder::Layered(Rc::clone(layers))),
+                    Base::Closed
+                    | Base::Input
+                    | Base::Copy {
+                        source: _,
+                        depth: _,
+                    }
+                    | Base::DecodedInput(_) => None,
+                },
+                Remainder::Layered(_) | Remainder::Closed | Remainder::Input | Remainder::Open => {
+                    None
+                }
+            }
+        }
+        ObjectData::Strings(_) | ObjectData::Opaque { reachable: _ } => None,
     }
 }
 

@@ -848,3 +848,124 @@ fn capture_placement_keeps_layouts_completed_at_the_budget_boundary() -> eyre::R
     sim_assert_eq!(have: remaining, want: 0);
     Ok(())
 }
+
+/// Merging a 1-var `range` in `local_choices` leaves a guarded zero-width repetition hole when
+/// `place_repetitions` seals the loop; downstream fields must retain placement when the range
+/// takes zero iterations.
+#[test]
+fn local_choices_ranged_zero_width_hole_preserves_zero_iteration_suffix_placement()
+-> eyre::Result<()> {
+    use helm_schema_core::ValuesPath;
+    use serde_json::json;
+
+    let source = indoc::indoc! {r"
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: law
+        spec:
+          {{- if .Values.cidrs }}
+          loadBalancerSourceRanges:
+          {{- range $cidr := .Values.cidrs }}
+            - {{ $cidr }}
+          {{- end }}
+          {{- end }}
+          ports:
+            - port: {{ .Values.port }}
+    "};
+    let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
+    let execution = crate::value::tests::execute_document(source, Some("templates/svc.yaml"), &db);
+    let port_path = ValuesPath::parse("port");
+    let mut guards = Vec::new();
+    for document in execution.placed_documents() {
+        for scalar in document.nodes() {
+            if !document.is_key(scalar)
+                && matches!(
+                    document.kind(scalar),
+                    Some(helm_schema_syntax::YamlNodeKind::Scalar(_))
+                )
+                && document
+                    .holes(scalar)
+                    .iter()
+                    .any(|term| term.inputs().contains(&port_path))
+            {
+                guards.push(Predicate::all(vec![
+                    document.condition.clone(),
+                    document.placement_guard(scalar),
+                ]));
+            }
+        }
+    }
+    let placed = Predicate::Or(guards);
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &placed,
+        &[
+            (json!({"cidrs": [], "port": 8080}), true),
+            (json!({"cidrs": ["10.0.0.0/8"], "port": 8080}), false),
+        ],
+    )
+}
+
+/// Multi-layout templates whose layouts overlap on an unexported runtime decision emit compact
+/// per-site YAML invalidation proofs instead of cross-multiplying independent sites in one BDD.
+#[test]
+fn overlapping_layouts_preserve_per_site_yaml_invalidation_proofs() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let source = indoc::indoc! {r"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          {{- if contains .Chart.Name .Release.Name }}
+          name: fixed-a
+          {{- else }}
+          name: fixed-b
+          {{- end }}
+          labels:
+            app: demo
+            {{- with .Values.deploymentLabels }}
+            {{- toYaml . | nindent 4 }}
+            {{- end }}
+        spec:
+          template:
+            metadata:
+              labels:
+                app: demo
+                {{- with .Values.podLabels }}
+                {{- toYaml . | nindent 8 }}
+                {{- end }}
+            spec:
+              containers:
+                - name: app
+                  image: busybox
+                  env:
+                    {{- range $k, $v := .Values.env }}
+                    - name: {{ $k }}
+                      value: {{ $v | quote }}
+                    {{- end }}
+                  {{- with .Values.resources }}
+                  resources:
+                    {{- toYaml . | nindent 12 }}
+                  {{- end }}
+    "};
+    let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
+    let execution =
+        crate::value::tests::execute_document(source, Some("templates/deploy.yaml"), &db);
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &execution.abort_predicate(),
+        &[
+            (
+                json!({"deploymentLabels": "bad", "podLabels": {}, "env": {}, "resources": {}}),
+                true,
+            ),
+            (
+                json!({"deploymentLabels": {}, "podLabels": true, "env": {}, "resources": {}}),
+                true,
+            ),
+            (
+                json!({"deploymentLabels": {}, "podLabels": {}, "env": {}, "resources": {}}),
+                false,
+            ),
+        ],
+    )
+}

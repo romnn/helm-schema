@@ -116,7 +116,8 @@ pub(super) fn text_preimage(transform: &TextTransform, output: &ValuePattern) ->
         TextTransform::Replace { from: _, to: _ }
         | TextTransform::Truncate(_)
         | TextTransform::Upper
-        | TextTransform::Lower => None,
+        | TextTransform::Lower
+        | TextTransform::CodecRoundTrip => None,
     }
 }
 
@@ -445,6 +446,7 @@ fn shifted(output: &ValuePattern, shift: &Shift<'_>) -> Option<ValuePattern> {
         | ValuePattern::MarkerFree
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap
+        | ValuePattern::StringEnum(_)
         | ValuePattern::Array {
             prefix: _,
             items: _,
@@ -478,7 +480,8 @@ fn on_text(pattern: &ValuePattern) -> Option<ValuePattern> {
         ValuePattern::TemplateFree
         | ValuePattern::TemplateActionFree
         | ValuePattern::MarkerFree
-        | ValuePattern::YamlFlowStable => return None,
+        | ValuePattern::YamlFlowStable
+        | ValuePattern::StringEnum(_) => return None,
     })
 }
 

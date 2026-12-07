@@ -29,8 +29,8 @@ const MAX_COVERAGE_WORK: usize = 1 << 16;
 /// How far a join raises the locations a pass left uncovered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Widening {
-    /// A changed field of an exact map becomes a summary of both values; a changed key set,
-    /// slot, remainder or alias widens the whole object.
+    /// A changed field of an exact map becomes a summary of both values (keeping both arms'
+    /// carried aliases); a changed key set, slot, or remainder widens the whole object.
     Fields,
     /// Every uncovered object widens whole (the pass bound).
     Objects,
@@ -84,11 +84,12 @@ impl Carried {
                         let after = end.heap.version.field(&object, &key);
                         let mut inputs = field_inputs(state, &before);
                         inputs.extend(field_inputs(end, &after));
-                        let values = field_values(&before)
-                            .into_iter()
-                            .chain(field_values(&after))
-                            .collect::<Vec<_>>();
-                        let summary = summary_value(inputs, super::heap::values_reach(&values));
+                        let before_values = field_values(&before);
+                        let after_values = field_values(&after);
+                        let aliases = super::heap::values_reach(&before_values).union(
+                            &carried_reach(state, end, &super::heap::values_reach(&after_values)),
+                        );
+                        let summary = summary_value(inputs, aliases);
                         state.heap.write(&object, &key, Field::Present(summary));
                     }
                 }
@@ -298,9 +299,7 @@ fn object_uncovered(start: &State, end: &State, object: ObjectId) -> Option<Unco
                             continue;
                         }
                         match (before_field, after_field) {
-                            (Field::Present(before_value), Field::Present(after_value))
-                                if !aliases(before_value) && !aliases(after_value) =>
-                            {
+                            (Field::Present(_), Field::Present(_)) => {
                                 changed.push(key.clone());
                             }
                             _ => return Some(Uncovered::Object(object)),
@@ -554,31 +553,5 @@ fn summary_inputs(value: &Value) -> Option<(&BTreeSet<ValuesPath>, &Reach)> {
             yes: _,
             no: _,
         } => None,
-    }
-}
-
-/// Whether a value can reach mutable storage, so a summary of its influences would lose an alias.
-fn aliases(value: &Value) -> bool {
-    match value.node.as_ref() {
-        ValueNode::Select {
-            decision: _,
-            yes,
-            no,
-        } => aliases(yes) || aliases(no),
-        ValueNode::Leaf(super::Leaf { datum, origin: _ }) => match datum {
-            super::Datum::Map { view: _, target } => target.is_some(),
-            super::Datum::Strings(_)
-            | super::Datum::Slot {
-                backing: _,
-                index: _,
-            }
-            | super::Datum::Sequence(_) => true,
-            super::Datum::Text(_)
-            | super::Datum::Scalar {
-                go_type: _,
-                content: _,
-            }
-            | super::Datum::Unknown(_) => false,
-        },
     }
 }

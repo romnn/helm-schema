@@ -441,24 +441,54 @@ impl Executor<'_> {
     ) -> Vec<Exit> {
         if *remaining == 0 {
             let mut state = state;
-            let influences = super::operations::inputs(
-                &invocation
-                    .operands
-                    .iter()
-                    .map(|operand| operand.value.clone())
-                    .collect::<Vec<_>>(),
-                &state,
-            );
-            super::operations::invalidate(
-                &mut state,
-                lost!(flat CallAlternatives, ExecutionAlternatives),
-            );
+            let mut arguments: Vec<Value> = invocation
+                .operands
+                .iter()
+                .map(|operand| operand.value.clone())
+                .collect();
+            if let Callee::Method {
+                receiver,
+                descriptor: _,
+            } = &invocation.callee
+            {
+                arguments.push(receiver.clone());
+            }
+            let influences = super::operations::inputs(&arguments, &state);
+            let lost = lost!(flat CallAlternatives, ExecutionAlternatives);
+            match &invocation.callee {
+                Callee::Function(function) => match function_semantics(function).heap_effect {
+                    crate::function_semantics::HeapEffect::ReadOnly => {}
+                    crate::function_semantics::HeapEffect::Operands
+                    | crate::function_semantics::HeapEffect::Unknown => {
+                        super::operations::widen_operands(&arguments, &mut state, lost);
+                    }
+                },
+                Callee::Method {
+                    receiver: _,
+                    descriptor: crate::function_semantics::Method::Foreign(_),
+                } => {
+                    super::operations::widen_operands(&arguments, &mut state, lost);
+                }
+                Callee::Method {
+                    receiver: _,
+                    descriptor:
+                        crate::function_semantics::Method::ValuesAsMap
+                        | crate::function_semantics::Method::ValuesTable
+                        | crate::function_semantics::Method::ValuesYaml
+                        | crate::function_semantics::Method::FilesGet
+                        | crate::function_semantics::Method::FilesGetBytes
+                        | crate::function_semantics::Method::FilesGlob
+                        | crate::function_semantics::Method::FilesLines
+                        | crate::function_semantics::Method::FilesAsConfig
+                        | crate::function_semantics::Method::FilesAsSecrets
+                        | crate::function_semantics::Method::ApiVersionsHas
+                        | crate::function_semantics::Method::KubeVersionGitVersion
+                        | crate::function_semantics::Method::KubeVersionString,
+                } => {}
+            }
             return normal(
                 state,
-                Value::influenced(
-                    influences,
-                    lost!(flat CallAlternatives, ExecutionAlternatives),
-                ),
+                super::heap::unknown_member(&arguments, influences, lost),
             );
         }
         *remaining -= 1;

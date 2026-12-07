@@ -28,6 +28,7 @@ alias:value/text.rs:Outcome	D	borrowed selection query for frozen decisions	pure
 alias:value/text_actions.rs:Output	D	derived JSON template-opener condition	content fold returns the canonical truth-condition algebra	keep		shared JSON fold audit, 2026-11-02	""
 alias:value/text_dag.rs:IntoIter	R	output-order iteration over the persistent chunks	private canonical value/runtime representation	keep		R3b step 7a1 persistent output, 2026-11-17	
 alias:value/text_dag.rs:Item	R	borrowed rendered part yielded in output order	private canonical value/runtime representation	keep		R3b step 7a1 persistent output, 2026-11-17	
+alias:value/yaml.rs:QuotedState	D	transient quoted-token scan accumulator (prefix, boundaries, per-site failures)	local lexical scan state inside quoted_tokens; no independent constraint fact	keep		opaque-tpl recovery lane, 2026-12-05	
 alias:value/yaml.rs:States	D	guarded lexical boundary-state projection	derived preimages from frozen graph-node transfers	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:analysis_db.rs:BoundHelperCallCacheKey.bindings	K	helper summary key	key by slot map, then snapshot id + seen	R1a		rework2	
 field:analysis_db.rs:BoundHelperCallCacheKey.dot	K	helper summary key	key by slot map, then snapshot id + seen	R3b		R1a residual: dot/whole argument is a distinct fact	
@@ -47,6 +48,7 @@ field:analysis_db.rs:DotFrame.helper	F	dot in two flavors (value, fragment)	one 
 field:analysis_db.rs:IrAnalysisDb.body_eval_facts	K	per-helper body facts	-	keep		rework2	
 field:analysis_db.rs:IrAnalysisDb.bound_helper_calls	K	helper summary cache	rekey; read-only+deterministic only	R3b		rework2	
 field:analysis_db.rs:IrAnalysisDb.chart_default_strings	X	policy	-	keep		rework2	
+field:analysis_db.rs:IrAnalysisDb.chart_defaults	X	coalesced chart values.yaml defaults	defaults-active validity check	keep		opaque-tpl recovery lane, 2026-12-05	
 field:analysis_db.rs:IrAnalysisDb.custom_merge_helpers	K	helper-shape recognizer result	executed body (if reproduced)	R3b		rework2	
 field:analysis_db.rs:IrAnalysisDb.guard_conditions	K	Reuses lowering of identical predicates into guard DNF.	Analysis guard normalization memo	keep		Slice 3 R3 carrier audit	
 field:analysis_db.rs:IrAnalysisDb.helper_seen_footprints	K	recursion footprints	-	keep		rework2	
@@ -395,6 +397,7 @@ field:symbolic/mod.rs:SymbolicChart.enabled	G	dependency activation region for t
 field:symbolic/mod.rs:SymbolicChart.values_path	V	identity of the chart's coalesced input backing	root-relative path of the instance input object	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:symbolic/mod.rs:SymbolicIrContext.analysis_db	X	db handle	-	keep		rework3	
 field:symbolic/mod.rs:SymbolicPolicy.chart_default_strings	X	policy	-	keep		rework2	
+field:symbolic/mod.rs:SymbolicPolicy.chart_defaults	X	coalesced chart values.yaml defaults	defaults-active validity check	keep		opaque-tpl recovery lane, 2026-12-05	
 field:symbolic_local_state/mod.rs:ControlOutcome.condition	S	control exit state	fork/join under frozen guard	R3b		rework2	
 field:symbolic_local_state/mod.rs:ControlOutcome.state	S	control exit state	fork/join	R3b		rework3	
 field:symbolic_local_state/mod.rs:ControlOutcome.truth	S	control exit state	fork/join under frozen guard	R3b		rework2	
@@ -436,6 +439,7 @@ field:value/consumption.rs:GuardWalk.predicates	V	predicates one fold's atom inv
 field:value/consumption.rs:InternedRequirementGuard.guard	G	canonical immutable frozen condition node	bounded requirement-cone structural sharing	keep		R3b 6a1 memory/provenance review, 2026-11-18	""
 field:value/consumption.rs:InternedRequirementGuard.order	R	content descriptor using cone-local child identities	canonical equality and insertion-independent structural comparison	keep		R3b 6a1 memory/provenance review, 2026-11-18	""
 field:value/consumption.rs:MappedRequirementEntry.guard	G	immutable path-remapped guard subtree with stable work charge	captured requirement guard; cache preserves sharing	keep		R3b step 6a1 rework2 ownership audit, 2026-11-18	""
+field:value/consumption.rs:MappedRequirementEntry.original	G	retained source guard subtree keeping the memo key address alive during in-place path mapping	captured requirement guard; prevents address recycling	keep		stack-fix-1, 2026-12-06	""
 field:value/consumption.rs:OrderInventory.nodes	R	structural guard ordering inventory	canonical ordering key; owns no independent fact	keep		R3b step 6a1 rework2 ownership audit, 2026-11-18	""
 field:value/consumption.rs:OrderInventory.seen	K	guard nodes already inventoried in one item	bounded structural inventory memo	keep		R3b step 6a1 rework2 ownership audit, 2026-11-18	""
 field:value/consumption.rs:OrderInventory.unique	K	structural guard nodes interned in one item	bounded structural inventory memo	keep		R3b step 6a1 rework2 ownership audit, 2026-11-18	""
@@ -544,6 +548,7 @@ field:value/heap_store.rs:Store.projection	K	exact incremental unknown-region pr
 field:value/heap_store.rs:StoredObject.version	V	shared current object-version contents	canonical ObjectVersion.data, retained only by current or observed frozen roots	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
 field:value/heap_transfer.rs:JoinObject.arena	R	transient object-transfer, comparison or reclamation representation; owns no independent constraint fact	persistent store construction and synchronous reclamation	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
 field:value/heap_transfer.rs:JoinObject.decision	R	transient object-transfer, comparison or reclamation representation; owns no independent constraint fact	persistent store construction and synchronous reclamation	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
+field:value/heap_transfer.rs:JoinObject.input_objects	R	borrowed arena input-object backing table used to derive missing-arm baselines from the missing branch heap	transient object-transfer borrow; no independent constraint fact	keep		opaque-tpl recovery lane, 2026-12-05	""
 field:value/heap_transfer.rs:JoinObject.no	R	transient object-transfer, comparison or reclamation representation; owns no independent constraint fact	persistent store construction and synchronous reclamation	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
 field:value/heap_transfer.rs:JoinObject.paths	R	transient object-transfer, comparison or reclamation representation; owns no independent constraint fact	persistent store construction and synchronous reclamation	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
 field:value/heap_transfer.rs:JoinObject.yes	R	transient object-transfer, comparison or reclamation representation; owns no independent constraint fact	persistent store construction and synchronous reclamation	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
@@ -553,6 +558,10 @@ field:value/helpers.rs:CallerFrame.namespace	V	namespace to restore after a temp
 field:value/helpers.rs:CallerFrame.output	V	output prefix to restore after a template call	caller frame	keep		validity-s4	
 field:value/helpers.rs:HelperBranch.state	V	one helper execution alternative carrying canonical State	sole runtime State with shared heap and namespace; no parallel evaluator	keep		C04a source-owner reconciliation, 2026-10-26	
 field:value/helpers.rs:HelperBranch.tpl_source	V	literal source of the chart default program arm	tpl output provenance	keep		validity-s4	
+field:value/helpers.rs:RangedTplMember.collection	V	unmodified input collection whose ranged members feed tpl	ranged default read-only tpl check	keep		opaque-tpl recovery	
+field:value/helpers.rs:RangedTplMember.leaf_node	V	canonical ValueNode of the ranged member feeding tpl	ranged default read-only tpl check	keep		opaque-tpl recovery	
+field:value/helpers.rs:RangedTplMember.member_path	V	wildcard member path when ranged input identity is preserved	ranged default read-only tpl check	keep		opaque-tpl recovery	
+field:value/helpers.rs:RangedTplMember.source_heap	D	query-local heap snapshot read from ValueOperation::Item	ranged default read-only tpl check	keep		opaque-tpl recovery	
 field:value/input_paths.rs:InputPaths.root	V	persistent original-input identity metadata	immutable shared registry; captured versions retain their historical object identities	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
 field:value/input_writes.rs:InputWrites.entries	K	bounded original-input write projection	derived solely from immutable heap events and input identities; consulted by verification	keep		S2 simplified representation ownership audit, 2026-11-02	
 field:value/invoke.rs:ArgumentAssembly.exits	V	canonical runtime value/control owner ArgumentAssembly.exits	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
@@ -596,6 +605,7 @@ field:value/mod.rs:Arena.input_objects	K	runtime identity/interner/reconvergence
 field:value/mod.rs:Arena.input_paths	K	runtime identity/interner/reconvergence key or cache Arena.input_paths	arena-scoped canonical identity/cache, no independent semantic evaluation	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:Arena.input_queries	K	bounded frozen provenance query memo	optional derived result cache; frozen heap history remains authoritative	keep		heap2 ownership source audit, 2026-10-30	""
 field:value/mod.rs:Arena.input_unions	K	bounded shared provenance union cache	immutable input keys and weak union results; no observation handles retained	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
+field:value/mod.rs:Arena.instance_enabled	G	activation predicate of the currently executing subchart instance	chart instance activation guard from RenderGraph	keep		opaque-tpl recovery lane, 2026-12-05	
 field:value/mod.rs:Arena.instance_objects	K	instance ownership index keyed by object identity	arena-scoped index from instance object identity to values path	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/mod.rs:Arena.member_scratch	K	Shares the allocated pointer-keyed choice and guard tables across fork joins and layered reads.	Bounded member query workspace	keep		Slice 3 R3 carrier audit	
 field:value/mod.rs:Arena.namespace_overlays	K	namespace overlay memo	invocation namespace and parsed program	keep		validity-s4	
@@ -631,6 +641,7 @@ field:value/mod.rs:Frame.dot	V	canonical runtime value/control owner Frame.dot	p
 field:value/mod.rs:Frame.dot_validity	V	non-empty analysis validity active when Frame.dot was bound	private canonical Value/Flow/frame/invocation data	keep		aaf lane, 2026-12-02	
 field:value/mod.rs:Frame.target_validity	V	analysis validity under which the enclosing helper program was selected	private canonical Value/Flow/frame/invocation data	keep		VAL/AAF helper lookup	
 field:value/mod.rs:FrozenTest.runtime	G	guard context FrozenTest.runtime	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
+field:value/mod.rs:FrozenTest.string_check	G	canonical ValueNode proven string when a typeIs/kindIs "string" decision holds	canonical correlated runtime guard DAG	keep		opaque-tpl recovery	
 field:value/mod.rs:FrozenTest.when_false	G	guard context FrozenTest.when_false	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:FrozenTest.when_true	G	guard context FrozenTest.when_true	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:FrozenValue.heap	S	pinned heap snapshot FrozenValue.heap	immutable observation of canonical Value and HeapVersion	keep		R3b construction root audit, 2026-10-26	field:fragment_eval/summary.rs:FragmentSummary.value,field:analysis_db.rs:ResolvedBoundHelperCall.resolution
@@ -725,6 +736,7 @@ field:value/mod.rs:ValueAlternative.condition	G	guard context ValueAlternative.c
 field:value/mod.rs:ValueAlternative.value	V	canonical runtime value/control owner ValueAlternative.value	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/namespace.rs:Definition.enabled	G	activation region of a named template binding	activation predicate on a named template binding	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/namespace.rs:Namespace.definitions	V	sole parsed program binding table for active definitions	runtime namespace resolves helper and tpl programs; no mirrored body map	keep		C04a source-owner reconciliation, 2026-10-26	
+field:value/namespace.rs:Namespace.resolved	K	coalesced lookup view over Namespace.definitions	pure derived view grouping identical helper bodies by name	keep		opaque-tpl recovery lane, 2026-12-05	
 field:value/namespace.rs:Namespace.unknown_sources	G	activation region in which template sources are unresolved	predicate identifying unresolved namespace sources	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/namespace.rs:NamespaceBuild.failures	V	startup terminal outcomes retained during engine setup	terminal interpreter outcomes at namespace construction	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/namespace.rs:NamespaceBuild.namespace	V	namespace produced by source parse roster	same immutable runtime namespace installed into State	keep		C04a source-owner reconciliation, 2026-10-26	
@@ -892,10 +904,38 @@ field:value/use_policy.rs:Transfer.result	D	incremental destination transfer res
 field:value/validity.rs:Atom.ok	G	condition under which the effect writes nothing	validity atom	keep		validity-s1	
 field:value/validity.rs:Atom.reach	G	necessary condition of reaching an unknown effect	validity atom	keep		validity-s1	
 field:value/validity.rs:Chain.atom_ids	K	atom interning index	pure index over Chain.atoms	keep		validity-s1	
-field:value/validity.rs:Chain.conditions	K	document-level lowering of a validity atom condition	per-analysis predicate projection memo	keep		oncall CPU lane source audit	
+field:value/validity.rs:Chain.ok_conditions	K	document-level lowering of a validity atom ok guard	per-analysis predicate projection memo	keep		opaque-tpl recovery lane, 2026-12-05	
+field:value/validity.rs:Chain.reach_conditions	K	document-level lowering of a validity atom reach guard and exactness	per-analysis predicate projection memo	keep		opaque-tpl recovery lane, 2026-12-05	
+field:value/validity.rs:Chain.refuters	K	cached root-scope validity refuters keyed by root chain head	per-analysis root validity refuter cache	keep		validity-scope-1, 2026-12-06	
 field:value/validity.rs:Chain.scope_bounds	K	precomputed ancestor and descendant probe keys per non-root instance scope	per-analysis scope overlap cache	keep		p3 validity_reading cache	
+field:value/validity.rs:ConditionalInputCollector.ambient	G	enclosing document or observation reach predicate during conditional input walk	transient conditional validity collector	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ConditionalInputCollector.arena	K	borrowed arena for predicate normalization and scope checks	transient conditional validity collector	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ConditionalInputCollector.cache	K	borrowed per-exit zero-BDD scope-mask memo	transient conditional validity collector	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ConditionalInputCollector.reads	G	accumulated unconditional and guarded scope masks and overflow paths	transient conditional validity collector	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ConditionalInputCollector.refuter	G	borrowed root-scope validity refuter for pruning dead branches	transient conditional validity collector	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ConditionalInputCollector.seen_parts	K	DAG visited-set over output text parts and guard ids	transient conditional validity collector	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ConditionalInputCollector.seen_terms	K	DAG visited-set over frozen text terms and guard ids	transient conditional validity collector	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ConditionalInputCollector.seen_values	K	DAG visited-set over frozen value nodes, heap ordinals and guard ids	transient conditional validity collector	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ConditionalReads.guarded	G	overflow deep input paths read only under branch-local selection or selector guards	transient conditional validity read partition	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ConditionalReads.guarded_by_scope	G	branch-local guards keyed by scope bit index in heads	transient conditional validity read partition	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ConditionalReads.guarded_shallow	G	overflow shallow node-header paths read only under branch-local selection or selector guards	transient conditional validity read partition	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ConditionalReads.unconditional	G	overflow deep input paths read unconditionally whenever the fact is reached	transient conditional validity read partition	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ConditionalReads.unconditional_shallow	G	overflow shallow node-header paths read unconditionally whenever the fact is reached	transient conditional validity read partition	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:RefutingAtom.over_ok	G	over-approximated write-free predicate of a root validity atom	transient root validity refuter	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:RefutingAtom.reach_paths	K	values paths referenced by the atom reach predicate for fast overlap filtering	transient root validity refuter	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:RefutingAtom.under_reach	G	under-approximated reach predicate of a root validity atom	transient root validity refuter	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:RootValidityRefuter.atoms	G	root-scope validity atoms that can refute impossible branches	transient root validity refuter	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:RootValidityRefuter.cache	K	per-refuter memo of branch condition predicate to refutation verdict	transient root validity refuter	keep		stack-fix-1, 2026-12-06	
 field:value/validity.rs:ScopeBounds.ancestors	K	precomputed ancestor paths for one instance scope	per-analysis scope overlap cache	keep		p3 validity_reading cache	
 field:value/validity.rs:ScopeBounds.first_child	K	precomputed first descendant bound for one instance scope	per-analysis scope overlap cache	keep		p3 validity_reading cache	
+field:value/validity.rs:ScopeMaskCache.arena	K	borrowed arena for scope overlap queries	transient per-exit scope-mask memo	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ScopeMaskCache.heads	G	active per-instance validity heads indexed into scope bitmasks	transient per-exit scope-mask memo	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ScopeMaskCache.nodes	K	per-exit memo of output node pointer to scope bitmask summary	transient per-exit scope-mask memo	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ScopeMaskCache.non_root_scopes	K	precomputed bit and path index of non-root scopes in heads	transient per-exit scope-mask memo	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ScopeMaskCache.parts	K	per-exit memo of text parts pointer to scope bitmask summary	transient per-exit scope-mask memo	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ScopeMaskCache.predicates	K	per-exit memo of predicate to scope bitmask summary	transient per-exit scope-mask memo	keep		stack-fix-1, 2026-12-06	
+field:value/validity.rs:ScopeMaskCache.terms	K	per-exit memo of frozen text term pointer to scope bitmask summary	transient per-exit scope-mask memo	keep		validity-scope-1, 2026-12-06	
+field:value/validity.rs:ScopeMaskCache.values	K	per-exit memo of frozen value node and heap ordinal to scope bitmask summary	transient per-exit scope-mask memo	keep		validity-scope-1, 2026-12-06	
 field:value/window_exits.rs:TerminalRun.tree	V	canonical runtime value/control owner TerminalRun.tree	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/yaml.rs:Arm.condition	G	executed output selection guard	exact frozen decision projection	keep		C06a frozen-output review, 2026-10-27	
 field:value/yaml.rs:Arm.pieces	D	bounded executed text projection	temporary frozen output pieces; no syntax execution	keep		C06a frozen-output review, 2026-10-27	
@@ -958,6 +998,8 @@ field:value/yaml.rs:PlacedTerm.value	D	borrowed frozen value at an executed outp
 field:value/yaml.rs:PlacementSource.condition	R	borrowed capture placement activation	canonical execution guard accompanies the graph root	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
 field:value/yaml.rs:PlacementSource.graph	R	borrowed frozen capture output	same PlacedDocument constructor owns decoded and direct output	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
 field:value/yaml.rs:PrefixBoundary.preserved	D	positive lexical continuation domain at a boundary	missing coverage remains unknown rather than invalid	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
+field:value/yaml.rs:QuotedFailure.condition	D	proven per-site YAML invalidation predicate under prefix and selection guards	derived lexical/serialization failure term grouped by site key	keep		opaque-tpl recovery lane, 2026-12-05	
+field:value/yaml.rs:QuotedFailure.key	D	local site invalidation predicate grouping matching sites across layouts	derived grouping key over quoted-token failure terms	keep		opaque-tpl recovery lane, 2026-12-05	
 field:value/yaml.rs:QuotedPrefix.boundaries	D	derived token-boundary coverage sequence	shared ownership and later placement queries reuse lexical proofs	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:QuotedPrefix.invalid	D	proven lexical failure domain	quoted-token transition composition over executed pieces	keep		C06a frozen-output review, 2026-10-27	
 field:value/yaml.rs:QuotedPrefix.preserved	D	certified prefix context domain	positive continuation proof; missing coverage remains unknown	keep		C06a frozen-output review, 2026-10-27	
@@ -1222,6 +1264,8 @@ variant:value/heap_equality.rs:Pair::Storage	R	transient object-transfer, compar
 variant:value/heap_equality.rs:Pair::Value	R	transient object-transfer, comparison or reclamation representation; owns no independent constraint fact	persistent store construction and synchronous reclamation	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
 variant:value/heap_headers.rs:AllocationNode::Branch	K	derived immutable allocation metadata	bitmap leaves compress exact ID/multiplicity membership; enumeration charges original logical trie nodes	keep		heap2 ownership source audit, 2026-10-30	""
 variant:value/heap_query.rs:Task::Finish	R	bounded heap query reduction	temporary materialization of a derived query result	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
+variant:value/helpers.rs:RangedBranchGuard::Predicate	G	predicate branch guard unwrapped on a ranged tpl operand	ranged default read-only tpl check	keep		opaque-tpl recovery	
+variant:value/helpers.rs:RangedBranchGuard::StringCheck	G	string-type decision unwrapped on a ranged tpl operand	ranged default read-only tpl check	keep		opaque-tpl recovery	
 variant:value/heap_query.rs:Task::Forward	R	bounded irrelevant-history forwarding	temporary query result shared from an unaffected ancestor	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
 variant:value/heap_query.rs:Task::Visit	R	bounded heap query work item	temporary traversal of canonical heap history	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
 variant:value/heap_select.rs:MemberChoice::Field	K	Field identity key for the per-member memo.	Per-member partition memo key	keep		Slice 3 R3 carrier audit	
@@ -1291,6 +1335,7 @@ variant:value/mod.rs:TextPart::Unknown	R	representation of TextPart::Unknown	pri
 variant:value/mod.rs:ValueNode::Leaf	R	representation of ValueNode::Leaf	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 variant:value/mod.rs:ValueNode::Select	R	representation of ValueNode::Select	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 variant:value/operations.rs:ReachItem::Value	D	runtime value queued for reachability expansion	query-local reachability worklist	keep		oncall CPU lane source audit	
+variant:value/operations.rs:TplWriteEffect::Scoped	G	validity scopes writable by an unknown tpl call against its data argument	transient return of tpl_write_effect for State::write_opaque_tpl	keep		opaque-tpl recovery lane, 2026-12-05	
 variant:value/operations.rs:TransferDemand::Choice	R	content consumer requests an existing member decision	single bounded value or effect dispatch continuation	keep		R3b operand-lifting ownership audit, 2026-10-28	
 variant:value/output.rs:Admission::Restricted	G	raw count-threshold relation	joint runtime reservation proof retained through histories	keep		Slice 3 runtime proof audit, 2026-10-28	
 variant:value/output.rs:CountExpressionKind::Increment	R	representation of CountExpressionKind::Increment	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
@@ -1332,6 +1377,7 @@ variant:value/window_exits.rs:WindowChunk::Single	R	representation of WindowChun
 variant:value/window_exits.rs:WindowChunk::Terminal	R	representation of WindowChunk::Terminal	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 variant:value/window_exits.rs:WindowExits::Compact	R	representation of WindowExits::Compact	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 variant:value/window_exits.rs:WindowExits::Expanded	R	representation of WindowExits::Expanded	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
+variant:value/validity.rs:AppendValidity::Appended	G	updated validity heads after recording an opaque tpl atom	transient return of append_validity_if_satisfiable	keep		opaque-tpl recovery lane, 2026-12-06	
 variant:value/window_exits.rs:WindowSlot::Terminal	R	representation of WindowSlot::Terminal	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 variant:value/yaml.rs:CachedDocuments::Parsed	K	cached parsed manifest chunks for one syntax skeleton	derived syntax-only chunk parse cache	keep		p4 syntax chunk cache	
 variant:value/yaml.rs:Enclosing::Layer	R	borrowed prefix contexts and link to the outer scope	nested walks resolve contribution hosts from their enclosing prefixes	keep		R3b layout locality handoff	

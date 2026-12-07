@@ -8,7 +8,7 @@ use super::{Datum, FrozenValue, Leaf, TextBuffer, Value, ValueNode};
 use crate::losses::lost;
 
 #[derive(Clone, Debug)]
-pub(super) struct FrozenText(pub(super) Rc<TextTerm>);
+pub(super) struct FrozenText(pub(super) Rc<TextTerm>, bool);
 
 pub(super) enum TextTerm {
     Resolved {
@@ -106,7 +106,12 @@ impl fmt::Debug for TextTerm {
 
 impl PartialEq for FrozenText {
     fn eq(&self, other: &Self) -> bool {
-        if Rc::ptr_eq(&self.0, &other.0) {
+        let Self(term, extra) = self;
+        let Self(other_term, other_extra) = other;
+        if extra != other_extra {
+            return false;
+        }
+        if Rc::ptr_eq(term, other_term) {
             return true;
         }
         if let (
@@ -115,7 +120,7 @@ impl PartialEq for FrozenText {
                 term: other_term,
                 literal: other_literal,
             },
-        ) = (self.0.as_ref(), other.0.as_ref())
+        ) = (term.as_ref(), other_term.as_ref())
         {
             return Rc::ptr_eq(term, other_term) && literal == other_literal;
         }
@@ -126,8 +131,14 @@ impl Eq for FrozenText {}
 
 impl Value {
     pub(super) fn frozen_text(term: TextTerm, inputs: BTreeSet<ValuesPath>) -> Self {
-        Self::leaf(Datum::Text(FrozenText(Rc::new(term))))
-            .with_influences(inputs, lost!(flat TextCapture))
+        let mut leaf = Self::leaf(Datum::Text(FrozenText::new(term)));
+        if let ValueNode::Leaf(Leaf { datum: _, origin }) = Rc::make_mut(&mut leaf.node) {
+            if !inputs.is_empty() {
+                origin.lost.get_or_insert(lost!(flat TextCapture));
+            }
+            origin.influences.extend(inputs);
+        }
+        leaf
     }
 }
 
@@ -222,12 +233,33 @@ pub(super) enum Unresolved {
 type Outcome<'a> = dyn Fn(&super::FrozenTest) -> Option<bool> + 'a;
 
 impl FrozenText {
+    pub(super) fn new(term: TextTerm) -> Self {
+        Self(Rc::new(term), false)
+    }
+
     pub(super) fn term(&self) -> &TextTerm {
-        self.0.as_ref()
+        let Self(term, _) = self;
+        term.as_ref()
+    }
+
+    pub(super) fn has_extra_influences(&self) -> bool {
+        let Self(_, extra) = self;
+        *extra
+    }
+
+    pub(super) fn mark_extra_influences(&mut self) {
+        let Self(_, extra) = self;
+        *extra = true;
     }
 
     pub(super) fn exact_text(&self) -> Option<String> {
-        resolve(&self.0, &|_| None, &mut 4096).ok()
+        let Self(term, _) = self;
+        resolve(
+            term,
+            &|_| None,
+            &mut (4 * super::output::OUTPUT_EVENT_LIMIT),
+        )
+        .ok()
     }
 
     pub(super) fn projected(&self, original: &Value, outcome: &Outcome<'_>) -> Value {
@@ -245,8 +277,9 @@ impl FrozenText {
         outcome: &Outcome<'_>,
         budget: &mut super::work::WorkBudget,
     ) -> Option<Value> {
+        let Self(term, _) = self;
         if matches!(
-            self.0.as_ref(),
+            term.as_ref(),
             TextTerm::Resolved { .. }
                 | TextTerm::Json {
                     literal: Some(_),
@@ -256,7 +289,12 @@ impl FrozenText {
             return Some(original.clone());
         }
         // Exhaustion publishes no partial frontier that later queries could refine again.
-        let projected = self.project(original, outcome, &mut 4096, budget);
+        let projected = self.project(
+            original,
+            outcome,
+            &mut (4 * super::output::OUTPUT_EVENT_LIMIT),
+            budget,
+        );
         if budget.is_exhausted() {
             None
         } else {
@@ -271,15 +309,16 @@ impl FrozenText {
         remaining: &mut usize,
         budget: &mut super::work::WorkBudget,
     ) -> Option<Value> {
+        let Self(term, extra) = self;
         let before = *remaining;
-        let resolved = resolve(&self.0, outcome, remaining);
+        let resolved = resolve(term, outcome, remaining);
         if !budget.charge(before - *remaining + 1) {
             return None;
         }
         match resolved {
             Ok(text) => {
                 let mut serialized_work = 1024;
-                let serialized = serialized_term(&self.0, outcome, &mut serialized_work);
+                let serialized = serialized_term(term, outcome, &mut serialized_work);
                 if !budget.charge(1024 - serialized_work + text.len()) {
                     return None;
                 }
@@ -297,13 +336,22 @@ impl FrozenText {
                 if !budget.charge(origin_work) {
                     return None;
                 }
-                Some(Value::frozen_text(
+                let mut resolved = Value::frozen_text(
                     TextTerm::Resolved {
-                        term: Rc::clone(&self.0),
+                        term: Rc::clone(term),
                         literal: helm_schema_core::GuardValue::String(text),
                     },
                     original.inputs(),
-                ))
+                );
+                if *extra
+                    && let ValueNode::Leaf(Leaf {
+                        datum: Datum::Text(frozen),
+                        origin: _,
+                    }) = Rc::make_mut(&mut resolved.node)
+                {
+                    frozen.mark_extra_influences();
+                }
+                Some(resolved)
             }
             Err(Unresolved::Unknown) => Some(original.clone()),
             Err(Unresolved::Exhausted) => None,

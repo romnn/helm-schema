@@ -96,7 +96,11 @@ fn first_emission(
 }
 
 impl LayoutBuilder<'_> {
-    pub(super) fn place_repetitions(&mut self, context: &mut LayoutContext) {
+    pub(super) fn place_repetitions(
+        &mut self,
+        context: &mut LayoutContext,
+    ) -> ahash::AHashMap<usize, helm_schema_core::Predicate> {
+        let mut guards = ahash::AHashMap::new();
         for piece in 0..context.terms.len() {
             let Some(reference) = context.terms.get(piece) else {
                 continue;
@@ -116,15 +120,34 @@ impl LayoutBuilder<'_> {
             {
                 continue;
             }
+            let hole_guard = context
+                .skeleton
+                .segments
+                .iter()
+                .find(|segment| segment.piece == piece && segment.placeholder)
+                .map_or(helm_schema_core::Predicate::True, |segment| {
+                    super::selection_guard(&context.selections, segment.range)
+                });
             // Seal the zero-repetition layout with the real suffix. A nonempty
-            // continuation stays opaque at its zero-width position.
-            if context.replace_spelling(piece, "", None) && matches!(prefix, RepeatPrefix::Empty) {
-                context
-                    .skeleton
-                    .segments
-                    .retain(|segment| segment.piece != piece);
+            // continuation stays opaque at its zero-width position, guarded by
+            // its enclosing local choice when exact.
+            if context.replace_spelling(piece, "", None) {
+                if matches!(prefix, RepeatPrefix::Empty) {
+                    context
+                        .skeleton
+                        .segments
+                        .retain(|segment| segment.piece != piece);
+                } else if !hole_guard.contains_approximation()
+                    && self.memo.normalize(helm_schema_core::Predicate::all(vec![
+                        context.condition.clone(),
+                        hole_guard.negated(),
+                    ])) != helm_schema_core::Predicate::False
+                {
+                    guards.insert(piece, hole_guard);
+                }
             }
         }
+        guards
     }
 
     fn repetition_closes_scalar(

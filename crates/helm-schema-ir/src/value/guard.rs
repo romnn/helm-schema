@@ -33,6 +33,8 @@ pub(super) struct DecisionNode {
     queries: Rc<GuardQueries>,
     retained_work: OnceCell<Box<RetainedGuardNodes>>,
     impossible: OnceCell<bool>,
+    /// This node's canonical form in its context; it lives and dies with the node.
+    canonical_form: Cell<canonical::FormSlot>,
 }
 
 impl Drop for DecisionNode {
@@ -1708,6 +1710,7 @@ impl DecisionStore {
             queries: Rc::clone(&self.queries),
             retained_work: OnceCell::new(),
             impossible: OnceCell::new(),
+            canonical_form: Cell::new(canonical::FormSlot::Unformed),
         });
         // Keep intermediate results reusable until collection, including throughout recursive apply.
         self.working.push(Rc::clone(&node));
@@ -1840,6 +1843,7 @@ impl DecisionStore {
             coverage: Coverage::Partial,
             capability: None,
             runtime: Some(condition),
+            string_check: None,
         });
         self.select(test, yes, no)
     }
@@ -2428,15 +2432,21 @@ impl Arena {
             store.choice(&selector, &left, &right, &self.next_decision, &mut work)
         };
         let reach = join(|kind| kind == LinkKind::Branch);
-        let survival = left_tail
+        let file_survival = left_tail
             .iter()
             .chain(&right_tail)
             .any(|link| link.kind() == LinkKind::Survival)
+            .then(|| join(LinkKind::in_file_survival));
+        let prior_survival = left_tail
+            .iter()
+            .chain(&right_tail)
+            .any(|link| link.kind() == LinkKind::PriorSurvival)
             .then(|| join(|_| true));
         let mut active = common;
         for (guard, kind) in [
             (Some(reach), LinkKind::Branch),
-            (survival, LinkKind::Survival),
+            (file_survival, LinkKind::Survival),
+            (prior_survival, LinkKind::PriorSurvival),
         ] {
             let Some(guard) = guard else {
                 continue;
@@ -2587,6 +2597,7 @@ impl Arena {
             coverage,
             capability: None,
             runtime: Some(runtime),
+            string_check: None,
         });
         store.tests.insert(key, Rc::downgrade(&test));
         test
@@ -2694,6 +2705,14 @@ impl Arena {
 mod tests;
 
 impl RuntimeGuard {
+    pub(super) fn identity_key(&self) -> u64 {
+        match self {
+            Self::False => 0,
+            Self::True => 1,
+            Self::Branch(node) => node.id.wrapping_add(2),
+        }
+    }
+
     pub(super) fn freeze_requirement(
         &self,
         scope: &super::consumption::RequirementScope,

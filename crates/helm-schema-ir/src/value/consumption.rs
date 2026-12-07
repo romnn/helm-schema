@@ -148,6 +148,46 @@ pub(crate) struct ConsumptionKey {
 }
 
 impl Consumption {
+    /// Freezes each distinct demand occurrence once, sharing frozen requirement guards within
+    /// each decision scope without merging distinct runtime guards before freezing.
+    pub(super) fn freeze_histories<'a>(
+        histories: impl Iterator<Item = &'a super::history::History<Self>>,
+    ) -> Vec<FrozenConsumption> {
+        let mut seen = ahash::AHashSet::new();
+        let mut guards_by_scope = ahash::AHashMap::new();
+        super::history::History::shared_items(histories)
+            .filter(|occurrence| {
+                let Self {
+                    path,
+                    domain,
+                    guard,
+                    validity,
+                    activation,
+                    scope,
+                    scope_identity,
+                    binder,
+                } = occurrence;
+                seen.insert((
+                    path,
+                    domain,
+                    guard.identity_key(),
+                    validity,
+                    activation,
+                    scope,
+                    scope_identity.address(),
+                    binder,
+                ))
+            })
+            .map(|occurrence| {
+                let guards = guards_by_scope
+                    .entry(occurrence.scope_identity.address())
+                    .or_default();
+                let mut remaining = MAX_REQUIREMENT_FREEZE_WORK;
+                occurrence.freeze(&mut remaining, guards)
+            })
+            .collect()
+    }
+
     pub(super) fn opaque_document_member_host(
         &self,
     ) -> Option<(
@@ -311,6 +351,7 @@ impl FrozenRequirementEntry {
 }
 
 struct MappedRequirementEntry {
+    original: std::sync::Arc<FrozenRequirementGuard>,
     guard: std::sync::Arc<FrozenRequirementGuard>,
     work: usize,
 }
@@ -917,18 +958,20 @@ impl FrozenRequirementGuard {
     }
 
     fn map_paths(
-        &self,
+        self: &std::sync::Arc<Self>,
         map: &mut impl FnMut(ValuesPath) -> ValuesPath,
         remaining: &mut usize,
         memo: &mut ahash::AHashMap<*const Self, MappedRequirementEntry>,
     ) -> Option<std::sync::Arc<Self>> {
         let initial = *remaining;
-        if let Some(mapped) = memo.get(&std::ptr::from_ref(self)) {
+        let ptr = std::sync::Arc::as_ptr(self);
+        if let Some(mapped) = memo.get(&ptr) {
+            debug_assert!(std::sync::Arc::ptr_eq(&mapped.original, self));
             *remaining = remaining.checked_sub(mapped.work)?;
             return Some(std::sync::Arc::clone(&mapped.guard));
         }
         *remaining = remaining.checked_sub(1)?;
-        let mapped = std::sync::Arc::new(match self {
+        let mapped = std::sync::Arc::new(match self.as_ref() {
             Self::Unknown(scope) => Self::Unknown(scope.clone()),
             Self::False => Self::False,
             Self::True => Self::True,
@@ -945,8 +988,9 @@ impl FrozenRequirementGuard {
             },
         });
         memo.insert(
-            std::ptr::from_ref(self),
+            ptr,
             MappedRequirementEntry {
+                original: std::sync::Arc::clone(self),
                 guard: std::sync::Arc::clone(&mapped),
                 work: initial - *remaining,
             },
@@ -1220,9 +1264,9 @@ pub(crate) fn map_consumption_paths(
     consumptions: &mut [FrozenConsumption],
     map: &mut impl FnMut(ValuesPath) -> ValuesPath,
     shared: bool,
+    mapped_validities: &mut helm_schema_core::ValidityMapping,
 ) {
     let mut memo = ahash::AHashMap::new();
-    let mut validities = ahash::AHashMap::<u64, helm_schema_core::Validity>::new();
     for consumption in consumptions.iter_mut() {
         let FrozenConsumption {
             path,
@@ -1236,10 +1280,7 @@ pub(crate) fn map_consumption_paths(
         } = consumption;
         if let Some(node) = validity {
             *node = if shared {
-                validities
-                    .entry(node.key())
-                    .or_insert_with(|| node.map_value_paths(map))
-                    .clone()
+                node.map_value_paths_in(map, mapped_validities)
             } else {
                 node.map_value_paths(map)
             };

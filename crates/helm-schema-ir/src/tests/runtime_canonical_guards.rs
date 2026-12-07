@@ -1,33 +1,61 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use ahash::AHashMap;
 use color_eyre::eyre;
 use helm_schema_core::Predicate;
 use test_util::prelude::sim_assert_eq;
 
 use super::{
-    CanonicalGuards, FALSE, FormNode, MAX_CANONICAL_NODES, MAX_CANONICAL_WORK, Polar, TRUE,
+    CanonicalGuards, FALSE, FormNode, FormSlot, MAX_CANONICAL_NODES, MAX_CANONICAL_WORK, Polar,
+    TRUE,
 };
 use crate::value::{Arena, Coverage, DecisionEdge, FrozenTest, State, Value, guard::RuntimeGuard};
 
+#[derive(Default)]
+struct LegacyTables {
+    tables: CanonicalGuards,
+    forms: AHashMap<u64, Option<u32>>,
+}
+
+impl LegacyTables {
+    fn known(&self, guard: &RuntimeGuard) -> Option<u32> {
+        match guard {
+            RuntimeGuard::False => Some(FALSE),
+            RuntimeGuard::True => Some(TRUE),
+            RuntimeGuard::Branch(node) => self.forms.get(&node.id).copied().flatten(),
+        }
+    }
+
+    fn start_query(&mut self) {
+        if self.tables.nodes.len() >= MAX_CANONICAL_NODES {
+            self.tables.nodes.clear();
+            self.tables.unique.clear();
+            self.forms.retain(|_, form| form.is_none());
+            self.tables.composed.clear();
+            self.tables.compatible.clear();
+        }
+    }
+}
+
 fn legacy_compose(
-    tables: &mut CanonicalGuards,
+    legacy: &mut LegacyTables,
     decision: u64,
     parts: [Option<&RuntimeGuard>; 3],
 ) -> Option<u32> {
     let mut forms = [FALSE; 3];
     for (slot, part) in forms.iter_mut().zip(parts) {
         *slot = if let Some(part) = part {
-            tables.known(part)?
+            legacy.known(part)?
         } else {
-            tables.make(decision, FALSE, TRUE)
+            legacy.tables.make(decision, FALSE, TRUE)
         };
     }
-    tables.ite(forms, &mut { MAX_CANONICAL_WORK })
+    legacy.tables.ite(forms, &mut { MAX_CANONICAL_WORK })
 }
 
 fn legacy_form(
-    tables: &mut CanonicalGuards,
+    legacy: &mut LegacyTables,
     guard: &RuntimeGuard,
     context: *const super::super::GuardQueries,
 ) -> Option<u32> {
@@ -39,7 +67,7 @@ fn legacy_form(
         if !std::ptr::eq(Rc::as_ptr(&node.queries), context) {
             return None;
         }
-        if tables.forms.contains_key(&node.id) {
+        if legacy.forms.contains_key(&node.id) {
             continue;
         }
         let parts = [node.test.runtime.as_ref(), Some(&node.yes), Some(&node.no)];
@@ -48,21 +76,21 @@ fn legacy_form(
             pending.extend(parts.into_iter().flatten().map(|part| (part, false)));
             continue;
         }
-        let form = legacy_compose(tables, node.test.id, parts);
-        tables.forms.insert(node.id, form);
+        let form = legacy_compose(legacy, node.test.id, parts);
+        legacy.forms.insert(node.id, form);
     }
-    tables.known(guard)
+    legacy.known(guard)
 }
 
 fn legacy_compatible(
-    tables: &mut CanonicalGuards,
+    legacy: &mut LegacyTables,
     [(left, left_value), (right, right_value)]: [(&RuntimeGuard, bool); 2],
     context: *const super::super::GuardQueries,
 ) -> Option<bool> {
-    tables.start_query();
-    let left = legacy_form(tables, left, context)?;
-    let right = legacy_form(tables, right, context)?;
-    tables.joint(
+    legacy.start_query();
+    let left = legacy_form(legacy, left, context)?;
+    let right = legacy_form(legacy, right, context)?;
+    legacy.tables.joint(
         Polar {
             form: left,
             value: left_value,
@@ -80,10 +108,10 @@ fn node_shape(node: &FormNode) -> (u64, u32, u32) {
     (decision, no, yes)
 }
 
-fn assert_same_tables(actual: &CanonicalGuards, expected: &CanonicalGuards) {
+fn assert_same_tables(actual: &CanonicalGuards, expected: &LegacyTables, guards: &[&RuntimeGuard]) {
     sim_assert_eq!(
         have: actual.nodes.iter().map(node_shape).collect::<Vec<_>>(),
-        want: expected.nodes.iter().map(node_shape).collect::<Vec<_>>(),
+        want: expected.tables.nodes.iter().map(node_shape).collect::<Vec<_>>(),
     );
     let unique = |tables: &CanonicalGuards| {
         tables
@@ -92,8 +120,20 @@ fn assert_same_tables(actual: &CanonicalGuards, expected: &CanonicalGuards) {
             .map(|(node, form)| (node_shape(node), *form))
             .collect::<BTreeMap<_, _>>()
     };
-    sim_assert_eq!(have: unique(actual), want: unique(expected));
-    sim_assert_eq!(have: &actual.forms, want: &expected.forms);
+    sim_assert_eq!(have: unique(actual), want: unique(&expected.tables));
+    for guard in guards {
+        if let RuntimeGuard::Branch(node) = guard {
+            let recorded = match actual.recorded(node) {
+                FormSlot::Unformed => None,
+                FormSlot::Exhausted => Some(None),
+                FormSlot::Formed { form, .. } => Some(Some(form)),
+            };
+            sim_assert_eq!(
+                have: recorded,
+                want: expected.forms.get(&node.id).copied(),
+            );
+        }
+    }
     // Each memoized composition keeps its answer and its full cold charge.
     let composed = |tables: &CanonicalGuards| {
         tables
@@ -109,7 +149,7 @@ fn assert_same_tables(actual: &CanonicalGuards, expected: &CanonicalGuards) {
             })
             .collect::<BTreeMap<_, _>>()
     };
-    sim_assert_eq!(have: composed(actual), want: composed(expected));
+    sim_assert_eq!(have: composed(actual), want: composed(&expected.tables));
 }
 
 fn atom(arena: &Arena) -> (Rc<FrozenTest>, RuntimeGuard) {
@@ -131,7 +171,7 @@ fn ordered_atoms_preserve_legacy_composition_tables() {
     let false_guard = RuntimeGuard::False;
     let true_guard = RuntimeGuard::True;
     let mut actual = CanonicalGuards::default();
-    let mut expected = CanonicalGuards::default();
+    let mut expected = LegacyTables::default();
     for guard in [&low, &high] {
         sim_assert_eq!(
             have: actual.form(guard, context),
@@ -158,7 +198,7 @@ fn ordered_atoms_preserve_legacy_composition_tables() {
             have: actual.compose(decision, parts),
             want: legacy_compose(&mut expected, decision, parts),
         );
-        assert_same_tables(&actual, &expected);
+        assert_same_tables(&actual, &expected, &[&low, &high]);
     }
 }
 
@@ -169,7 +209,7 @@ fn compatibility_preserves_tables_through_resets_aliases_and_repeated_roots() {
     let context = Rc::as_ptr(&arena.guards.borrow().queries);
     let (old_test, old_atom) = atom(arena);
     let mut actual = CanonicalGuards::default();
-    let mut expected = CanonicalGuards::default();
+    let mut expected = LegacyTables::default();
     let mut resets = 0;
     for index in 0..100 {
         let (_, atom) = atom(arena);
@@ -198,7 +238,11 @@ fn compatibility_preserves_tables_through_resets_aliases_and_repeated_roots() {
                 have: actual.compatible(operands, context),
                 want: legacy_compatible(&mut expected, operands, context),
             );
-            assert_same_tables(&actual, &expected);
+            assert_same_tables(
+                &actual,
+                &expected,
+                &[&old_atom, &ordered, &unordered, &alias],
+            );
         }
     }
     assert!(resets > 0);
@@ -217,23 +261,23 @@ fn cached_forms_keep_exhaustion_and_check_context_before_identity() -> eyre::Res
     };
     sim_assert_eq!(have: local_guard.id(), want: foreign_guard.id());
     let mut actual = CanonicalGuards::default();
-    let mut expected = CanonicalGuards::default();
+    let mut expected = LegacyTables::default();
     sim_assert_eq!(
         have: actual.form(&local_guard, context),
         want: legacy_form(&mut expected, &local_guard, context),
     );
     sim_assert_eq!(have: actual.form(&foreign_guard, context), want: None);
     sim_assert_eq!(have: legacy_form(&mut expected, &foreign_guard, context), want: None);
-    actual.forms.insert(node.id, None);
+    actual.record(node, None);
     expected.forms.insert(node.id, None);
     sim_assert_eq!(have: actual.form(&local_guard, context), want: None);
     sim_assert_eq!(have: legacy_form(&mut expected, &local_guard, context), want: None);
-    assert_same_tables(&actual, &expected);
+    assert_same_tables(&actual, &expected, &[&local_guard]);
     Ok(())
 }
 
 #[test]
-fn exhausted_form_survives_reset_and_skips_unneeded_sibling() {
+fn exhausted_form_survives_reset_and_skips_unneeded_sibling() -> eyre::Result<()> {
     let state = State::new(Value::nil());
     let arena = &state.heap.arena;
     let context = Rc::as_ptr(&arena.guards.borrow().queries);
@@ -244,13 +288,20 @@ fn exhausted_form_survives_reset_and_skips_unneeded_sibling() {
         .guards
         .borrow_mut()
         .select(split, sibling.clone(), exhausted.clone());
+    let RuntimeGuard::Branch(exhausted_node) = &exhausted else {
+        eyre::bail!("expected an ordinary atom");
+    };
+    let RuntimeGuard::Branch(sibling_node) = &sibling else {
+        eyre::bail!("expected an ordinary atom");
+    };
     let mut tables = CanonicalGuards::default();
-    tables.forms.insert(exhausted.id(), None);
+    tables.record(exhausted_node, None);
     for decision in 0..MAX_CANONICAL_NODES {
         tables.make(decision as u64, FALSE, TRUE);
     }
     tables.start_query();
-    sim_assert_eq!(have: tables.forms.get(&exhausted.id()), want: Some(&None));
+    sim_assert_eq!(have: tables.recorded(exhausted_node), want: FormSlot::Exhausted);
     sim_assert_eq!(have: tables.form(&guard, context), want: None);
-    assert!(!tables.forms.contains_key(&sibling.id()));
+    sim_assert_eq!(have: tables.recorded(sibling_node), want: FormSlot::Unformed);
+    Ok(())
 }

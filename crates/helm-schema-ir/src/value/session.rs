@@ -173,15 +173,15 @@ fn execute_chart_files(
             .unwrap_or(&root);
         // Each chart instance's run of files allocates within its own bound, as when every
         // chart was a render of its own.
+        let enabled = chart.map_or(&helm_schema_core::Predicate::True, |chart| &chart.enabled);
         let instance = chart.map(|chart| chart.namespace.as_str());
         if executing != Some(instance) {
             executing = Some(instance);
             leave_instance(&mut states);
             if let Some(state) = states.first() {
-                begin_instance(state);
+                begin_instance(state, enabled);
             }
         }
-        let enabled = chart.map_or(&helm_schema_core::Predicate::True, |chart| &chart.enabled);
         let mut execution = if *enabled == helm_schema_core::Predicate::True {
             execute_file(&mut states, source, context, &executor, &file_catalogs)
         } else {
@@ -211,24 +211,29 @@ fn execute_activated_file(
 ) -> FileExecution {
     let mut skipped = Vec::new();
     let mut active = Vec::new();
+    let test = states.first().map(|state| {
+        state
+            .heap
+            .arena
+            .decision(enabled.clone(), enabled.negated(), super::Coverage::Exact)
+    });
     for state in std::mem::take(states) {
-        let test =
-            state
-                .heap
-                .arena
-                .decision(enabled.clone(), enabled.negated(), super::Coverage::Exact);
-        let mut disabled = state.fork(Rc::clone(&test), false);
+        let Some(test) = test.as_ref() else {
+            break;
+        };
+        let mut disabled = state.fork(Rc::clone(test), false);
         if !disabled.path_is_infeasible() {
             // The skipped continuation leaves the file as an executed one does.
             clear_file(&mut disabled);
             skipped.push(disabled);
         }
-        let enabled = state.fork(test, true);
+        let enabled = state.fork(Rc::clone(test), true);
         if !enabled.path_is_infeasible() {
             active.push(enabled);
         }
     }
-    let execution = execute_file(&mut active, source, context, executor, file_catalogs);
+    let execution =
+        execute_file_inner(&mut active, source, context, executor, file_catalogs, false);
     active.extend(skipped);
     *states = join_file_states(active);
     execution
@@ -239,19 +244,30 @@ fn execute_activated_file(
 /// run's checks then refine only its own files, as when every chart was a render of its own.
 fn leave_instance(states: &mut [State]) {
     for state in states {
-        if let Some(active) = state.active.without(super::path::LinkKind::Survival) {
+        if let Some(active) = state.active.without_survivals() {
             state.active = active;
         }
     }
 }
 
+/// Marks current-file survival links as prior-file survivals so later files in the same instance
+/// keep their feasibility refinement without re-importing them into later files' abort proofs.
+fn archive_file_survivals(states: &mut [State]) {
+    for state in states {
+        state.active.archive_survivals();
+    }
+}
+
 /// Starts a chart instance's run of files: its allocation bound counts only its own
 /// allocations, and its requirements fold apart from every other instance's.
-fn begin_instance(state: &State) {
+fn begin_instance(state: &State, enabled: &helm_schema_core::Predicate) {
     let arena = &state.heap.arena;
     arena
         .instance_object_base
         .set(state.heap.version.object_count());
+    arena
+        .instance_enabled
+        .replace((*enabled != helm_schema_core::Predicate::True).then(|| enabled.clone()));
     arena
         .requirement_identity
         .replace(super::consumption::RequirementScope::default());
@@ -272,7 +288,16 @@ fn owning_chart<'a>(
 }
 
 /// Reconverges the enabled and skipped continuations of one file.
-fn join_file_states(active: Vec<State>) -> Vec<State> {
+fn join_file_states(mut active: Vec<State>) -> Vec<State> {
+    // Settle survival across enabled and skipped continuations together before reconverging so
+    // the instance activation split stays a Branch while inner abort survivals settle beneath it.
+    {
+        let mut paths = active
+            .iter_mut()
+            .map(|state| &mut state.active)
+            .collect::<Vec<_>>();
+        super::path::settle_survival(&super::path::Path::default(), &mut paths);
+    }
     let joined = super::control::reconverge(
         active
             .into_iter()
@@ -293,6 +318,7 @@ fn join_file_states(active: Vec<State>) -> Vec<State> {
         .map(|state| &mut state.active)
         .collect::<Vec<_>>();
     super::path::settle_survival(&super::path::Path::default(), &mut paths);
+    archive_file_survivals(&mut states);
     states
 }
 
@@ -473,6 +499,17 @@ fn execute_file(
     executor: &Executor<'_>,
     file_catalogs: &BTreeMap<String, Value>,
 ) -> FileExecution {
+    execute_file_inner(states, source, root, executor, file_catalogs, true)
+}
+
+fn execute_file_inner(
+    states: &mut Vec<State>,
+    source: &ParsedTemplateSource,
+    root: &Value,
+    executor: &Executor<'_>,
+    file_catalogs: &BTreeMap<String, Value>,
+    settle: bool,
+) -> FileExecution {
     let mut programs = BTreeMap::new();
     let output = if source.name.ends_with("NOTES.txt") {
         super::FileOutput::Text
@@ -518,11 +555,14 @@ fn execute_file(
         })
         .collect();
     // Later files need no condition that every surviving continuation took.
-    let mut paths = states
-        .iter_mut()
-        .map(|state| &mut state.active)
-        .collect::<Vec<_>>();
-    super::path::settle_survival(&super::path::Path::default(), &mut paths);
+    if settle {
+        let mut paths = states
+            .iter_mut()
+            .map(|state| &mut state.active)
+            .collect::<Vec<_>>();
+        super::path::settle_survival(&super::path::Path::default(), &mut paths);
+        archive_file_survivals(states);
+    }
     // Sealing needs completeness and recorded evidence, not execution counters.
     for exit in &mut exits {
         let state = &mut exit.state;

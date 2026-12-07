@@ -945,3 +945,79 @@ fn textual_notes_projection_preserves_read_coverage_without_render_facts() -> ey
     sim_assert_eq!(have: evidence.provider_schema_uses, want: Vec::<helm_schema_core::ProviderSchemaUse>::new());
     Ok(())
 }
+
+#[test]
+fn pathless_global_failure_projection_is_invariant_under_predicate_pointer_sharing() {
+    fn build_chain(shared: bool) -> Predicate {
+        let mut current = Predicate::all(vec![
+            Predicate::truthy_path("sub.global.image.registry"),
+            Predicate::truthy_path("sub.global.image.repository"),
+        ]);
+        // 13 levels of binary conjunction gives 2^13 > 4096 tree nodes with only 14 distinct
+        // structural nodes, so pointer-identity memoization exhausts the 4096 budget when
+        // structurally equal subtrees are not pointer-shared.
+        for level in 0..13 {
+            let other = if shared {
+                current.clone()
+            } else {
+                rebuild_unshared(&current)
+            };
+            let distinct = Predicate::truthy_path(format!("sub.local.flag{level}"));
+            current = Predicate::And(vec![current, other, distinct]);
+        }
+        current
+    }
+
+    fn rebuild_unshared(predicate: &Predicate) -> Predicate {
+        match predicate.kind() {
+            helm_schema_core::PredicateKind::True => Predicate::True,
+            helm_schema_core::PredicateKind::False => Predicate::False,
+            helm_schema_core::PredicateKind::Guard(guard) => Predicate::from(guard.clone()),
+            helm_schema_core::PredicateKind::Not(inner) => {
+                Predicate::Not(Box::new(rebuild_unshared(inner)))
+            }
+            helm_schema_core::PredicateKind::And(parts) => {
+                Predicate::And(parts.iter().map(rebuild_unshared).collect())
+            }
+            helm_schema_core::PredicateKind::Or(parts) => {
+                Predicate::Or(parts.iter().map(rebuild_unshared).collect())
+            }
+            helm_schema_core::PredicateKind::Approximate {
+                marker,
+                paths,
+                role,
+                sound_subset,
+            } => Predicate::Approximate(
+                marker.to_owned(),
+                paths.clone(),
+                role,
+                sound_subset.map(|subset| Box::new(rebuild_unshared(subset))),
+            ),
+        }
+    }
+
+    let shared_pred = Predicate::Or(vec![
+        Predicate::And(vec![build_chain(true), Predicate::truthy_path("sub.a")]),
+        Predicate::And(vec![build_chain(true), Predicate::truthy_path("sub.b")]),
+    ]);
+    let unshared_pred = rebuild_unshared(&shared_pred);
+
+    let project = |predicate: Predicate| {
+        let mut contract = ContractIr::default();
+        contract.add_terminal_fail_condition(predicate);
+        contract.project_dependency_global_contracts(&["sub".to_string()]);
+        contract
+            .finalize()
+            .into_schema_signals()
+            .terminal_clauses()
+            .to_vec()
+    };
+
+    let shared_clauses = project(shared_pred);
+    let unshared_clauses = project(unshared_pred);
+    assert!(
+        !shared_clauses.is_empty(),
+        "shared structural DAG should project within budget"
+    );
+    sim_assert_eq!(have: unshared_clauses, want: shared_clauses);
+}

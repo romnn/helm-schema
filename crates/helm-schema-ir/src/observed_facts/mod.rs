@@ -16,14 +16,23 @@ pub(crate) struct ObservedResource {
 }
 
 impl ObservedResource {
-    fn map_value_paths(&mut self, map: &mut impl FnMut(ValuesPath) -> ValuesPath, shared: bool) {
+    fn map_value_paths(
+        &mut self,
+        map: &mut impl FnMut(ValuesPath) -> ValuesPath,
+        shared: bool,
+        mapped: &mut helm_schema_core::ValidityMapping,
+    ) {
         let Self {
             condition,
             validity,
             resource,
         } = self;
         if let Some(head) = validity {
-            *head = head.map_value_paths(map);
+            *head = if shared {
+                head.map_value_paths_in(map, mapped)
+            } else {
+                head.map_value_paths(map)
+            };
         }
         *condition = if shared {
             condition.clone().map_value_paths_shared(map)
@@ -107,8 +116,12 @@ impl ObservedFacts {
             .extend(hints.iter().cloned());
     }
 
-    pub(crate) fn map_value_paths<F>(&mut self, map: &mut F, shared: bool)
-    where
+    pub(crate) fn map_value_paths_in<F>(
+        &mut self,
+        map: &mut F,
+        shared: bool,
+        mapped_validities: &mut helm_schema_core::ValidityMapping,
+    ) where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
         let Self {
@@ -125,11 +138,11 @@ impl ObservedFacts {
             captures,
             consumptions,
         } = self;
-        crate::value::map_consumption_paths(consumptions, map, shared);
+        crate::value::map_consumption_paths(consumptions, map, shared, mapped_validities);
         *resources = std::mem::take(resources)
             .into_iter()
             .map(|mut resource| {
-                resource.map_value_paths(map, shared);
+                resource.map_value_paths(map, shared, mapped_validities);
                 resource
             })
             .collect();
@@ -162,7 +175,13 @@ impl ObservedFacts {
                     .into_iter()
                     .map(|guard| guard.map_value_paths(map))
                     .collect(),
-                validity: fact.validity.map(|head| head.map_value_paths(map)),
+                validity: fact.validity.map(|head| {
+                    if shared {
+                        head.map_value_paths_in(map, mapped_validities)
+                    } else {
+                        head.map_value_paths(map)
+                    }
+                }),
                 source: crate::ValuesDefaultSource {
                     target_path: map(fact.source.target_path),
                     source_path: map(fact.source.source_path),
@@ -188,27 +207,40 @@ impl ObservedFacts {
                 source_path: map(fact.source_path),
             })
             .collect();
-        *captures = std::mem::take(captures)
-            .into_iter()
-            .map(|mut capture| {
-                capture.conjunction = capture
-                    .conjunction
-                    .into_iter()
-                    .map(|predicate| {
-                        if shared {
-                            predicate.map_value_paths_shared(map)
-                        } else {
-                            predicate.map_value_paths(map)
-                        }
-                    })
-                    .collect();
-                capture.ranged.map_value_paths(map);
-                capture.kind.map_value_paths(map);
-                capture
-            })
-            .collect();
+        *captures = map_fail_captures(std::mem::take(captures), map, shared);
     }
+}
 
+fn map_fail_captures<F>(
+    captures: BTreeSet<FailCapture>,
+    map: &mut F,
+    shared: bool,
+) -> BTreeSet<FailCapture>
+where
+    F: FnMut(ValuesPath) -> ValuesPath,
+{
+    captures
+        .into_iter()
+        .map(|mut capture| {
+            capture.conjunction = capture
+                .conjunction
+                .into_iter()
+                .map(|predicate| {
+                    if shared {
+                        predicate.map_value_paths_shared(map)
+                    } else {
+                        predicate.map_value_paths(map)
+                    }
+                })
+                .collect();
+            capture.ranged.map_value_paths(map);
+            capture.kind.map_value_paths(map);
+            capture
+        })
+        .collect()
+}
+
+impl ObservedFacts {
     #[tracing::instrument(skip_all, level = "debug")]
     pub(crate) fn absorb(&mut self, other: &Self) {
         let Self {

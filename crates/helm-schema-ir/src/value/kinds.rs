@@ -248,7 +248,7 @@ fn validate_parameter_inner(
     form: super::ArgumentForm,
     remaining: &mut usize,
 ) -> ParameterPlan {
-    use super::{Coverage, ValueNode};
+    use super::ValueNode;
 
     let Some(expected) = expected.filter(|kind| *kind != GoType::Unknown) else {
         return ParameterPlan::accepted(state, value);
@@ -305,34 +305,68 @@ fn validate_parameter_inner(
     {
         return validate_selected_parameter(state, value, decision, expected, form, remaining);
     }
-    let accepted = if let Some(path) = consumed.identity() {
-        let predicate =
-            input_type_domain(path, expected).map_or(Predicate::False, |domain| domain.possible);
-        if allows_nil && matches!(expected, GoType::Map | GoType::Slice | GoType::Nil) {
-            Predicate::Or(vec![predicate, input_nil_predicate(path)]).normalize_boolean()
-        } else {
-            predicate
-        }
-    } else {
-        return ParameterPlan::accepted(state, value);
-    };
-    let value = if let Some(path) = consumed.identity() {
-        let refined = refined_parameter(&consumed, expected);
+    validate_unknown_parameter(state, value, &consumed, expected, allows_nil)
+}
+
+fn validate_unknown_parameter(
+    state: &mut super::State,
+    value: super::Value,
+    consumed: &super::Value,
+    expected: GoType,
+    allows_nil: bool,
+) -> ParameterPlan {
+    use super::{Coverage, ValueNode};
+
+    if matches!(
+        consumed.node.as_ref(),
+        ValueNode::Leaf(super::Leaf {
+            datum: super::Datum::Unknown(super::UnknownValue {
+                types: super::TypeCoverage::InputNonMap,
+                aliases: _,
+            }),
+            origin: _,
+        })
+    ) && expected == GoType::Map
+    {
         if allows_nil && let Some(nil) = parameter_nil(expected) {
-            let absent = input_nil_predicate(path);
-            super::Value::select(
-                state
+            let Some(path) = consumed.identity() else {
+                return ParameterPlan::accepted(state, nil);
+            };
+            let accepted = input_nil_predicate(path);
+            let rejected = accepted.negated();
+            return ParameterPlan {
+                value: nil,
+                success: state
                     .heap
                     .arena
-                    .decision(absent.clone(), absent.negated(), Coverage::Exact),
-                nil,
-                refined,
-            )
-        } else {
-            refined
+                    .decision(accepted, rejected, Coverage::Exact),
+            };
         }
+        return ParameterPlan::rejected(state, value);
+    }
+    let Some(path) = consumed.identity() else {
+        return ParameterPlan::accepted(state, value);
+    };
+    let predicate =
+        input_type_domain(path, expected).map_or(Predicate::False, |domain| domain.possible);
+    let accepted = if allows_nil && matches!(expected, GoType::Map | GoType::Slice | GoType::Nil) {
+        Predicate::Or(vec![predicate, input_nil_predicate(path)]).normalize_boolean()
     } else {
-        value
+        predicate
+    };
+    let refined = refined_parameter(consumed, expected);
+    let value = if allows_nil && let Some(nil) = parameter_nil(expected) {
+        let absent = input_nil_predicate(path);
+        super::Value::select(
+            state
+                .heap
+                .arena
+                .decision(absent.clone(), absent.negated(), Coverage::Exact),
+            nil,
+            refined,
+        )
+    } else {
+        refined
     };
     let rejected = accepted.negated();
     ParameterPlan {
@@ -684,8 +718,8 @@ pub(super) fn descriptor(
     function: &str,
     arguments: &[super::Value],
 ) -> super::Value {
-    use super::{Coverage, Value};
-    use helm_schema_core::{Guard, GuardValue};
+    use super::Value;
+    use helm_schema_core::GuardValue;
     let Some(value) = arguments.last() else {
         return Value::unknown();
     };
@@ -712,78 +746,104 @@ pub(super) fn descriptor(
     if let Some(name) = name {
         return Value::literal(GuardValue::Bool(name == expected));
     }
-    if let Some(path) = value.identity() {
-        let schema_type = match expected.as_str() {
-            "bool" => Some("boolean"),
-            "string" => Some("string"),
-            "map" if kind_only => Some("object"),
-            "map[string]interface {}" if !kind_only => Some("object"),
-            "slice" if kind_only => Some("array"),
-            "[]interface {}" if !kind_only => Some("array"),
-            _ => None,
-        };
-        let predicate = if let Some(schema_type) = schema_type {
-            Some(Predicate::from(Guard::TypeIs {
-                path: path.clone(),
-                schema_type: schema_type.to_owned(),
-            }))
-        } else if expected == if kind_only { "invalid" } else { "<nil>" } {
-            Some(
-                Predicate::Or(vec![
-                    Predicate::from(Guard::Eq {
-                        path: path.clone(),
-                        value: GuardValue::Null,
-                    }),
-                    Predicate::from(Guard::Absent { path: path.clone() }),
-                ])
-                .normalize_boolean(),
-            )
-        } else if matches!(expected.as_str(), "float64" | "int64") {
-            let kind = if expected == "float64" {
-                GoType::Float64
-            } else {
-                GoType::Int64
-            };
-            if let Some(domain) = input_type_domain(path, kind) {
-                let unknown = refined_parameter(
-                    &Value::influenced(value.inputs(), lost!(flat Descriptor)),
-                    GoType::Bool,
-                );
-                let false_arm = Value::select(
-                    state.heap.arena.decision(
-                        domain.possible.negated(),
-                        domain.possible.clone(),
-                        super::Coverage::Exact,
-                    ),
-                    Value::literal(GuardValue::Bool(false)),
-                    unknown,
-                );
-                return Value::select(
-                    state.heap.arena.decision(
-                        domain.certain.clone(),
-                        domain.certain.negated(),
-                        super::Coverage::Exact,
-                    ),
-                    Value::literal(GuardValue::Bool(true)),
-                    false_arm,
-                );
-            }
-            None
-        } else {
-            Some(Predicate::False)
-        };
-        if let Some(predicate) = predicate {
-            return Value::select(
-                state
-                    .heap
-                    .arena
-                    .decision(predicate.clone(), predicate.negated(), Coverage::Exact),
-                Value::literal(GuardValue::Bool(true)),
-                Value::literal(GuardValue::Bool(false)),
-            );
-        }
+    if let Some(path) = value.identity()
+        && let Some(selected) = descriptor_for_input(state, value, path, expected, kind_only)
+    {
+        return selected;
+    }
+    if expected == "string" {
+        let decision = state
+            .heap
+            .arena
+            .string_check_decision(std::rc::Rc::clone(&value.node));
+        return Value::select(
+            decision,
+            Value::literal(GuardValue::Bool(true)),
+            Value::literal(GuardValue::Bool(false)),
+        )
+        .with_influences(value.inputs(), lost!(flat Descriptor));
     }
     Value::influenced(value.inputs(), lost!(flat Descriptor))
+}
+
+fn descriptor_for_input(
+    state: &super::State,
+    value: &super::Value,
+    path: &helm_schema_core::ValuesPath,
+    expected: &str,
+    kind_only: bool,
+) -> Option<super::Value> {
+    use super::{Coverage, Value};
+    use helm_schema_core::{Guard, GuardValue};
+    let schema_type = match expected {
+        "bool" => Some("boolean"),
+        "string" => Some("string"),
+        "map" if kind_only => Some("object"),
+        "map[string]interface {}" if !kind_only => Some("object"),
+        "slice" if kind_only => Some("array"),
+        "[]interface {}" if !kind_only => Some("array"),
+        _ => None,
+    };
+    let predicate = if let Some(schema_type) = schema_type {
+        Some(Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: schema_type.to_owned(),
+        }))
+    } else if expected == if kind_only { "invalid" } else { "<nil>" } {
+        Some(
+            Predicate::Or(vec![
+                Predicate::from(Guard::Eq {
+                    path: path.clone(),
+                    value: GuardValue::Null,
+                }),
+                Predicate::from(Guard::Absent { path: path.clone() }),
+            ])
+            .normalize_boolean(),
+        )
+    } else if matches!(expected, "float64" | "int64") {
+        let kind = if expected == "float64" {
+            GoType::Float64
+        } else {
+            GoType::Int64
+        };
+        if let Some(domain) = input_type_domain(path, kind) {
+            let unknown = refined_parameter(
+                &Value::influenced(value.inputs(), lost!(flat Descriptor)),
+                GoType::Bool,
+            );
+            let false_arm = Value::select(
+                state.heap.arena.decision(
+                    domain.possible.negated(),
+                    domain.possible.clone(),
+                    super::Coverage::Exact,
+                ),
+                Value::literal(GuardValue::Bool(false)),
+                unknown,
+            );
+            return Some(Value::select(
+                state.heap.arena.decision(
+                    domain.certain.clone(),
+                    domain.certain.negated(),
+                    super::Coverage::Exact,
+                ),
+                Value::literal(GuardValue::Bool(true)),
+                false_arm,
+            ));
+        }
+        None
+    } else {
+        Some(Predicate::False)
+    };
+    predicate.map(|predicate| {
+        Value::select(
+            state
+                .heap
+                .arena
+                .decision(predicate.clone(), predicate.negated(), Coverage::Exact),
+            Value::literal(GuardValue::Bool(true)),
+            Value::literal(GuardValue::Bool(false)),
+        )
+    })
 }
 
 fn descriptor_name(value: &super::Value, kind_only: bool) -> Option<&'static str> {

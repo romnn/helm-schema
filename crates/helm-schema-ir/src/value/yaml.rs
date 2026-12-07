@@ -181,10 +181,16 @@ pub(super) struct Layout {
     documents: Vec<DocumentLayout>,
     terms: Vec<NodeRef>,
     placeholders: usize,
-    invalid: Predicate,
+    invalid: Vec<QuotedFailure>,
     local_unknown: Predicate,
     /// Whether skeleton offsets map back to template source.
     source_mapped: bool,
+}
+
+#[derive(Clone, Debug)]
+struct QuotedFailure {
+    key: Predicate,
+    condition: Predicate,
 }
 
 #[derive(Clone, Debug)]
@@ -194,6 +200,7 @@ struct DocumentLayout {
     offset: usize,
     scope: Span,
     condition: Predicate,
+    validity: Option<Validity>,
     boundaries: Vec<PrefixBoundary>,
     selections: Vec<SelectedSpan>,
     serializations: Vec<SerializationSite>,
@@ -316,6 +323,7 @@ impl<'a> PlacedTerm<'a> {
                         coverage,
                         capability: _,
                         runtime: _,
+                        string_check: _,
                     } = decision.as_ref();
                     if *coverage != Coverage::Exact
                         || when_true.contains_approximation()
@@ -731,14 +739,59 @@ impl<'a> PlacedDocument<'a> {
         })
     }
 
+    fn ancestor_selection_guard(&self, node: NodeIx) -> Predicate {
+        if !self
+            .document
+            .selections
+            .iter()
+            .any(|selection| selection.local)
+        {
+            return Predicate::True;
+        }
+        let mut guards = Vec::new();
+        for ancestor in std::iter::successors(self.parent(node), |current| self.parent(*current)) {
+            match self.kind(ancestor) {
+                Some(YamlNodeKind::Pair | YamlNodeKind::FlowPair) => {
+                    if let Some(key) = self
+                        .children(ancestor)
+                        .iter()
+                        .copied()
+                        .find(|child| self.is_key(*child))
+                        && let Some(span) = self.span(key)
+                    {
+                        guards.push(self.span_selection_guard(span));
+                    }
+                }
+                Some(YamlNodeKind::Item) => {
+                    if let Some(span) = self.span(ancestor)
+                        && span.start < span.end
+                    {
+                        guards
+                            .push(self.span_selection_guard(Span::new(span.start, span.start + 1)));
+                    }
+                }
+                _ => {}
+            }
+        }
+        Predicate::all(guards)
+    }
+
     pub(crate) fn selection_guard(&self, node: NodeIx) -> Predicate {
-        self.span(node)
-            .map_or(Predicate::False, |span| self.span_selection_guard(span))
+        self.span(node).map_or(Predicate::False, |span| {
+            Predicate::all(vec![
+                self.ancestor_selection_guard(node),
+                self.span_selection_guard(span),
+            ])
+        })
     }
 
     pub(crate) fn placement_guard(&self, node: NodeIx) -> Predicate {
-        self.span(node)
-            .map_or(Predicate::False, |span| self.span_placement_guard(span))
+        self.span(node).map_or(Predicate::False, |span| {
+            Predicate::all(vec![
+                self.ancestor_selection_guard(node),
+                self.span_placement_guard(span),
+            ])
+        })
     }
 
     pub(crate) fn term_selection_guard(&self, term: &PlacedTerm<'_>) -> Predicate {
@@ -746,6 +799,7 @@ impl<'a> PlacedDocument<'a> {
     }
 
     pub(crate) fn term_placement_guard(&self, node: NodeIx, term: &PlacedTerm<'_>) -> Predicate {
+        let ancestors = self.ancestor_selection_guard(node);
         if term
             .node
             .serializer
@@ -762,9 +816,9 @@ impl<'a> PlacedDocument<'a> {
                 .iter()
                 .find(|boundary| boundary.span == span)
                 .map_or(Predicate::False, |boundary| boundary.preserved.clone());
-            return Predicate::all(vec![self.span_selection_guard(span), preserved]);
+            return Predicate::all(vec![ancestors, self.span_selection_guard(span), preserved]);
         }
-        self.span_placement_guard(term.range)
+        Predicate::all(vec![ancestors, self.span_placement_guard(term.range)])
     }
 
     pub(crate) fn indentless_sequences(
@@ -799,6 +853,7 @@ impl<'a> PlacedDocument<'a> {
     )]
     fn prefix_guard(&self, span: Span) -> Predicate {
         let mut consumed = 0;
+        let mut last_zero_width = None;
         let mut guard = Predicate::True;
         for boundary in &self.document.boundaries {
             if boundary.span == span {
@@ -814,6 +869,9 @@ impl<'a> PlacedDocument<'a> {
                 break;
             }
             consumed = boundary.span.end;
+            if boundary.span.start == boundary.span.end {
+                last_zero_width = Some(boundary.span.start);
+            }
             guard = boundary.preserved.clone();
         }
         if self.ownership.skeleton.segments.iter().any(|segment| {
@@ -821,6 +879,7 @@ impl<'a> PlacedDocument<'a> {
                 && consumed <= segment.range.start
                 && (segment.range.start < span.start
                     || (segment.range.start == span.start && zero_width_hole(segment)))
+                && !(zero_width_hole(segment) && last_zero_width == Some(segment.range.start))
         }) {
             Predicate::False
         } else {
@@ -834,7 +893,6 @@ pub(crate) struct OutputPlacement {
     layouts: Vec<Layout>,
     unknown: Predicate,
     markers: MarkerProvenance,
-    validity: Option<Validity>,
 }
 
 #[derive(Debug, Default)]
@@ -875,7 +933,7 @@ impl OutputPlacement {
         self.layouts.iter().flat_map(move |layout| {
             layout.documents.iter().map(move |document| PlacedDocument {
                 condition: document.condition.clone(),
-                validity: self.validity.as_ref(),
+                validity: document.validity.as_ref(),
                 ownership: &document.ownership,
                 layout,
                 document,
@@ -964,8 +1022,141 @@ impl OutputPlacement {
             layouts: build.layouts,
             unknown,
             markers: build.markers,
-            validity: None,
         }
+    }
+
+    fn layout_overlaps(&self, memo: &PredicateMemo) -> (Vec<Vec<usize>>, bool) {
+        let mut overlaps = vec![Vec::new(); self.layouts.len()];
+        let mut disjoint = self.unknown == Predicate::False;
+        for (left, left_layout) in self.layouts.iter().enumerate() {
+            if let Some(slot) = overlaps.get_mut(left) {
+                slot.push(left);
+            }
+            for (offset, right_layout) in self
+                .layouts
+                .get((left + 1)..)
+                .unwrap_or_default()
+                .iter()
+                .enumerate()
+            {
+                let right = left + 1 + offset;
+                if memo.may_be_true(Predicate::all(vec![
+                    left_layout.condition.clone(),
+                    right_layout.condition.clone(),
+                ])) {
+                    disjoint = false;
+                    if let Some(slot) = overlaps.get_mut(left) {
+                        slot.push(right);
+                    }
+                    if let Some(slot) = overlaps.get_mut(right) {
+                        slot.push(left);
+                    }
+                }
+            }
+        }
+        (overlaps, disjoint)
+    }
+
+    fn key_invalid_proof(
+        &self,
+        key: &Predicate,
+        disjoint: bool,
+        overlaps: &[Vec<usize>],
+        memo: &PredicateMemo,
+        needs_cross_key: &mut bool,
+    ) -> Predicate {
+        let mut failures = Vec::new();
+        let mut per_layout_inv = Vec::with_capacity(self.layouts.len());
+        let mut active_layouts = Vec::new();
+        for (index, layout) in self.layouts.iter().enumerate() {
+            let matched: Vec<Predicate> = layout
+                .invalid
+                .iter()
+                .filter(|term| term.key == *key)
+                .map(|term| term.condition.clone())
+                .collect();
+            let inv = if matched.is_empty() {
+                Predicate::False
+            } else {
+                memo.normalize(Predicate::Or(matched))
+            };
+            if inv != Predicate::False {
+                let active = memo.normalize(Predicate::all(vec![
+                    layout.condition.clone(),
+                    layout.local_unknown.negated(),
+                    inv.clone(),
+                ]));
+                if active != Predicate::False {
+                    active_layouts.push(index);
+                    failures.push(active);
+                }
+            }
+            per_layout_inv.push(inv);
+        }
+        if failures.is_empty() {
+            return Predicate::False;
+        }
+        if disjoint {
+            return memo.normalize(Predicate::Or(failures));
+        }
+        let mut overlaps_active = vec![false; self.layouts.len()];
+        for &index in &active_layouts {
+            for &other in overlaps.get(index).into_iter().flatten() {
+                if let Some(flag) = overlaps_active.get_mut(other) {
+                    *flag = true;
+                }
+            }
+        }
+        let mut survivors = Vec::new();
+        if self.unknown != Predicate::False {
+            survivors.push(self.unknown.clone());
+        }
+        for ((layout, inv), active_overlap) in
+            self.layouts.iter().zip(per_layout_inv).zip(overlaps_active)
+        {
+            if active_overlap {
+                if inv == Predicate::False && !layout.invalid.is_empty() {
+                    *needs_cross_key = true;
+                }
+                survivors.push(Predicate::all(vec![
+                    layout.condition.clone(),
+                    Predicate::Or(vec![inv.negated(), layout.local_unknown.clone()]),
+                ]));
+            }
+        }
+        memo.normalize(Predicate::all(vec![
+            Predicate::Or(failures),
+            Predicate::Or(survivors).negated(),
+        ]))
+    }
+
+    fn invalid_proofs(&self, memo: &PredicateMemo) -> Vec<Predicate> {
+        let mut keys = BTreeSet::new();
+        for layout in &self.layouts {
+            for failure in &layout.invalid {
+                keys.insert(failure.key.clone());
+            }
+        }
+        if keys.is_empty() {
+            return Vec::new();
+        }
+        let (overlaps, disjoint) = self.layout_overlaps(memo);
+        let mut raw_proofs = Vec::with_capacity(keys.len());
+        let mut needs_cross_key = false;
+        for key in &keys {
+            let proof =
+                self.key_invalid_proof(key, disjoint, &overlaps, memo, &mut needs_cross_key);
+            if proof != Predicate::False {
+                raw_proofs.push(proof);
+            }
+        }
+        if needs_cross_key && keys.len() <= 4 {
+            let combined = self.invalid(memo);
+            if combined != Predicate::False {
+                raw_proofs.push(combined);
+            }
+        }
+        pack_invalid_proofs(raw_proofs, memo)
     }
 
     fn invalid(&self, memo: &PredicateMemo) -> Predicate {
@@ -981,6 +1172,13 @@ impl OutputPlacement {
             local_unknown,
         } in &self.layouts
         {
+            let invalid = if invalid.is_empty() {
+                Predicate::False
+            } else {
+                memo.normalize(Predicate::Or(
+                    invalid.iter().map(|term| term.condition.clone()).collect(),
+                ))
+            };
             failures.push(Predicate::all(vec![
                 condition.clone(),
                 local_unknown.negated(),
@@ -1164,69 +1362,44 @@ impl FilePlacement {
         let mut failures = Vec::new();
         let mut survivors = Vec::new();
         let mut failures_by_validity = BTreeMap::<_, Vec<Predicate>>::new();
-        for exit in exits {
+        let mut direct_proofs = Vec::new();
+        let continuing: Vec<(usize, Predicate)> = exits
+            .iter()
+            .enumerate()
+            .filter(|&(_, exit)| super::output::exit_may_continue(exit))
+            .map(|(index, exit)| (index, exit.state.active.file_survival_predicate()))
+            .collect();
+        for (exit_index, exit) in exits.iter().enumerate() {
             // A document that failed an earlier check already aborts at that check's own exit.
             let reached = exit.state.path_predicate();
-            // Only effects in the instances the document reads can change its placements.
-            let validity = exit
-                .state
-                .validity_reading(&reached, || exit.state.output.inputs());
-            let condition = exit.state.feasible_path_predicate();
+            let condition = exit.state.active.file_survival_predicate();
             let memo = &exit.state.heap.arena.predicate_memo;
-            let placement = if matches!(exit.flow, Flow::Normal(_)) {
-                let mut placement = OutputPlacement::new(
-                    &Rc::new(exit.state.output.clone()),
-                    &reached,
-                    memo,
-                    output,
-                    &mut syntax,
-                    &exit.state.heap.arena.input_paths.borrow(),
-                    &exit.state.heap.arena.input_objects.borrow(),
-                );
-                placement.validity = validity;
-                // A surviving exit can own a header even when the opposite branch aborted.
-                if !exit.state.active.coverage_exact() {
-                    let capabilities = exit
-                        .state
-                        .active
-                        .links()
-                        .into_iter()
-                        .filter_map(|link| {
-                            let super::DecisionEdge { test, taken } = link.edge();
-                            Some(SelectedCapability {
-                                guard: test.placement_capability(*taken)?,
-                                survival: link.kind() == super::path::LinkKind::Survival,
-                            })
-                        })
-                        .collect::<Vec<_>>();
-                    for document in placement
-                        .layouts
-                        .iter_mut()
-                        .flat_map(|layout| &mut layout.documents)
-                    {
-                        document.selections.extend(capabilities.iter().cloned().map(
-                            |capability| SelectedSpan {
-                                range: Span::new(0, document.ownership.skeleton.text.len()),
-                                condition: Predicate::True,
-                                capability: Some(capability),
-                                local: false,
-                            },
-                        ));
-                    }
-                }
-                placement
-            } else {
-                OutputPlacement {
-                    layouts: Vec::new(),
-                    unknown: Predicate::True,
-                    markers: MarkerProvenance::default(),
-                    validity: None,
-                }
-            };
+            let placement = seal_exit_placement(exit, &reached, output, &mut syntax);
             if super::output::exit_may_continue(exit) {
-                let invalid = placement.invalid(memo);
-                failures.push(Predicate::all(vec![reached, invalid.clone()]));
-                survivors.push(Predicate::all(vec![condition, invalid.negated()]));
+                let disjoint_exit = continuing.len() == 1
+                    || continuing.iter().all(|(other, other_cond)| {
+                        *other == exit_index
+                            || !memo.may_be_true(Predicate::all(vec![
+                                condition.clone(),
+                                other_cond.clone(),
+                            ]))
+                    });
+                if disjoint_exit {
+                    for term in placement.invalid_proofs(memo) {
+                        let proof = memo.normalize(Predicate::all(vec![reached.clone(), term]));
+                        if proof != Predicate::False {
+                            let validity = exit.state.validity_reading(&proof, BTreeSet::new);
+                            direct_proofs.push(FailureProof {
+                                condition: proof,
+                                validity,
+                            });
+                        }
+                    }
+                } else {
+                    let invalid = placement.invalid(memo);
+                    failures.push(Predicate::all(vec![reached, invalid.clone()]));
+                    survivors.push(Predicate::all(vec![condition, invalid.negated()]));
+                }
                 // A partially covered abort still proves failure on any input subset certified
                 // sufficient to take every exported branch link on its path.
                 if matches!(exit.flow, Flow::Abort(_))
@@ -1249,7 +1422,13 @@ impl FilePlacement {
             }
             outputs.push(placement);
         }
-        let failures = seal_failure_proofs(exits, failures, survivors, failures_by_validity);
+        let failures = seal_failure_proofs(
+            exits,
+            failures,
+            survivors,
+            failures_by_validity,
+            direct_proofs,
+        );
         Self { outputs, failures }
     }
 
@@ -1259,7 +1438,10 @@ impl FilePlacement {
                 continue;
             }
             let state = &mut exit.state;
-            for site in &mut state.text_sites {
+            state.text_sites.update_each(|site| {
+                if !site.rendered_unchanged {
+                    return None;
+                }
                 let id = ObservationId {
                     program: site.program,
                     ordinal: site.ordinal,
@@ -1268,9 +1450,12 @@ impl FilePlacement {
                 if placement.markers.affected.contains(&id)
                     || (placement.markers.incomplete && may_be_stripped(&site.bytes))
                 {
-                    site.rendered_unchanged = false;
+                    let mut updated = site.clone();
+                    updated.rendered_unchanged = false;
+                    return Some(updated);
                 }
-            }
+                None
+            });
             let opaque_sites = state
                 .sites
                 .iter()
@@ -1286,34 +1471,498 @@ impl FilePlacement {
             for site in opaque_sites {
                 state.record_opaque_site(&site);
             }
-            for site in &mut state.sites {
+            let output_widened = state.output_widened;
+            let program = state.program;
+            let predicate_memo = &state.heap.arena.predicate_memo;
+            state.sites.update_each(|site| {
                 let id = ObservationId {
                     program: site.program,
                     ordinal: site.ordinal,
                     span: site.span,
                 };
-                if site.rendered
+                let strip = site.rendered_unchanged
+                    && site.rendered
                     && (placement.markers.affected.contains(&id)
                         || (placement.markers.incomplete
                             && site
                                 .value
                                 .exact_text()
-                                .is_none_or(|text| may_be_stripped(&text))))
-                {
-                    site.rendered_unchanged = false;
-                }
-                site.plain_scalar_placement = if !state.output_widened
-                    && site.program == state.program
+                                .is_none_or(|text| may_be_stripped(&text))));
+                let plain_scalar_placement = if !output_widened
+                    && site.program == program
                     && site.rendered
                     && site.coverage_exact()
                     && !site.condition().contains_approximation()
                 {
-                    placement.plain_placement(site, &state.heap.arena.predicate_memo)
+                    placement.plain_placement(site, predicate_memo)
                 } else {
                     PlainScalarPlacement::Unknown
                 };
-            }
+                if !strip && plain_scalar_placement == site.plain_scalar_placement {
+                    return None;
+                }
+                let mut updated = site.clone();
+                if strip {
+                    updated.rendered_unchanged = false;
+                }
+                updated.plain_scalar_placement = plain_scalar_placement;
+                Some(updated)
+            });
         }
+    }
+}
+
+fn pack_invalid_proofs(raw_proofs: Vec<Predicate>, memo: &PredicateMemo) -> Vec<Predicate> {
+    // Pack small proofs together when their union stays compact in the BDD,
+    // splitting only when combining independent sites would exhaust BDD work.
+    let mut packed = Vec::with_capacity(raw_proofs.len());
+    let mut current: Option<Predicate> = None;
+    for proof in raw_proofs {
+        if let Some(acc) = current.take() {
+            let mut budget = 4_096_usize;
+            if let Some(merged) =
+                memo.normalize_bounded(Predicate::Or(vec![acc.clone(), proof.clone()]), &mut budget)
+            {
+                current = Some(merged);
+            } else {
+                packed.push(acc);
+                current = Some(proof);
+            }
+        } else {
+            current = Some(proof);
+        }
+    }
+    if let Some(acc) = current {
+        packed.push(acc);
+    }
+    packed
+}
+
+fn seal_exit_placement(
+    exit: &Exit,
+    reached: &Predicate,
+    output: FileOutput,
+    syntax: &mut SyntaxContexts,
+) -> OutputPlacement {
+    if !matches!(exit.flow, Flow::Normal(_)) {
+        return OutputPlacement {
+            layouts: Vec::new(),
+            unknown: Predicate::True,
+            markers: MarkerProvenance::default(),
+        };
+    }
+    let memo = &exit.state.heap.arena.predicate_memo;
+    let mut placement = OutputPlacement::new(
+        &Rc::new(exit.state.output.clone()),
+        reached,
+        memo,
+        output,
+        syntax,
+        &exit.state.heap.arena.input_paths.borrow(),
+        &exit.state.heap.arena.input_objects.borrow(),
+    );
+    stamp_document_validities(exit, reached, &mut placement.layouts);
+    // A surviving exit can own a header even when the opposite branch aborted.
+    if !exit.state.active.coverage_exact() {
+        let capabilities = exit
+            .state
+            .active
+            .links()
+            .into_iter()
+            .filter_map(|link| {
+                let super::DecisionEdge { test, taken } = link.edge();
+                Some(SelectedCapability {
+                    guard: test.placement_capability(*taken)?,
+                    survival: link.kind().is_survival(),
+                })
+            })
+            .collect::<Vec<_>>();
+        for document in placement
+            .layouts
+            .iter_mut()
+            .flat_map(|layout| &mut layout.documents)
+        {
+            document
+                .selections
+                .extend(capabilities.iter().cloned().map(|capability| SelectedSpan {
+                    range: Span::new(0, document.ownership.skeleton.text.len()),
+                    condition: Predicate::True,
+                    capability: Some(capability),
+                    local: false,
+                }));
+        }
+    }
+    placement
+}
+
+/// Stamps each placed document with validity scoped only to the chart instances that document's
+/// reachable prefix, guards, and terms actually read (ADR 0072 §2).
+fn stamp_document_validities(exit: &Exit, reached: &Predicate, layouts: &mut [Layout]) {
+    if exit.state.validity.is_empty() {
+        return;
+    }
+    if !exit.state.validity.has_instance_scopes() {
+        let shared = exit
+            .state
+            .heap
+            .arena
+            .validity_of(&exit.state.validity, |_| true);
+        for document in layouts
+            .iter_mut()
+            .flat_map(|layout| layout.documents.iter_mut())
+        {
+            document.validity.clone_from(&shared);
+        }
+        return;
+    }
+    let arena = &exit.state.heap.arena;
+    let instance = super::operations::executing_values_path(&exit.state);
+    let mut cache =
+        super::validity::ScopeMaskCache::new(arena, &exit.state.validity, instance.as_ref());
+    let reached_summary = cache.predicate_summary(reached);
+    let output_parts_summary = cache.parts_summary(&exit.state.output.parts);
+    for layout in layouts {
+        let layout_summary = reached_summary
+            .join(cache.predicate_summary(&layout.condition))
+            .join(cache.predicate_summary(&layout.local_unknown));
+        stamp_layout_validities(
+            exit,
+            reached,
+            instance.as_ref(),
+            layout,
+            layout_summary,
+            output_parts_summary,
+            &mut cache,
+        );
+    }
+}
+
+fn stamp_layout_validities<'a>(
+    exit: &'a Exit,
+    reached: &Predicate,
+    instance: Option<&ValuesPath>,
+    layout: &mut Layout,
+    layout_summary: super::validity::ScopeSummary,
+    output_parts_summary: super::validity::ScopeSummary,
+    cache: &mut super::validity::ScopeMaskCache<'a>,
+) {
+    let arena = &exit.state.heap.arena;
+    let memo = &arena.predicate_memo;
+    let next_starts: Vec<Option<usize>> = (0..layout.documents.len())
+        .map(|index| layout.documents.get(index + 1).map(|next| next.scope.start))
+        .collect();
+    let doc_summaries: Vec<super::validity::ScopeSummary> = layout
+        .documents
+        .iter()
+        .zip(next_starts.iter().copied())
+        .map(|(document, next_start)| {
+            document_scope_summary(
+                layout,
+                document,
+                next_start,
+                layout_summary,
+                output_parts_summary,
+                cache,
+            )
+        })
+        .collect();
+    for ((document, next_start), doc_summary) in layout
+        .documents
+        .iter_mut()
+        .zip(next_starts)
+        .zip(doc_summaries)
+    {
+        if !doc_summary.any_read {
+            document.validity = arena.validity_of(&exit.state.validity, |_| true);
+            continue;
+        }
+        if !doc_summary.has_unselected_scope(cache.root_mask()) {
+            document.validity = exit.state.validity.root().cloned();
+            continue;
+        }
+        let doc_cond =
+            if layout.condition == Predicate::True && document.condition == Predicate::True {
+                reached.clone()
+            } else {
+                memo.normalize(Predicate::all(vec![
+                    reached.clone(),
+                    layout.condition.clone(),
+                    document.condition.clone(),
+                ]))
+            };
+        let uncond_summary =
+            document_unconditional_summary(&doc_cond, &layout.local_unknown, document, cache);
+        let uncond_mask = cache.root_mask() | uncond_summary.mask;
+        if !uncond_summary.overflow && !doc_summary.has_unselected_scope(uncond_mask) {
+            document.validity = arena.validity_for_scope_mask(&exit.state.validity, uncond_mask);
+            continue;
+        }
+        let refuter = arena.root_validity_refuter(&exit.state.validity);
+        let mut collector =
+            super::validity::ConditionalInputCollector::new(arena, &doc_cond, &refuter, cache);
+        record_document_unconditional_predicates(
+            &doc_cond,
+            &layout.local_unknown,
+            document,
+            &mut collector,
+        );
+        collect_document_unknown_inputs(
+            exit,
+            layout.source_mapped,
+            &layout.local_unknown,
+            document,
+            memo,
+            &mut collector,
+        );
+        collect_document_term_inputs(
+            layout.source_mapped,
+            &layout.terms,
+            document,
+            next_start,
+            &mut collector,
+        );
+        let reads = collector.finish();
+        document.validity =
+            arena.validity_reading_conditional(&exit.state.validity, &reads, instance);
+    }
+}
+
+fn record_document_unconditional_predicates(
+    doc_cond: &Predicate,
+    layout_local_unknown: &Predicate,
+    document: &DocumentLayout,
+    collector: &mut super::validity::ConditionalInputCollector<'_, '_, '_>,
+) {
+    collector.record_unconditional_predicate(doc_cond);
+    collector.record_unconditional_predicate(layout_local_unknown);
+    for boundary in &document.boundaries {
+        collector.record_unconditional_predicate(&boundary.preserved);
+    }
+    for selection in &document.selections {
+        collector.record_unconditional_predicate(&selection.condition);
+    }
+    for unknown in &document.local_unknowns {
+        collector.record_unconditional_predicate(&unknown.condition);
+    }
+}
+
+fn collect_document_term_inputs(
+    source_mapped: bool,
+    terms: &[NodeRef],
+    document: &DocumentLayout,
+    next_start: Option<usize>,
+    collector: &mut super::validity::ConditionalInputCollector<'_, '_, '_>,
+) {
+    let has_local_selections = source_mapped
+        && document
+            .selections
+            .iter()
+            .any(|selection| selection.local && selection.capability.is_none());
+    let mut piece_ranges: AHashMap<usize, Vec<Span>> = AHashMap::new();
+    if has_local_selections {
+        for segment in &document.ownership.skeleton.segments {
+            piece_ranges
+                .entry(segment.piece)
+                .or_default()
+                .push(segment.range);
+        }
+    }
+    for (piece, term) in terms.iter().enumerate() {
+        if source_mapped && next_start.is_some_and(|end| term.start >= end) {
+            continue;
+        }
+        let Some(node) = term.node() else {
+            continue;
+        };
+        let local_guard = if has_local_selections && term.start >= document.scope.start {
+            piece_ranges.get(&piece).map_or(Predicate::True, |ranges| {
+                local_piece_guard(&document.selections, ranges)
+            })
+        } else {
+            Predicate::True
+        };
+        collector.collect_output_node(node, &local_guard);
+    }
+}
+
+fn document_unconditional_summary(
+    doc_cond: &Predicate,
+    layout_local_unknown: &Predicate,
+    document: &DocumentLayout,
+    cache: &mut super::validity::ScopeMaskCache<'_>,
+) -> super::validity::ScopeSummary {
+    let mut acc = cache
+        .predicate_summary(doc_cond)
+        .join(cache.predicate_summary(layout_local_unknown));
+    for boundary in &document.boundaries {
+        acc = acc.join(cache.predicate_summary(&boundary.preserved));
+    }
+    for selection in &document.selections {
+        acc = acc.join(cache.predicate_summary(&selection.condition));
+    }
+    for unknown in &document.local_unknowns {
+        acc = acc.join(cache.predicate_summary(&unknown.condition));
+    }
+    acc
+}
+
+fn document_scope_summary(
+    layout: &Layout,
+    document: &DocumentLayout,
+    next_start: Option<usize>,
+    layout_summary: super::validity::ScopeSummary,
+    output_parts_summary: super::validity::ScopeSummary,
+    cache: &mut super::validity::ScopeMaskCache<'_>,
+) -> super::validity::ScopeSummary {
+    let mut acc = layout_summary.join(cache.predicate_summary(&document.condition));
+    for boundary in &document.boundaries {
+        acc = acc.join(cache.predicate_summary(&boundary.preserved));
+    }
+    for selection in &document.selections {
+        acc = acc.join(cache.predicate_summary(&selection.condition));
+    }
+    for unknown in &document.local_unknowns {
+        acc = acc.join(cache.predicate_summary(&unknown.condition));
+    }
+    if (layout.source_mapped && document.scope.start == 0 && !document.local_unknowns.is_empty())
+        || (!(layout.source_mapped && document.scope.start == 0)
+            && layout.local_unknown != Predicate::False)
+    {
+        acc = acc.join(output_parts_summary);
+    }
+    for term in &layout.terms {
+        if layout.source_mapped && next_start.is_some_and(|end| term.start >= end) {
+            continue;
+        }
+        let Some(node) = term.node() else {
+            continue;
+        };
+        acc = acc.join(cache.output_node_summary(node));
+    }
+    acc
+}
+
+fn collect_document_unknown_inputs(
+    exit: &Exit,
+    source_mapped: bool,
+    layout_local_unknown: &Predicate,
+    document: &DocumentLayout,
+    memo: &PredicateMemo,
+    collector: &mut super::validity::ConditionalInputCollector<'_, '_, '_>,
+) {
+    if source_mapped && document.scope.start == 0 {
+        let feasible: Vec<Predicate> = document
+            .local_unknowns
+            .iter()
+            .filter_map(|unknown| collector.is_feasible_under_root(&unknown.condition))
+            .collect();
+        if !feasible.is_empty() {
+            let combined = match feasible.as_slice() {
+                [single] => single.clone(),
+                _ => memo.normalize(Predicate::Or(feasible)),
+            };
+            collector.collect_parts(&exit.state.output.parts, &combined);
+        }
+    } else if *layout_local_unknown != Predicate::False
+        && let Some(guard) = collector.is_feasible_under_root(layout_local_unknown)
+    {
+        collector.collect_parts(&exit.state.output.parts, &guard);
+    }
+}
+
+/// The selection guard for one placed piece in `document`, returning `True` whenever any segment
+/// is zero-width or uncovered by a capability-free local selection.
+fn local_piece_guard(selections: &[SelectedSpan], ranges: &[Span]) -> Predicate {
+    let mut guards = Vec::with_capacity(ranges.len());
+    for &range in ranges {
+        if range.start >= range.end {
+            return Predicate::True;
+        }
+        let span_guard = Predicate::all(
+            selections
+                .iter()
+                .filter(|selection| {
+                    selection.local
+                        && selection.capability.is_none()
+                        && selection.range.start <= range.start
+                        && range.end <= selection.range.end
+                })
+                .map(|selection| selection.condition.clone())
+                .collect(),
+        );
+        if span_guard == Predicate::True {
+            return Predicate::True;
+        }
+        guards.push(span_guard);
+    }
+    match guards.as_slice() {
+        [] => Predicate::True,
+        [single] => single.clone(),
+        _ => Predicate::Or(guards),
+    }
+}
+
+fn append_direct_proofs(
+    arena: &super::Arena,
+    direct_proofs: Vec<FailureProof>,
+    proofs: &mut Vec<FailureProof>,
+) {
+    let abort_count = proofs.len();
+    let mut direct: Vec<_> = direct_proofs
+        .into_iter()
+        .map(|proof| {
+            let count = arena.validity_atom_count(proof.validity.as_ref());
+            (count, proof)
+        })
+        .collect();
+    direct.sort_by(|(left_count, left), (right_count, right)| {
+        left_count
+            .cmp(right_count)
+            .then_with(|| left.validity.cmp(&right.validity))
+            .then_with(|| left.condition.cmp(&right.condition))
+    });
+    for (
+        _,
+        FailureProof {
+            condition,
+            validity,
+        },
+    ) in direct
+    {
+        if condition == Predicate::False {
+            continue;
+        }
+        let covered: Vec<Predicate> = proofs
+            .get(..abort_count)
+            .unwrap_or_default()
+            .iter()
+            .filter(|existing| {
+                arena.validity_implies(validity.as_ref(), existing.validity.as_ref())
+            })
+            .map(|existing| existing.condition.clone())
+            .collect();
+        if !covered.is_empty()
+            && arena
+                .predicate_memo
+                .exactly_implies(&condition, &Predicate::Or(covered))
+        {
+            continue;
+        }
+        if proofs
+            .get(abort_count..)
+            .unwrap_or_default()
+            .iter()
+            .any(|existing| {
+                existing.condition == condition
+                    && arena.validity_implies(validity.as_ref(), existing.validity.as_ref())
+            })
+        {
+            continue;
+        }
+        proofs.push(FailureProof {
+            condition,
+            validity,
+        });
     }
 }
 
@@ -1322,13 +1971,14 @@ fn seal_failure_proofs(
     failures: Vec<Predicate>,
     survivors: Vec<Predicate>,
     mut failures_by_validity: BTreeMap<Option<Validity>, Vec<Predicate>>,
+    direct_proofs: Vec<FailureProof>,
 ) -> Vec<FailureProof> {
     let abort = Predicate::all(vec![
         Predicate::Or(failures),
         Predicate::Or(survivors).negated(),
     ]);
     let Some(exit) = exits.first() else {
-        return failures_by_validity
+        let mut proofs: Vec<FailureProof> = failures_by_validity
             .into_iter()
             .filter_map(|(validity, failures)| {
                 let condition = Predicate::Or(failures).normalize_boolean();
@@ -1338,23 +1988,23 @@ fn seal_failure_proofs(
                 })
             })
             .collect();
+        proofs.extend(direct_proofs);
+        return proofs;
     };
     let arena = &exit.state.heap.arena;
-    let partial = arena.predicate_memo.normalize(Predicate::Or(vec![
-        abort,
-        certain_flow_abort(arena, exits, &mut failures_by_validity),
-    ]));
-    if partial != Predicate::False {
+    let abort = arena.predicate_memo.normalize(abort);
+    if abort != Predicate::False {
         let validity = arena.conjoined_validity(
             exits
                 .iter()
-                .map(|exit| exit.state.validity_reading(&partial, BTreeSet::new)),
+                .map(|exit| exit.state.validity_reading(&abort, BTreeSet::new)),
         );
         failures_by_validity
             .entry(validity)
             .or_default()
-            .push(partial);
+            .push(abort);
     }
+    certain_flow_abort(arena, exits, &mut failures_by_validity);
     // Order proofs from fewest validity atoms (`None` first) to most so any condition already
     // proved under a weaker (implied) validity is subtracted before emitting stronger proofs.
     let mut entries: Vec<_> = failures_by_validity
@@ -1369,7 +2019,7 @@ fn seal_failure_proofs(
             .cmp(right_count)
             .then_with(|| left_val.cmp(right_val))
     });
-    let mut proofs: Vec<FailureProof> = Vec::with_capacity(entries.len());
+    let mut proofs: Vec<FailureProof> = Vec::with_capacity(entries.len() + direct_proofs.len());
     for (_, validity, failures) in entries {
         let condition = arena.predicate_memo.normalize(Predicate::Or(failures));
         if condition == Predicate::False {
@@ -1394,6 +2044,7 @@ fn seal_failure_proofs(
             validity,
         });
     }
+    append_direct_proofs(arena, direct_proofs, &mut proofs);
     proofs
 }
 
@@ -1403,28 +2054,35 @@ fn certain_flow_abort(
     arena: &super::Arena,
     exits: &[Exit],
     proofs: &mut BTreeMap<Option<Validity>, Vec<Predicate>>,
-) -> Predicate {
+) {
     if !exits.iter().any(|exit| {
         matches!(exit.flow, Flow::Abort(_)) && !exit.state.active.exported_coverage_exact()
     }) {
-        return Predicate::False;
+        return;
     }
     let mut aborted = RuntimeGuard::False;
     let mut continued = RuntimeGuard::False;
-    let mut by_validity = BTreeMap::new();
+    let mut abort_exits: Vec<&Exit> = Vec::new();
+    let mut by_validity: BTreeMap<Option<Validity>, (RuntimeGuard, Vec<&Exit>)> = BTreeMap::new();
     for exit in exits {
         let active = &exit.state.active;
         if matches!(exit.flow, Flow::Abort(_)) {
             let guard = arena.exported_path_guard(active);
             aborted = arena.union_runtime_guards(&aborted, &guard);
+            abort_exits.push(exit);
             let validity = exit
                 .state
                 .validity_reading(&active.exported_predicate(), BTreeSet::new);
-            let group = by_validity.entry(validity).or_insert(RuntimeGuard::False);
-            *group = arena.union_runtime_guards(group, &guard);
+            let (group_guard, group_exits) = by_validity
+                .entry(validity)
+                .or_insert_with(|| (RuntimeGuard::False, Vec::new()));
+            *group_guard = arena.union_runtime_guards(group_guard, &guard);
+            group_exits.push(exit);
         } else {
-            continued =
-                arena.union_runtime_guards(&continued, &arena.runtime_path(&active.edges()));
+            continued = arena.union_runtime_guards(
+                &continued,
+                &arena.runtime_path(&active.file_survival_edges()),
+            );
         }
     }
     let stopped = arena.complement_runtime_guard(&continued);
@@ -1432,17 +2090,32 @@ fn certain_flow_abort(
         let ended = arena.intersect_runtime_guards(aborted, &stopped);
         arena.budget_test(ended).when_true.clone()
     };
-    // Every group excludes the same survivors. Independent proofs retain their own support,
-    // while the joint proof can also discharge complementary unknown choices.
-    if by_validity.len() > 1 {
-        for (validity, guard) in by_validity {
-            let condition = proof(&guard);
-            if condition != Predicate::False {
-                proofs.entry(validity).or_default().push(condition);
-            }
+    let group_count = by_validity.len();
+    // Every group excludes the same survivors. Independent proofs retain only their own abort
+    // exits' validity (never polluted by a later `tpl` on a surviving `Normal` exit), while the
+    // joint proof across multiple abort groups can also discharge complementary unknown choices.
+    for (_, (guard, group_exits)) in by_validity {
+        let condition = proof(&guard);
+        if condition != Predicate::False {
+            let validity = arena.conjoined_validity(
+                group_exits
+                    .iter()
+                    .map(|exit| exit.state.validity_reading(&condition, BTreeSet::new)),
+            );
+            proofs.entry(validity).or_default().push(condition);
         }
     }
-    proof(&aborted)
+    if group_count > 1 {
+        let joint = proof(&aborted);
+        if joint != Predicate::False {
+            let validity = arena.conjoined_validity(
+                abort_exits
+                    .iter()
+                    .map(|exit| exit.state.validity_reading(&joint, BTreeSet::new)),
+            );
+            proofs.entry(validity).or_default().push(joint);
+        }
+    }
 }
 
 struct LayoutBuilder<'a> {
@@ -2110,6 +2783,7 @@ impl LayoutBuilder<'_> {
             coverage,
             capability: _,
             runtime: _,
+            string_check: _,
         } = decision.as_ref();
         let exact = *coverage == Coverage::Exact
             && !when_true.contains_approximation()
@@ -2362,6 +3036,8 @@ impl LayoutBuilder<'_> {
         tail: Continuation,
     ) -> Option<BlockContribution> {
         let mut contribution = None;
+        let mut non_empty = 0_usize;
+        let mut any_open_slot = false;
         let mut needs_absent_boundary = false;
         for branch in branches {
             if branch.skeleton.text.trim().is_empty() {
@@ -2377,8 +3053,13 @@ impl LayoutBuilder<'_> {
             if contribution.is_some_and(|previous| previous != found) {
                 return None;
             }
+            non_empty += 1;
+            any_open_slot |= open_slot;
             needs_absent_boundary |= !following.allows_contribution(found, open_slot);
             contribution = Some(found);
+        }
+        if non_empty > 1 && any_open_slot {
+            return None;
         }
         let contribution = contribution?;
         if needs_absent_boundary {
@@ -2417,6 +3098,7 @@ impl LayoutBuilder<'_> {
             coverage: _,
             capability: _,
             runtime: _,
+            string_check: _,
         } = decision;
         let guard = if taken { when_true } else { when_false };
         let LayoutContext {
@@ -2521,6 +3203,7 @@ impl LayoutBuilder<'_> {
             coverage: _,
             capability: _,
             runtime: _,
+            string_check: _,
         } = decision.as_ref();
         let covered = self
             .memo
@@ -3035,20 +3718,27 @@ impl LayoutBuilder<'_> {
     fn finish_layout(&mut self, mut context: LayoutContext) {
         if matches!(self.output, FileOutput::Text) {
             let removed = marker_ranges(&context.skeleton.text);
-            self.seal_layout(CompletedLayout {
-                context,
-                documents: Some(ManifestChunks::default()),
-                removed,
-            });
+            self.seal_layout(
+                CompletedLayout {
+                    context,
+                    documents: Some(ManifestChunks::default()),
+                    removed,
+                },
+                &AHashMap::new(),
+            );
             return;
         }
-        self.place_repetitions(&mut context);
+        let zero_width_guards = self.place_repetitions(&mut context);
         for context in self.complete_layout(context) {
-            self.seal_layout(context);
+            self.seal_layout(context, &zero_width_guards);
         }
     }
 
-    fn seal_layout(&mut self, completed: CompletedLayout) {
+    fn seal_layout(
+        &mut self,
+        completed: CompletedLayout,
+        zero_width_guards: &AHashMap<usize, Predicate>,
+    ) {
         let CompletedLayout {
             context,
             documents,
@@ -3079,9 +3769,22 @@ impl LayoutBuilder<'_> {
                 documents
             }
         };
-        let mut failures = vec![chunks.refusal(&selections, &removed)];
+        let mut failures = Vec::new();
+        let refusal = chunks.refusal(&selections, &removed);
+        if refusal != Predicate::False {
+            failures.push(QuotedFailure {
+                key: refusal.clone(),
+                condition: refusal,
+            });
+        }
         if matches!(self.output, FileOutput::Manifest) {
-            failures.push(constant_arm_failure(&skeleton, &terms, &selections));
+            let constant = constant_arm_failure(&skeleton, &terms, &selections);
+            if constant != Predicate::False {
+                failures.push(QuotedFailure {
+                    key: constant.clone(),
+                    condition: constant,
+                });
+            }
         }
         let mut owned_documents = chunks.owned;
         let recovered = owned_documents.is_empty();
@@ -3098,11 +3801,23 @@ impl LayoutBuilder<'_> {
             self.unknown.push(condition);
             return;
         }
+        let empty_guards = AHashMap::new();
+        let hole_guards = if removed.is_empty() {
+            zero_width_guards
+        } else {
+            &empty_guards
+        };
         let mut documents = Vec::new();
         for document in owned_documents {
-            let (document, invalid) =
-                self.seal_document(document, &terms, &selections, &local_unknowns, &removed);
-            failures.push(invalid);
+            let (document, invalid) = self.seal_document(
+                document,
+                &terms,
+                &selections,
+                &local_unknowns,
+                &removed,
+                hole_guards,
+            );
+            failures.extend(invalid);
             // Recovery proves only irreversible lexical failure, not resource placement.
             if !recovered {
                 documents.push(document);
@@ -3122,7 +3837,7 @@ impl LayoutBuilder<'_> {
                 .iter()
                 .filter(|segment| segment.placeholder)
                 .count(),
-            invalid: self.memo.normalize(Predicate::Or(failures)),
+            invalid: failures,
             local_unknown,
             source_mapped: removed.is_empty(),
             terms,
@@ -3135,7 +3850,8 @@ impl LayoutBuilder<'_> {
         selections: &[SelectedSpan],
         local_unknowns: &[LocalUnknownSpan],
         removed: &[Span],
-    ) -> (DocumentLayout, Predicate) {
+        zero_width_guards: &AHashMap<usize, Predicate>,
+    ) -> (DocumentLayout, Vec<QuotedFailure>) {
         let ambient = selections.iter().filter(|selection| {
             !selection.local
                 && (!removed.is_empty()
@@ -3174,6 +3890,7 @@ impl LayoutBuilder<'_> {
             terms,
             &mut self.lexical,
             &document.selections,
+            zero_width_guards,
             self.memo,
         );
         document.boundaries = result.boundaries;
@@ -3955,6 +4672,7 @@ impl SyntaxContexts {
                 offset: chunk_start,
                 scope,
                 condition: Predicate::True,
+                validity: None,
                 boundaries: Vec::new(),
                 selections: Vec::new(),
                 serializations: Vec::new(),
@@ -4265,6 +4983,32 @@ fn has_placeholder_start(skeleton: &Skeleton, span: Span) -> bool {
         .iter()
         .take_while(|segment| segment.range.start < span.end)
         .any(|segment| segment.placeholder)
+}
+
+fn has_non_zero_placeholder_start(skeleton: &Skeleton, span: Span) -> bool {
+    let first = skeleton
+        .segments
+        .partition_point(|segment| segment.range.start < span.start);
+    skeleton
+        .segments
+        .get(first..)
+        .unwrap_or_default()
+        .iter()
+        .take_while(|segment| segment.range.start < span.end)
+        .any(|segment| segment.placeholder && !zero_width_hole(segment))
+}
+
+fn next_non_zero_placeholder_start(skeleton: &Skeleton, from: usize) -> usize {
+    let first = skeleton
+        .segments
+        .partition_point(|segment| segment.range.start < from);
+    skeleton
+        .segments
+        .get(first..)
+        .unwrap_or_default()
+        .iter()
+        .find(|segment| segment.placeholder && !zero_width_hole(segment))
+        .map_or(usize::MAX, |segment| segment.range.start)
 }
 
 fn lexical_range_key(node: &ValueNode) -> Option<&ValuesPath> {
@@ -4801,6 +5545,7 @@ impl<'a> LexicalTransfers<'a> {
             coverage,
             capability: _,
             runtime: _,
+            string_check: _,
         } = decision;
         let [yes, no] = branches;
         let mut result = States::new();
@@ -5195,8 +5940,208 @@ fn domain_states(
 }
 
 struct QuotedPrefix {
-    invalid: Predicate,
+    invalid: Vec<QuotedFailure>,
     boundaries: Vec<PrefixBoundary>,
+}
+
+fn skip_consumed_segments(segments: &[SkeletonSegment], seg_idx: &mut usize, end: usize) {
+    while let Some(segment) = segments.get(*seg_idx) {
+        if !segment.placeholder
+            || (segment.range.end <= end
+                && !(zero_width_hole(segment) && segment.range.start == end))
+        {
+            *seg_idx += 1;
+        } else {
+            break;
+        }
+    }
+}
+
+fn advance_zero_width_holes(
+    segments: &[SkeletonSegment],
+    zero_width_guards: &AHashMap<usize, Predicate>,
+    memo: &PredicateMemo,
+    up_to: usize,
+    cursor: &mut (usize, usize),
+    prefix: &mut Predicate,
+    boundaries: &mut Vec<PrefixBoundary>,
+) -> bool {
+    let (seg_idx, consumed) = cursor;
+    while let Some(segment) = segments.get(*seg_idx) {
+        if !zero_width_hole(segment) {
+            if segment.range.start >= up_to {
+                break;
+            }
+            *seg_idx += 1;
+            continue;
+        }
+        if segment.range.start > up_to {
+            break;
+        }
+        let active = zero_width_guards
+            .get(&segment.piece)
+            .cloned()
+            .filter(|guard| !guard.contains_approximation())
+            .unwrap_or(Predicate::True);
+        *prefix = memo.normalize(Predicate::all(vec![prefix.clone(), active.negated()]));
+        if let Some(last) = boundaries.last_mut()
+            && last.span == segment.range
+        {
+            last.preserved = prefix.clone();
+        } else {
+            boundaries.push(PrefixBoundary {
+                span: segment.range,
+                preserved: prefix.clone(),
+            });
+        }
+        *consumed = (*consumed).max(segment.range.start);
+        *seg_idx += 1;
+        if *prefix == Predicate::False {
+            return false;
+        }
+    }
+    true
+}
+
+fn push_quoted_failure(
+    failures: &mut Vec<QuotedFailure>,
+    prefix: &Predicate,
+    active: &Predicate,
+    failure: Predicate,
+    memo: &PredicateMemo,
+) {
+    if failure == Predicate::False {
+        return;
+    }
+    let condition = memo.normalize(Predicate::all(vec![
+        prefix.clone(),
+        active.clone(),
+        failure.clone(),
+    ]));
+    if condition != Predicate::False {
+        failures.push(QuotedFailure {
+            key: failure,
+            condition,
+        });
+    }
+}
+
+type QuotedCursor = (usize, usize);
+type QuotedState = (Predicate, Vec<PrefixBoundary>, Vec<QuotedFailure>);
+
+fn close_quoted_boundary(
+    segments: &[SkeletonSegment],
+    span: Span,
+    active: &Predicate,
+    preserved: Predicate,
+    memo: &PredicateMemo,
+    cursor: &mut QuotedCursor,
+    state: &mut QuotedState,
+) {
+    let (seg_idx, consumed) = cursor;
+    let (prefix, boundaries, _) = state;
+    if preserved != Predicate::True && *active != Predicate::False {
+        *prefix = memo.normalize(Predicate::all(vec![
+            prefix.clone(),
+            Predicate::Or(vec![active.negated(), preserved]),
+        ]));
+    }
+    boundaries.push(PrefixBoundary {
+        span,
+        preserved: prefix.clone(),
+    });
+    *consumed = span.end;
+    skip_consumed_segments(segments, seg_idx, *consumed);
+}
+
+fn process_quoted_scalar(
+    owned: &YamlOwnership,
+    node: &helm_schema_syntax::YamlNode,
+    style: ScalarStyle,
+    terms: &[NodeRef],
+    lexical: &mut LexicalTransfers,
+    context: (&[SelectedSpan], &PredicateMemo),
+    progress: (&mut QuotedCursor, &mut QuotedState),
+) {
+    let (selections, memo) = context;
+    let (cursor, state) = progress;
+    let closed = match style {
+        ScalarStyle::DoubleQuoted => LexicalState::Closed,
+        ScalarStyle::SingleQuoted => LexicalState::SingleEnd,
+        ScalarStyle::Plain => LexicalState::Plain,
+    };
+    let active = selection_guard(selections, node.span);
+    let mut states = lexical.token(owned, node, terms, memo);
+    let flow = lexical.flow_tail(owned, node, terms, &states, memo);
+    let (prefix, _, failures) = state;
+    push_quoted_failure(failures, prefix, &active, flow, memo);
+    for failure in token_failures(owned, node, &mut states) {
+        push_quoted_failure(failures, prefix, &active, failure, memo);
+    }
+    let preserved = token_preservation(&mut states, style, closed);
+    close_quoted_boundary(
+        &owned.skeleton.segments,
+        node.span,
+        &active,
+        preserved,
+        memo,
+        cursor,
+        state,
+    );
+}
+
+fn advance_quoted_holes(
+    segments: &[SkeletonSegment],
+    zero_width_guards: &AHashMap<usize, Predicate>,
+    memo: &PredicateMemo,
+    up_to: usize,
+    cursor: &mut QuotedCursor,
+    state: &mut QuotedState,
+) -> bool {
+    let (prefix, boundaries, _) = state;
+    advance_zero_width_holes(
+        segments,
+        zero_width_guards,
+        memo,
+        up_to,
+        cursor,
+        prefix,
+        boundaries,
+    )
+}
+
+fn process_quoted_transfer(
+    segments: &[SkeletonSegment],
+    zero_width_guards: &AHashMap<usize, Predicate>,
+    selections: &[SelectedSpan],
+    memo: &PredicateMemo,
+    transfer: SerializationTransfer,
+    cursor: &mut QuotedCursor,
+    state: &mut QuotedState,
+) -> bool {
+    if !advance_quoted_holes(
+        segments,
+        zero_width_guards,
+        memo,
+        transfer.span.start,
+        cursor,
+        state,
+    ) {
+        return false;
+    }
+    let active = selection_guard(selections, transfer.span);
+    let (prefix, _, failures) = state;
+    push_quoted_failure(failures, prefix, &active, transfer.invalid, memo);
+    close_quoted_boundary(
+        segments,
+        transfer.span,
+        &active,
+        transfer.preserved,
+        memo,
+        cursor,
+        state,
+    );
+    true
 }
 
 #[tracing::instrument(skip_all)]
@@ -5206,20 +6151,15 @@ fn quoted_tokens(
     terms: &[NodeRef],
     lexical: &mut LexicalTransfers,
     selections: &[SelectedSpan],
+    zero_width_guards: &AHashMap<usize, Predicate>,
     memo: &PredicateMemo,
 ) -> QuotedPrefix {
-    let known_end = owned
-        .skeleton
-        .segments
-        .iter()
-        .find(|segment| zero_width_hole(segment))
-        .map_or(usize::MAX, |segment| segment.range.start);
-    let mut prefix = Predicate::True;
-    let mut failures = Vec::new();
-    let mut consumed = 0;
-    let mut boundaries = Vec::new();
+    let segments = &owned.skeleton.segments;
+    let mut cursor: QuotedCursor = (0, 0);
+    let mut state: QuotedState = (Predicate::True, Vec::new(), Vec::new());
     for (index, node) in owned.nodes.iter().enumerate() {
-        if node.span.end <= consumed || node.span.end > known_end {
+        let (_, consumed) = cursor;
+        if node.span.end <= consumed {
             continue;
         }
         if let Some(transfer) = serializations
@@ -5228,35 +6168,41 @@ fn quoted_tokens(
             .and_then(|index| serializations.get(index))
             .and_then(|site| serialization_transfer(owned, site, terms, selections, memo, lexical))
         {
-            let active = selection_guard(selections, transfer.span);
-            failures.push(Predicate::all(vec![
-                prefix.clone(),
-                active.clone(),
-                transfer.invalid,
-            ]));
-            prefix = memo.normalize(Predicate::all(vec![
-                prefix,
-                Predicate::Or(vec![active.negated(), transfer.preserved]),
-            ]));
-            boundaries.push(PrefixBoundary {
-                span: transfer.span,
-                preserved: prefix.clone(),
-            });
-            consumed = transfer.span.end;
+            if !process_quoted_transfer(
+                segments,
+                zero_width_guards,
+                selections,
+                memo,
+                transfer,
+                &mut cursor,
+                &mut state,
+            ) {
+                break;
+            }
             continue;
         }
         if node.kind == YamlNodeKind::BlockScalar {
+            if !advance_quoted_holes(
+                segments,
+                zero_width_guards,
+                memo,
+                node.span.start,
+                &mut cursor,
+                &mut state,
+            ) {
+                break;
+            }
             let guard = block_scalar_boundary(owned, node, terms, memo, &mut lexical.remaining);
             let active = selection_guard(selections, node.span);
-            prefix = memo.normalize(Predicate::all(vec![
-                prefix,
-                Predicate::Or(vec![active.negated(), guard]),
-            ]));
-            boundaries.push(PrefixBoundary {
-                span: node.span,
-                preserved: prefix.clone(),
-            });
-            consumed = node.span.end;
+            close_quoted_boundary(
+                segments,
+                node.span,
+                &active,
+                guard,
+                memo,
+                &mut cursor,
+                &mut state,
+            );
             continue;
         }
         let Some(style) = token_style(node.kind) else {
@@ -5265,41 +6211,44 @@ fn quoted_tokens(
         if !symbolic_token(owned, node, style) {
             continue;
         }
-        if has_placeholder_start(&owned.skeleton, Span::new(consumed, node.span.start)) {
+        if has_non_zero_placeholder_start(&owned.skeleton, Span::new(consumed, node.span.start))
+            || !advance_quoted_holes(
+                segments,
+                zero_width_guards,
+                memo,
+                node.span.start,
+                &mut cursor,
+                &mut state,
+            )
+        {
             break;
         }
-        let closed = match style {
-            ScalarStyle::DoubleQuoted => LexicalState::Closed,
-            ScalarStyle::SingleQuoted => LexicalState::SingleEnd,
-            ScalarStyle::Plain => LexicalState::Plain,
-        };
-        let active = selection_guard(selections, node.span);
-        let mut states = lexical.token(owned, node, terms, memo);
-        failures.push(Predicate::all(vec![
-            prefix.clone(),
-            active.clone(),
-            lexical.flow_tail(owned, node, terms, &states, memo),
-        ]));
-        for failure in token_failures(owned, node, &mut states) {
-            failures.push(Predicate::all(vec![
-                prefix.clone(),
-                active.clone(),
-                failure,
-            ]));
-        }
-        let preserved = token_preservation(&mut states, style, closed);
-        prefix = memo.normalize(Predicate::all(vec![
-            prefix,
-            Predicate::Or(vec![active.negated(), preserved]),
-        ]));
-        boundaries.push(PrefixBoundary {
-            span: node.span,
-            preserved: prefix.clone(),
-        });
-        consumed = node.span.end;
+        process_quoted_scalar(
+            owned,
+            node,
+            style,
+            terms,
+            lexical,
+            (selections, memo),
+            (&mut cursor, &mut state),
+        );
     }
+    let (prefix, _, _) = &state;
+    if *prefix != Predicate::False {
+        let (_, consumed) = cursor;
+        let limit = next_non_zero_placeholder_start(&owned.skeleton, consumed);
+        let _ = advance_quoted_holes(
+            segments,
+            zero_width_guards,
+            memo,
+            limit,
+            &mut cursor,
+            &mut state,
+        );
+    }
+    let (_, boundaries, invalid) = state;
     QuotedPrefix {
-        invalid: memo.normalize(Predicate::Or(failures)),
+        invalid,
         boundaries,
     }
 }
@@ -6259,6 +7208,7 @@ fn collect_exact_arms(
                 coverage,
                 capability: _,
                 runtime: _,
+                string_check: _,
             } = decision.as_ref();
             if *coverage != Coverage::Exact
                 || when_true.contains_approximation()

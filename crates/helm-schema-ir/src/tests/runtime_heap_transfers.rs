@@ -795,12 +795,13 @@ fn a_write_through_an_unallocated_input_range_member_scopes_to_its_subtree() -> 
         {{- range $item := .Values.items }}{{ $_ := set $item "tag" 1 }}{{ end }}
         {{- if not $saved }}{{ fail "still empty" }}{{ end }}
     "#};
+    let captured_abort = abort_predicate(captured);
     assert!(
         !crate::tests::guard_oracle::predicate_holds(
-            &abort_predicate(captured),
+            &captured_abort,
             &json!({"items": {"first": {}}})
         )?,
-        "Helm renders when in-place set turns saved empty map truthy"
+        "Helm renders when in-place set turns saved empty map truthy: {captured_abort:?}"
     );
 
     // Soundness control: an external dict stored inside `.Values.items` sees the write.
@@ -1282,6 +1283,94 @@ fn dependency_global_failure_projection_memoizes_shared_predicate_dag() -> eyre:
         &[
             (json!({"global": {"ldapDomain": 1.5}}), true),
             (json!({"global": {"ldapDomain": "example.org"}}), false),
+        ],
+    )
+}
+
+/// Reading an input map inside one branch of a conditional widening must not store a
+/// branch-local remainder in global derived state where an unallocated sibling arm would
+/// inherit it on join and drop the enclosing branch guard.
+#[test]
+fn branch_local_input_derivation_does_not_poison_sibling_arm_on_join() -> eyre::Result<()> {
+    use indoc::indoc;
+    use serde_json::json;
+
+    let source = indoc! {r#"
+        {{- if .Values.trigger -}}
+          {{- $_ := tpl .Values.program .Values.target -}}
+          {{- $_ := .Values.target.nested.a -}}
+        {{- end -}}
+        {{- if .Values.other -}}
+          {{- if eq .Values.target.nested.b 1 -}}{{ fail "bad" }}{{- end -}}
+        {{- end -}}
+    "#};
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    let predicate = execute_document(source, Some("templates/test.yaml"), &db).abort_predicate();
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &predicate,
+        &[
+            (
+                json!({
+                    "trigger": false,
+                    "program": "{{ $_ := set . \"nested\" (dict \"b\" 0) }}",
+                    "other": true,
+                    "target": {"nested": {"b": 1}}
+                }),
+                true,
+            ),
+            (
+                json!({
+                    "trigger": true,
+                    "program": "{{ $_ := set . \"nested\" (dict \"a\" 1 \"b\" 0) }}",
+                    "other": true,
+                    "target": {"nested": {"b": 1}}
+                }),
+                false,
+            ),
+            (
+                json!({
+                    "trigger": true,
+                    "program": "plain",
+                    "other": true,
+                    "target": {"nested": {"a": 1, "b": 1}}
+                }),
+                true,
+            ),
+            (
+                json!({
+                    "trigger": false,
+                    "program": "",
+                    "other": true,
+                    "target": {"nested": {"b": 0}}
+                }),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Mutating an aliased map inside a `range` loop widens the aliased field so a later check does
+/// not falsely reject documents where the loop repaired the aliased member.
+#[test]
+fn aliased_loop_mutation_widens_aliased_input_field() -> eyre::Result<()> {
+    use indoc::indoc;
+    use serde_json::json;
+
+    let source = indoc! {r#"
+        {{- $alias := .Values.cfg -}}
+        {{- range .Values.items -}}
+          {{- $_ := set $alias "bad" false -}}
+        {{- end -}}
+        {{- if .Values.cfg.bad -}}{{ fail "bad" }}{{- end -}}
+    "#};
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    let predicate = execute_document(source, Some("templates/test.yaml"), &db).abort_predicate();
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &predicate,
+        &[
+            (json!({"cfg": {"bad": true}, "items": []}), true),
+            (json!({"cfg": {"bad": true}, "items": ["x"]}), false),
+            (json!({"cfg": {"bad": false}, "items": []}), false),
         ],
     )
 }

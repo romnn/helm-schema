@@ -9,7 +9,8 @@ use ahash::{AHashMap, AHashSet};
 use helm_schema_core::{Guard, GuardValue, Predicate, PredicateMemo, Validity};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(super) const OUTPUT_EVENT_LIMIT: usize = 128;
+/// Maximum exact text events retained per output buffer before widening.
+pub const OUTPUT_EVENT_LIMIT: usize = 4096;
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct TextCounter {
@@ -924,7 +925,10 @@ struct CountExpression {
 #[derive(Clone, Debug)]
 enum CountExpressionKind {
     Constant(usize),
-    Increment(std::rc::Rc<CountExpression>),
+    Increment {
+        source: std::rc::Rc<CountExpression>,
+        delta: usize,
+    },
     Select {
         condition: super::guard::RuntimeGuard,
         yes: std::rc::Rc<CountExpression>,
@@ -944,16 +948,44 @@ impl CountExpression {
         })
     }
 
-    fn increment(source: &std::rc::Rc<Self>) -> std::rc::Rc<Self> {
-        let minimum = source.minimum.saturating_add(1).min(OUTPUT_EVENT_LIMIT + 1);
-        let maximum = source.maximum.saturating_add(1).min(OUTPUT_EVENT_LIMIT + 1);
+    fn add(source: &std::rc::Rc<Self>, delta: usize) -> std::rc::Rc<Self> {
+        if delta == 0 {
+            return std::rc::Rc::clone(source);
+        }
+        let minimum = source
+            .minimum
+            .saturating_add(delta)
+            .min(OUTPUT_EVENT_LIMIT + 1);
+        let maximum = source
+            .maximum
+            .saturating_add(delta)
+            .min(OUTPUT_EVENT_LIMIT + 1);
         if minimum == maximum {
             return Self::constant(minimum);
+        }
+        if let CountExpressionKind::Increment {
+            source: base,
+            delta: prior,
+        } = &source.kind
+        {
+            return std::rc::Rc::new(Self {
+                minimum,
+                maximum,
+                kind: CountExpressionKind::Increment {
+                    source: std::rc::Rc::clone(base),
+                    delta: prior.saturating_add(delta),
+                },
+                threshold: std::cell::RefCell::default(),
+                retained_work: std::cell::Cell::new(source.retained_work.get()),
+            });
         }
         std::rc::Rc::new(Self {
             minimum,
             maximum,
-            kind: CountExpressionKind::Increment(std::rc::Rc::clone(source)),
+            kind: CountExpressionKind::Increment {
+                source: std::rc::Rc::clone(source),
+                delta,
+            },
             threshold: std::cell::RefCell::default(),
             retained_work: std::cell::Cell::new(source.retained_work.get().map(|work| {
                 RetainedWork {
@@ -962,6 +994,10 @@ impl CountExpression {
                 }
             })),
         })
+    }
+
+    fn increment(source: &std::rc::Rc<Self>) -> std::rc::Rc<Self> {
+        Self::add(source, 1)
     }
 
     fn selected(
@@ -1025,22 +1061,26 @@ impl CountThreshold {
             CountState::Exact(expression) => self.retain(expression),
             CountState::Exhausted => Err(super::BoundReason::BudgetNodes),
         };
-        if retained
-            .and_then(|()| self.guards.include([&domain]))
-            .is_ok()
-        {
-            BranchCounts {
+        if retained.is_ok() {
+            if self.guards.include([&domain]).is_ok() {
+                return BranchCounts {
+                    state: std::cell::RefCell::new(state),
+                    domain,
+                };
+            }
+            // The count graph fits in budget; only the ambient domain exceeded guard nodes.
+            // Keep the exact count over the sound superset domain `True`.
+            return BranchCounts {
                 state: std::cell::RefCell::new(state),
-                domain,
-            }
-        } else {
-            if !matches!(state, CountState::Exhausted) {
-                tracing::debug!(reason = ?super::BoundReason::BudgetNodes, "widen stored count graph");
-            }
-            BranchCounts {
-                state: std::cell::RefCell::new(CountState::Exhausted),
                 domain: super::guard::RuntimeGuard::True,
-            }
+            };
+        }
+        if !matches!(state, CountState::Exhausted) {
+            tracing::debug!(reason = ?super::BoundReason::BudgetNodes, "widen stored count graph");
+        }
+        BranchCounts {
+            state: std::cell::RefCell::new(CountState::Exhausted),
+            domain: super::guard::RuntimeGuard::True,
         }
     }
 
@@ -1069,7 +1109,7 @@ impl CountThreshold {
                 .ok_or(super::BoundReason::BudgetNodes)?;
             match &expression.kind {
                 CountExpressionKind::Constant(_) => {}
-                CountExpressionKind::Increment(source) => pending.push(source),
+                CountExpressionKind::Increment { source, delta: _ } => pending.push(source),
                 CountExpressionKind::Select { condition, yes, no } => {
                     guards.push(condition);
                     pending.extend([yes.as_ref(), no.as_ref()]);
@@ -1101,7 +1141,7 @@ impl CountThreshold {
         arena: &super::Arena,
     ) -> Result<super::guard::RuntimeGuard, super::BoundReason> {
         // Walk unshared `Increment` chains iteratively without hashing unreachable links.
-        while let CountExpressionKind::Increment(source) = &expression.kind
+        while let CountExpressionKind::Increment { source, delta } = &expression.kind
             && std::rc::Rc::strong_count(expression) == 1
         {
             if expression.minimum >= threshold {
@@ -1115,7 +1155,7 @@ impl CountThreshold {
                 .checked_sub(1)
                 .ok_or(super::BoundReason::BudgetNodes)?;
             expression = source;
-            threshold = threshold.saturating_sub(1);
+            threshold = threshold.saturating_sub(*delta);
         }
         if expression.minimum >= threshold {
             return Ok(super::guard::RuntimeGuard::False);
@@ -1150,8 +1190,8 @@ impl CountThreshold {
                     super::guard::RuntimeGuard::False
                 }
             }
-            CountExpressionKind::Increment(source) => {
-                self.below(source, threshold.saturating_sub(1), arena)?
+            CountExpressionKind::Increment { source, delta } => {
+                self.below(source, threshold.saturating_sub(*delta), arena)?
             }
             CountExpressionKind::Select { condition, yes, no } => {
                 self.guards.include([condition])?;
@@ -1271,14 +1311,17 @@ impl BranchCounts {
             }
             (CountState::Empty, CountState::Empty) => CountState::Empty,
         };
-        let mut query = CountThreshold::default();
         if matches!(state, CountState::Exhausted) {
-            return query.finish(state, super::guard::RuntimeGuard::True);
+            return CountThreshold::default().finish(state, super::guard::RuntimeGuard::True);
         }
-        match query.select(&condition, &yes.domain, &no.domain, arena) {
-            Ok(domain) => query.finish(state, domain),
-            Err(_) => query.finish(CountState::Exhausted, super::guard::RuntimeGuard::True),
-        }
+        let domain = if yes.domain == no.domain {
+            yes.domain.clone()
+        } else {
+            CountThreshold::default()
+                .select(&condition, &yes.domain, &no.domain, arena)
+                .unwrap_or(super::guard::RuntimeGuard::True)
+        };
+        CountThreshold::default().finish(state, domain)
     }
 
     fn increment(&mut self) {
@@ -1344,7 +1387,8 @@ impl BranchCounts {
             *source = CountExpression::constant(1);
             return;
         }
-        // On this live domain only count 129 overflowed; the complementary arm is at most 128.
+        // On this live domain only count `OUTPUT_EVENT_LIMIT + 1` overflowed;
+        // the complementary arm is at most `OUTPUT_EVENT_LIMIT`.
         let next = std::rc::Rc::new(CountExpression {
             minimum: source.minimum.min(1),
             maximum: OUTPUT_EVENT_LIMIT,
@@ -1387,14 +1431,14 @@ impl BranchCounts {
     }
 
     fn restrict(&self, active: &super::guard::RuntimeGuard, arena: &super::Arena) -> Self {
-        if self.is_exhausted()
-            || self.domain == *active
-            || *active == super::guard::RuntimeGuard::True
-        {
+        if self.is_exhausted() || matches!(*self.state.borrow(), CountState::Empty) {
             return self.clone();
         }
         if active.is_impossible() || self.domain.is_impossible() {
             return Self::empty();
+        }
+        if self.domain == *active || *active == super::guard::RuntimeGuard::True {
+            return self.clone();
         }
         let mut query = CountThreshold::default();
         let domain = query.select(
@@ -1404,8 +1448,14 @@ impl BranchCounts {
             arena,
         );
         match domain {
+            Ok(domain) if domain == self.domain => {
+                if self.domain.is_impossible() {
+                    Self::empty()
+                } else {
+                    self.clone()
+                }
+            }
             Ok(domain) if domain.is_impossible() => Self::empty(),
-            Ok(domain) if domain == self.domain => self.clone(),
             Ok(domain) => {
                 let restricted = query.finish(self.state.borrow().clone(), domain);
                 if restricted.is_exhausted() {
@@ -1669,8 +1719,26 @@ impl super::State {
             self.output_widened = true;
             return Vec::new();
         }
+        let active = self.heap.arena.path_guard(&self.active);
+        if self.observation_count.definitely_below(OUTPUT_EVENT_LIMIT) {
+            if active.is_impossible() || self.observation_count.is_empty() {
+                return Vec::new();
+            }
+            let slot = BudgetSlot {
+                condition: RuntimeCondition {
+                    arena: std::rc::Rc::clone(&self.heap.arena),
+                    admitted: super::guard::RuntimeGuard::True,
+                    ambient: self.active.clone(),
+                    validity: self.instance_validity(),
+                    admission: Admission::All,
+                },
+                ordinal: self.sites.len() + self.text_sites.len(),
+            };
+            self.observation_count.increment();
+            return vec![slot];
+        }
         self.observation_count
-            .restrict_in_place(&self.heap.arena.path_guard(&self.active), &self.heap.arena);
+            .restrict_in_place(&active, &self.heap.arena);
         let Ok((slots, rejected)) = self.reserve_count(
             &self.observation_count,
             self.sites.len() + self.text_sites.len(),
@@ -1696,8 +1764,26 @@ impl super::State {
             self.invocation_records_complete = false;
             return Vec::new();
         }
+        let active = self.heap.arena.path_guard(&self.active);
+        if self.invocation_count.definitely_below(OUTPUT_EVENT_LIMIT) {
+            if active.is_impossible() || self.invocation_count.is_empty() {
+                return Vec::new();
+            }
+            let slot = BudgetSlot {
+                condition: RuntimeCondition {
+                    arena: std::rc::Rc::clone(&self.heap.arena),
+                    admitted: super::guard::RuntimeGuard::True,
+                    ambient: self.active.clone(),
+                    validity: self.instance_validity(),
+                    admission: Admission::All,
+                },
+                ordinal: self.invocations.len(),
+            };
+            self.invocation_count.increment();
+            return vec![slot];
+        }
         self.invocation_count
-            .restrict_in_place(&self.heap.arena.path_guard(&self.active), &self.heap.arena);
+            .restrict_in_place(&active, &self.heap.arena);
         let Ok((slots, _)) = self.reserve_count(&self.invocation_count, self.invocations.len())
         else {
             self.invocation_count.exhaust();
@@ -1869,7 +1955,7 @@ impl super::State {
         let mut slots = self.reserve_observation();
         if self.validity.has_instance_scopes() {
             // Only effects in the instances the site reads can change what it renders.
-            let validity = self.validity_reading(&self.path_predicate(), || value.inputs());
+            let validity = self.validity_reading_frozen(&self.path_predicate(), &value);
             for slot in &mut slots {
                 slot.condition.validity.clone_from(&validity);
             }
@@ -2019,15 +2105,32 @@ pub(super) struct FailureProof {
     pub(super) validity: Option<Validity>,
 }
 
+/// The consumptions the exits recorded, each once: exits share their history prefixes, so a
+/// consumption recorded before a fork is one fact however many exits continue from it.
+fn distinct_consumptions(exits: &[Exit]) -> Vec<&Consumption> {
+    let mut buckets = AHashMap::<u64, Vec<&Consumption>>::new();
+    super::history::History::shared_items(exits.iter().map(|exit| &exit.state.consumptions))
+        .filter(|consumption| {
+            let bucket = buckets
+                .entry(consumption.history_fingerprint())
+                .or_default();
+            let fresh = !bucket.contains(consumption);
+            if fresh {
+                bucket.push(*consumption);
+            }
+            fresh
+        })
+        .collect()
+}
+
 /// A raw host demand can already own the failure even when its individual occurrences reach
 /// through opaque choices. Join those occurrences before projecting their input condition.
 fn covered_opaque_host_failures(arena: &super::Arena, exits: &[Exit]) -> Vec<FailureProof> {
     use super::guard::RuntimeGuard;
 
     let mut grouped = BTreeMap::new();
-    for (path, allows_nil, guard, validity) in exits
-        .iter()
-        .flat_map(|exit| exit.state.consumptions.iter())
+    for (path, allows_nil, guard, validity) in distinct_consumptions(exits)
+        .into_iter()
         .filter_map(Consumption::opaque_document_member_host)
     {
         let joined = grouped
@@ -2153,9 +2256,9 @@ impl DocumentExecution {
         target = "helm_schema_ir::value::document_sealing"
     )]
     pub(super) fn new(mut exits: Vec<Exit>, output: super::FileOutput) -> Self {
-        let site_index = super::site_index::SiteIndex::new(&exits);
         let placement = super::yaml::FilePlacement::seal(&exits, output);
         placement.certify_sites(&mut exits);
+        let site_index = super::site_index::SiteIndex::new(&exits);
         let exits = super::session::finish_file(exits);
         let root_programs = exits.iter().map(|exit| exit.state.program).collect();
         let mut execution = Self {
@@ -2165,16 +2268,9 @@ impl DocumentExecution {
             observed_facts: crate::observed_facts::ObservedFacts::default(),
             placement,
         };
-        let mut requirement_guards = AHashMap::new();
-        execution.observed_facts.consumptions = execution
-            .exits
-            .iter()
-            .flat_map(|exit| exit.state.consumptions.iter())
-            .map(|consumption| {
-                let mut requirement_work = super::consumption::MAX_REQUIREMENT_FREEZE_WORK;
-                consumption.freeze(&mut requirement_work, &mut requirement_guards)
-            })
-            .collect();
+        execution.observed_facts.consumptions = Consumption::freeze_histories(
+            execution.exits.iter().map(|exit| &exit.state.consumptions),
+        );
         let mut observed_type_failures = execution.capture_read_facts();
         if !execution.placement.failures.is_empty()
             && let Some(exit) = execution.exits.first()

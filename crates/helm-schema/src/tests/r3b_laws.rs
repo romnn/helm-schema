@@ -5133,3 +5133,389 @@ fn rendered_merged_annotations_keep_later_demands() -> eyre::Result<()> {
           replicas: {{ .Values.replicas.count | quote }}
     "#})
 }
+
+fn ranged_tpl_schema(defaults: &Value, writer: &str, reader: &str) -> eyre::Result<Value> {
+    law_schema(&[
+        ("Chart.yaml", CHART),
+        ("values.yaml", &serde_json::to_string(defaults)?),
+        ("templates/z.yaml", writer),
+        ("templates/a.yaml", &format!("{reader}\n{CONFIG_MAP}")),
+    ])
+}
+
+/// A 1-var ranged opaque `tpl` keeps the prior heap when empty and allows repair when non-empty
+/// (Helm 4.2.3 receipts `transfer/helm-receipts/eck-*.log`).
+#[test]
+fn eck_stack_ranged_tpl_may_repair_a_later_member_host() -> eyre::Result<()> {
+    let defaults = json!({"extraObjects": [], "agent": {"name": "default"}});
+    let schema = ranged_tpl_schema(
+        &defaults,
+        "{{- range .Values.extraObjects }}{{ tpl . $ }}{{ end }}",
+        "{{- $_ := .Values.agent.name -}}",
+    )?;
+    let repair = r#"{{ $_ := set .Values "agent" (dict "name" "repaired") }}"#;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("defaults", defaults),
+            (
+                "executed write",
+                json!({"extraObjects": [repair], "agent": 42}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[("empty range", json!({"extraObjects": [], "agent": 42}))],
+        false,
+    )
+}
+
+/// Two sequential ranged opaque `tpl` loops each record their reach in the validity chain so
+/// either non-empty loop may repair a later host while both empty still reject
+/// (Helm 4.2.3 receipts `transfer/helm-receipts/fluent-*.log`).
+#[test]
+fn fluent_bit_ranged_tpl_may_repair_a_later_member_host() -> eyre::Result<()> {
+    let defaults =
+        json!({"config": {"upstream": {}, "extraFiles": {}}, "hotReload": {"enabled": false}});
+    let schema = ranged_tpl_schema(
+        &defaults,
+        indoc! {"
+            {{- range .Values.config.upstream }}{{ tpl . $ }}{{ end }}
+            {{- range .Values.config.extraFiles }}{{ tpl . $ }}{{ end }}
+        "},
+        "{{- $_ := .Values.hotReload.enabled -}}",
+    )?;
+    let repair = r#"{{ $_ := set .Values "hotReload" (dict "enabled" true) }}"#;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("defaults", defaults),
+            (
+                "first writer",
+                json!({"config": {"upstream": {"a": repair}, "extraFiles": {}}, "hotReload": 42}),
+            ),
+            (
+                "second writer",
+                json!({"config": {"upstream": {}, "extraFiles": {"a": repair}}, "hotReload": 42}),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "empty ranges",
+            json!({"config": {"upstream": {}, "extraFiles": {}}, "hotReload": 42}),
+        )],
+        false,
+    )
+}
+
+/// Opaque `tpl` passed a sub-map context (`.Values.scratch`) may repair members under `scratch`
+/// when entered, leaves `scratch` intact when skipped, and cannot repair sibling `.Values.agent`
+/// (Helm 4.2.3 receipts `transfer/helm-receipts/bounded-ranged-*.log`).
+#[test]
+fn opaque_tpl_writes_only_the_map_passed_as_its_context() -> eyre::Result<()> {
+    let defaults = json!({
+        "agent": {"name": "valid"},
+        "scratch": {"agent": {"name": "valid"}},
+        "programs": []
+    });
+    let schema = ranged_tpl_schema(
+        &defaults,
+        "{{- range .Values.programs }}{{ tpl . $.Values.scratch }}{{ end }}",
+        "{{- $_ := .Values.agent.name -}}{{- $_ := .Values.scratch.agent.name -}}",
+    )?;
+    let repair = r#"{{ $_ := set . "agent" (dict "name" "repair") }}"#;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "reachable member",
+            json!({"agent": {"name": "valid"}, "scratch": {"agent": 42}, "programs": [repair]}),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "unreachable sibling",
+                json!({"agent": 42, "scratch": {"agent": 42}, "programs": [repair]}),
+            ),
+            (
+                "empty range keeps scratch demand",
+                json!({"agent": {"name": "valid"}, "scratch": {"agent": 42}, "programs": []}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// Direct bounded `tpl .Values.note .Values.scratch` keeps the pre-call heap when `note` is
+/// action-free, allows repair of `scratch` when `note` contains an action, and never shields
+/// sibling `.Values.agent` (Helm 4.2.3 receipts `transfer/helm-receipts/bounded-direct-*.log`).
+#[test]
+fn bounded_tpl_keeps_pre_call_heap_when_program_is_action_free() -> eyre::Result<()> {
+    let defaults = json!({
+        "agent": {"name": "valid"},
+        "scratch": {"agent": {"name": "valid"}},
+        "note": "plain"
+    });
+    let schema = ranged_tpl_schema(
+        &defaults,
+        "{{- $_ := tpl .Values.note .Values.scratch -}}",
+        "{{- $_ := .Values.agent.name -}}{{- $_ := .Values.scratch.agent.name -}}",
+    )?;
+    let repair = r#"{{ $_ := set . "agent" (dict "name" "repair") }}"#;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "action repairs scratch",
+            json!({"agent": {"name": "valid"}, "scratch": {"agent": 42}, "note": repair}),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "plain note keeps scratch demand",
+                json!({"agent": {"name": "valid"}, "scratch": {"agent": 42}, "note": "plain"}),
+            ),
+            (
+                "action cannot repair sibling",
+                json!({"agent": 42, "scratch": {"agent": 42}, "note": repair}),
+            ),
+        ],
+        false,
+    )
+}
+
+/// Bounded `tpl` against an isolated local `dict` cannot touch `.Values`, so later `.Values`
+/// demands remain unconditionally enforced
+/// (Helm 4.2.3 receipts `transfer/helm-receipts/bounded-readonly-*.log`).
+#[test]
+fn bounded_tpl_against_read_only_host_leaves_values_intact() -> eyre::Result<()> {
+    let defaults = json!({"agent": {"name": "valid"}, "note": ""});
+    let schema = ranged_tpl_schema(
+        &defaults,
+        r#"{{- $_ := tpl .Values.note (dict "k" "v") -}}"#,
+        "{{- $_ := .Values.agent.name -}}",
+    )?;
+    let mutate = r#"{{ $_ := set . "x" 1 }}"#;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "valid agent",
+            json!({"agent": {"name": "valid"}, "note": mutate}),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[("bad agent", json!({"agent": 42, "note": mutate}))],
+        false,
+    )
+}
+
+fn subchart_tpl_schema(child_values: &Value, child_writer: &str) -> eyre::Result<Value> {
+    let child_chart = indoc! {"
+        apiVersion: v2
+        name: child
+        version: 0.1.0
+    "};
+    let parent_chart = indoc! {"
+        apiVersion: v2
+        name: law
+        version: 0.1.0
+        dependencies:
+          - name: child
+            version: 0.1.0
+    "};
+    law_schema(&[
+        ("Chart.yaml", parent_chart),
+        (
+            "values.yaml",
+            &serde_json::to_string(&json!({
+                "rootCfg": {"host": "a"},
+                "child": child_values,
+            }))?,
+        ),
+        (
+            "templates/a.yaml",
+            &format!("{{{{- $_ := .Values.rootCfg.host -}}}}\n{CONFIG_MAP}"),
+        ),
+        ("charts/child/Chart.yaml", child_chart),
+        (
+            "charts/child/values.yaml",
+            &serde_json::to_string(child_values)?,
+        ),
+        ("charts/child/templates/z.yaml", child_writer),
+        (
+            "charts/child/templates/a.yaml",
+            &format!("{{{{- $_ := .Values.cfg.port -}}}}\n{CONFIG_MAP}"),
+        ),
+    ])
+}
+
+/// Ranged and partial-reach opaque `tpl` inside a subchart scope their validity to the subchart's
+/// own `.Values` instance without weakening parent `.Values` demands
+/// (Helm 4.2.3 receipts `transfer/helm-receipts/subchart-*.log`).
+#[test]
+fn subchart_ranged_and_partial_opaque_tpl_scope_validity_to_subchart() -> eyre::Result<()> {
+    let ranged_schema = subchart_tpl_schema(
+        &json!({"enabled": true, "items": [], "cfg": {"port": 80}}),
+        "{{- range .Values.items }}{{ tpl . $ }}{{ end }}",
+    )?;
+    let repair_child = r#"{{ $_ := set .Values "cfg" (dict "port" 8080) }}"#;
+    assert_helm_verdicts(
+        &ranged_schema,
+        &[(
+            "subchart ranged repair",
+            json!({
+                "child": {"enabled": true, "items": [repair_child], "cfg": 42},
+                "rootCfg": {"host": "a"}
+            }),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &ranged_schema,
+        &[
+            (
+                "subchart empty range rejects bad cfg",
+                json!({
+                    "child": {"enabled": true, "items": [], "cfg": 42},
+                    "rootCfg": {"host": "a"}
+                }),
+            ),
+            (
+                "subchart repair does not shield parent rootCfg",
+                json!({
+                    "child": {"enabled": true, "items": [repair_child], "cfg": {"port": 80}},
+                    "rootCfg": 42
+                }),
+            ),
+        ],
+        false,
+    )?;
+
+    let partial_schema = subchart_tpl_schema(
+        &json!({"enabled": true, "raw": "", "cfg": {"port": 80}}),
+        "{{- if .Values.enabled }}{{ tpl .Values.raw $ }}{{ end }}",
+    )?;
+    assert_helm_verdicts(
+        &partial_schema,
+        &[(
+            "subchart enabled repair",
+            json!({
+                "child": {"enabled": true, "raw": repair_child, "cfg": 42},
+                "rootCfg": {"host": "a"}
+            }),
+        )],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &partial_schema,
+        &[
+            (
+                "subchart disabled rejects bad cfg",
+                json!({
+                    "child": {"enabled": false, "raw": "", "cfg": 42},
+                    "rootCfg": {"host": "a"}
+                }),
+            ),
+            (
+                "subchart enabled repair does not shield parent rootCfg",
+                json!({
+                    "child": {"enabled": true, "raw": repair_child, "cfg": {"port": 80}},
+                    "rootCfg": 42
+                }),
+            ),
+        ],
+        false,
+    )
+}
+
+/// `mergeOverwrite (deepCopy .Values.ann) ...` mutates only the fresh copy; even on the
+/// non-map branch of `deepCopy`, parameter validation must not refine `InputNonMap` into a map
+/// whose `origin.identity` aliases `.Values.ann` (Helm 4.2.3 verified).
+#[test]
+fn deep_copy_merge_overwrite_leaves_original_input_map_unmodified() -> eyre::Result<()> {
+    let schema = law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            indoc! {"
+                web: false
+                trig: true
+                ann: {}
+                extra: {}
+                replicas:
+                  count: 1
+            "},
+        ),
+        (
+            "templates/z-web.yaml",
+            indoc! {r#"
+                {{- if .Values.web }}
+                {{- $safe := dict "safe" "true" }}
+                {{- $p := mergeOverwrite (deepCopy .Values.ann) $safe .Values.extra }}
+                {{- $_ := tpl (toYaml $p) . }}
+                {{- end }}
+            "#},
+        ),
+        (
+            "templates/a-trig.yaml",
+            indoc! {"
+                {{- if .Values.trig }}
+                {{- if .Values.ann }}
+                {{- $_ := tpl (toYaml .Values.ann) . }}
+                {{- end }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: law
+                data:
+                  replicas: {{ .Values.replicas.count | quote }}
+                {{- end }}
+            "},
+        ),
+    ])?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "defaults",
+                json!({"web": false, "trig": true, "ann": {}, "extra": {}, "replicas": {"count": 1}}),
+            ),
+            (
+                "repairing ann with web false",
+                json!({
+                    "web": false,
+                    "trig": true,
+                    "ann": {"a": REPAIRING_PROGRAM},
+                    "extra": {},
+                    "replicas": "x"
+                }),
+            ),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            (
+                "empty ann rejects bad replicas when web is false",
+                json!({"web": false, "trig": true, "ann": {}, "extra": {}, "replicas": "x"}),
+            ),
+            (
+                "plain scalar ann rejects bad replicas when web is false",
+                json!({"web": false, "trig": true, "ann": "plain", "extra": {}, "replicas": "x"}),
+            ),
+        ],
+        false,
+    )
+}

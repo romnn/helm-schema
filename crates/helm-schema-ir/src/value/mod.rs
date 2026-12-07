@@ -436,6 +436,9 @@ struct FrozenTest {
     // This environment decision has no outcome determined by values alone.
     capability: Option<helm_schema_core::CapabilityGuard>,
     runtime: Option<guard::RuntimeGuard>,
+    /// When set, this decision evaluates to `true` for every runtime Go `string` value of the
+    /// referenced node (`typeIs "string"` / `kindIs "string"`).
+    string_check: Option<Rc<ValueNode>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -476,6 +479,7 @@ struct Arena {
     member_scratch: RefCell<heap_select::MemberScratch>,
     frames: RefCell<BTreeMap<state::FrameLayout, u64>>,
     exact_decisions: RefCell<AHashMap<guard::ExactDecisionKey, std::rc::Weak<FrozenTest>>>,
+    exact_decisions_limit: Cell<usize>,
     empty_snapshot: std::cell::OnceCell<Rc<HeapVersion>>,
     input_queries: RefCell<input_cache::InputCache>,
     input_unions: RefCell<heap::InputUnions>,
@@ -490,6 +494,8 @@ struct Arena {
     /// Objects that existed when the executing chart instance's run of files began; the
     /// allocation bound counts only that instance's own allocations (ADR 0072 §10).
     instance_object_base: Cell<usize>,
+    /// Activation predicate of the executing subchart instance, or `None` for the root chart.
+    instance_enabled: RefCell<Option<Predicate>>,
     /// The analysis-validity chain of the render's unknown effects (ADR 0072 §2, §5).
     validity: RefCell<validity::Chain>,
     input_objects: RefCell<BTreeMap<ValuesPath, InputBacking>>,

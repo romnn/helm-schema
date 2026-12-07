@@ -23,19 +23,28 @@ mod junctions;
 
 pub(crate) use condition_plan::{EncodedConditionPlan, EncodedConjunction, EncodedPrefix};
 use condition_plan::{EncodedFragment, PositionedFragment};
+pub(crate) use junctions::compact_large_condition_definitions;
 
 /// Which way a condition fragment may err where the encoding cannot be
 /// exact.
 ///
-/// A conditional ARM (`if C then S`) applies a claim, so C must hold
-/// wherever the claim does and its leaves WIDEN. A TERMINAL clause
-/// (`if C then false`) asserts that rendering aborts, so C must be
-/// SUFFICIENT: a widened leaf would terminate documents that render.
-/// `not` swaps the direction for everything below it.
+/// A conditional ARM (`if C then S`) applies a claim, so its ordinary reach
+/// leaves WIDEN while its analysis-validity atoms still NARROW (a positive
+/// claim must prove its validity even under `AllOf`, `AnyOf`, or a
+/// requirement graph). A TERMINAL clause (`if C then false`) asserts that
+/// rendering aborts, so every leaf and validity atom must be SUFFICIENT: a
+/// widened leaf would terminate documents that render. `not` swaps the
+/// direction of both ordinary leaves and validity atoms below it.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum ConditionPolarity {
+    /// Positive conditional claim (`if C then S`): ordinary leaves widen, validity narrows.
     Widen,
+    /// Negated conditional claim: ordinary leaves narrow, validity widens.
+    NegatedClaim,
+    /// Positive terminal clause (`if C then false`): both ordinary leaves and validity narrow.
     Narrow,
+    /// Negated terminal clause: both ordinary leaves and validity widen.
+    NegatedTerminal,
     /// Every decision test is exact in both polarities.
     Exact,
 }
@@ -43,8 +52,33 @@ pub(crate) enum ConditionPolarity {
 impl ConditionPolarity {
     fn flipped(self) -> Self {
         match self {
-            Self::Widen => Self::Narrow,
-            Self::Narrow => Self::Widen,
+            Self::Widen => Self::NegatedClaim,
+            Self::NegatedClaim => Self::Widen,
+            Self::Narrow => Self::NegatedTerminal,
+            Self::NegatedTerminal => Self::Narrow,
+            Self::Exact => Self::Exact,
+        }
+    }
+
+    /// Canonical polarity for an ordinary leaf guard (independent of validity polarity).
+    fn for_leaf(self) -> Self {
+        match self {
+            Self::Widen => Self::Widen,
+            Self::NegatedTerminal => Self::NegatedTerminal,
+            Self::Narrow | Self::NegatedClaim => Self::Narrow,
+            Self::Exact => Self::Exact,
+        }
+    }
+
+    /// Canonical polarity for an analysis-validity node: top-level positive claims use `Narrow`
+    /// via `conjunct_fragment`; nested positive claims stay in `Widen` (enforcing `ok`-bearing
+    /// atoms even when reach is necessary-only while preserving baseline handling of `ok = None`
+    /// atoms); negated positions widen validity (`NegatedTerminal`).
+    fn for_validity(self) -> Self {
+        match self {
+            Self::Widen => Self::Widen,
+            Self::Narrow => Self::Narrow,
+            Self::NegatedClaim | Self::NegatedTerminal => Self::NegatedTerminal,
             Self::Exact => Self::Exact,
         }
     }
@@ -751,6 +785,7 @@ impl ConditionFragmentCache {
         if !self.shared {
             return None;
         }
+        let polarity = polarity.for_validity();
         let context = self.intern_context(ancestor, values, absence, polarity);
         let pending = validity
             .ancestry()
@@ -805,12 +840,19 @@ impl ConditionFragmentCache {
         let mut encode = |guard: Option<&ConditionalGuard>, polarity| {
             guard.and_then(|guard| self.fragment(guard, ancestor, values, absence, polarity))
         };
+        let (reach_polarity, ok_polarity) = match polarity {
+            ConditionPolarity::Widen => (
+                ConditionPolarity::NegatedTerminal,
+                ConditionPolarity::Narrow,
+            ),
+            _ => (polarity.flipped(), polarity),
+        };
         let not_reach = if always_reached {
             Some(SchemaNode::foreign(Value::Bool(false)))
         } else {
-            encode(lowered.reach.as_ref(), polarity.flipped()).map(SchemaNode::not)
+            encode(lowered.reach.as_ref(), reach_polarity).map(SchemaNode::not)
         };
-        let ok = encode(lowered.ok.as_ref(), polarity);
+        let ok = encode(lowered.ok.as_ref(), ok_polarity);
         let body = match polarity {
             ConditionPolarity::Narrow | ConditionPolarity::Exact => {
                 let alternatives = not_reach.into_iter().chain(ok).collect::<Vec<_>>();
@@ -825,12 +867,18 @@ impl ConditionFragmentCache {
                     SchemaNode::any_of(alternatives)
                 })
             }
-            ConditionPolarity::Widen => match (not_reach, ok) {
-                (Some(not_reach), Some(ok)) if atom.exact_reach() => {
-                    Some(SchemaNode::any_of(vec![not_reach, ok]))
+            ConditionPolarity::Widen => ok.map(|ok| {
+                let alternatives = not_reach.into_iter().chain(Some(ok)).collect::<Vec<_>>();
+                SchemaNode::any_of(alternatives)
+            }),
+            ConditionPolarity::NegatedClaim | ConditionPolarity::NegatedTerminal => {
+                match (not_reach, ok) {
+                    (Some(not_reach), Some(ok)) if atom.exact_reach() => {
+                        Some(SchemaNode::any_of(vec![not_reach, ok]))
+                    }
+                    _ => None,
                 }
-                _ => None,
-            },
+            }
         };
         let reference = body.map(|body| {
             if body.is_false_schema() || body.is_empty_schema() {
@@ -1208,7 +1256,16 @@ impl ConditionFragmentCache {
                 },
             );
         }
-        let context = self.intern_context(ancestor, values, absence, polarity);
+        let context_polarity = match guard {
+            ConditionalGuard::Validity(_) => polarity.for_validity(),
+            ConditionalGuard::Not(_)
+            | ConditionalGuard::AllOf(_)
+            | ConditionalGuard::AnyOf(_)
+            | ConditionalGuard::Decision(_)
+            | ConditionalGuard::Requirement(_) => polarity,
+            _ => polarity.for_leaf(),
+        };
+        let context = self.intern_context(ancestor, values, absence, context_polarity);
         let compound = CompoundGuardId::of(guard).map(|id| (id, self.shared));
         if let Some(entry) = compound.and_then(|key| self.compounds.get(context.index())?.get(&key))
         {
@@ -1444,6 +1501,13 @@ fn hash_value_pattern_tree(pattern: &ValuePattern, hashes: &mut AHashMap<usize, 
         ValuePattern::YamlFlowStable => 7,
         ValuePattern::StringMap => 8,
         ValuePattern::String { pattern } => mix_pattern_bytes(9, pattern.as_bytes()),
+        ValuePattern::StringEnum(values) => {
+            let mut state = mix_pattern_u64(16, values.len() as u64);
+            for value in values {
+                state = mix_pattern_bytes(state, value.as_bytes());
+            }
+            state
+        }
         ValuePattern::Array { prefix, items } => {
             let mut state = mix_pattern_u64(10, prefix.len() as u64);
             for item in prefix {
@@ -1516,14 +1580,28 @@ fn condition_reference(name: &str) -> SchemaNode {
 }
 
 fn guard_needs_no_private_decisions(guard: &ConditionalGuard) -> bool {
+    guard_needs_no_private_decisions_memo(guard, &mut None)
+}
+
+fn guard_needs_no_private_decisions_memo(
+    guard: &ConditionalGuard,
+    visited: &mut Option<AHashSet<CompoundGuardId>>,
+) -> bool {
+    if let Some(id) = CompoundGuardId::of(guard)
+        && !visited.get_or_insert_with(AHashSet::new).insert(id)
+    {
+        return true;
+    }
     match guard {
         ConditionalGuard::Validity(_) => false,
         ConditionalGuard::Decision(graph) => graph.decisions().is_empty(),
-        ConditionalGuard::Requirement(graph) => requirement_needs_no_private_decisions(graph),
-        ConditionalGuard::Not(inner) => guard_needs_no_private_decisions(inner),
-        ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => {
-            guards.iter().all(guard_needs_no_private_decisions)
+        ConditionalGuard::Requirement(graph) => {
+            requirement_needs_no_private_decisions_memo(graph, visited)
         }
+        ConditionalGuard::Not(inner) => guard_needs_no_private_decisions_memo(inner, visited),
+        ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => guards
+            .iter()
+            .all(|child| guard_needs_no_private_decisions_memo(child, visited)),
         ConditionalGuard::Truthy { path: _ }
         | ConditionalGuard::With { path: _ }
         | ConditionalGuard::Eq { path: _, value: _ }
@@ -1563,9 +1641,18 @@ fn guard_needs_no_private_decisions(guard: &ConditionalGuard) -> bool {
 }
 
 fn requirement_needs_no_private_decisions(graph: &RequirementCondition) -> bool {
+    requirement_needs_no_private_decisions_memo(graph, &mut None)
+}
+
+fn requirement_needs_no_private_decisions_memo(
+    graph: &RequirementCondition,
+    visited: &mut Option<AHashSet<CompoundGuardId>>,
+) -> bool {
     match graph.node(graph.root()) {
         Some(RequirementConditionNode::False | RequirementConditionNode::True) => true,
-        Some(RequirementConditionNode::Guard(guard)) => guard_needs_no_private_decisions(guard),
+        Some(RequirementConditionNode::Guard(guard)) => {
+            guard_needs_no_private_decisions_memo(guard, visited)
+        }
         Some(
             RequirementConditionNode::And(_)
             | RequirementConditionNode::Or(_)
@@ -1634,22 +1721,31 @@ fn build_single_condition_fragment(
             polarity,
         ),
         ConditionalGuard::Truthy { path } | ConditionalGuard::With { path } => {
-            let declared = yaml_value_at_path(values_yaml_doc, path);
-            // Helm COALESCES mapping values with a declared mapping default
-            // instead of replacing it: under a non-empty mapping default,
-            // any object the user writes (even `{}`) merges into that
-            // default and renders truthy. The document-level test must
-            // accept every object then, or its negation would reject
-            // documents the chart renders fine. (Explicitly nulling out
-            // every default key still merges to an empty — falsy — mapping;
-            // that residue stays unmodeled, in the permissive direction.)
-            // Only in the widening direction: the same residue the comment
-            // above leaves unmodeled is exactly what a terminal clause must
-            // not claim (velero declares `namespace: {labels: {}}`, and
-            // deleting `labels` coalesces the parent back to a falsy empty
-            // mapping, so its `len` guard never runs).
-            let default_is_nonempty_mapping = polarity == ConditionPolarity::Widen
-                && matches!(declared, Some(YamlValue::Mapping(mapping)) if !mapping.is_empty());
+            // Positive conditional claims (`Widen`) retain mapping-default widening
+            // against `values_yaml_doc`. In negated terminal clauses (`NegatedTerminal`,
+            // e.g. `if not .Values.global then fail`), schemas validate the coalesced
+            // values document (ADR 0054), where a coalesced `{}` is falsy and aborts
+            // Helm; only post-validation refills (`runtime_defaults` or raw-lint
+            // `dependency_refill`) coalesce `{}` back into a truthy non-empty mapping.
+            let default_is_nonempty_mapping = match polarity {
+                ConditionPolarity::Widen => matches!(
+                    yaml_value_at_path(values_yaml_doc, path),
+                    Some(YamlValue::Mapping(mapping)) if !mapping.is_empty()
+                ),
+                ConditionPolarity::NegatedTerminal => {
+                    [absence.runtime_defaults, absence.dependency_refill]
+                        .into_iter()
+                        .any(|doc| {
+                            matches!(
+                                yaml_value_at_path(doc, path),
+                                Some(YamlValue::Mapping(mapping)) if !mapping.is_empty()
+                            )
+                        })
+                }
+                ConditionPolarity::NegatedClaim
+                | ConditionPolarity::Narrow
+                | ConditionPolarity::Exact => false,
+            };
             let truthy = if default_is_nonempty_mapping {
                 SchemaNode::any_of(vec![SchemaNode::object(), helm_truthy_condition_schema()])
             } else {
@@ -2602,7 +2698,8 @@ fn value_pattern_encodes_fully(pattern: &ValuePattern) -> bool {
         | ValuePattern::TemplateActionFree
         | ValuePattern::MarkerFree
         | ValuePattern::YamlFlowStable
-        | ValuePattern::StringMap => true,
+        | ValuePattern::StringMap
+        | ValuePattern::StringEnum(_) => true,
         ValuePattern::String { pattern } => {
             helm_schema_core::re2_to_ecma_pattern(pattern).is_some()
         }
@@ -2792,6 +2889,10 @@ fn value_pattern_schema(
         ValuePattern::String { pattern } => {
             serde_json::json!({"type": "string", "pattern": helm_schema_core::re2_to_ecma_pattern(pattern)?})
         }
+        ValuePattern::StringEnum(values) if values.is_empty() => Value::Bool(false),
+        ValuePattern::StringEnum(values) => serde_json::json!({
+            "enum": values.iter().cloned().map(Value::String).collect::<Vec<_>>()
+        }),
         ValuePattern::Array { prefix, items } => {
             let prefix = prefix
                 .iter()
@@ -3136,7 +3237,7 @@ impl<'a> DependencyPresence<'a> {
                 }
                 Arc::new(paths)
             }
-            ConditionalGuard::Validity(validity) => Arc::new(validity.value_paths()),
+            ConditionalGuard::Validity(validity) => validity.value_paths_arc(),
             other => Arc::new(other.value_paths()),
         };
         self.paths.insert(key, Arc::clone(&paths));

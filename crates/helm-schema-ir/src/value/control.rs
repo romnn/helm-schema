@@ -166,11 +166,7 @@ impl LoopPass {
                 left,
                 right,
             } = entry.diverge(&exit.state.active);
-            if left.is_empty()
-                && right
-                    .iter()
-                    .all(|link| link.kind() == super::path::LinkKind::Survival)
-            {
+            if left.is_empty() && right.iter().all(|link| link.kind().is_survival()) {
                 exit.state.active = entry.clone();
             }
         }
@@ -462,6 +458,15 @@ impl Executor<'_> {
             state.output.emit(state.heap.freeze(&Value::unknown()));
             return normal(state, Value::unknown());
         };
+        // A loop-free body whose static text-term upper bound fits below `OUTPUT_EVENT_LIMIT`
+        // cannot overflow an initially empty output buffer.
+        if state.output.parts.is_empty()
+            && syntax
+                .text_term_bound
+                .is_some_and(|bound| bound < super::output::OUTPUT_EVENT_LIMIT)
+        {
+            state.output.counter = None;
+        }
         let program = Program {
             source,
             path,
@@ -767,46 +772,45 @@ impl Executor<'_> {
             exit.state.record_container_read(&value.value);
             exit.state
                 .observe(opener.span, program.path, &value.value, false);
-            for name in [bindings.key.as_deref(), bindings.value.as_deref()]
-                .into_iter()
-                .flatten()
-            {
-                bind_range(
-                    &mut exit.state,
-                    name,
-                    value.value.clone(),
-                    bindings.assignment,
-                );
-            }
-            let entries = match range_domain(&mut exit.state, &value.value, bindings.key.is_some())
-            {
-                RangeInput::Exact(entries) => entries,
-                RangeInput::Summary(summary) => {
-                    results.extend(self.unknown_range(
-                        program,
-                        boundaries,
-                        &exit.state,
-                        &value.value,
-                        &bindings,
-                        summary,
-                    ));
+            for (mut state, ranged_value) in peel_nil_select_for_range(exit.state, value.value, 8) {
+                for name in [bindings.key.as_deref(), bindings.value.as_deref()]
+                    .into_iter()
+                    .flatten()
+                {
+                    bind_range(&mut state, name, ranged_value.clone(), bindings.assignment);
+                }
+                let entries = match range_domain(&mut state, &ranged_value, bindings.key.is_some())
+                {
+                    RangeInput::Exact(entries) => entries,
+                    RangeInput::Summary(summary) => {
+                        results.extend(self.unknown_range(
+                            program,
+                            boundaries,
+                            &state,
+                            &ranged_value,
+                            &bindings,
+                            summary,
+                        ));
+                        continue;
+                    }
+                    RangeInput::Invalid => {
+                        results.push(Exit {
+                            state,
+                            flow: Flow::Abort(super::AbortReason::Type),
+                        });
+                        continue;
+                    }
+                };
+                if entries.is_empty() {
+                    results.extend(self.range_else(program, boundaries, state));
                     continue;
                 }
-                RangeInput::Invalid => {
-                    exit.flow = Flow::Abort(super::AbortReason::Type);
-                    results.push(exit);
+                let Some(id) = state.loop_id(opener.span.start as u64) else {
+                    results.extend(normal(state, Value::unknown()));
                     continue;
-                }
-            };
-            if entries.is_empty() {
-                results.extend(self.range_else(program, boundaries, exit.state));
-                continue;
+                };
+                results.extend(self.range_entries(program, &bindings, entries, id, state));
             }
-            let Some(id) = exit.state.loop_id(opener.span.start as u64) else {
-                results.extend(normal(exit.state, Value::unknown()));
-                continue;
-            };
-            results.extend(self.range_entries(program, &bindings, entries, id, exit.state));
         }
         let mut results = results.finish();
         for exit in &mut results {
@@ -967,7 +971,7 @@ impl Executor<'_> {
             }
         } else {
             if first.is_none() {
-                let test = enter.filter(|_| bindings.key.is_some()).unwrap_or_else(|| {
+                let test = enter.unwrap_or_else(|| {
                     state
                         .heap
                         .arena
@@ -1239,6 +1243,36 @@ fn literal_span(program: &Program<'_>, next: usize, span: Span) -> Span {
         },
     )
     .unwrap_or_else(|| Span::new(span.start, span.start))
+}
+
+/// Splits `Select(decision, yes, no)` when at least one arm is statically nil/invalid (such as a
+/// guarded selector `($context.Values.global).imagePullSecrets`), so the nil arm skips the loop
+/// body and the live arm retains its exact input collection identity and `Guard::Range` guard.
+fn peel_nil_select_for_range(state: State, value: Value, depth: usize) -> Vec<(State, Value)> {
+    if depth == 0 {
+        return vec![(state, value)];
+    }
+    let consumed = state.consumed(&value);
+    let super::ValueNode::Select { decision, yes, no } = consumed.node.as_ref() else {
+        return vec![(state, value)];
+    };
+    let yes_nil = state.heap.freeze(yes).go_type() == super::kinds::GoType::Nil;
+    let no_nil = state.heap.freeze(no).go_type() == super::kinds::GoType::Nil;
+    if !yes_nil && !no_nil {
+        return vec![(state, value)];
+    }
+    let mut arms = Vec::new();
+    for (taken, arm) in [(true, yes), (false, no)] {
+        let branch = state.fork(Rc::clone(decision), taken);
+        if !branch.path_is_infeasible() {
+            arms.extend(peel_nil_select_for_range(branch, arm.clone(), depth - 1));
+        }
+    }
+    if arms.is_empty() {
+        vec![(state, value)]
+    } else {
+        arms
+    }
 }
 
 fn member_collection(state: &State, value: &Value) -> Option<ValuesPath> {

@@ -803,14 +803,27 @@ fn is_read_type_permission(target: &ValuesPath, overlay: &ConditionalPathOverlay
 }
 
 fn positive_self_type(guard: &ConditionalGuard, target: &ValuesPath) -> bool {
+    positive_self_type_memo(guard, target, &mut None)
+}
+
+fn positive_self_type_memo(
+    guard: &ConditionalGuard,
+    target: &ValuesPath,
+    visited: &mut Option<ahash::AHashSet<crate::condition_encoding::CompoundGuardId>>,
+) -> bool {
+    if let Some(id) = crate::condition_encoding::CompoundGuardId::of(guard)
+        && !visited.get_or_insert_with(ahash::AHashSet::new).insert(id)
+    {
+        return false;
+    }
     match guard {
         ConditionalGuard::TypeIs {
             path,
             schema_type: _,
         } => path == target,
-        ConditionalGuard::AllOf(guards) => {
-            guards.iter().any(|guard| positive_self_type(guard, target))
-        }
+        ConditionalGuard::AllOf(guards) => guards
+            .iter()
+            .any(|guard| positive_self_type_memo(guard, target, visited)),
         ConditionalGuard::Validity(_)
         | ConditionalGuard::Decision(_)
         | ConditionalGuard::Requirement(_)
@@ -855,16 +868,31 @@ fn type_guard_implies_schema(
     target: &ValuesPath,
     schema: &Value,
 ) -> bool {
-    match guard {
+    type_guard_implies_schema_memo(guard, target, schema, &mut None)
+}
+
+fn type_guard_implies_schema_memo(
+    guard: &ConditionalGuard,
+    target: &ValuesPath,
+    schema: &Value,
+    memo: &mut Option<ahash::AHashMap<crate::condition_encoding::CompoundGuardId, bool>>,
+) -> bool {
+    let compound_id = crate::condition_encoding::CompoundGuardId::of(guard);
+    if let Some(id) = compound_id
+        && let Some(&cached) = memo.as_ref().and_then(|cache| cache.get(&id))
+    {
+        return cached;
+    }
+    let result = match guard {
         ConditionalGuard::TypeIs { path, schema_type } => {
             path == target && schema_contains_type(schema, schema_type)
         }
         ConditionalGuard::AllOf(guards) => guards
             .iter()
-            .any(|guard| type_guard_implies_schema(guard, target, schema)),
+            .any(|guard| type_guard_implies_schema_memo(guard, target, schema, memo)),
         ConditionalGuard::AnyOf(guards) => guards
             .iter()
-            .all(|guard| type_guard_implies_schema(guard, target, schema)),
+            .all(|guard| type_guard_implies_schema_memo(guard, target, schema, memo)),
         ConditionalGuard::Validity(_)
         | ConditionalGuard::Decision(_)
         | ConditionalGuard::Requirement(_)
@@ -900,7 +928,12 @@ fn type_guard_implies_schema(
         | ConditionalGuard::AtMostOneMember { path: _ }
         | ConditionalGuard::MinMembers { path: _, bound: _ }
         | ConditionalGuard::Not(_) => false,
+    };
+    if let Some(id) = compound_id {
+        memo.get_or_insert_with(ahash::AHashMap::new)
+            .insert(id, result);
     }
+    result
 }
 
 fn schema_contains_type(schema: &Value, schema_type: &str) -> bool {

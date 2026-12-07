@@ -78,6 +78,7 @@ impl Store {
             }
             HeapUpdate::Join { decision, yes, no } => {
                 let paths = arena.input_paths.borrow();
+                let input_objects = arena.input_objects.borrow();
                 let mut members = super::heap_select::MemberJoin::new(arena, decision);
                 let mut widened = AHashMap::new();
                 Store::join(&yes.store, &no.store, |object, left, right| {
@@ -87,6 +88,7 @@ impl Store {
                             id,
                             arena,
                             paths: &paths,
+                            input_objects: &input_objects,
                             yes,
                             no,
                             object,
@@ -148,6 +150,7 @@ struct JoinObject<'join> {
     id: SnapshotId,
     arena: &'join Arena,
     paths: &'join super::input_paths::InputPaths,
+    input_objects: &'join std::collections::BTreeMap<ValuesPath, super::InputBacking>,
     yes: &'join Rc<HeapVersion>,
     no: &'join Rc<HeapVersion>,
     object: &'join ObjectId,
@@ -200,8 +203,9 @@ fn join_object(
         id,
         arena,
         paths,
-        yes: _,
-        no: _,
+        input_objects,
+        yes,
+        no,
         object,
     } = *context;
     // Equality and construction share this object's allowance, before any deep comparison.
@@ -215,18 +219,22 @@ fn join_object(
         return Some(Rc::clone(storage));
     }
     let baseline = if yes_object.is_none() || no_object.is_none() {
-        arena.derived.borrow().get(object).cloned().or_else(|| {
-            paths.get(object).map(|_| {
-                Rc::new(ObjectVersion {
-                    revision: id,
-                    multiplicity: Multiplicity::Singleton,
-                    data: ObjectData::Map {
-                        fields: Rc::default(),
-                        remainder: Remainder::Input,
-                    },
-                })
-            })
-        })
+        if let Some(path) = paths.get(object) {
+            let missing = if yes_object.is_none() { yes } else { no };
+            let remainder =
+                super::layers::input_remainder_without_merges(missing, input_objects, path)
+                    .unwrap_or(Remainder::Input);
+            Some(Rc::new(ObjectVersion {
+                revision: id,
+                multiplicity: Multiplicity::Singleton,
+                data: ObjectData::Map {
+                    fields: Rc::default(),
+                    remainder,
+                },
+            }))
+        } else {
+            arena.derived.borrow().get(object).cloned()
+        }
     } else {
         None
     };
@@ -304,17 +312,27 @@ fn record_joined_flags(
     ) {
         arena.layered.set(true);
     }
-    if matches!(
-        data,
+    let has_widened_remainder = match data {
         ObjectData::Widened {
             inputs: _,
             reachable: _,
-        } | ObjectData::Map {
+        }
+        | ObjectData::Map {
             fields: _,
             remainder: Remainder::Unknown { inputs: _ },
+        } => true,
+        ObjectData::Map {
+            fields: _,
+            remainder: Remainder::Layered(layers),
+        } => layers.unknown_inputs().is_some(),
+        ObjectData::Map {
+            fields: _,
+            remainder: Remainder::Closed | Remainder::Input | Remainder::Open,
         }
-    ) && paths.get(object).is_some()
-    {
+        | ObjectData::Strings(_)
+        | ObjectData::Opaque { reachable: _ } => false,
+    };
+    if has_widened_remainder && paths.get(object).is_some() {
         arena.widened_input.set(true);
     }
 }

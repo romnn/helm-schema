@@ -257,14 +257,259 @@ impl ConditionalGuard {
                 },
             ) => lp == rp && lm == rm,
             (Self::Decision(l), Self::Decision(r)) => Arc::ptr_eq(l, r) || l == r,
-            (Self::Not(l), Self::Not(r)) => Arc::ptr_eq(l, r) || l == r,
+            (Self::Not(l), Self::Not(r)) => Arc::ptr_eq(l, r) || l.eq_with_memo(r, &mut None),
             (Self::AllOf(l), Self::AllOf(r)) | (Self::AnyOf(l), Self::AnyOf(r)) => {
-                Arc::ptr_eq(l, r) || l == r
+                Arc::ptr_eq(l, r) || Self::eq_slice_with_memo(l, r, &mut None)
             }
             (Self::Requirement(l), Self::Requirement(r)) => l == r,
             (Self::Validity(l), Self::Validity(r)) => l == r,
             _ => false,
         }
+    }
+
+    fn compound_ptr_key(&self) -> Option<(u8, usize)> {
+        match self {
+            Self::Not(inner) => Some((0, Arc::as_ptr(inner).addr())),
+            Self::AllOf(members) => Some((1, Arc::as_ptr(members).addr())),
+            Self::AnyOf(members) => Some((2, Arc::as_ptr(members).addr())),
+            Self::Truthy { .. }
+            | Self::With { .. }
+            | Self::Eq { .. }
+            | Self::NotEq { .. }
+            | Self::Absent { .. }
+            | Self::TypeIs { .. }
+            | Self::MatchesPattern { .. }
+            | Self::MatchesValue { .. }
+            | Self::CollectionPattern { .. }
+            | Self::IntGt { .. }
+            | Self::IntLt { .. }
+            | Self::HasKey { .. }
+            | Self::ContainsMemberEquals { .. }
+            | Self::ContainsTruthyMember { .. }
+            | Self::ContainsEquals { .. }
+            | Self::AtMostOneMember { .. }
+            | Self::MinMembers { .. }
+            | Self::Decision(_)
+            | Self::Requirement(_)
+            | Self::Validity(_) => None,
+        }
+    }
+
+    fn eq_slice_with_memo(
+        left: &[Self],
+        right: &[Self],
+        equal_pairs: &mut Option<ahash::AHashSet<(u8, usize, usize)>>,
+    ) -> bool {
+        left.len() == right.len()
+            && left
+                .iter()
+                .zip(right.iter())
+                .all(|(l, r)| l.eq_with_memo(r, equal_pairs))
+    }
+
+    fn eq_with_memo(
+        &self,
+        other: &Self,
+        equal_pairs: &mut Option<ahash::AHashSet<(u8, usize, usize)>>,
+    ) -> bool {
+        if let (Some((lt, lp)), Some((rt, rp))) =
+            (self.compound_ptr_key(), other.compound_ptr_key())
+        {
+            if lt != rt {
+                return false;
+            }
+            if lp == rp {
+                return true;
+            }
+            let key = (lt, lp, rp);
+            if equal_pairs.as_ref().is_some_and(|seen| seen.contains(&key)) {
+                return true;
+            }
+            let is_equal = match (self, other) {
+                (Self::Not(l), Self::Not(r)) => l.eq_with_memo(r, equal_pairs),
+                (Self::AllOf(l), Self::AllOf(r)) | (Self::AnyOf(l), Self::AnyOf(r)) => {
+                    Self::eq_slice_with_memo(l, r, equal_pairs)
+                }
+                _ => false,
+            };
+            if is_equal {
+                equal_pairs
+                    .get_or_insert_with(ahash::AHashSet::new)
+                    .insert(key);
+            }
+            return is_equal;
+        }
+        self == other
+    }
+
+    fn cmp_slice_with_memo(
+        left: &[Self],
+        right: &[Self],
+        equal_pairs: &mut Option<ahash::AHashSet<(u8, usize, usize)>>,
+    ) -> std::cmp::Ordering {
+        for (l, r) in left.iter().zip(right.iter()) {
+            let ordering = l.cmp_with_memo(r, equal_pairs);
+            if ordering != std::cmp::Ordering::Equal {
+                return ordering;
+            }
+        }
+        left.len().cmp(&right.len())
+    }
+
+    fn cmp_with_memo(
+        &self,
+        other: &Self,
+        equal_pairs: &mut Option<ahash::AHashSet<(u8, usize, usize)>>,
+    ) -> std::cmp::Ordering {
+        use std::cmp::Ordering;
+        if let (Some((lt, lp)), Some((rt, rp))) =
+            (self.compound_ptr_key(), other.compound_ptr_key())
+        {
+            if lt != rt {
+                return self.variant_rank().cmp(&other.variant_rank());
+            }
+            if lp == rp {
+                return Ordering::Equal;
+            }
+            let key = (lt, lp, rp);
+            if equal_pairs.as_ref().is_some_and(|seen| seen.contains(&key)) {
+                return Ordering::Equal;
+            }
+            let ordering = match (self, other) {
+                (Self::Not(l), Self::Not(r)) => l.cmp_with_memo(r, equal_pairs),
+                (Self::AllOf(l), Self::AllOf(r)) | (Self::AnyOf(l), Self::AnyOf(r)) => {
+                    Self::cmp_slice_with_memo(l, r, equal_pairs)
+                }
+                _ => self.variant_rank().cmp(&other.variant_rank()),
+            };
+            if ordering == Ordering::Equal {
+                equal_pairs
+                    .get_or_insert_with(ahash::AHashSet::new)
+                    .insert(key);
+            }
+            return ordering;
+        }
+        self.cmp(other)
+    }
+
+    fn hash_non_compound<H: std::hash::Hasher>(&self, state: &mut H) {
+        use std::hash::Hash as _;
+        std::mem::discriminant(self).hash(state);
+        match self {
+            Self::Truthy { path }
+            | Self::With { path }
+            | Self::Absent { path }
+            | Self::AtMostOneMember { path } => path.hash(state),
+            Self::Eq { path, value }
+            | Self::NotEq { path, value }
+            | Self::ContainsEquals { path, value } => {
+                path.hash(state);
+                value.hash(state);
+            }
+            Self::TypeIs { path, schema_type } => {
+                path.hash(state);
+                schema_type.hash(state);
+            }
+            Self::MatchesPattern { path, pattern } => {
+                path.hash(state);
+                pattern.hash(state);
+            }
+            Self::MatchesValue { path, pattern } => {
+                path.hash(state);
+                pattern.hash(state);
+            }
+            Self::CollectionPattern {
+                path,
+                domain,
+                quantifier,
+                pattern,
+            } => {
+                path.hash(state);
+                domain.hash(state);
+                quantifier.hash(state);
+                pattern.hash(state);
+            }
+            Self::IntGt { path, bound }
+            | Self::IntLt { path, bound }
+            | Self::MinMembers { path, bound } => {
+                path.hash(state);
+                bound.hash(state);
+            }
+            Self::HasKey { path, key } => {
+                path.hash(state);
+                key.hash(state);
+            }
+            Self::ContainsMemberEquals {
+                path,
+                member,
+                value,
+            } => {
+                path.hash(state);
+                member.hash(state);
+                value.hash(state);
+            }
+            Self::ContainsTruthyMember { path, member } => {
+                path.hash(state);
+                member.hash(state);
+            }
+            Self::Decision(decision) => decision.hash(state),
+            Self::Requirement(requirement) => requirement.hash(state),
+            Self::Validity(validity) => validity.hash(state),
+            Self::Not(_) | Self::AllOf(_) | Self::AnyOf(_) => {
+                self.compound_structural_hash(&mut None).hash(state);
+            }
+        }
+    }
+
+    fn compound_structural_hash(
+        &self,
+        memo: &mut Option<ahash::AHashMap<(u8, usize), u64>>,
+    ) -> u64 {
+        use std::hash::{BuildHasher as _, Hash as _, Hasher as _};
+        let ptr_key = self.compound_ptr_key();
+        if let Some(key) = ptr_key
+            && let Some(cached) = memo.as_ref().and_then(|table| table.get(&key).copied())
+        {
+            return cached;
+        }
+        let mut hasher = ahash::RandomState::with_seeds(
+            0x243f_6a88_85a3_08d3,
+            0x1319_8a2e_0370_7344,
+            0xa409_3822_299f_31d0,
+            0x082e_fa98_ec4e_6c89,
+        )
+        .build_hasher();
+        match self {
+            Self::Not(inner) => {
+                std::mem::discriminant(self).hash(&mut hasher);
+                if inner.compound_ptr_key().is_some() {
+                    memo.get_or_insert_with(ahash::AHashMap::new);
+                    inner.compound_structural_hash(memo).hash(&mut hasher);
+                } else {
+                    inner.hash_non_compound(&mut hasher);
+                }
+            }
+            Self::AllOf(members) | Self::AnyOf(members) => {
+                std::mem::discriminant(self).hash(&mut hasher);
+                members.len().hash(&mut hasher);
+                for member in members.iter() {
+                    if member.compound_ptr_key().is_some() {
+                        memo.get_or_insert_with(ahash::AHashMap::new);
+                        member.compound_structural_hash(memo).hash(&mut hasher);
+                    } else {
+                        member.hash_non_compound(&mut hasher);
+                    }
+                }
+            }
+            other => other.hash_non_compound(&mut hasher),
+        }
+        let digest = hasher.finish();
+        if let Some(key) = ptr_key
+            && let Some(table) = memo.as_mut()
+        {
+            table.insert(key, digest);
+        }
+        digest
     }
 
     fn cmp_extended(&self, other: &Self) -> std::cmp::Ordering {
@@ -336,14 +581,14 @@ impl ConditionalGuard {
                 if Arc::ptr_eq(l, r) {
                     Ordering::Equal
                 } else {
-                    l.cmp(r)
+                    l.cmp_with_memo(r, &mut None)
                 }
             }
             (Self::AllOf(l), Self::AllOf(r)) | (Self::AnyOf(l), Self::AnyOf(r)) => {
                 if Arc::ptr_eq(l, r) {
                     Ordering::Equal
                 } else {
-                    l.cmp(r)
+                    Self::cmp_slice_with_memo(l, r, &mut None)
                 }
             }
             (Self::Requirement(l), Self::Requirement(r)) => l.cmp(r),
@@ -355,69 +600,11 @@ impl ConditionalGuard {
 
 impl std::hash::Hash for ConditionalGuard {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        std::mem::discriminant(self).hash(state);
-        match self {
-            Self::Truthy { path }
-            | Self::With { path }
-            | Self::Absent { path }
-            | Self::AtMostOneMember { path } => path.hash(state),
-            Self::Eq { path, value }
-            | Self::NotEq { path, value }
-            | Self::ContainsEquals { path, value } => {
-                path.hash(state);
-                value.hash(state);
-            }
-            Self::TypeIs { path, schema_type } => {
-                path.hash(state);
-                schema_type.hash(state);
-            }
-            Self::MatchesPattern { path, pattern } => {
-                path.hash(state);
-                pattern.hash(state);
-            }
-            Self::MatchesValue { path, pattern } => {
-                path.hash(state);
-                pattern.hash(state);
-            }
-            Self::CollectionPattern {
-                path,
-                domain,
-                quantifier,
-                pattern,
-            } => {
-                path.hash(state);
-                domain.hash(state);
-                quantifier.hash(state);
-                pattern.hash(state);
-            }
-            Self::IntGt { path, bound }
-            | Self::IntLt { path, bound }
-            | Self::MinMembers { path, bound } => {
-                path.hash(state);
-                bound.hash(state);
-            }
-            Self::HasKey { path, key } => {
-                path.hash(state);
-                key.hash(state);
-            }
-            Self::ContainsMemberEquals {
-                path,
-                member,
-                value,
-            } => {
-                path.hash(state);
-                member.hash(state);
-                value.hash(state);
-            }
-            Self::ContainsTruthyMember { path, member } => {
-                path.hash(state);
-                member.hash(state);
-            }
-            Self::Decision(decision) => decision.hash(state),
-            Self::Not(inner) => inner.hash(state),
-            Self::AllOf(members) | Self::AnyOf(members) => members.hash(state),
-            Self::Requirement(requirement) => requirement.hash(state),
-            Self::Validity(validity) => validity.hash(state),
+        if self.compound_ptr_key().is_some() {
+            std::mem::discriminant(self).hash(state);
+            self.compound_structural_hash(&mut None).hash(state);
+        } else {
+            self.hash_non_compound(state);
         }
     }
 }

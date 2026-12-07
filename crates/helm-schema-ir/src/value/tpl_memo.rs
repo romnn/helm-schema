@@ -296,15 +296,7 @@ impl Executor<'_> {
         replayed
     }
 
-    fn execute_program_direct(&self, program: &Rc<ParsedProgram>, mut state: State) -> Vec<Exit> {
-        // An execution summary can replace an empty prefix with one placeholder.
-        if program
-            .syntax()
-            .and_then(|syntax| syntax.text_term_bound)
-            .is_some_and(|bound| bound < super::output::OUTPUT_EVENT_LIMIT)
-        {
-            state.output.counter = None;
-        }
+    fn execute_program_direct(&self, program: &Rc<ParsedProgram>, state: State) -> Vec<Exit> {
         self.parsed_body(program, state)
     }
 }
@@ -410,7 +402,7 @@ impl<'a> ReplayCaller<'a> {
         for site in &cached.sites {
             let caller_site_validity = if self.caller.validity.has_instance_scopes() {
                 self.caller
-                    .validity_reading(&self.path_predicate, || site.value.inputs())
+                    .validity_reading_frozen(&self.path_predicate, &site.value)
             } else {
                 self.fact_validity.clone()
             };
@@ -552,6 +544,9 @@ fn replay_reads(
     caller_reach: &Predicate,
     caller_exact: bool,
 ) {
+    if reads.is_empty() {
+        return;
+    }
     let arena = &caller.heap.arena;
     let caller_path = caller.path_predicate();
     let caller_validity = caller.fact_validity();

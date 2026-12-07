@@ -24,6 +24,29 @@
           {
             "path": "acmesolver.image",
             "type": "truthy"
+          },
+          {
+            "path": "acmesolver.image.digest",
+            "type": "truthy"
+          },
+          {
+            "path": "acmesolver.image",
+            "type": "not_eq",
+            "value": null
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "acmesolver.image.digest"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "acmesolver.image",
+            "type": "truthy"
           }
         ]
       ],
@@ -84,6 +107,29 @@
           {
             "path": "acmesolver.image",
             "type": "truthy"
+          },
+          {
+            "path": "acmesolver.image.registry",
+            "type": "truthy"
+          },
+          {
+            "path": "acmesolver.image",
+            "type": "not_eq",
+            "value": null
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "acmesolver.image.registry"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "acmesolver.image",
+            "type": "truthy"
           }
         ]
       ],
@@ -137,6 +183,20 @@
       "path": [],
       "resource": null,
       "source_expr": "acmesolver.image.registry"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "acmesolver.image",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "acmesolver.image.repository"
     },
     {
       "condition": [
@@ -241,6 +301,44 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "acmesolver.image.tag"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "acmesolver.image",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "acmesolver.image.digest",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "acmesolver.image",
+                  "type": "eq",
+                  "value": null
+                }
+              ],
+              [
+                {
+                  "path": "acmesolver.image",
+                  "type": "absent"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
       "kind": "WidenedDependency",
       "path": [],
       "resource": null,
@@ -321,6 +419,20 @@
       "path": [],
       "resource": null,
       "source_expr": "acmesolver.image.tag"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "affinity",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "affinity"
     },
     {
       "condition": [
@@ -422,6 +534,20 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "clusterResourceNamespace"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "clusterResourceNamespace",
+            "type": "truthy"
+          }
+        ]
+      ],
       "kind": "WidenedDependency",
       "path": [],
       "resource": null,
@@ -506,6 +632,20 @@
       "path": [],
       "resource": null,
       "source_expr": "config"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "containerSecurityContext",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "containerSecurityContext"
     },
     {
       "condition": [
@@ -622,6 +762,20 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "dns01RecursiveNameservers"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "dns01RecursiveNameservers",
+            "type": "truthy"
+          }
+        ]
+      ],
       "kind": "WidenedRegion",
       "path": [],
       "resource": null,
@@ -690,6 +844,20 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "extraArgs"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "extraArgs",
+            "type": "truthy"
+          }
+        ]
+      ],
       "kind": "WidenedDependency",
       "path": [],
       "resource": null,
@@ -727,6 +895,20 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "extraEnv"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "extraEnv",
+            "type": "truthy"
+          }
+        ]
+      ],
       "kind": "WidenedDependency",
       "path": [],
       "resource": null,
@@ -754,6 +936,20 @@
       "path": [],
       "resource": null,
       "source_expr": "extraEnv"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "featureGates",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "featureGates"
     },
     {
       "condition": [
@@ -1094,6 +1290,29 @@
           {
             "path": "global.leaderElection",
             "type": "truthy"
+          },
+          {
+            "path": "global.leaderElection.leaseDuration",
+            "type": "truthy"
+          },
+          {
+            "path": "global.leaderElection",
+            "type": "not_eq",
+            "value": null
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "global.leaderElection.leaseDuration"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "global.leaderElection",
+            "type": "truthy"
           }
         ]
       ],
@@ -1157,6 +1376,20 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "global.leaderElection.namespace"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "global.leaderElection",
+            "type": "truthy"
+          }
+        ]
+      ],
       "kind": "WidenedDependency",
       "path": [],
       "resource": null,
@@ -1175,6 +1408,29 @@
       "path": [],
       "resource": null,
       "source_expr": "global.leaderElection.namespace"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "global.leaderElection",
+            "type": "truthy"
+          },
+          {
+            "path": "global.leaderElection.renewDeadline",
+            "type": "truthy"
+          },
+          {
+            "path": "global.leaderElection",
+            "type": "not_eq",
+            "value": null
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "global.leaderElection.renewDeadline"
     },
     {
       "condition": [
@@ -1235,6 +1491,29 @@
       "path": [],
       "resource": null,
       "source_expr": "global.leaderElection.renewDeadline"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "global.leaderElection",
+            "type": "truthy"
+          },
+          {
+            "path": "global.leaderElection.retryPeriod",
+            "type": "truthy"
+          },
+          {
+            "path": "global.leaderElection",
+            "type": "not_eq",
+            "value": null
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "global.leaderElection.retryPeriod"
     },
     {
       "condition": [
@@ -1354,6 +1633,15 @@
         ]
       ],
       "kind": "Scalar",
+      "path": [],
+      "resource": null,
+      "source_expr": "global.nodeSelector"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "Serialized",
       "path": [],
       "resource": null,
       "source_expr": "global.nodeSelector"
@@ -1565,6 +1853,20 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "hostAliases"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "hostAliases",
+            "type": "truthy"
+          }
+        ]
+      ],
       "kind": "WidenedDependency",
       "path": [],
       "resource": null,
@@ -1602,6 +1904,20 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "http_proxy"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "http_proxy",
+            "type": "truthy"
+          }
+        ]
+      ],
       "kind": "WidenedRegion",
       "path": [],
       "resource": null,
@@ -1615,6 +1931,20 @@
       "path": [],
       "resource": null,
       "source_expr": "http_proxy"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "https_proxy",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "https_proxy"
     },
     {
       "condition": [
@@ -2125,6 +2455,29 @@
           {
             "path": "ingressShim",
             "type": "truthy"
+          },
+          {
+            "path": "ingressShim.defaultIssuerGroup",
+            "type": "truthy"
+          },
+          {
+            "path": "ingressShim",
+            "type": "not_eq",
+            "value": null
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "ingressShim.defaultIssuerGroup"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "ingressShim",
+            "type": "truthy"
           }
         ]
       ],
@@ -2185,6 +2538,29 @@
           {
             "path": "ingressShim",
             "type": "truthy"
+          },
+          {
+            "path": "ingressShim.defaultIssuerKind",
+            "type": "truthy"
+          },
+          {
+            "path": "ingressShim",
+            "type": "not_eq",
+            "value": null
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "ingressShim.defaultIssuerKind"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "ingressShim",
+            "type": "truthy"
           }
         ]
       ],
@@ -2238,6 +2614,29 @@
       "path": [],
       "resource": null,
       "source_expr": "ingressShim.defaultIssuerKind"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "ingressShim",
+            "type": "truthy"
+          },
+          {
+            "path": "ingressShim.defaultIssuerName",
+            "type": "truthy"
+          },
+          {
+            "path": "ingressShim",
+            "type": "not_eq",
+            "value": null
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "ingressShim.defaultIssuerName"
     },
     {
       "condition": [
@@ -2340,6 +2739,29 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "livenessProbe.failureThreshold"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "livenessProbe",
+            "type": "truthy"
+          },
+          {
+            "path": "livenessProbe.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "livenessProbe",
+            "type": "not_eq",
+            "value": null
+          }
+        ]
+      ],
       "kind": "WidenedDependency",
       "path": [],
       "resource": null,
@@ -2367,6 +2789,29 @@
       "path": [],
       "resource": null,
       "source_expr": "livenessProbe.failureThreshold"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "livenessProbe",
+            "type": "truthy"
+          },
+          {
+            "path": "livenessProbe.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "livenessProbe",
+            "type": "not_eq",
+            "value": null
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "livenessProbe.initialDelaySeconds"
     },
     {
       "condition": [
@@ -2432,6 +2877,29 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "livenessProbe.periodSeconds"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "livenessProbe",
+            "type": "truthy"
+          },
+          {
+            "path": "livenessProbe.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "livenessProbe",
+            "type": "not_eq",
+            "value": null
+          }
+        ]
+      ],
       "kind": "WidenedDependency",
       "path": [],
       "resource": null,
@@ -2459,6 +2927,29 @@
       "path": [],
       "resource": null,
       "source_expr": "livenessProbe.periodSeconds"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "livenessProbe",
+            "type": "truthy"
+          },
+          {
+            "path": "livenessProbe.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "livenessProbe",
+            "type": "not_eq",
+            "value": null
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "livenessProbe.successThreshold"
     },
     {
       "condition": [
@@ -2524,6 +3015,29 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "livenessProbe.timeoutSeconds"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "livenessProbe",
+            "type": "truthy"
+          },
+          {
+            "path": "livenessProbe.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "livenessProbe",
+            "type": "not_eq",
+            "value": null
+          }
+        ]
+      ],
       "kind": "WidenedDependency",
       "path": [],
       "resource": null,
@@ -2551,6 +3065,20 @@
       "path": [],
       "resource": null,
       "source_expr": "livenessProbe.timeoutSeconds"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "maxConcurrentChallenges",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "maxConcurrentChallenges"
     },
     {
       "condition": [
@@ -2817,6 +3345,20 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "no_proxy"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "no_proxy",
+            "type": "truthy"
+          }
+        ]
+      ],
       "kind": "WidenedRegion",
       "path": [],
       "resource": null,
@@ -2841,6 +3383,15 @@
         ]
       ],
       "kind": "Scalar",
+      "path": [],
+      "resource": null,
+      "source_expr": "nodeSelector"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "Serialized",
       "path": [],
       "resource": null,
       "source_expr": "nodeSelector"
@@ -3032,6 +3583,20 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "podDnsConfig"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "podDnsConfig",
+            "type": "truthy"
+          }
+        ]
+      ],
       "kind": "WidenedDependency",
       "path": [],
       "resource": null,
@@ -3059,6 +3624,20 @@
       "path": [],
       "resource": null,
       "source_expr": "podDnsConfig"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "podDnsPolicy",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "podDnsPolicy"
     },
     {
       "condition": [
@@ -3219,6 +3798,20 @@
       "path": [],
       "resource": null,
       "source_expr": "replicaCount"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "resources",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "resources"
     },
     {
       "condition": [
@@ -3437,6 +4030,20 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "tolerations"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "tolerations",
+            "type": "truthy"
+          }
+        ]
+      ],
       "kind": "WidenedDependency",
       "path": [],
       "resource": null,
@@ -3474,6 +4081,20 @@
           }
         ]
       ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "topologySpreadConstraints"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "topologySpreadConstraints",
+            "type": "truthy"
+          }
+        ]
+      ],
       "kind": "WidenedDependency",
       "path": [],
       "resource": null,
@@ -3501,6 +4122,20 @@
       "path": [],
       "resource": null,
       "source_expr": "topologySpreadConstraints"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "volumeMounts",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "volumeMounts"
     },
     {
       "condition": [

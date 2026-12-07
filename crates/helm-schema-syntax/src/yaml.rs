@@ -1194,11 +1194,18 @@ fn structure(owned: &YamlOwnership) -> Vec<(YamlNodeKind, bool, Option<usize>)> 
                 parent,
                 Some(YamlNodeKind::Pair | YamlNodeKind::FlowPair | YamlNodeKind::Item)
             )
-            && skeleton.segments.iter().all(|segment| {
-                segment.placeholder
-                    || segment.range.end <= node.span.start
-                    || node.span.end <= segment.range.start
-            })
+            && {
+                let first = skeleton
+                    .segments
+                    .partition_point(|segment| segment.range.end <= node.span.start);
+                let end = skeleton
+                    .segments
+                    .partition_point(|segment| segment.range.start < node.span.end);
+                skeleton
+                    .segments
+                    .get(first..end)
+                    .is_none_or(|covered| covered.iter().all(|segment| segment.placeholder))
+            }
     };
     // Kept nodes renumbered, so a vanished leaf shifts no parent reference.
     let mut kept_index = Vec::with_capacity(owned.nodes.len());

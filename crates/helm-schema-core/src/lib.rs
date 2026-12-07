@@ -51,7 +51,7 @@ pub use pattern_dialect::{
     compiled_regex, escape_regex_literal, normalize_schema_pattern_dialects,
     normalize_schema_pattern_dialects_changed, re2_to_ecma_pattern, unicode_mode_escaped_pattern,
 };
-pub use predicate::{ApproximationRole, Conjunction, Predicate, PredicateKind};
+pub use predicate::{ApproximationRole, Conjunction, Predicate, PredicateKind, PredicateMapping};
 pub use predicate_bdd::{
     PredicateMemo, PredicateResidualAtom, PredicateResidualNode, PredicateResiduals,
 };
@@ -77,7 +77,7 @@ pub use text_preimage::{
     RegularLanguage, RegularTransition, TextPreimage, pattern_end_states, regex_character_class,
 };
 pub use types::{KindBranch, PlainScalarPlacement, ResourceRef, ValueKind, YamlPath};
-pub use validity::{LoweredEffect, Validity, ValidityAtom};
+pub use validity::{LoweredEffect, Validity, ValidityAtom, ValidityMapping};
 pub use value_path::{
     Segment, ValuesPath, append_each_member_value_path, append_value_path, join_encoded_value_path,
     join_value_path, split_value_path,

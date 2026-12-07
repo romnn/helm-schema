@@ -77,6 +77,14 @@ pub(crate) struct KnownInheritedFailure {
 
 impl KnownInheritedFailure {
     pub(crate) fn lists(&self, observed: &ObservedFailure) -> eyre::Result<bool> {
+        self.lists_with_scope(observed, InheritedFailureScope::Complete)
+    }
+
+    pub(crate) fn lists_with_scope(
+        &self,
+        observed: &ObservedFailure,
+        scope: InheritedFailureScope,
+    ) -> eyre::Result<bool> {
         let FailureClass::Adjudication { reason } = self.failure else {
             return Ok(false);
         };
@@ -84,24 +92,45 @@ impl KnownInheritedFailure {
             && self.selector.kubernetes_version() == observed.kubernetes_version
             && reason == observed.reason
             && observed.input.as_ref() == Some(&self.input)
-            && self.matches_lint_evidence(observed.evidence.as_deref())?)
+            && self.matches_lint_evidence(observed.evidence.as_deref(), scope)?)
     }
 
-    fn matches_lint_evidence(&self, evidence: Option<&std::path::Path>) -> eyre::Result<bool> {
+    fn matches_lint_evidence(
+        &self,
+        evidence: Option<&std::path::Path>,
+        scope: InheritedFailureScope,
+    ) -> eyre::Result<bool> {
         let Some(expected) = self.lint_diagnostics_sha256.as_deref() else {
             return Ok(true);
         };
         let Some(evidence) = evidence else {
             return Ok(false);
         };
-        Ok(sha256_hex(&std::fs::read(evidence.join("values.json"))?)
-            == self.input.values_file_sha256
-            && lint_diagnostics_sha256(evidence)? == expected)
+        if sha256_hex(&std::fs::read(evidence.join("values.json"))?)
+            != self.input.values_file_sha256
+        {
+            return Ok(false);
+        }
+        let (report, executions) = collect_lint_executions(evidence)?;
+        if lint_executions_sha256(&executions)? == expected {
+            return Ok(true);
+        }
+        Ok(scope == InheritedFailureScope::ObservedOnly
+            && external_baseline_preserves_schema_lint_rejection(&report, &executions))
     }
 }
 
-/// Hashes complete rule-qualified error blocks, including metaschema continuation lines.
-pub(crate) fn lint_diagnostics_sha256(evidence: &std::path::Path) -> eyre::Result<String> {
+struct LintExecution {
+    control: String,
+    stage: &'static str,
+    code: i32,
+    class: String,
+    errors: Vec<String>,
+}
+
+fn collect_lint_executions(
+    evidence: &std::path::Path,
+) -> eyre::Result<(serde_json::Value, Vec<LintExecution>)> {
     let mut executions = Vec::new();
     let mut inputs = vec![(String::new(), evidence.to_owned())];
     let report: serde_json::Value =
@@ -157,10 +186,92 @@ pub(crate) fn lint_diagnostics_sha256(evidence: &std::path::Path) -> eyre::Resul
                 }
             }
             let errors = normalize_lint_errors(errors, &class)?;
-            executions.push((control.clone(), stage, code, class.class(), errors));
+            executions.push(LintExecution {
+                control: control.clone(),
+                stage,
+                code,
+                class: class.class(),
+                errors,
+            });
         }
     }
-    Ok(sha256_hex(&serde_json::to_vec(&executions)?))
+    Ok((report, executions))
+}
+
+fn lint_executions_sha256(executions: &[LintExecution]) -> eyre::Result<String> {
+    let tuples: Vec<_> = executions
+        .iter()
+        .map(|exec| {
+            (
+                exec.control.as_str(),
+                exec.stage,
+                exec.code,
+                exec.class.as_str(),
+                &exec.errors,
+            )
+        })
+        .collect();
+    Ok(sha256_hex(&serde_json::to_vec(&tuples)?))
+}
+
+/// An external pair compares against a moving external baseline rather than
+/// `ROSTER_BASELINE`, so schema-validation pointers can move together since the
+/// inherited entry was recorded. Only accept a non-exact digest when baseline
+/// and candidate emit the exact same pure schema-validation rejection (no
+/// metaschema or semantic lint errors, no new rejection reason) and every
+/// schema-free lint passes.
+fn external_baseline_preserves_schema_lint_rejection(
+    report: &serde_json::Value,
+    executions: &[LintExecution],
+) -> bool {
+    if report.get("baseline_accepts") != Some(&serde_json::Value::Bool(false))
+        || report.get("candidate_accepts") != Some(&serde_json::Value::Bool(false))
+        || report.get("candidate_rejects_for_a_new_reason") != Some(&serde_json::Value::Bool(false))
+    {
+        return false;
+    }
+    let Some(baseline) = executions
+        .iter()
+        .find(|exec| exec.control.is_empty() && exec.stage == "baseline")
+    else {
+        return false;
+    };
+    let Some(candidate) = executions
+        .iter()
+        .find(|exec| exec.control.is_empty() && exec.stage == "candidate")
+    else {
+        return false;
+    };
+    if baseline.code != candidate.code
+        || baseline.class != "reject"
+        || candidate.class != "reject"
+        || baseline.errors != candidate.errors
+        || candidate.errors.is_empty()
+    {
+        return false;
+    }
+    let pure_schema_validation = candidate
+        .errors
+        .iter()
+        .filter(|line| line.starts_with("[ERROR]"))
+        .all(|line| {
+            line == "[ERROR] values.yaml:"
+                || (line.starts_with("[ERROR] templates/")
+                    && line.contains("values don't meet the specifications of the schema"))
+        });
+    if !pure_schema_validation {
+        return false;
+    }
+    executions
+        .iter()
+        .filter(|exec| exec.stage == "schema-free")
+        .all(|exec| exec.code == 0 && exec.class == "pass" && exec.errors.is_empty())
+}
+
+/// Hashes complete rule-qualified error blocks, including metaschema continuation lines.
+pub(crate) fn lint_diagnostics_sha256(evidence: &std::path::Path) -> eyre::Result<String> {
+    let (_, executions) = collect_lint_executions(evidence)?;
+    lint_executions_sha256(&executions)
 }
 
 /// Go maps can reorder siblings; parent relationships and repeated errors still identify failures.
@@ -283,7 +394,10 @@ impl KnownInheritedFailure {
         let evidence: serde_json::Value =
             serde_json::from_slice(&std::fs::read(evidence.join("schema-verdicts.json"))?)?;
         if evidence.get("failure_input") != Some(&serde_json::to_value(&self.input)?)
-            || !self.matches_lint_evidence(observed.evidence.as_deref())?
+            || !self.matches_lint_evidence(
+                observed.evidence.as_deref(),
+                InheritedFailureScope::Complete,
+            )?
         {
             return Ok(false);
         }
@@ -296,11 +410,33 @@ impl KnownInheritedFailure {
     }
 }
 
+/// Whether every listed inherited failure must recur in this run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum InheritedFailureScope {
+    /// Full live corpus battery: every listed row must recur, and every
+    /// observed hard failure must be listed.
+    Complete,
+    /// Single-chart external pair without the roster baseline or imported
+    /// context roster: every observed hard failure must be listed, while
+    /// rows this pair did not exercise are not flagged stale.
+    ObservedOnly,
+}
+
 /// Every observed hard failure must be listed, and every entry must recur.
 /// A filtered diagnostic run cannot certify the complete inherited list.
 pub(crate) fn validate_inherited_failures(
     coverage: &HelmAdjudicationCoverage,
     rows: &[KnownInheritedFailure],
+) -> eyre::Result<usize> {
+    validate_inherited_failures_with_scope(coverage, rows, InheritedFailureScope::Complete)
+}
+
+/// Validates observed hard failures against `rows`, enforcing stale-entry
+/// detection when `scope` is [`InheritedFailureScope::Complete`].
+pub(crate) fn validate_inherited_failures_with_scope(
+    coverage: &HelmAdjudicationCoverage,
+    rows: &[KnownInheritedFailure],
+    scope: InheritedFailureScope,
 ) -> eyre::Result<usize> {
     let mut problems = Vec::new();
     let mut identities = std::collections::BTreeSet::new();
@@ -322,7 +458,7 @@ pub(crate) fn validate_inherited_failures(
         match row.failure {
             FailureClass::Adjudication { .. } => {
                 for failure in &coverage.adjudication_failures {
-                    observed |= row.lists(failure)?;
+                    observed |= row.lists_with_scope(failure, scope)?;
                 }
             }
             FailureClass::OracleFalseAcceptance { .. } => {
@@ -336,7 +472,7 @@ pub(crate) fn validate_inherited_failures(
                 "INHERITED_HARD_FAILURE owner={} observed_on={}: {case}",
                 row.owner, row.observed_on
             );
-        } else {
+        } else if scope == InheritedFailureScope::Complete {
             problems.push(format!(
                 "stale inherited failure; remove it: {case} (owner={}, observed_on={})",
                 row.owner, row.observed_on
@@ -346,7 +482,7 @@ pub(crate) fn validate_inherited_failures(
     for observed in &coverage.adjudication_failures {
         let mut listed = false;
         for row in rows {
-            listed |= row.lists(observed)?;
+            listed |= row.lists_with_scope(observed, scope)?;
         }
         if !listed {
             problems.push(format!("unlisted hard failure: {observed:?}"));

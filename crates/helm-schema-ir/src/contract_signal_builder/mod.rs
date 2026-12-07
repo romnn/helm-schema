@@ -31,18 +31,346 @@ use contract_rows::{
 use final_signals::{SourceUseFactSplit, finish_schema_signals, path_accumulator};
 pub(crate) use input_channels::derive_schema_signals_from_contract_parts;
 
-/// The document-level encoding of one condition of an analysis-validity atom, or `None` when the
-/// seam cannot encode it exactly (ADR 0072 §2). A dependency's `global` map is projected through
-/// Helm's coalesce after analysis, so a condition reading below one has no exact encoding here.
-pub(crate) fn validity_condition(predicate: &Predicate) -> Option<ConditionalGuard> {
-    if predicate.value_paths().iter().any(|path| {
-        path.segments()
-            .skip(1)
-            .any(|segment| segment.literal() == Some("global"))
-    }) {
+/// The document-level encoding of the `reach` condition of an analysis-validity atom
+/// (`reach ⇒ ok`), returning `(guard, exact)` where `predicate ⇒ guard` (ADR 0072 §2).
+///
+/// A dependency's `global` map is coalesced from root and ancestor `global` maps by Helm, so
+/// conditions reading below a dependency `global` are soundly over-approximated over every
+/// ancestor global source (`exact = false`).
+pub(crate) fn validity_reach_condition(predicate: &Predicate) -> Option<(ConditionalGuard, bool)> {
+    let (predicate, range_exact) = replace_range_with_truthy(predicate);
+    let guard = predicate_to_guard(&predicate, None)?;
+    let (projected, global_exact) = project_dependency_global_guard(&guard, true)?;
+    Some((projected, range_exact && global_exact))
+}
+
+fn replace_range_with_truthy(predicate: &Predicate) -> (Predicate, bool) {
+    use helm_schema_core::PredicateKind;
+    match predicate.kind() {
+        PredicateKind::Guard(crate::Guard::Range { path }) => (
+            Predicate::from(crate::Guard::Truthy { path: path.clone() }),
+            false,
+        ),
+        PredicateKind::And(items) => {
+            let mut exact = true;
+            let mut changed = false;
+            let next = items
+                .iter()
+                .map(|item| {
+                    let (replaced, item_exact) = replace_range_with_truthy(item);
+                    exact &= item_exact;
+                    changed |= !item_exact;
+                    replaced
+                })
+                .collect::<Vec<_>>();
+            if changed {
+                (Predicate::all(next), exact)
+            } else {
+                (predicate.clone(), true)
+            }
+        }
+        PredicateKind::Or(items) => {
+            let mut exact = true;
+            let mut changed = false;
+            let next = items
+                .iter()
+                .map(|item| {
+                    let (replaced, item_exact) = replace_range_with_truthy(item);
+                    exact &= item_exact;
+                    changed |= !item_exact;
+                    replaced
+                })
+                .collect::<Vec<_>>();
+            if changed {
+                (Predicate::Or(next), exact)
+            } else {
+                (predicate.clone(), true)
+            }
+        }
+        PredicateKind::True
+        | PredicateKind::False
+        | PredicateKind::Guard(_)
+        | PredicateKind::Not(_)
+        | PredicateKind::Approximate { .. } => (predicate.clone(), true),
+    }
+}
+
+/// The document-level encoding of the `ok` condition of an analysis-validity atom
+/// (`reach ⇒ ok`), returning `guard` where `guard ⇒ predicate` (ADR 0072 §2).
+///
+/// Conditions reading below a dependency `global` are soundly under-approximated across every
+/// ancestor global source so `ok` only holds when Helm's global coalesce preserves the property.
+pub(crate) fn validity_ok_condition(predicate: &Predicate) -> Option<ConditionalGuard> {
+    let guard = predicate_to_guard(predicate, None)?;
+    project_dependency_global_guard(&guard, false).map(|(projected, _)| projected)
+}
+
+fn has_dependency_global_path(path: &ValuesPath) -> bool {
+    path.segments()
+        .skip(1)
+        .any(|segment| segment.literal() == Some("global"))
+}
+
+fn dependency_global_path_sources(path: &ValuesPath) -> Option<Vec<ValuesPath>> {
+    let segments = path.segments().cloned().collect::<Vec<_>>();
+    let global_idx = segments
+        .iter()
+        .position(|segment| segment.literal() == Some("global"))?;
+    if global_idx == 0 {
         return None;
     }
-    predicate_to_guard(predicate, None)
+    if segments
+        .get(..global_idx)?
+        .iter()
+        .any(|segment| segment.literal().is_none())
+    {
+        return None;
+    }
+    if segments
+        .get(global_idx + 1..)?
+        .iter()
+        .any(|segment| segment.literal() == Some("global"))
+    {
+        return None;
+    }
+    let tail = segments.get(global_idx..)?;
+    Some(
+        (0..=global_idx)
+            .map(|prefix_len| {
+                ValuesPath::from_segments(
+                    segments
+                        .get(..prefix_len)
+                        .unwrap_or_default()
+                        .iter()
+                        .cloned()
+                        .chain(tail.iter().cloned()),
+                )
+            })
+            .collect(),
+    )
+}
+
+fn is_coalesce_preserved_free_pattern(pattern: &helm_schema_core::ValuePattern) -> bool {
+    matches!(
+        pattern,
+        helm_schema_core::ValuePattern::TemplateActionFree
+            | helm_schema_core::ValuePattern::TemplateFree
+            | helm_schema_core::ValuePattern::MarkerFree
+    )
+}
+
+fn project_dependency_global_guard(
+    guard: &ConditionalGuard,
+    over_approx: bool,
+) -> Option<(ConditionalGuard, bool)> {
+    if !guard.value_paths().iter().any(has_dependency_global_path) {
+        return Some((guard.clone(), true));
+    }
+    match guard {
+        ConditionalGuard::AllOf(items) => {
+            let mut projected = Vec::with_capacity(items.len());
+            let mut all_exact = true;
+            for item in items.iter() {
+                let (next, exact) = project_dependency_global_guard(item, over_approx)?;
+                all_exact &= exact;
+                projected.push(next);
+            }
+            Some((
+                ConditionalGuard::AllOf(std::sync::Arc::new(projected)),
+                all_exact,
+            ))
+        }
+        ConditionalGuard::AnyOf(items) => project_dependency_global_any_of(items, over_approx),
+        ConditionalGuard::Not(inner) => {
+            let (projected, exact) = project_dependency_global_guard(inner, !over_approx)?;
+            Some((ConditionalGuard::Not(std::sync::Arc::new(projected)), exact))
+        }
+        _ => project_dependency_global_leaf(guard, over_approx),
+    }
+}
+
+fn project_dependency_global_any_of(
+    items: &[ConditionalGuard],
+    over_approx: bool,
+) -> Option<(ConditionalGuard, bool)> {
+    if over_approx {
+        let mut projected = Vec::with_capacity(items.len());
+        let mut all_exact = true;
+        for item in items {
+            let (next, exact) = project_dependency_global_guard(item, true)?;
+            all_exact &= exact;
+            projected.push(next);
+        }
+        return Some((
+            ConditionalGuard::AnyOf(std::sync::Arc::new(projected)),
+            all_exact,
+        ));
+    }
+    // Under-approximation of `AnyOf`: `(Absent(p) ∨ Free(p))` on a dependency global holds
+    // whenever EVERY ancestor global source is absent or satisfies `Free` (preserved by
+    // Helm's `CoalesceTables` including `null`-deletion).
+    let mut projected = Vec::new();
+    let mut paired_indices = BTreeSet::new();
+    let mut all_exact = true;
+    for (absent_idx, item) in items.iter().enumerate() {
+        let ConditionalGuard::Absent { path } = item else {
+            continue;
+        };
+        if !has_dependency_global_path(path) {
+            continue;
+        }
+        let Some((pattern_idx, pattern)) = items.iter().enumerate().find_map(|(idx, other)| {
+            if let ConditionalGuard::MatchesValue {
+                path: other_path,
+                pattern,
+            } = other
+                && other_path == path
+                && is_coalesce_preserved_free_pattern(pattern)
+            {
+                Some((idx, pattern))
+            } else {
+                None
+            }
+        }) else {
+            continue;
+        };
+        let Some(sources) = dependency_global_path_sources(path) else {
+            continue;
+        };
+        paired_indices.insert(absent_idx);
+        paired_indices.insert(pattern_idx);
+        all_exact = false;
+        let source_checks = sources
+            .into_iter()
+            .map(|source| {
+                ConditionalGuard::AnyOf(std::sync::Arc::new(vec![
+                    ConditionalGuard::Absent {
+                        path: source.clone(),
+                    },
+                    ConditionalGuard::MatchesValue {
+                        path: source,
+                        pattern: std::sync::Arc::clone(pattern),
+                    },
+                ]))
+            })
+            .collect::<Vec<_>>();
+        projected.push(ConditionalGuard::AllOf(std::sync::Arc::new(source_checks)));
+    }
+    for (idx, item) in items.iter().enumerate() {
+        if paired_indices.contains(&idx) {
+            continue;
+        }
+        if let Some((next, exact)) = project_dependency_global_guard(item, false) {
+            all_exact &= exact;
+            projected.push(next);
+        } else {
+            all_exact = false;
+        }
+    }
+    match projected.len() {
+        0 => None,
+        1 => projected.into_iter().next().map(|only| (only, all_exact)),
+        _ => Some((
+            ConditionalGuard::AnyOf(std::sync::Arc::new(projected)),
+            all_exact,
+        )),
+    }
+}
+
+fn project_over_approx_sources(
+    path: &ValuesPath,
+    over_approx: bool,
+    build: impl Fn(ValuesPath) -> ConditionalGuard,
+) -> Option<(ConditionalGuard, bool)> {
+    if !over_approx {
+        return None;
+    }
+    let sources = dependency_global_path_sources(path)?;
+    Some((
+        ConditionalGuard::AnyOf(std::sync::Arc::new(
+            sources.into_iter().map(build).collect(),
+        )),
+        false,
+    ))
+}
+
+fn project_dependency_global_leaf(
+    guard: &ConditionalGuard,
+    over_approx: bool,
+) -> Option<(ConditionalGuard, bool)> {
+    match guard {
+        ConditionalGuard::Truthy { path } => {
+            project_over_approx_sources(path, over_approx, |path| ConditionalGuard::Truthy { path })
+        }
+        ConditionalGuard::With { path } => {
+            project_over_approx_sources(path, over_approx, |path| ConditionalGuard::With { path })
+        }
+        ConditionalGuard::Eq { path, value } => {
+            if *value == GuardValue::Null {
+                return None;
+            }
+            project_over_approx_sources(path, over_approx, |path| ConditionalGuard::Eq {
+                path,
+                value: value.clone(),
+            })
+        }
+        ConditionalGuard::Absent { path } => {
+            if over_approx {
+                return None;
+            }
+            let sources = dependency_global_path_sources(path)?;
+            Some((
+                ConditionalGuard::AllOf(std::sync::Arc::new(
+                    sources
+                        .into_iter()
+                        .map(|path| ConditionalGuard::Absent { path })
+                        .collect(),
+                )),
+                false,
+            ))
+        }
+        ConditionalGuard::MatchesPattern { path, pattern } => {
+            project_over_approx_sources(path, over_approx, |path| {
+                ConditionalGuard::MatchesPattern {
+                    path,
+                    pattern: pattern.clone(),
+                }
+            })
+        }
+        ConditionalGuard::AllOf(_)
+        | ConditionalGuard::AnyOf(_)
+        | ConditionalGuard::Not(_)
+        | ConditionalGuard::NotEq { path: _, value: _ }
+        | ConditionalGuard::TypeIs {
+            path: _,
+            schema_type: _,
+        }
+        | ConditionalGuard::MatchesValue {
+            path: _,
+            pattern: _,
+        }
+        | ConditionalGuard::CollectionPattern {
+            path: _,
+            domain: _,
+            quantifier: _,
+            pattern: _,
+        }
+        | ConditionalGuard::IntGt { path: _, bound: _ }
+        | ConditionalGuard::IntLt { path: _, bound: _ }
+        | ConditionalGuard::HasKey { path: _, key: _ }
+        | ConditionalGuard::ContainsMemberEquals {
+            path: _,
+            member: _,
+            value: _,
+        }
+        | ConditionalGuard::ContainsTruthyMember { path: _, member: _ }
+        | ConditionalGuard::ContainsEquals { path: _, value: _ }
+        | ConditionalGuard::AtMostOneMember { path: _ }
+        | ConditionalGuard::MinMembers { path: _, bound: _ }
+        | ConditionalGuard::Decision(_)
+        | ConditionalGuard::Requirement(_)
+        | ConditionalGuard::Validity(_) => None,
+    }
 }
 use requirements::{record_fail_conjunction, record_member_access_implications};
 

@@ -1244,6 +1244,23 @@ impl Predicate {
         guards
     }
 
+    /// Reports whether two predicates share the same underlying node or constant.
+    #[must_use]
+    pub fn ptr_eq(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (PredicateStorage::True, PredicateStorage::True)
+            | (PredicateStorage::False, PredicateStorage::False) => true,
+            (PredicateStorage::Shared(left), PredicateStorage::Shared(right)) => {
+                Arc::ptr_eq(left, right)
+            }
+            (PredicateStorage::True, PredicateStorage::False | PredicateStorage::Shared(_))
+            | (PredicateStorage::False, PredicateStorage::True | PredicateStorage::Shared(_))
+            | (PredicateStorage::Shared(_), PredicateStorage::True | PredicateStorage::False) => {
+                false
+            }
+        }
+    }
+
     /// Rewrites every values path carried by this formula.
     #[must_use]
     pub fn map_value_paths<F>(self, map: &mut F) -> Self
@@ -1252,7 +1269,14 @@ impl Predicate {
     {
         self.map_paths(map, &mut None)
     }
+}
 
+/// Predicate nodes one deterministic path mapping has rewritten, each held with its original so
+/// the allocation address stays unique while the mapping runs.
+#[derive(Default)]
+pub struct PredicateMapping(ahash::AHashMap<usize, (Predicate, Predicate)>);
+
+impl Predicate {
     /// Rewrites paths once per shared node for a deterministic path mapping.
     ///
     /// Unlike [`Self::map_value_paths`], repeated occurrences do not repeat callbacks.
@@ -1261,14 +1285,28 @@ impl Predicate {
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        self.map_paths(map, &mut Some(ahash::AHashMap::new()))
+        let mut cache = PredicateMapping::default();
+        self.map_paths(map, &mut Some(&mut cache))
     }
 
-    fn map_paths<F>(&self, map: &mut F, cache: &mut Option<ahash::AHashMap<usize, Self>>) -> Self
+    /// Rewrites paths with a deterministic mapping, sharing rewritten nodes across calls via `cache`.
+    #[must_use]
+    pub fn map_value_paths_shared_in<F>(&self, map: &mut F, cache: &mut PredicateMapping) -> Self
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        if let Some(mapped) = cache.as_ref().and_then(|cache| cache.get(&self.node_id())) {
+        self.map_paths(map, &mut Some(cache))
+    }
+
+    fn map_paths<F>(&self, map: &mut F, cache: &mut Option<&mut PredicateMapping>) -> Self
+    where
+        F: FnMut(ValuesPath) -> ValuesPath,
+    {
+        if let Some((original, mapped)) = cache
+            .as_ref()
+            .and_then(|cache| cache.0.get(&self.node_id()))
+        {
+            debug_assert!(original.ptr_eq(self));
             return mapped.clone();
         }
         let mapped = match self.kind() {
@@ -1279,12 +1317,26 @@ impl Predicate {
                 paths,
                 role,
                 sound_subset,
-            } => Self::Approximate(
-                marker.to_owned(),
-                paths.iter().cloned().map(&mut *map).collect(),
-                role,
-                sound_subset.map(|predicate| Box::new(predicate.map_paths(map, cache))),
-            ),
+            } => {
+                let mapped_paths: BTreeSet<ValuesPath> =
+                    paths.iter().cloned().map(&mut *map).collect();
+                let mapped_subset = sound_subset.map(|predicate| predicate.map_paths(map, cache));
+                let subset_unchanged = match (sound_subset, &mapped_subset) {
+                    (None, None) => true,
+                    (Some(orig), Some(mapped)) => orig.ptr_eq(mapped),
+                    _ => false,
+                };
+                if subset_unchanged && mapped_paths == *paths {
+                    self.clone()
+                } else {
+                    Self::Approximate(
+                        marker.to_owned(),
+                        mapped_paths,
+                        role,
+                        mapped_subset.map(Box::new),
+                    )
+                }
+            }
             PredicateKind::Guard(guard) => {
                 let mapped = guard.clone().map_value_paths(map);
                 if mapped == *guard {
@@ -1295,7 +1347,7 @@ impl Predicate {
             }
             PredicateKind::Not(inner) => {
                 let mapped = inner.map_paths(map, cache);
-                if mapped == *inner {
+                if mapped.ptr_eq(inner) || mapped == *inner {
                     self.clone()
                 } else {
                     Self::Not(Box::new(mapped))
@@ -1306,7 +1358,12 @@ impl Predicate {
                     .iter()
                     .map(|predicate| predicate.map_paths(map, cache))
                     .collect::<Vec<_>>();
-                if mapped.as_slice() == predicates {
+                if mapped
+                    .iter()
+                    .zip(predicates)
+                    .all(|(left, right)| left.ptr_eq(right))
+                    || mapped.as_slice() == predicates
+                {
                     self.clone()
                 } else {
                     Self::And(mapped)
@@ -1317,24 +1374,33 @@ impl Predicate {
                     .iter()
                     .map(|predicate| predicate.map_paths(map, cache))
                     .collect::<Vec<_>>();
-                if mapped.as_slice() == predicates {
+                if mapped
+                    .iter()
+                    .zip(predicates)
+                    .all(|(left, right)| left.ptr_eq(right))
+                    || mapped.as_slice() == predicates
+                {
                     self.clone()
                 } else {
                     Self::Or(mapped)
                 }
             }
         };
-        let mapped = if mapped == *self {
+        let mapped = if mapped.ptr_eq(self) || mapped == *self {
             self.clone()
         } else {
             mapped
         };
         if let Some(cache) = cache {
-            cache.insert(self.node_id(), mapped.clone());
+            cache
+                .0
+                .insert(self.node_id(), (self.clone(), mapped.clone()));
         }
         mapped
     }
+}
 
+impl Predicate {
     fn truthy_values_path(path: ValuesPath) -> Self {
         Self::Guard(Guard::Truthy { path })
     }

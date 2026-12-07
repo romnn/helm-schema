@@ -262,9 +262,15 @@ impl ContractIr {
             observed_facts,
             dependency_values_roots,
         } = self;
+        let mut mapped_validities = helm_schema_core::ValidityMapping::default();
+        let mut mapped_predicates = helm_schema_core::PredicateMapping::default();
         for contract_use in uses.iter_mut().chain(dependency_uses) {
             if shared {
-                contract_use.map_value_paths_shared(&mut *map);
+                contract_use.map_value_paths_with_caches(
+                    &mut *map,
+                    &mut mapped_validities,
+                    &mut mapped_predicates,
+                );
             } else {
                 contract_use.map_value_paths(&mut *map);
             }
@@ -286,7 +292,7 @@ impl ContractIr {
                 ..root
             })
             .collect();
-        observed_facts.map_value_paths(&mut *map, shared);
+        observed_facts.map_value_paths_in(&mut *map, shared, &mut mapped_validities);
     }
 
     /// Projects dependency `global.*` contracts through Helm's parent-first
@@ -415,13 +421,9 @@ fn project_global_uses(uses: &mut Vec<ContractUse>, global_sources: &[String]) {
         .iter()
         .map(|source| helm_schema_core::ValuesPath::parse(source))
         .collect::<Vec<_>>();
-    let mut validity_maps = targets
+    let mut predicate_caches = targets
         .iter()
-        .map(|to| {
-            helm_schema_core::Validity::path_mapper(move |path| {
-                replace_value_path_prefix(path, from, to)
-            })
-        })
+        .map(|_| helm_schema_core::PredicateMapping::default())
         .collect::<Vec<_>>();
     let mut projected = Vec::with_capacity(uses.len());
     for dependency_use in std::mem::take(uses) {
@@ -440,10 +442,10 @@ fn project_global_uses(uses: &mut Vec<ContractUse>, global_sources: &[String]) {
             continue;
         };
 
-        for (source_index, ((global_source, to), map_validity)) in global_sources
+        for (source_index, ((global_source, to), predicate_cache)) in global_sources
             .iter()
             .zip(&targets)
-            .zip(&mut validity_maps)
+            .zip(&mut predicate_caches)
             .enumerate()
         {
             let selection_source = helm_schema_core::join_encoded_value_path(
@@ -453,9 +455,13 @@ fn project_global_uses(uses: &mut Vec<ContractUse>, global_sources: &[String]) {
             );
             let mut selected_use = dependency_use.clone();
             let validity = selected_use.validity.take();
-            selected_use
-                .map_value_paths_shared(&mut |path| replace_value_path_prefix(path, from, to));
-            selected_use.validity = validity.as_ref().map(map_validity);
+            let mut empty_validity_map = helm_schema_core::ValidityMapping::default();
+            selected_use.map_value_paths_with_caches(
+                &mut |path| replace_value_path_prefix(path, from, to),
+                &mut empty_validity_map,
+                predicate_cache,
+            );
+            selected_use.validity = validity;
             selected_use.condition =
                 selected_use
                     .condition
@@ -551,6 +557,14 @@ fn project_global_fail_captures(
         return;
     };
     let dependency_global_path = helm_schema_core::ValuesPath::parse(dependency_global);
+    let targets = global_sources
+        .iter()
+        .map(|source| helm_schema_core::ValuesPath::parse(source))
+        .collect::<Vec<_>>();
+    let mut predicate_caches = targets
+        .iter()
+        .map(|_| helm_schema_core::PredicateMapping::default())
+        .collect::<Vec<_>>();
     let mut projected = BTreeSet::new();
     for dependency_capture in std::mem::take(captures) {
         let Some(source_path) = dependency_capture.kind.sole_value_path() else {
@@ -581,25 +595,32 @@ fn project_global_fail_captures(
             continue;
         };
 
-        for (source_index, global_source) in global_sources.iter().enumerate() {
+        for (source_index, ((global_source, target), predicate_cache)) in global_sources
+            .iter()
+            .zip(&targets)
+            .zip(&mut predicate_caches)
+            .enumerate()
+        {
             let selection_source = helm_schema_core::join_encoded_value_path(
                 helm_schema_core::split_value_path(global_source)
                     .into_iter()
                     .chain(selection_relative.iter().cloned()),
             );
-            let target = helm_schema_core::ValuesPath::parse(global_source);
             let mut selected_capture = dependency_capture.clone();
             selected_capture.conjunction = selected_capture
                 .conjunction
                 .into_iter()
                 .map(|predicate| {
-                    predicate.map_value_paths_shared(&mut |path| {
-                        replace_value_path_prefix(path, &dependency_global_path, &target)
-                    })
+                    predicate.map_value_paths_shared_in(
+                        &mut |path| {
+                            replace_value_path_prefix(path, &dependency_global_path, target)
+                        },
+                        predicate_cache,
+                    )
                 })
                 .collect();
             selected_capture.kind.map_value_paths(&mut |path| {
-                replace_value_path_prefix(path, &dependency_global_path, &target)
+                replace_value_path_prefix(path, &dependency_global_path, target)
             });
             selected_capture.conjunction.extend(
                 global_source_selection_guards(
@@ -734,9 +755,44 @@ fn global_failure_non_map_domain(
     Some(domain)
 }
 
+fn project_global_failure_or<'a>(
+    predicate: &'a helm_schema_core::Predicate,
+    parts: &'a [helm_schema_core::Predicate],
+    global_sources: &[String],
+    budget: &mut usize,
+    require_exact: bool,
+    memo: &mut ahash::AHashMap<
+        (&'a helm_schema_core::Predicate, bool),
+        Option<helm_schema_core::Predicate>,
+    >,
+) -> Option<helm_schema_core::Predicate> {
+    let mut projected = Vec::with_capacity(parts.len());
+    let mut all_unchanged = true;
+    for part in parts {
+        match project_global_failure_predicate(part, global_sources, budget, require_exact, memo) {
+            Some(mapped) => {
+                if !mapped.ptr_eq(part) {
+                    all_unchanged = false;
+                }
+                projected.push(mapped);
+            }
+            None if require_exact => return None,
+            None => {
+                all_unchanged = false;
+            }
+        }
+    }
+    Some(if all_unchanged {
+        predicate.clone()
+    } else {
+        helm_schema_core::Predicate::Or(projected)
+    })
+}
+
 // A collapsed abort can test several global members with independent parent selections.
 // Pull back each atom before Boolean composition so negation preserves that partition.
-// Memoizes over shared `Predicate` DAG nodes so collapsed BDD aborts project in DAG size.
+// Memoizes over structurally equal `Predicate` DAG nodes so collapsed BDD aborts project in
+// structural DAG size regardless of pointer sharing across cache evictions.
 fn project_global_failure_predicate<'a>(
     predicate: &'a helm_schema_core::Predicate,
     global_sources: &[String],
@@ -749,18 +805,30 @@ fn project_global_failure_predicate<'a>(
 ) -> Option<helm_schema_core::Predicate> {
     use helm_schema_core::{Predicate, PredicateKind};
 
-    if let Some(cached) = memo.get(&(predicate, require_exact)) {
+    let key = (predicate, require_exact);
+    if let Some(cached) = memo.get(&key) {
         return cached.clone();
     }
     *budget = budget.checked_sub(1)?;
     let result = match predicate.kind() {
         PredicateKind::True | PredicateKind::False => Some(predicate.clone()),
-        PredicateKind::Guard(guard) => {
-            project_global_failure_guard(guard, global_sources, budget, require_exact)
-        }
+        PredicateKind::Guard(guard) => project_global_failure_guard(
+            guard,
+            Some(predicate),
+            global_sources,
+            budget,
+            require_exact,
+        ),
         PredicateKind::Not(inner) => {
-            project_global_failure_predicate(inner, global_sources, budget, true, memo)
-                .map(|projected| Predicate::Not(Box::new(projected)))
+            project_global_failure_predicate(inner, global_sources, budget, true, memo).map(
+                |projected| {
+                    if projected.ptr_eq(inner) {
+                        predicate.clone()
+                    } else {
+                        Predicate::Not(Box::new(projected))
+                    }
+                },
+            )
         }
         PredicateKind::And(parts) => parts
             .iter()
@@ -768,12 +836,24 @@ fn project_global_failure_predicate<'a>(
                 project_global_failure_predicate(part, global_sources, budget, require_exact, memo)
             })
             .collect::<Option<Vec<_>>>()
-            .map(Predicate::And),
-        PredicateKind::Or(parts) => global_failure_disjunction(
-            parts.iter().map(|part| {
-                project_global_failure_predicate(part, global_sources, budget, require_exact, memo)
+            .map(|mapped| {
+                if mapped
+                    .iter()
+                    .zip(parts)
+                    .all(|(left, right)| left.ptr_eq(right))
+                {
+                    predicate.clone()
+                } else {
+                    Predicate::And(mapped)
+                }
             }),
+        PredicateKind::Or(parts) => project_global_failure_or(
+            predicate,
+            parts,
+            global_sources,
+            budget,
             require_exact,
+            memo,
         ),
         PredicateKind::Approximate {
             marker,
@@ -784,12 +864,26 @@ fn project_global_failure_predicate<'a>(
             let subset = match sound_subset {
                 Some(subset) => {
                     project_global_failure_predicate(subset, global_sources, budget, false, memo)
-                        .map(|projected| Some(Box::new(projected)))
+                        .map(Some)
                 }
                 None => Some(None),
             };
             subset.map(|subset| {
-                Predicate::Approximate(marker.to_owned(), paths.clone(), role, subset)
+                let unchanged = match (sound_subset, &subset) {
+                    (None, None) => true,
+                    (Some(orig), Some(mapped)) => orig.ptr_eq(mapped),
+                    _ => false,
+                };
+                if unchanged {
+                    predicate.clone()
+                } else {
+                    Predicate::Approximate(
+                        marker.to_owned(),
+                        paths.clone(),
+                        role,
+                        subset.map(Box::new),
+                    )
+                }
             })
         }
         PredicateKind::Approximate {
@@ -800,7 +894,7 @@ fn project_global_failure_predicate<'a>(
         } => None,
     };
     if *budget > 0 {
-        memo.insert((predicate, require_exact), result.clone());
+        memo.insert(key, result.clone());
     }
     result
 }
@@ -821,8 +915,46 @@ fn global_failure_disjunction(
     Some(helm_schema_core::Predicate::Or(projected))
 }
 
+fn project_global_member_guard_sources(
+    guard: &Guard,
+    dependency_path: &helm_schema_core::ValuesPath,
+    relative: &[String],
+    global_sources: &[String],
+    budget: &mut usize,
+) -> Option<helm_schema_core::Predicate> {
+    use helm_schema_core::{Predicate, ValuesPath};
+
+    let (selection_relative, key) = global_selection_path(relative)?;
+    let mut alternatives = Vec::new();
+    for (source_index, global_source) in global_sources.iter().enumerate() {
+        *budget = budget.checked_sub(1)?;
+        let selection_source = helm_schema_core::join_encoded_value_path(
+            helm_schema_core::split_value_path(global_source)
+                .into_iter()
+                .chain(selection_relative.iter().cloned()),
+        );
+        let mut conjunction = global_source_selection_guards(
+            global_sources,
+            selection_relative,
+            source_index,
+            &selection_source,
+            key,
+        )
+        .into_iter()
+        .map(Predicate::from)
+        .collect::<Vec<_>>();
+        let target = ValuesPath::parse(global_source);
+        conjunction.push(Predicate::from(guard.clone().map_value_paths(
+            &mut |path| replace_value_path_prefix(path, dependency_path, &target),
+        )));
+        alternatives.push(Predicate::And(conjunction));
+    }
+    Some(Predicate::Or(alternatives))
+}
+
 fn project_global_failure_guard(
     guard: &Guard,
+    original: Option<&helm_schema_core::Predicate>,
     global_sources: &[String],
     budget: &mut usize,
     require_exact: bool,
@@ -839,6 +971,7 @@ fn project_global_failure_guard(
                             .map(|guard| {
                                 project_global_failure_guard(
                                     guard,
+                                    None,
                                     global_sources,
                                     budget,
                                     require_exact,
@@ -855,6 +988,7 @@ fn project_global_failure_guard(
                 paths.iter().map(|path| {
                     project_global_failure_guard(
                         &Guard::Truthy { path: path.clone() },
+                        None,
                         global_sources,
                         budget,
                         require_exact,
@@ -880,7 +1014,11 @@ fn project_global_failure_guard(
     let paths = paths.into_iter().collect::<BTreeSet<_>>();
     let mut paths = paths.iter();
     let Some(path) = paths.next() else {
-        return Some(Predicate::from(guard.clone()));
+        return Some(
+            original
+                .cloned()
+                .unwrap_or_else(|| Predicate::from(guard.clone())),
+        );
     };
     if paths.next().is_some() {
         return None;
@@ -889,39 +1027,18 @@ fn project_global_failure_guard(
         return project_dependency_global_root_guard(guard, &dependency_path);
     }
     if !path.is_descendant_of(&dependency_path) {
-        return Some(Predicate::from(guard.clone()));
+        return Some(
+            original
+                .cloned()
+                .unwrap_or_else(|| Predicate::from(guard.clone())),
+        );
     }
     let relative = path
         .segments()
         .skip(dependency_path.segments().len())
         .map(Segment::encode_component)
         .collect::<Vec<_>>();
-    let (selection_relative, key) = global_selection_path(&relative)?;
-    let mut alternatives = Vec::new();
-    for (source_index, global_source) in global_sources.iter().enumerate() {
-        *budget = budget.checked_sub(1)?;
-        let selection_source = helm_schema_core::join_encoded_value_path(
-            helm_schema_core::split_value_path(global_source)
-                .into_iter()
-                .chain(selection_relative.iter().cloned()),
-        );
-        let mut conjunction = global_source_selection_guards(
-            global_sources,
-            selection_relative,
-            source_index,
-            &selection_source,
-            key,
-        )
-        .into_iter()
-        .map(Predicate::from)
-        .collect::<Vec<_>>();
-        let target = ValuesPath::parse(global_source);
-        conjunction.push(Predicate::from(guard.clone().map_value_paths(
-            &mut |path| replace_value_path_prefix(path, &dependency_path, &target),
-        )));
-        alternatives.push(Predicate::And(conjunction));
-    }
-    Some(Predicate::Or(alternatives))
+    project_global_member_guard_sources(guard, &dependency_path, &relative, global_sources, budget)
 }
 
 fn project_dependency_global_root_guard(

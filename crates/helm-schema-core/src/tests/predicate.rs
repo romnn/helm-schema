@@ -589,3 +589,38 @@ fn path_collection_preserves_sets_across_deep_shared_boolean_graphs() {
     );
     sim_assert_eq!(have: approximate.value_paths(), want: BTreeSet::from([path("visible")]));
 }
+
+#[test]
+fn conditional_guard_hash_eq_and_ord_memoize_deep_shared_graphs() {
+    use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+    let build = || {
+        let mut guard = crate::ConditionalGuard::Truthy { path: path("seed") };
+        for depth in 0..40 {
+            let extra = format!("branch{depth}");
+            guard = crate::ConditionalGuard::AllOf(
+                vec![
+                    crate::ConditionalGuard::Truthy { path: path(&extra) },
+                    crate::ConditionalGuard::AnyOf(
+                        vec![
+                            guard.clone(),
+                            crate::ConditionalGuard::Not(std::sync::Arc::new(guard)),
+                        ]
+                        .into(),
+                    ),
+                ]
+                .into(),
+            );
+        }
+        guard
+    };
+    let left = build();
+    let right = build();
+    let hash_of = |guard: &crate::ConditionalGuard| {
+        let mut hasher = DefaultHasher::new();
+        guard.hash(&mut hasher);
+        hasher.finish()
+    };
+    sim_assert_eq!(have: left == right, want: true);
+    sim_assert_eq!(have: left.cmp(&right), want: std::cmp::Ordering::Equal);
+    sim_assert_eq!(have: hash_of(&left), want: hash_of(&right));
+}

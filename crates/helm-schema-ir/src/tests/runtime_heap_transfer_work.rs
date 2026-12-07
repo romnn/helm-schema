@@ -42,11 +42,13 @@ fn exhausted_join_of_widened_operands_keeps_unknown_provenance_local() -> eyre::
         }))
     };
     let paths = state.heap.arena.input_paths.borrow();
+    let input_objects = state.heap.arena.input_objects.borrow();
     let joined = join_object(
         &JoinObject {
             id: SnapshotId { ordinal: 100 },
             arena: &state.heap.arena,
             paths: &paths,
+            input_objects: &input_objects,
             yes: &yes.version,
             no: &no.version,
             object: &object,
@@ -92,11 +94,13 @@ fn widened_join_reuses_union_when_original_path_is_already_present() -> eyre::Re
         }))
     };
     let paths = state.heap.arena.input_paths.borrow();
+    let input_objects = state.heap.arena.input_objects.borrow();
     let joined = join_object(
         &JoinObject {
             id: SnapshotId { ordinal: 100 },
             arena: &state.heap.arena,
             paths: &paths,
+            input_objects: &input_objects,
             yes: &yes.version,
             no: &no.version,
             object: &object,

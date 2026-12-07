@@ -172,9 +172,12 @@ impl Value {
         inputs: BTreeSet<ValuesPath>,
         lost: &'static crate::losses::Lost,
     ) -> Self {
-        if let ValueNode::Leaf(Leaf { datum: _, origin }) = Rc::make_mut(&mut self.node) {
+        if let ValueNode::Leaf(Leaf { datum, origin }) = Rc::make_mut(&mut self.node) {
             if !inputs.is_empty() {
                 origin.lost.get_or_insert(lost);
+                if let Datum::Text(text) = datum {
+                    text.mark_extra_influences();
+                }
             }
             origin.influences.extend(inputs);
         }
@@ -790,6 +793,80 @@ impl State {
             .validity_reading(heads, &paths, instance.as_ref())
     }
 
+    /// The analysis validity of a fact claimed under `condition` whose subject renders `value`,
+    /// pruning branches unreachable under `condition` or refuted by root validity and re-guarding
+    /// conditionally read subchart scopes.
+    pub(super) fn validity_reading_frozen(
+        &self,
+        condition: &Predicate,
+        value: &FrozenValue,
+    ) -> Option<helm_schema_core::Validity> {
+        if self.validity.is_empty() {
+            return None;
+        }
+        if !self.validity.has_instance_scopes() {
+            return self.heap.arena.validity_of(&self.validity, |_| true);
+        }
+        let instance = super::operations::executing_values_path(self);
+        let mut cache = super::validity::ScopeMaskCache::new(
+            &self.heap.arena,
+            &self.validity,
+            instance.as_ref(),
+        );
+        let cond_summary = cache.predicate_summary(condition);
+        let val_summary = cache.frozen_summary(value);
+        let combined = cond_summary.join(val_summary);
+        if !combined.any_read {
+            return self.heap.arena.validity_of(&self.validity, |_| true);
+        }
+        let uncond_mask = cache.root_mask() | cond_summary.mask;
+        if !cond_summary.overflow && !val_summary.has_unselected_scope(uncond_mask) {
+            return self
+                .heap
+                .arena
+                .validity_for_scope_mask(&self.validity, uncond_mask);
+        }
+        match value.value.node.as_ref() {
+            ValueNode::Leaf(Leaf {
+                datum: Datum::Text(text),
+                origin,
+            }) if !text.has_extra_influences() && origin.identity.is_none() => {}
+            ValueNode::Leaf(Leaf {
+                datum: _,
+                origin: _,
+            }) => {
+                if !combined.overflow {
+                    return cache.resolve_unconditional(combined);
+                }
+                let inputs = value.inputs();
+                return self.heap.arena.validity_reading_predicate_and_paths(
+                    &self.validity,
+                    condition,
+                    &inputs,
+                    instance.as_ref(),
+                );
+            }
+            ValueNode::Select {
+                decision: _,
+                yes: _,
+                no: _,
+            } => {}
+        }
+        let refuter = self.heap.arena.root_validity_refuter(&self.validity);
+        let mut collector = super::validity::ConditionalInputCollector::new(
+            &self.heap.arena,
+            condition,
+            &refuter,
+            &mut cache,
+        );
+        collector.record_unconditional_predicate(condition);
+        collector.collect_frozen(value, &Predicate::True);
+        let reads = collector.finish();
+        self.heap
+            .arena
+            .validity_reading_conditional(&self.validity, &reads, instance.as_ref())
+    }
+
     /// The analysis validity of a fact claimed under `condition` whose subject reads the
     /// paths `subjects` returns.
     pub(super) fn validity_reading(
@@ -815,11 +892,26 @@ impl State {
         self.active.feasible_predicate()
     }
     pub(super) fn consumed(&self, value: &Value) -> Value {
-        self.consumed_view(value, |_| false)
+        let mut enclosing = Vec::new();
+        self.consumed_view(value, &mut enclosing, |_| false)
+    }
+
+    fn consumed_under(&self, value: &Value, enclosing: &mut Vec<(Rc<FrozenTest>, bool)>) -> Value {
+        self.consumed_view(value, enclosing, |_| false)
     }
 
     fn consumed_for_field(&self, value: &Value, key: &str) -> Value {
-        self.consumed_view(value, |path| {
+        let mut enclosing = Vec::new();
+        self.consumed_for_field_under(value, key, &mut enclosing)
+    }
+
+    fn consumed_for_field_under(
+        &self,
+        value: &Value,
+        key: &str,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+    ) -> Value {
+        self.consumed_view(value, enclosing, |path| {
             if !path
                 .segments()
                 .any(helm_schema_core::Segment::is_each_member)
@@ -835,7 +927,8 @@ impl State {
     }
 
     pub(super) fn consumed_contents(&self, value: &Value) -> Value {
-        self.consumed_view(value, |path| {
+        let mut enclosing = Vec::new();
+        self.consumed_view(value, &mut enclosing, |path| {
             self.heap
                 .version
                 .member_input_may_be_written(path, super::heap_snapshot::MemberRead::Contents)
@@ -845,12 +938,13 @@ impl State {
     fn consumed_view(
         &self,
         value: &Value,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
         may_be_written: impl Fn(&ValuesPath) -> bool + Copy,
     ) -> Value {
         let value = self.heap.version.consume(value);
         let guard = self.heap.arena.path_guard(&self.active);
         let value = value.under_runtime(&guard);
-        let backed = self.input_backing_view(&value, may_be_written);
+        let backed = self.input_backing_view(&value, &guard, enclosing, may_be_written);
         if Rc::ptr_eq(&value.node, &backed.node) {
             value
         } else {
@@ -861,29 +955,49 @@ impl State {
     fn input_backing_view(
         &self,
         value: &Value,
+        guard: &super::guard::RuntimeGuard,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
         may_be_written: impl Fn(&ValuesPath) -> bool + Copy,
     ) -> Value {
         if matches!(value.node.as_ref(), ValueNode::Select { .. }) {
             let mut memo = AHashMap::new();
-            return self.input_backing_view_memo(value, may_be_written, &mut memo);
+            return self
+                .input_backing_view_memo(value, guard, enclosing, may_be_written, &mut memo)
+                .0;
         }
-        self.input_backing_view_leaf(value, may_be_written)
+        self.input_backing_view_leaf(value, guard, enclosing, may_be_written)
+            .0
     }
 
     fn input_backing_view_memo(
         &self,
         value: &Value,
+        guard: &super::guard::RuntimeGuard,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
         may_be_written: impl Fn(&ValuesPath) -> bool + Copy,
         memo: &mut AHashMap<*const ValueNode, Value>,
-    ) -> Value {
+    ) -> (Value, bool) {
         match value.node.as_ref() {
             ValueNode::Select { decision, yes, no } => {
                 let key = Rc::as_ptr(&value.node);
                 if let Some(cached) = memo.get(&key) {
-                    return cached.clone();
+                    return (cached.clone(), false);
                 }
-                let backed_yes = self.input_backing_view_memo(yes, may_be_written, memo);
-                let backed_no = self.input_backing_view_memo(no, may_be_written, memo);
+                let track_enclosing = self.heap.arena.widened_input.get();
+                if track_enclosing {
+                    enclosing.push((Rc::clone(decision), true));
+                }
+                let (backed_yes, yes_dep) =
+                    self.input_backing_view_memo(yes, guard, enclosing, may_be_written, memo);
+                if track_enclosing {
+                    enclosing.pop();
+                    enclosing.push((Rc::clone(decision), false));
+                }
+                let (backed_no, no_dep) =
+                    self.input_backing_view_memo(no, guard, enclosing, may_be_written, memo);
+                if track_enclosing {
+                    enclosing.pop();
+                }
                 let result = if Rc::ptr_eq(&yes.node, &backed_yes.node)
                     && Rc::ptr_eq(&no.node, &backed_no.node)
                 {
@@ -891,18 +1005,25 @@ impl State {
                 } else {
                     Value::select(Rc::clone(decision), backed_yes, backed_no)
                 };
-                memo.insert(key, result.clone());
-                result
+                let depends_on_enclosing = yes_dep || no_dep;
+                if !depends_on_enclosing {
+                    memo.insert(key, result.clone());
+                }
+                (result, depends_on_enclosing)
             }
-            ValueNode::Leaf(_) => self.input_backing_view_leaf(value, may_be_written),
+            ValueNode::Leaf(_) => {
+                self.input_backing_view_leaf(value, guard, enclosing, may_be_written)
+            }
         }
     }
 
     fn input_backing_view_leaf(
         &self,
         value: &Value,
+        guard: &super::guard::RuntimeGuard,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
         may_be_written: impl Fn(&ValuesPath) -> bool + Copy,
-    ) -> Value {
+    ) -> (Value, bool) {
         match value.node.as_ref() {
             ValueNode::Leaf(Leaf {
                 datum: Datum::Map { view, target },
@@ -918,31 +1039,44 @@ impl State {
                             .any(may_be_written)
                     })
                 {
-                    return Value::influenced(value.inputs(), lost!(flat FieldAccess));
+                    return (
+                        Value::influenced(value.inputs(), lost!(flat FieldAccess)),
+                        false,
+                    );
                 }
                 if origin.identity.is_none() {
-                    return value.clone();
+                    return (value.clone(), false);
                 }
-                Value {
-                    node: Rc::new(ValueNode::Leaf(Leaf {
-                        datum: Datum::Map {
-                            view: *view,
-                            target: target.clone(),
-                        },
-                        origin: super::Origin {
-                            lost: Some(lost!(flat FieldAccess)),
-                            read: None,
-                            derivation: None,
-                            identity: None,
-                            influences: value.inputs(),
-                        },
-                    })),
-                }
+                (
+                    Value {
+                        node: Rc::new(ValueNode::Leaf(Leaf {
+                            datum: Datum::Map {
+                                view: *view,
+                                target: target.clone(),
+                            },
+                            origin: super::Origin {
+                                lost: Some(lost!(flat FieldAccess)),
+                                read: None,
+                                derivation: None,
+                                identity: None,
+                                influences: value.inputs(),
+                            },
+                        })),
+                    },
+                    false,
+                )
             }
             ValueNode::Leaf(Leaf {
                 datum: Datum::Unknown(unknown),
                 origin,
-            }) => self.unknown_input_backing_view(value, unknown, origin, may_be_written),
+            }) => self.unknown_input_backing_view(
+                value,
+                unknown,
+                origin,
+                guard,
+                enclosing,
+                may_be_written,
+            ),
             ValueNode::Leaf(Leaf {
                 datum: _,
                 origin: _,
@@ -951,7 +1085,7 @@ impl State {
                 decision: _,
                 yes: _,
                 no: _,
-            } => value.clone(),
+            } => (value.clone(), false),
         }
     }
 
@@ -960,14 +1094,19 @@ impl State {
         value: &Value,
         unknown: &super::UnknownValue,
         origin: &super::Origin,
+        guard: &super::guard::RuntimeGuard,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
         may_be_written: impl Fn(&ValuesPath) -> bool,
-    ) -> Value {
+    ) -> (Value, bool) {
         let super::UnknownValue { types, aliases } = unknown;
         let Some(path) = &origin.identity else {
-            return value.clone();
+            return (value.clone(), false);
         };
         if may_be_written(path) {
-            return Value::influenced(value.inputs(), lost!(flat FieldAccess));
+            return (
+                Value::influenced(value.inputs(), lost!(flat FieldAccess)),
+                false,
+            );
         }
         if matches!(
             types,
@@ -975,39 +1114,46 @@ impl State {
                 | super::TypeCoverage::Sequence
                 | super::TypeCoverage::Scalar(_)
         ) {
-            return value.clone();
+            return (value.clone(), false);
         }
         let backing = self.heap.arena.input_objects.borrow().get(path).cloned();
         let Some(backing) =
             backing.filter(|backing| self.heap.version.has_allocated_object(&backing.object))
         else {
-            if self.heap.arena.widened_input.get()
-                && let Some(widened) = self.widened_input_ancestor(path, value)
-            {
-                return match types {
+            if self.heap.arena.widened_input.get() {
+                let mut map_wrap: Option<(Rc<FrozenTest>, Value)> = None;
+                let mut wrap_widened = |widened: Value| match types {
                     super::TypeCoverage::Map(_) => widened,
                     super::TypeCoverage::Unresolved => {
-                        let map_type = self.input_decision(helm_schema_core::Guard::TypeIs {
-                            path: path.clone(),
-                            schema_type: "object".to_owned(),
+                        let (map_type, nonmap) = map_wrap.get_or_insert_with(|| {
+                            let map_type = self.input_decision(helm_schema_core::Guard::TypeIs {
+                                path: path.clone(),
+                                schema_type: "object".to_owned(),
+                            });
+                            let nonmap = Value {
+                                node: Rc::new(ValueNode::Leaf(Leaf {
+                                    datum: Datum::Unknown(super::UnknownValue {
+                                        types: super::TypeCoverage::InputNonMap,
+                                        aliases: aliases.clone(),
+                                    }),
+                                    origin: origin.clone(),
+                                })),
+                            };
+                            (map_type, nonmap)
                         });
-                        let nonmap = Value {
-                            node: Rc::new(ValueNode::Leaf(Leaf {
-                                datum: Datum::Unknown(super::UnknownValue {
-                                    types: super::TypeCoverage::InputNonMap,
-                                    aliases: aliases.clone(),
-                                }),
-                                origin: origin.clone(),
-                            })),
-                        };
-                        Value::select(map_type, widened, nonmap)
+                        Value::select(Rc::clone(map_type), widened, nonmap.clone())
                     }
                     super::TypeCoverage::InputNonMap
                     | super::TypeCoverage::Sequence
                     | super::TypeCoverage::Scalar(_) => value.clone(),
                 };
+                if let Some((widened, used_enclosing)) =
+                    self.widened_input_ancestor(path, value, guard, enclosing, &mut wrap_widened)
+                {
+                    return (widened, used_enclosing);
+                }
             }
-            return value.clone();
+            return (value.clone(), false);
         };
         let map = Value {
             node: Rc::new(ValueNode::Leaf(Leaf {
@@ -1024,7 +1170,7 @@ impl State {
                 },
             })),
         };
-        match types {
+        let backed = match types {
             super::TypeCoverage::Map(_) => map,
             super::TypeCoverage::Unresolved => {
                 let nonmap = Value {
@@ -1041,12 +1187,21 @@ impl State {
             super::TypeCoverage::InputNonMap
             | super::TypeCoverage::Sequence
             | super::TypeCoverage::Scalar(_) => value.clone(),
-        }
+        };
+        (backed, false)
     }
 
-    fn widened_input_ancestor(&self, path: &ValuesPath, value: &Value) -> Option<Value> {
+    fn widened_input_ancestor(
+        &self,
+        path: &ValuesPath,
+        value: &Value,
+        guard: &super::guard::RuntimeGuard,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+        wrap_widened: &mut dyn FnMut(Value) -> Value,
+    ) -> Option<(Value, bool)> {
         let mut prefix = ValuesPath::default();
         let input_objects = self.heap.arena.input_objects.borrow();
+        let mut layered_ancestors = Vec::new();
         for segment in path.segments() {
             if let Some(backing) = input_objects.get(&prefix)
                 && self.heap.version.has_allocated_object(&backing.object)
@@ -1056,13 +1211,16 @@ impl State {
                     ObjectData::Widened { inputs, reachable } => {
                         let mut combined = value.inputs();
                         combined.extend(inputs.iter().cloned());
-                        return Some(Value::with_influences(
-                            Value::leaf(Datum::Unknown(super::UnknownValue {
-                                types: super::TypeCoverage::Unresolved,
-                                aliases: reachable.clone(),
-                            })),
-                            combined,
-                            lost!(flat FieldAccess),
+                        return Some((
+                            wrap_widened(Value::with_influences(
+                                Value::leaf(Datum::Unknown(super::UnknownValue {
+                                    types: super::TypeCoverage::Unresolved,
+                                    aliases: reachable.clone(),
+                                })),
+                                combined,
+                                lost!(flat FieldAccess),
+                            )),
+                            false,
                         ));
                     }
                     ObjectData::Map {
@@ -1071,7 +1229,16 @@ impl State {
                     } => {
                         let mut combined = value.inputs();
                         combined.extend(inputs.iter().cloned());
-                        return Some(Value::influenced(combined, lost!(flat FieldAccess)));
+                        return Some((
+                            wrap_widened(Value::influenced(combined, lost!(flat FieldAccess))),
+                            false,
+                        ));
+                    }
+                    ObjectData::Map {
+                        fields: _,
+                        remainder: super::Remainder::Layered(layers),
+                    } if layers.unknown_inputs().is_some() => {
+                        layered_ancestors.push(layers.as_ref());
                     }
                     ObjectData::Map {
                         fields: _,
@@ -1086,7 +1253,17 @@ impl State {
             };
             prefix.push(key);
         }
-        None
+        if layered_ancestors.is_empty() {
+            return None;
+        }
+        super::layers::Layers::project_widened_ancestors(
+            &layered_ancestors,
+            value,
+            guard,
+            enclosing,
+            wrap_widened,
+        )
+        .map(|projected| (projected, true))
     }
 
     pub(super) fn selector_entry_domain(&self, value: &Value) -> Option<Predicate> {
@@ -1451,20 +1628,28 @@ impl State {
     }
 
     pub(super) fn selector_field(&mut self, value: &Value, key: &str) -> Value {
-        let value = self.consumed(value);
-        self.selector_member(&value, key)
+        let mut enclosing = Vec::new();
+        let value = self.consumed_under(value, &mut enclosing);
+        self.selector_member(&value, key, &mut enclosing)
     }
 
-    fn selector_member(&mut self, value: &Value, key: &str) -> Value {
+    fn selector_member(
+        &mut self,
+        value: &Value,
+        key: &str,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+    ) -> Value {
         if value.is_invalid() {
             return value.clone();
         }
         if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
-            return Value::select(
-                Rc::clone(decision),
-                self.selector_member(yes, key),
-                self.selector_member(no, key),
-            );
+            enclosing.push((Rc::clone(decision), true));
+            let yes_member = self.selector_member(yes, key, enclosing);
+            enclosing.pop();
+            enclosing.push((Rc::clone(decision), false));
+            let no_member = self.selector_member(no, key, enclosing);
+            enclosing.pop();
+            return Value::select(Rc::clone(decision), yes_member, no_member);
         }
         // A read of a written input-root member keeps the authoring key after
         // its value loses input provenance. It adds no input-shape evidence.
@@ -1521,9 +1706,9 @@ impl State {
             origin: _,
         }) = value.node.as_ref()
         {
-            return self.values_method(value, key, target.as_ref());
+            return self.values_method(value, key, target.as_ref(), enclosing);
         }
-        self.field(value, key)
+        self.field_under(value, key, enclosing)
     }
 
     fn values_method(
@@ -1531,6 +1716,7 @@ impl State {
         value: &Value,
         key: &str,
         target: Option<&super::ObjectId>,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
     ) -> Value {
         let influences = self.heap.freeze(value).inputs();
         let datum = match key {
@@ -1552,7 +1738,7 @@ impl State {
             "Table" | "Encode" => {
                 return Value::influenced(influences, lost!(flat FieldAccess));
             }
-            _ => return self.field(value, key),
+            _ => return self.field_under(value, key, enclosing),
         };
         Value {
             node: Rc::new(ValueNode::Leaf(Leaf {
@@ -1569,15 +1755,31 @@ impl State {
     }
 
     pub(super) fn field(&mut self, value: &Value, key: &str) -> Value {
-        let consumed = self.consumed_for_field(value, key);
-        self.read_member(value, &consumed, key)
+        let mut enclosing = Vec::new();
+        self.field_under(value, key, &mut enclosing)
     }
 
-    fn read_member(&mut self, value: &Value, consumed: &Value, key: &str) -> Value {
+    fn field_under(
+        &mut self,
+        value: &Value,
+        key: &str,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+    ) -> Value {
+        let consumed = self.consumed_for_field_under(value, key, enclosing);
+        self.read_member(value, &consumed, key, enclosing)
+    }
+
+    fn read_member(
+        &mut self,
+        value: &Value,
+        consumed: &Value,
+        key: &str,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+    ) -> Value {
         let read = crate::losses::enabled()
             .then(|| self.member_read_path(value, key))
             .flatten();
-        let member = self.member(consumed, key);
+        let member = self.member(consumed, key, enclosing);
         let Some(read) = read else {
             return member;
         };
@@ -1622,8 +1824,32 @@ impl State {
         Some(path)
     }
 
+    fn map_target_member(
+        &mut self,
+        value: &Value,
+        id: &super::ObjectId,
+        key: &str,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+    ) -> Value {
+        let path = self.heap.arena.input_paths.borrow().get(id).cloned();
+        let (field, unknown) = self.read_field(Some(id), path.as_ref(), key);
+        let field = self.layered_field(id, key).unwrap_or(field);
+        let field = self.consumed_field(&field);
+        let unknown = if field_needs_unknown(&field) {
+            self.unknown_map_child(value, path.as_ref(), key, unknown)
+        } else {
+            unknown
+        };
+        self.consumed_under(&field_value(field, &unknown, &Value::nil()), enclosing)
+    }
+
     /// A member of `value`, already consumed for the field read.
-    fn member(&mut self, value: &Value, key: &str) -> Value {
+    fn member(
+        &mut self,
+        value: &Value,
+        key: &str,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+    ) -> Value {
         super::hosts::file_field(value, key, self).unwrap_or_else(|| match value.node.as_ref() {
             // A selector on an input that is not a map aborts, or reads nothing when it is
             // missing: it reaches no object.
@@ -1645,11 +1871,15 @@ impl State {
                 origin: _,
             }) => Value::influenced(value.inputs(), lost!(flat FieldAccess)),
             // Consuming an arm again can recreate the choice we just split.
-            ValueNode::Select { decision, yes, no } => Value::select(
-                Rc::clone(decision),
-                self.read_member(yes, yes, key),
-                self.read_member(no, no, key),
-            ),
+            ValueNode::Select { decision, yes, no } => {
+                enclosing.push((Rc::clone(decision), true));
+                let yes_member = self.read_member(yes, yes, key, enclosing);
+                enclosing.pop();
+                enclosing.push((Rc::clone(decision), false));
+                let no_member = self.read_member(no, no, key, enclosing);
+                enclosing.pop();
+                Value::select(Rc::clone(decision), yes_member, no_member)
+            }
             ValueNode::Leaf(Leaf {
                 datum:
                     Datum::Map {
@@ -1676,7 +1906,7 @@ impl State {
                     .and_then(|id| self.layered_field(id, key))
                     .unwrap_or(field);
                 let field = self.consumed_field(&field);
-                self.consumed(&field_value(field, &unknown, &Value::nil()))
+                self.consumed_under(&field_value(field, &unknown, &Value::nil()), enclosing)
             }
             // A nil map reads every key as missing.
             ValueNode::Leaf(Leaf {
@@ -1694,18 +1924,7 @@ impl State {
                         target: Some(id),
                     },
                 origin: _,
-            }) => {
-                let path = self.heap.arena.input_paths.borrow().get(id).cloned();
-                let (field, unknown) = self.read_field(Some(id), path.as_ref(), key);
-                let field = self.layered_field(id, key).unwrap_or(field);
-                let field = self.consumed_field(&field);
-                let unknown = if field_needs_unknown(&field) {
-                    self.unknown_map_child(value, path.as_ref(), key, unknown)
-                } else {
-                    unknown
-                };
-                self.consumed(&field_value(field, &unknown, &Value::nil()))
-            }
+            }) => self.map_target_member(value, id, key, enclosing),
             ValueNode::Leaf(Leaf {
                 datum:
                     Datum::Unknown(super::UnknownValue {
@@ -2075,7 +2294,6 @@ impl State {
                         remainder,
                     },
                 };
-                self.remember_derived(&id, &storage);
                 self.heap.install(id.clone(), storage);
             }
             return id;
@@ -2084,17 +2302,7 @@ impl State {
             fields: Rc::default(),
             remainder,
         };
-        let id = self
-            .heap
-            .allocate(data.clone(), super::Multiplicity::Singleton);
-        self.remember_derived(
-            &id,
-            &super::ObjectVersion {
-                revision: self.heap.arena.snapshot(),
-                multiplicity: super::Multiplicity::Singleton,
-                data,
-            },
-        );
+        let id = self.heap.allocate(data, super::Multiplicity::Singleton);
         self.heap.arena.input_objects.borrow_mut().insert(
             path.clone(),
             super::InputBacking {
@@ -2129,7 +2337,7 @@ impl State {
                 datum: Datum::Unknown(super::UnknownValue { types, aliases: _ }),
                 origin:
                     super::Origin {
-                        derivation: _,
+                        derivation: None,
                         identity: Some(path),
                         influences: _,
                         lost: _,
@@ -3068,11 +3276,17 @@ impl State {
         }
     }
     pub(super) fn get_field(&mut self, value: &Value, key: &str) -> Value {
-        let value = self.consumed_for_field(value, key);
-        self.get_consumed_field(&value, key)
+        let mut enclosing = Vec::new();
+        let value = self.consumed_for_field_under(value, key, &mut enclosing);
+        self.get_consumed_field(&value, key, &mut enclosing)
     }
 
-    fn get_consumed_field(&mut self, value: &Value, key: &str) -> Value {
+    fn get_consumed_field(
+        &mut self,
+        value: &Value,
+        key: &str,
+        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+    ) -> Value {
         let layered = self.layered_member(value, key);
         let stored = if let Some(field) = layered {
             Some(self.consumed_field(&field))
@@ -3109,20 +3323,23 @@ impl State {
             {
                 self.record_container_read(value);
             }
-            let result = self.consumed(&field_value(
-                field.clone(),
-                &Value::unknown(),
-                &Value::string(""),
-            ));
+            let result = self.consumed_under(
+                &field_value(field.clone(), &Value::unknown(), &Value::string("")),
+                enclosing,
+            );
             self.record_value_read(&result, super::ReadCoverage::ExactPath);
             return result;
         }
         let result = match value.node.as_ref() {
-            ValueNode::Select { decision, yes, no } => Value::select(
-                Rc::clone(decision),
-                self.get_consumed_field(yes, key),
-                self.get_consumed_field(no, key),
-            ),
+            ValueNode::Select { decision, yes, no } => {
+                enclosing.push((Rc::clone(decision), true));
+                let yes_value = self.get_consumed_field(yes, key, enclosing);
+                enclosing.pop();
+                enclosing.push((Rc::clone(decision), false));
+                let no_value = self.get_consumed_field(no, key, enclosing);
+                enclosing.pop();
+                Value::select(Rc::clone(decision), yes_value, no_value)
+            }
             ValueNode::Leaf(Leaf { datum, origin }) => {
                 let unknown = if let Some(path) = &origin.identity {
                     let id = self

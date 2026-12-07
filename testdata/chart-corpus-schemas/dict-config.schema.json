@@ -52,7 +52,15 @@
             "$ref": "#/definitions/constrains~1ingress+ingress=null"
           },
           {
-            "$ref": "#/definitions/constrains~1ingress:t"
+            "properties": {
+              "ingress": {
+                "$ref": "#/definitions/values~1anyOf~1:t+object"
+              }
+            },
+            "required": [
+              "ingress"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -69,105 +77,6 @@
       "if": {
         "anyOf": [
           {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1ingress+ingress=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ingress:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ingress.className:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ingress.enabled:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ingress+ingress.className@2"
-              },
-              {
-                "not": {
-                  "anyOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1ingress:t@2"
-                      }
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1ingress+ingress=null"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1ingress.className:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1ingress.enabled:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1ingress:t"
-                        },
-                        {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className@2"
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1ingress+ingress=null"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1ingress.enabled:t"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1ingress:t"
-                        },
-                        {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1ingress.className:t"
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1ingress:t"
-                        },
-                        {
-                          "anyOf": [
-                            {
-                              "not": {
-                                "properties": {
-                                  "ingress": {}
-                                },
-                                "required": [
-                                  "ingress"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            {
-                              "not": {
-                                "$ref": "#/definitions/constrains~1ingress.enabled:t"
-                              }
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1ingress=null"
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
             "properties": {
               "podDisruptionBudget": {
                 "enum": [
@@ -179,6 +88,294 @@
               "podDisruptionBudget"
             ],
             "type": "object"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress+ingress=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ingress:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ingress.className:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ingress.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "ingress": {
+                        "properties": {
+                          "className": {
+                            "$ref": "#/definitions/values~1string;pattern-x20@2"
+                          }
+                        },
+                        "required": [
+                          "className"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "ingress"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "ingress": {
+                        "properties": {
+                          "className": {
+                            "$ref": "#/definitions/values~1string;pattern-x20-x25"
+                          }
+                        },
+                        "required": [
+                          "className"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "ingress"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "ingress": {
+                        "properties": {
+                          "className": {
+                            "$ref": "#/definitions/values~1allOf~1not~1object+object"
+                          }
+                        },
+                        "required": [
+                          "className"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "ingress"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "ingress": {
+                        "properties": {
+                          "className": {
+                            "$ref": "#/definitions/values~1string;pattern-x20-x5b@3"
+                          }
+                        },
+                        "required": [
+                          "className"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "ingress"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "ingress": {
+                        "properties": {
+                          "className": {
+                            "$ref": "#/definitions/values~1anyOf~1array@2"
+                          }
+                        },
+                        "required": [
+                          "className"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "ingress"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "ingress": {
+                        "properties": {
+                          "className": {
+                            "$ref": "#/definitions/values~1string;pattern-x20"
+                          }
+                        },
+                        "required": [
+                          "className"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "ingress"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1ingress+ingress.className@2"
+                      },
+                      {
+                        "properties": {
+                          "ingress": {
+                            "properties": {
+                              "className": {
+                                "$ref": "#/definitions/values~1allOf~1not~1object+object@3"
+                              }
+                            },
+                            "required": [
+                              "className"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "ingress"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1ingress+ingress.className"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1ingress.className"
+                  },
+                  {
+                    "properties": {
+                      "ingress": {
+                        "properties": {
+                          "className": {
+                            "$ref": "#/definitions/values~1anyOf~1array"
+                          }
+                        },
+                        "required": [
+                          "className"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "ingress"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress+ingress=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ingress:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ingress.className:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ingress.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "ingress": {
+                        "properties": {
+                          "className": {
+                            "$ref": "#/definitions/values~1string;pattern-x20-x5b"
+                          }
+                        },
+                        "required": [
+                          "className"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "ingress"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "ingress": {
+                        "properties": {
+                          "className": {
+                            "$ref": "#/definitions/values~1string;pattern-x20-x7b"
+                          }
+                        },
+                        "required": [
+                          "className"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "ingress"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "ingress": {
+                        "properties": {
+                          "className": {
+                            "$ref": "#/definitions/values~1string;pattern-x20-x5b@2"
+                          }
+                        },
+                        "required": [
+                          "className"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "ingress"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1ingress+ingress=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ingress:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ingress.className:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1ingress.enabled:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1ingress+ingress.className"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1ingress.className"
+                  }
+                ]
+              }
+            ]
           },
           {
             "not": {
@@ -540,6 +737,65 @@
       "type": "string"
     },
     "constrains/ingress+ingress.className": {
+      "allOf": [
+        {
+          "properties": {
+            "ingress": {
+              "properties": {
+                "className": {
+                  "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object"
+                }
+              },
+              "required": [
+                "className"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ingress"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress+ingress.className@2"
+        }
+      ]
+    },
+    "constrains/ingress+ingress.className/allOf/not/object+object": {
+      "allOf": [
+        {
+          "additionalProperties": {
+            "anyOf": [
+              false,
+              {
+                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1null,boolean,number+string;pattern-x3a"
+              }
+            ]
+          },
+          "propertyNames": {
+            "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x20-x2d"
+          },
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1object"
+        }
+      ]
+    },
+    "constrains/ingress+ingress.className/anyOf/string;pattern-x20-x2d": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1string;pattern-x20-x2d"
+        }
+      ]
+    },
+    "constrains/ingress+ingress.className/not/object": {
+      "not": {
+        "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1object@4"
+      }
+    },
+    "constrains/ingress+ingress.className@2": {
       "anyOf": [
         {
           "not": {
@@ -582,119 +838,59 @@
         }
       ]
     },
-    "constrains/ingress+ingress.className/allOf/array+not/array": {
-      "allOf": [
-        {
-          "items": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d@2"
+    "constrains/ingress+ingress=null": {
+      "not": {
+        "anyOf": [
+          {
+            "not": {
+              "properties": {
+                "ingress": {}
               },
-              {
-                "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1array+not~1array@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object@6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x2d"
-              }
-            ]
+              "required": [
+                "ingress"
+              ],
+              "type": "object"
+            }
           },
-          "type": "array"
-        },
-        {
-          "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1array@2"
-        }
-      ]
-    },
-    "constrains/ingress+ingress.className/allOf/array+not/array@2": {
-      "allOf": [
-        {
-          "items": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1null,boolean,number+string;pattern-x20-x2d"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x2d"
-              }
-            ]
-          },
-          "type": "array"
-        },
-        {
-          "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1array"
-        }
-      ]
-    },
-    "constrains/ingress+ingress.className/allOf/not/object+object": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1object@5"
-        },
-        {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1array@3"
-                  },
-                  {
-                    "items": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d"
-                        }
-                      ]
-                    },
-                    "type": "array"
-                  }
+          {
+            "properties": {
+              "ingress": {
+                "enum": [
+                  null
                 ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1object@4"
-                  },
-                  {
-                    "additionalProperties": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d@2"
-                        }
-                      ]
-                    },
-                    "propertyNames": {
-                      "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x20-x2d@2"
-                    },
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d@3"
               }
-            ]
+            },
+            "required": [
+              "ingress"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "constrains/ingress.className": {
+      "properties": {
+        "ingress": {
+          "properties": {
+            "className": {
+              "$ref": "#/definitions/constrains~1ingress.className~1allOf~1not~1object+object"
+            }
           },
-          "propertyNames": {
-            "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x20-x2d@2"
-          },
+          "required": [
+            "className"
+          ],
           "type": "object"
         }
-      ]
+      },
+      "required": [
+        "ingress"
+      ],
+      "type": "object"
     },
-    "constrains/ingress+ingress.className/allOf/not/object+object@2": {
+    "constrains/ingress.className/allOf/not/object+object": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1object@5"
+          "$ref": "#/definitions/constrains~1ingress.className~1not~1object@4"
         },
         {
           "additionalProperties": {
@@ -702,16 +898,13 @@
               {
                 "allOf": [
                   {
+                    "$ref": "#/definitions/constrains~1ingress.className~1not~1array@3"
+                  },
+                  {
                     "items": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object@4"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1array+not~1array"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x2d"
+                          "$ref": "#/definitions/constrains~1ingress.className~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object@2"
                         },
                         {
                           "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d"
@@ -719,31 +912,19 @@
                       ]
                     },
                     "type": "array"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1array@3"
                   }
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x3a"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d@3"
-              },
-              {
                 "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1ingress.className~1not~1object@3"
+                  },
                   {
                     "additionalProperties": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object@4"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1array+not~1array"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x3a"
+                          "$ref": "#/definitions/constrains~1ingress.className~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object@2"
                         },
                         {
                           "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d@2"
@@ -754,11 +935,11 @@
                       "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x20-x2d"
                     },
                     "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1object@4"
                   }
                 ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d@3"
               }
             ]
           },
@@ -769,108 +950,12 @@
         }
       ]
     },
-    "constrains/ingress+ingress.className/allOf/not/object+object@3": {
-      "allOf": [
-        {
-          "additionalProperties": {
-            "anyOf": [
-              false,
-              {
-                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1null,boolean,number+string;pattern-x3a"
-              }
-            ]
-          },
-          "propertyNames": {
-            "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x20-x2d@2"
-          },
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1object"
-        }
-      ]
-    },
-    "constrains/ingress+ingress.className/allOf/not/object+object@4": {
-      "allOf": [
-        {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1array+not~1array@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object@6"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x3a"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d"
-              }
-            ]
-          },
-          "propertyNames": {
-            "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x20-x2d"
-          },
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1object@3"
-        }
-      ]
-    },
-    "constrains/ingress+ingress.className/allOf/not/object+object@5": {
-      "allOf": [
-        {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x3a"
-              },
-              {
-                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1null,boolean,number+string;pattern-x3a"
-              }
-            ]
-          },
-          "propertyNames": {
-            "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x20-x2d"
-          },
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1object"
-        }
-      ]
-    },
-    "constrains/ingress+ingress.className/allOf/not/object+object@6": {
-      "allOf": [
-        {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1null,boolean,number+string;pattern-x3a-x2d"
-              },
-              {
-                "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x3a"
-              }
-            ]
-          },
-          "propertyNames": {
-            "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x20-x2d"
-          },
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1object@2"
-        }
-      ]
-    },
-    "constrains/ingress+ingress.className/anyOf/allOf/array+not/array+allOf/not/object+object": {
+    "constrains/ingress.className/anyOf/allOf/array+not/array+allOf/not/object+object": {
       "anyOf": [
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1object@2"
+              "$ref": "#/definitions/constrains~1ingress.className~1not~1object"
             },
             {
               "additionalProperties": {
@@ -882,7 +967,7 @@
                 ]
               },
               "propertyNames": {
-                "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x20-x2d@2"
+                "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x20-x2d"
               },
               "type": "object"
             }
@@ -891,7 +976,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1array"
+              "$ref": "#/definitions/constrains~1ingress.className~1not~1array"
             },
             {
               "items": {
@@ -908,18 +993,18 @@
         }
       ]
     },
-    "constrains/ingress+ingress.className/anyOf/allOf/array+not/array+allOf/not/object+object@2": {
+    "constrains/ingress.className/anyOf/allOf/array+not/array+allOf/not/object+object@2": {
       "anyOf": [
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1object@3"
+              "$ref": "#/definitions/constrains~1ingress.className~1not~1object@2"
             },
             {
               "additionalProperties": {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
+                    "$ref": "#/definitions/constrains~1ingress.className~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
                   },
                   {
                     "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d"
@@ -927,7 +1012,7 @@
                 ]
               },
               "propertyNames": {
-                "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x20-x2d@2"
+                "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x20-x2d"
               },
               "type": "object"
             }
@@ -936,7 +1021,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1array@2"
+              "$ref": "#/definitions/constrains~1ingress.className~1not~1array@2"
             },
             {
               "items": {
@@ -945,7 +1030,7 @@
                     "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
+                    "$ref": "#/definitions/constrains~1ingress.className~1anyOf~1allOf~1array+not~1array+allOf~1not~1object+object"
                   }
                 ]
               },
@@ -955,666 +1040,39 @@
         }
       ]
     },
-    "constrains/ingress+ingress.className/anyOf/array": {
-      "anyOf": [
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d"
-            }
-          ],
-          "minItems": 2,
-          "type": "array"
-        },
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d"
-            },
-            true
-          ],
-          "minItems": 3,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d"
-            }
-          ],
-          "minItems": 4,
-          "type": "array"
-        },
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d"
-            },
-            true
-          ],
-          "minItems": 5,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d"
-            }
-          ],
-          "minItems": 3,
-          "type": "array"
-        },
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d"
-            },
-            true
-          ],
-          "minItems": 4,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d"
-            }
-          ],
-          "minItems": 1,
-          "type": "array"
-        },
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d"
-            },
-            true
-          ],
-          "minItems": 2,
-          "type": "array"
-        }
-      ]
-    },
-    "constrains/ingress+ingress.className/anyOf/array@2": {
-      "anyOf": [
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1object+string;pattern-x0a-x0d"
-            },
-            true
-          ],
-          "minItems": 5,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1object+string;pattern-x0a-x0d"
-            }
-          ],
-          "minItems": 4,
-          "type": "array"
-        },
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1object+string;pattern-x0a-x0d"
-            },
-            true
-          ],
-          "minItems": 2,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1object+string;pattern-x0a-x0d"
-            }
-          ],
-          "minItems": 1,
-          "type": "array"
-        },
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1object+string;pattern-x0a-x0d"
-            },
-            true
-          ],
-          "minItems": 3,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1object+string;pattern-x0a-x0d"
-            }
-          ],
-          "minItems": 2,
-          "type": "array"
-        },
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1object+string;pattern-x0a-x0d"
-            },
-            true
-          ],
-          "minItems": 4,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1string;pattern-x0a-x0d@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1object+string;pattern-x0a-x0d"
-            }
-          ],
-          "minItems": 3,
-          "type": "array"
-        }
-      ]
-    },
-    "constrains/ingress+ingress.className/anyOf/object+string;pattern-x0a-x0d": {
-      "anyOf": [
-        {
-          "additionalProperties": true,
-          "propertyNames": true,
-          "type": "object"
-        },
-        {
-          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
-          "type": "string"
-        }
-      ]
-    },
-    "constrains/ingress+ingress.className/anyOf/string;pattern-x0a-x0d": {
-      "anyOf": [
-        {
-          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))$",
-          "type": "string"
-        }
-      ]
-    },
-    "constrains/ingress+ingress.className/anyOf/string;pattern-x0a-x0d@2": {
-      "anyOf": [
-        {
-          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*))$",
-          "type": "string"
-        }
-      ]
-    },
-    "constrains/ingress+ingress.className/anyOf/string;pattern-x20-x2d": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1string;pattern-x20-x2d"
-        },
-        {
-          "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x2d"
-        }
-      ]
-    },
-    "constrains/ingress+ingress.className/anyOf/string;pattern-x20-x2d@2": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1string;pattern-x20-x2d"
-        }
-      ]
-    },
-    "constrains/ingress+ingress.className/anyOf/string;pattern-x3a": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x3a"
-        }
-      ]
-    },
-    "constrains/ingress+ingress.className/not/array": {
+    "constrains/ingress.className/not/array": {
       "not": {
         "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1array@2"
       }
     },
-    "constrains/ingress+ingress.className/not/array@2": {
+    "constrains/ingress.className/not/array@2": {
       "not": {
         "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1array@3"
       }
     },
-    "constrains/ingress+ingress.className/not/array@3": {
+    "constrains/ingress.className/not/array@3": {
       "not": {
         "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1array"
       }
     },
-    "constrains/ingress+ingress.className/not/object": {
-      "not": {
-        "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1object@4"
-      }
-    },
-    "constrains/ingress+ingress.className/not/object@2": {
+    "constrains/ingress.className/not/object": {
       "not": {
         "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1object@5"
       }
     },
-    "constrains/ingress+ingress.className/not/object@3": {
+    "constrains/ingress.className/not/object@2": {
       "not": {
         "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1object"
       }
     },
-    "constrains/ingress+ingress.className/not/object@4": {
+    "constrains/ingress.className/not/object@3": {
       "not": {
         "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1object@2"
       }
     },
-    "constrains/ingress+ingress.className/not/object@5": {
+    "constrains/ingress.className/not/object@4": {
       "not": {
         "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1object@3"
-      }
-    },
-    "constrains/ingress+ingress.className/string;pattern-x20": {
-      "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
-      "type": "string"
-    },
-    "constrains/ingress+ingress.className/string;pattern-x20-x25": {
-      "pattern": "^(?:(?:[\\x20])*[\\x25][\\x21](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
-      "type": "string"
-    },
-    "constrains/ingress+ingress.className/string;pattern-x20-x2d": {
-      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
-      "type": "string"
-    },
-    "constrains/ingress+ingress.className/string;pattern-x20-x5b": {
-      "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*)$",
-      "type": "string"
-    },
-    "constrains/ingress+ingress.className/string;pattern-x20-x5b@2": {
-      "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*)$",
-      "type": "string"
-    },
-    "constrains/ingress+ingress.className/string;pattern-x20-x5b@3": {
-      "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
-      "type": "string"
-    },
-    "constrains/ingress+ingress.className/string;pattern-x20-x7b": {
-      "pattern": "^(?:(?:[\\x20])*[\\x7b](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*)$",
-      "type": "string"
-    },
-    "constrains/ingress+ingress.className/string;pattern-x20@2": {
-      "pattern": "^(?:(?:[\\x20])*(?:[\\x7b](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x7d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)))$",
-      "type": "string"
-    },
-    "constrains/ingress+ingress.className/string;pattern-x3a": {
-      "pattern": "^(?:(?:(?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))$",
-      "type": "string"
-    },
-    "constrains/ingress+ingress.className@2": {
-      "anyOf": [
-        {
-          "properties": {
-            "ingress": {
-              "properties": {
-                "className": {
-                  "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x5b"
-                }
-              },
-              "required": [
-                "className"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "ingress"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "ingress": {
-              "properties": {
-                "className": {
-                  "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20@2"
-                }
-              },
-              "required": [
-                "className"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "ingress"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "ingress": {
-              "properties": {
-                "className": {
-                  "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x7b"
-                }
-              },
-              "required": [
-                "className"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "ingress"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "ingress": {
-              "properties": {
-                "className": {
-                  "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x25"
-                }
-              },
-              "required": [
-                "className"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "ingress"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "ingress": {
-              "properties": {
-                "className": {
-                  "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object@2"
-                }
-              },
-              "required": [
-                "className"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "ingress"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "ingress": {
-              "properties": {
-                "className": {
-                  "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x5b@3"
-                }
-              },
-              "required": [
-                "className"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "ingress"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "ingress": {
-              "properties": {
-                "className": {
-                  "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1array@2"
-                }
-              },
-              "required": [
-                "className"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "ingress"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "ingress": {
-              "properties": {
-                "className": {
-                  "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20"
-                }
-              },
-              "required": [
-                "className"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "ingress"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "ingress": {
-              "properties": {
-                "className": {
-                  "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x5b@2"
-                }
-              },
-              "required": [
-                "className"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "ingress"
-          ],
-          "type": "object"
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className"
-            },
-            {
-              "properties": {
-                "ingress": {
-                  "properties": {
-                    "className": {
-                      "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object@5"
-                    }
-                  },
-                  "required": [
-                    "className"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "ingress"
-              ],
-              "type": "object"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "properties": {
-                "ingress": {
-                  "properties": {
-                    "className": {
-                      "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object@3"
-                    }
-                  },
-                  "required": [
-                    "className"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "ingress"
-              ],
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className"
-            }
-          ]
-        },
-        {
-          "properties": {
-            "ingress": {
-              "properties": {
-                "className": {
-                  "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object"
-                }
-              },
-              "required": [
-                "className"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "ingress"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "ingress": {
-              "properties": {
-                "className": {
-                  "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1array"
-                }
-              },
-              "required": [
-                "className"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "ingress"
-          ],
-          "type": "object"
-        }
-      ]
-    },
-    "constrains/ingress+ingress=null": {
-      "not": {
-        "anyOf": [
-          {
-            "not": {
-              "properties": {
-                "ingress": {}
-              },
-              "required": [
-                "ingress"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1ingress=null"
-          }
-        ]
       }
     },
     "constrains/ingress.className:t": {
@@ -1650,41 +1108,7 @@
     "constrains/ingress:t": {
       "properties": {
         "ingress": {
-          "$ref": "#/definitions/constrains~1ingress:t~1anyOf~1:t+object"
-        }
-      },
-      "required": [
-        "ingress"
-      ],
-      "type": "object"
-    },
-    "constrains/ingress:t/anyOf/:t+object": {
-      "anyOf": [
-        {
-          "type": "object"
-        },
-        {
           "$ref": "#/definitions/t"
-        }
-      ]
-    },
-    "constrains/ingress:t@2": {
-      "properties": {
-        "ingress": {
-          "$ref": "#/definitions/t"
-        }
-      },
-      "required": [
-        "ingress"
-      ],
-      "type": "object"
-    },
-    "constrains/ingress=null": {
-      "properties": {
-        "ingress": {
-          "enum": [
-            null
-          ]
         }
       },
       "required": [
@@ -1697,7 +1121,7 @@
         {
           "properties": {
             "maxUnavailable": {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object@3"
+              "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object"
             }
           },
           "required": [
@@ -1751,7 +1175,7 @@
     "constrains/maxUnavailable@3": {
       "properties": {
         "maxUnavailable": {
-          "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object"
+          "$ref": "#/definitions/constrains~1ingress.className~1allOf~1not~1object+object"
         }
       },
       "required": [
@@ -1764,7 +1188,7 @@
         {
           "properties": {
             "minAvailable": {
-              "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object@3"
+              "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object"
             }
           },
           "required": [
@@ -1810,7 +1234,7 @@
     "constrains/minAvailable@4": {
       "properties": {
         "minAvailable": {
-          "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object"
+          "$ref": "#/definitions/constrains~1ingress.className~1allOf~1not~1object+object"
         }
       },
       "required": [
@@ -1840,6 +1264,509 @@
         },
         {
           "const": true
+        }
+      ]
+    },
+    "values/allOf/array+not/array": {
+      "allOf": [
+        {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d@2"
+              },
+              {
+                "$ref": "#/definitions/values~1allOf~1array+not~1array@2"
+              },
+              {
+                "$ref": "#/definitions/values~1allOf~1not~1object+object@4"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-x20-x2d"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.className~1not~1array@2"
+        }
+      ]
+    },
+    "values/allOf/array+not/array@2": {
+      "allOf": [
+        {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1null,boolean,number+string;pattern-x20-x2d"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-x20-x2d"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.className~1not~1array"
+        }
+      ]
+    },
+    "values/allOf/not/object+object": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1ingress.className~1not~1object@4"
+        },
+        {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/values~1allOf~1not~1object+object@2"
+                        },
+                        {
+                          "$ref": "#/definitions/values~1allOf~1array+not~1array"
+                        },
+                        {
+                          "$ref": "#/definitions/values~1string;pattern-x20-x2d"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x20-x2d"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1ingress.className~1not~1array@3"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-x3a"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d@3"
+              },
+              {
+                "allOf": [
+                  {
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/values~1allOf~1not~1object+object@2"
+                        },
+                        {
+                          "$ref": "#/definitions/values~1allOf~1array+not~1array"
+                        },
+                        {
+                          "$ref": "#/definitions/values~1string;pattern-x3a"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d@2"
+                        }
+                      ]
+                    },
+                    "propertyNames": {
+                      "$ref": "#/definitions/values~1anyOf~1string;pattern-x20-x2d"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1ingress.className~1not~1object@3"
+                  }
+                ]
+              }
+            ]
+          },
+          "propertyNames": {
+            "$ref": "#/definitions/values~1anyOf~1string;pattern-x20-x2d"
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "values/allOf/not/object+object@2": {
+      "allOf": [
+        {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1allOf~1array+not~1array@2"
+              },
+              {
+                "$ref": "#/definitions/values~1allOf~1not~1object+object@4"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-x3a"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1array+null,boolean,number+object+string;pattern-x3a-x2d"
+              }
+            ]
+          },
+          "propertyNames": {
+            "$ref": "#/definitions/values~1anyOf~1string;pattern-x20-x2d"
+          },
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.className~1not~1object@2"
+        }
+      ]
+    },
+    "values/allOf/not/object+object@3": {
+      "allOf": [
+        {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x3a"
+              },
+              {
+                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1null,boolean,number+string;pattern-x3a"
+              }
+            ]
+          },
+          "propertyNames": {
+            "$ref": "#/definitions/values~1anyOf~1string;pattern-x20-x2d"
+          },
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress+ingress.className~1not~1object"
+        }
+      ]
+    },
+    "values/allOf/not/object+object@4": {
+      "allOf": [
+        {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1anyOf~1null,boolean,number+string;pattern-x3a-x2d"
+              },
+              {
+                "$ref": "#/definitions/values~1anyOf~1string;pattern-x3a"
+              }
+            ]
+          },
+          "propertyNames": {
+            "$ref": "#/definitions/values~1anyOf~1string;pattern-x20-x2d"
+          },
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.className~1not~1object"
+        }
+      ]
+    },
+    "values/anyOf/:t+object": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/t"
+        }
+      ]
+    },
+    "values/anyOf/array": {
+      "anyOf": [
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d"
+            }
+          ],
+          "minItems": 2,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d"
+            },
+            true
+          ],
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d"
+            }
+          ],
+          "minItems": 4,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d"
+            },
+            true
+          ],
+          "minItems": 5,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d"
+            }
+          ],
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d"
+            },
+            true
+          ],
+          "minItems": 4,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d"
+            }
+          ],
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d"
+            },
+            true
+          ],
+          "minItems": 2,
+          "type": "array"
+        }
+      ]
+    },
+    "values/anyOf/array@2": {
+      "anyOf": [
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1object+string;pattern-x0a-x0d"
+            },
+            true
+          ],
+          "minItems": 5,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1object+string;pattern-x0a-x0d"
+            }
+          ],
+          "minItems": 4,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1object+string;pattern-x0a-x0d"
+            },
+            true
+          ],
+          "minItems": 2,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1object+string;pattern-x0a-x0d"
+            }
+          ],
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1object+string;pattern-x0a-x0d"
+            },
+            true
+          ],
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1object+string;pattern-x0a-x0d"
+            }
+          ],
+          "minItems": 2,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1object+string;pattern-x0a-x0d"
+            },
+            true
+          ],
+          "minItems": 4,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1string;pattern-x0a-x0d@2"
+            },
+            {
+              "$ref": "#/definitions/values~1anyOf~1object+string;pattern-x0a-x0d"
+            }
+          ],
+          "minItems": 3,
+          "type": "array"
+        }
+      ]
+    },
+    "values/anyOf/object+string;pattern-x0a-x0d": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "propertyNames": true,
+          "type": "object"
+        },
+        {
+          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
+          "type": "string"
+        }
+      ]
+    },
+    "values/anyOf/string;pattern-x0a-x0d": {
+      "anyOf": [
+        {
+          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))$",
+          "type": "string"
+        }
+      ]
+    },
+    "values/anyOf/string;pattern-x0a-x0d@2": {
+      "anyOf": [
+        {
+          "pattern": "^(?:(?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*))$",
+          "type": "string"
+        }
+      ]
+    },
+    "values/anyOf/string;pattern-x20-x2d": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true~1string;pattern-x20-x2d"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-x20-x2d"
+        }
+      ]
+    },
+    "values/anyOf/string;pattern-x3a": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/values~1string;pattern-x3a"
         }
       ]
     },
@@ -2128,6 +2055,42 @@
           ]
         }
       ]
+    },
+    "values/string;pattern-x20": {
+      "pattern": "^(?:(?:[\\x20])*(?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d](?:[\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]|[\\x2d][\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a]))(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
+      "type": "string"
+    },
+    "values/string;pattern-x20-x25": {
+      "pattern": "^(?:(?:[\\x20])*[\\x25][\\x21](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
+      "type": "string"
+    },
+    "values/string;pattern-x20-x2d": {
+      "pattern": "^(?:(?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
+      "type": "string"
+    },
+    "values/string;pattern-x20-x5b": {
+      "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*)$",
+      "type": "string"
+    },
+    "values/string;pattern-x20-x5b@2": {
+      "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*)$",
+      "type": "string"
+    },
+    "values/string;pattern-x20-x5b@3": {
+      "pattern": "^(?:(?:[\\x20])*[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5b\\x7b\\x7d](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)$",
+      "type": "string"
+    },
+    "values/string;pattern-x20-x7b": {
+      "pattern": "^(?:(?:[\\x20])*[\\x7b](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*)$",
+      "type": "string"
+    },
+    "values/string;pattern-x20@2": {
+      "pattern": "^(?:(?:[\\x20])*(?:[\\x7b](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x7d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x5b](?:(?:[\\x0a\\x0d\\x20\\x85 - ]|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x20]))*(?:[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|[\\x2b\\x2e-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x0a\\x0d\\x2b\\x2d-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a\\x85 - ])*[\\x5d](?:[\\x09\\x20])*[\\x21-\\x22\\x24-\\x2b\\x2d-\\x39\\x3b\\x3d-\\x5c\\x5e-\\x7c\\x7e](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*)))$",
+      "type": "string"
+    },
+    "values/string;pattern-x3a": {
+      "pattern": "^(?:(?:(?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*|(?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a](?:(?:[\\x20\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]|[\\x3a](?:[\\x3a])*[\\x2d-\\x39\\x3d\\x41-\\x5b\\x5d\\x5f\\x61-\\x7a]))*[\\x3a](?:[\\x3a])*[\\x09\\x20](?:[\\x09-\\x0a\\x0d\\x20-\\x7e\\x85 - ])*))$",
+      "type": "string"
     }
   },
   "properties": {
@@ -2153,7 +2116,7 @@
                 "type": "object"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress:t~1anyOf~1:t+object"
+                "$ref": "#/definitions/values~1anyOf~1:t+object"
               },
               {
                 "$ref": "#/definitions/constrains~1enabled:t"
@@ -2185,7 +2148,7 @@
                 "$ref": "#/definitions/values~1ingress~1not~1=null"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress:t~1anyOf~1:t+object"
+                "$ref": "#/definitions/values~1anyOf~1:t+object"
               },
               {
                 "$ref": "#/definitions/constrains~1enabled:t"
@@ -2298,7 +2261,7 @@
                 "type": "object"
               },
               {
-                "$ref": "#/definitions/constrains~1ingress:t~1anyOf~1:t+object"
+                "$ref": "#/definitions/values~1anyOf~1:t+object"
               },
               {
                 "$ref": "#/definitions/constrains~1enabled:t"
@@ -2359,6 +2322,333 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "minAvailable": {
+                            "$ref": "#/definitions/values~1string;pattern-x20"
+                          }
+                        },
+                        "required": [
+                          "minAvailable"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "minAvailable": {
+                            "$ref": "#/definitions/values~1string;pattern-x20-x5b@3"
+                          }
+                        },
+                        "required": [
+                          "minAvailable"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "minAvailable": {
+                            "$ref": "#/definitions/values~1string;pattern-x20@2"
+                          }
+                        },
+                        "required": [
+                          "minAvailable"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "minAvailable": {
+                            "$ref": "#/definitions/values~1anyOf~1array@2"
+                          }
+                        },
+                        "required": [
+                          "minAvailable"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "minAvailable": {
+                            "$ref": "#/definitions/values~1anyOf~1array"
+                          }
+                        },
+                        "required": [
+                          "minAvailable"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1minAvailable@4"
+                      },
+                      {
+                        "properties": {
+                          "minAvailable": {
+                            "$ref": "#/definitions/values~1allOf~1not~1object+object"
+                          }
+                        },
+                        "required": [
+                          "minAvailable"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1minAvailable"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "properties": {
+                              "minAvailable": {
+                                "$ref": "#/definitions/values~1allOf~1not~1object+object@3"
+                              }
+                            },
+                            "required": [
+                              "minAvailable"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1minAvailable@2"
+                          }
+                        ]
+                      },
+                      {
+                        "properties": {
+                          "minAvailable": {
+                            "$ref": "#/definitions/values~1string;pattern-x20-x25"
+                          }
+                        },
+                        "required": [
+                          "minAvailable"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enabled:t"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1minAvailable@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1minAvailable"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enabled:t"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1maxUnavailable:t"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "maxUnavailable": {
+                            "$ref": "#/definitions/values~1string;pattern-x20"
+                          }
+                        },
+                        "required": [
+                          "maxUnavailable"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "maxUnavailable": {
+                            "$ref": "#/definitions/values~1anyOf~1array"
+                          }
+                        },
+                        "required": [
+                          "maxUnavailable"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "maxUnavailable": {
+                            "$ref": "#/definitions/values~1anyOf~1array@2"
+                          }
+                        },
+                        "required": [
+                          "maxUnavailable"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "maxUnavailable": {
+                            "$ref": "#/definitions/values~1string;pattern-x20-x5b@3"
+                          }
+                        },
+                        "required": [
+                          "maxUnavailable"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "maxUnavailable": {
+                            "$ref": "#/definitions/values~1allOf~1not~1object+object"
+                          }
+                        },
+                        "required": [
+                          "maxUnavailable"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "maxUnavailable": {
+                            "$ref": "#/definitions/values~1string;pattern-x20-x25"
+                          }
+                        },
+                        "required": [
+                          "maxUnavailable"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "properties": {
+                              "maxUnavailable": {
+                                "$ref": "#/definitions/values~1allOf~1not~1object+object@3"
+                              }
+                            },
+                            "required": [
+                              "maxUnavailable"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1maxUnavailable@2"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1maxUnavailable"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1maxUnavailable@3"
+                      },
+                      {
+                        "properties": {
+                          "maxUnavailable": {
+                            "$ref": "#/definitions/values~1string;pattern-x20@2"
+                          }
+                        },
+                        "required": [
+                          "maxUnavailable"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enabled:t"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1maxUnavailable:t"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "maxUnavailable": {
+                            "$ref": "#/definitions/values~1string;pattern-x20-x7b"
+                          }
+                        },
+                        "required": [
+                          "maxUnavailable"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "maxUnavailable": {
+                            "$ref": "#/definitions/values~1string;pattern-x20-x5b@2"
+                          }
+                        },
+                        "required": [
+                          "maxUnavailable"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "maxUnavailable": {
+                            "$ref": "#/definitions/values~1string;pattern-x20-x5b"
+                          }
+                        },
+                        "required": [
+                          "maxUnavailable"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enabled:t"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1maxUnavailable:t"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1maxUnavailable"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1maxUnavailable@3"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1enabled:t"
+                  }
+                ]
+              }
+            ]
+          },
+          "then": false
         },
         {
           "if": {
@@ -2439,333 +2729,6 @@
               }
             }
           }
-        },
-        {
-          "if": {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1maxUnavailable:t"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "properties": {
-                          "maxUnavailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20"
-                          }
-                        },
-                        "required": [
-                          "maxUnavailable"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "maxUnavailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1array"
-                          }
-                        },
-                        "required": [
-                          "maxUnavailable"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "maxUnavailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1array@2"
-                          }
-                        },
-                        "required": [
-                          "maxUnavailable"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "maxUnavailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x5b@3"
-                          }
-                        },
-                        "required": [
-                          "maxUnavailable"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "maxUnavailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object@2"
-                          }
-                        },
-                        "required": [
-                          "maxUnavailable"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "maxUnavailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x25"
-                          }
-                        },
-                        "required": [
-                          "maxUnavailable"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "properties": {
-                              "maxUnavailable": {
-                                "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object@5"
-                              }
-                            },
-                            "required": [
-                              "maxUnavailable"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1maxUnavailable@2"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1maxUnavailable"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1maxUnavailable@3"
-                      },
-                      {
-                        "properties": {
-                          "maxUnavailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20@2"
-                          }
-                        },
-                        "required": [
-                          "maxUnavailable"
-                        ],
-                        "type": "object"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "properties": {
-                          "minAvailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20"
-                          }
-                        },
-                        "required": [
-                          "minAvailable"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "minAvailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x5b@3"
-                          }
-                        },
-                        "required": [
-                          "minAvailable"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "minAvailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20@2"
-                          }
-                        },
-                        "required": [
-                          "minAvailable"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "minAvailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1array@2"
-                          }
-                        },
-                        "required": [
-                          "minAvailable"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "minAvailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1anyOf~1array"
-                          }
-                        },
-                        "required": [
-                          "minAvailable"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1minAvailable@4"
-                      },
-                      {
-                        "properties": {
-                          "minAvailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object@2"
-                          }
-                        },
-                        "required": [
-                          "minAvailable"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1minAvailable"
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "properties": {
-                              "minAvailable": {
-                                "$ref": "#/definitions/constrains~1ingress+ingress.className~1allOf~1not~1object+object@5"
-                              }
-                            },
-                            "required": [
-                              "minAvailable"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1minAvailable@2"
-                          }
-                        ]
-                      },
-                      {
-                        "properties": {
-                          "minAvailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x25"
-                          }
-                        },
-                        "required": [
-                          "minAvailable"
-                        ],
-                        "type": "object"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1maxUnavailable:t"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "properties": {
-                          "maxUnavailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x7b"
-                          }
-                        },
-                        "required": [
-                          "maxUnavailable"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "maxUnavailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x5b@2"
-                          }
-                        },
-                        "required": [
-                          "maxUnavailable"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "maxUnavailable": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.className~1string;pattern-x20-x5b"
-                          }
-                        },
-                        "required": [
-                          "maxUnavailable"
-                        ],
-                        "type": "object"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1enabled:t+minAvailable+minAvailable=false+minAvailable=null+minAvailable=true"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1maxUnavailable:t"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1maxUnavailable"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1maxUnavailable@3"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1minAvailable@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1minAvailable"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1enabled:t"
-                  }
-                ]
-              }
-            ]
-          },
-          "then": false
         },
         {
           "if": {

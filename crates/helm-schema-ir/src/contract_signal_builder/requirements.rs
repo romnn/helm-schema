@@ -1220,93 +1220,308 @@ pub(super) fn record_absence_abort_clause(
     {
         return;
     }
+    let target = ValuesPath::parse(path);
     let mut clause = Vec::new();
     for predicate in &capture.conjunction {
-        let Some(guard) = row_guards.terminal(predicate) else {
-            // An enclosing condition this encoding cannot spell would make
-            // the clause fire outside the states the consumer runs in.
-            return;
+        if matches!(predicate.kind(), PredicateKind::Guard(Guard::Validity(_))) {
+            let Some(guard) = row_guards.terminal(predicate) else {
+                // An enclosing condition this encoding cannot spell would make
+                // the clause fire outside the states the consumer runs in.
+                return;
+            };
+            clause.push(guard);
+            continue;
+        }
+        // Specialize any conjunct mentioning the absent operand under `Absent(target)`.
+        // Self-truthiness or non-null type gates contradict absence (killing their arm),
+        // negative self-gates become redundant, and disjunctions across multiple call sites
+        // retain the arms that still fire when `target` is absent.
+        let restricted = if predicate_mentions_path(predicate, &target) {
+            let mut memo = ahash::AHashMap::new();
+            restrict_predicate_under_absence(predicate, &target, true, &mut memo)
+        } else {
+            predicate.clone()
         };
-        // A positive self-truthiness gate excludes absence, while a negative
-        // self-truthiness selection includes it and is redundant beside the
-        // explicit absence guard.
-        // More complex self-references still abstain because their behavior
-        // under absence is not encoded by this clause builder.
-        if guard
-            .value_paths()
-            .contains(&helm_schema_core::ValuesPath::parse(path))
-        {
-            if predicate_holds_when_path_is_absent(predicate, path) {
-                continue;
-            }
+        if restricted == Predicate::False {
             return;
         }
-        clause.push(guard);
+        if restricted == Predicate::True {
+            continue;
+        }
+        let mut pending = vec![&restricted];
+        while let Some(part) = pending.pop() {
+            if let PredicateKind::And(items) = part.kind() {
+                pending.extend(items.iter().rev());
+                continue;
+            }
+            let Some(guard) = row_guards.terminal(part) else {
+                // An enclosing condition this encoding cannot spell would make
+                // the clause fire outside the states the consumer runs in.
+                return;
+            };
+            debug_assert!(
+                matches!(guard, ConditionalGuard::Validity(_))
+                    || !guard.value_paths().contains(&target)
+            );
+            clause.push(guard);
+        }
     }
-    clause.push(ConditionalGuard::Absent {
-        path: helm_schema_core::ValuesPath::parse(path),
-    });
+    clause.push(ConditionalGuard::Absent { path: target });
     clause.sort();
     clause.dedup();
     terminal_clauses.push(clause);
 }
 
-fn predicate_holds_when_path_is_absent(predicate: &Predicate, path: &str) -> bool {
-    let target = helm_schema_core::ValuesPath::parse(path);
-    predicate_truth_when_path_is_absent(predicate, &target) == Some(true)
+fn predicate_mentions_path(predicate: &Predicate, target: &ValuesPath) -> bool {
+    fn visit(
+        predicate: &Predicate,
+        target: &ValuesPath,
+        seen: &mut ahash::AHashSet<usize>,
+    ) -> bool {
+        if !seen.insert(predicate.node_id()) {
+            return false;
+        }
+        match predicate.kind() {
+            PredicateKind::True
+            | PredicateKind::False
+            | PredicateKind::Guard(Guard::Validity(_)) => false,
+            PredicateKind::Guard(guard) => guard.value_paths().contains(target),
+            PredicateKind::Not(inner) => visit(inner, target, seen),
+            PredicateKind::And(items) | PredicateKind::Or(items) => {
+                items.iter().any(|item| visit(item, target, seen))
+            }
+            PredicateKind::Approximate {
+                marker: _,
+                paths: _,
+                role: _,
+                sound_subset,
+            } => sound_subset
+                .as_ref()
+                .is_some_and(|subset| visit(subset, target, seen)),
+        }
+    }
+    let mut seen = ahash::AHashSet::new();
+    visit(predicate, target, &mut seen)
 }
 
-fn predicate_truth_when_path_is_absent(
+/// Specializes `predicate` under the assumption that `target` is absent or null.
+///
+/// When `want_subset` is true (positive position), returns `R` such that
+/// `Absent(target) && R => predicate`. When `want_subset` is false (under negation),
+/// returns `R` such that `Absent(target) && predicate => R`. No non-validity guard in `R`
+/// mentions `target`.
+fn restrict_predicate_under_absence(
     predicate: &Predicate,
-    target: &helm_schema_core::ValuesPath,
-) -> Option<bool> {
-    match predicate.kind() {
-        helm_schema_core::PredicateKind::True => Some(true),
-        helm_schema_core::PredicateKind::False => Some(false),
-        helm_schema_core::PredicateKind::Guard(Guard::Not { path } | Guard::Absent { path })
-            if path == target =>
-        {
-            Some(true)
+    target: &ValuesPath,
+    want_subset: bool,
+    memo: &mut ahash::AHashMap<(usize, bool), Predicate>,
+) -> Predicate {
+    let key = (predicate.node_id(), want_subset);
+    if let Some(cached) = memo.get(&key) {
+        return cached.clone();
+    }
+    let result = match predicate.kind() {
+        PredicateKind::True => Predicate::True,
+        PredicateKind::False => Predicate::False,
+        PredicateKind::Guard(guard) => restrict_guard_under_absence(guard, target, want_subset),
+        PredicateKind::Not(inner) => {
+            let restricted = restrict_predicate_under_absence(inner, target, !want_subset, memo);
+            if restricted == Predicate::True {
+                Predicate::False
+            } else if restricted == Predicate::False {
+                Predicate::True
+            } else {
+                restricted.negated()
+            }
         }
-        helm_schema_core::PredicateKind::Guard(Guard::Truthy { path } | Guard::With { path })
-            if path == target =>
-        {
-            Some(false)
-        }
-        helm_schema_core::PredicateKind::Not(inner) => {
-            predicate_truth_when_path_is_absent(inner, target).map(|value| !value)
-        }
-        helm_schema_core::PredicateKind::And(predicates) => {
-            let mut unknown = false;
-            for predicate in predicates {
-                match predicate_truth_when_path_is_absent(predicate, target) {
-                    Some(false) => return Some(false),
-                    Some(true) => {}
-                    None => unknown = true,
+        PredicateKind::And(predicates) => {
+            let mut kept = Vec::new();
+            let mut impossible = false;
+            for item in predicates {
+                let restricted = restrict_predicate_under_absence(item, target, want_subset, memo);
+                if restricted == Predicate::False {
+                    impossible = true;
+                    break;
+                }
+                if restricted != Predicate::True {
+                    kept.push(restricted);
                 }
             }
-            (!unknown).then_some(true)
+            if impossible {
+                Predicate::False
+            } else {
+                Predicate::all(kept)
+            }
         }
-        helm_schema_core::PredicateKind::Or(predicates) => {
-            let mut unknown = false;
-            for predicate in predicates {
-                match predicate_truth_when_path_is_absent(predicate, target) {
-                    Some(true) => return Some(true),
-                    Some(false) => {}
-                    None => unknown = true,
+        PredicateKind::Or(predicates) => {
+            let mut kept = Vec::new();
+            let mut tautology = false;
+            for item in predicates {
+                let restricted = restrict_predicate_under_absence(item, target, want_subset, memo);
+                if restricted == Predicate::True {
+                    tautology = true;
+                    break;
+                }
+                if restricted != Predicate::False {
+                    kept.push(restricted);
                 }
             }
-            (!unknown).then_some(false)
+            if tautology {
+                Predicate::True
+            } else {
+                disjoin_predicates(kept)
+            }
         }
-        helm_schema_core::PredicateKind::Approximate {
-            sound_subset: Some(sound_subset),
-            ..
-        } => (predicate_truth_when_path_is_absent(sound_subset, target) == Some(true))
-            .then_some(true),
-        helm_schema_core::PredicateKind::Guard(_)
-        | helm_schema_core::PredicateKind::Approximate {
-            sound_subset: None, ..
-        } => None,
+        PredicateKind::Approximate {
+            marker: _,
+            paths: _,
+            role: _,
+            sound_subset,
+        } => {
+            if want_subset {
+                sound_subset.as_ref().map_or(Predicate::False, |subset| {
+                    restrict_predicate_under_absence(subset, target, true, memo)
+                })
+            } else {
+                Predicate::True
+            }
+        }
+    };
+    memo.insert(key, result.clone());
+    result
+}
+
+fn disjoin_predicates(mut predicates: Vec<Predicate>) -> Predicate {
+    match predicates.len() {
+        0 => Predicate::False,
+        1 => predicates.pop().unwrap_or(Predicate::False),
+        _ => Predicate::Or(predicates),
+    }
+}
+
+fn restrict_any_of_under_absence(
+    alternatives: &[Vec<Guard>],
+    target: &ValuesPath,
+    want_subset: bool,
+) -> Predicate {
+    let mut kept = Vec::new();
+    for alternative in alternatives {
+        let mut parts = Vec::new();
+        let mut impossible = false;
+        for item in alternative {
+            let restricted = restrict_guard_under_absence(item, target, want_subset);
+            if restricted == Predicate::False {
+                impossible = true;
+                break;
+            }
+            if restricted != Predicate::True {
+                parts.push(restricted);
+            }
+        }
+        if impossible {
+            continue;
+        }
+        if parts.is_empty() {
+            return Predicate::True;
+        }
+        kept.push(Predicate::all(parts));
+    }
+    disjoin_predicates(kept)
+}
+
+fn restrict_guard_under_absence(
+    guard: &Guard,
+    target: &ValuesPath,
+    want_subset: bool,
+) -> Predicate {
+    match guard {
+        Guard::Not { path } | Guard::Absent { path } if path == target => Predicate::True,
+        Guard::Truthy { path } | Guard::With { path } | Guard::Range { path } if path == target => {
+            Predicate::False
+        }
+        Guard::TypeIs { path, schema_type } if path == target && schema_type != "null" => {
+            Predicate::False
+        }
+        Guard::NotTypeIs { path, schema_type } if path == target && schema_type != "null" => {
+            Predicate::True
+        }
+        Guard::Or { paths } if paths.contains(target) => {
+            let remaining: Vec<ValuesPath> = paths
+                .iter()
+                .filter(|path| *path != target)
+                .cloned()
+                .collect();
+            match remaining.as_slice() {
+                [] => Predicate::False,
+                [only] => Predicate::from(Guard::Truthy { path: only.clone() }),
+                _ => Predicate::from(Guard::Or { paths: remaining }),
+            }
+        }
+        Guard::AnyOf { alternatives }
+            if alternatives
+                .iter()
+                .any(|alt| alt.iter().any(|item| item.value_paths().contains(target))) =>
+        {
+            restrict_any_of_under_absence(alternatives, target, want_subset)
+        }
+        Guard::Truthy { path }
+        | Guard::Not { path }
+        | Guard::Eq { path, value: _ }
+        | Guard::NotEq { path, value: _ }
+        | Guard::Absent { path }
+        | Guard::MatchesPattern {
+            path,
+            pattern: _,
+            templated: _,
+        }
+        | Guard::MatchesValue { path, pattern: _ }
+        | Guard::CollectionPattern {
+            path,
+            domain: _,
+            quantifier: _,
+            pattern: _,
+        }
+        | Guard::NotMatchesPattern { path, pattern: _ }
+        | Guard::RangeKeyPrefix { path, prefix: _ }
+        | Guard::RangeKeyEquals { path, key: _ }
+        | Guard::RangeKeyMatches { path, pattern: _ }
+        | Guard::Range { path }
+        | Guard::With { path }
+        | Guard::Default { path }
+        | Guard::TypeIs {
+            path,
+            schema_type: _,
+        }
+        | Guard::NotTypeIs {
+            path,
+            schema_type: _,
+        }
+        | Guard::IntGt { path, bound: _ }
+        | Guard::IntLt { path, bound: _ }
+        | Guard::AtMostOneMember { path }
+        | Guard::MinMembers { path, bound: _ }
+        | Guard::HasKey { path, key: _ }
+        | Guard::NotHasKey { path, key: _ }
+        | Guard::ContainsEquals { path, value: _ }
+        | Guard::ContainsMemberEquals {
+            path,
+            member: _,
+            value: _,
+        }
+        | Guard::ContainsTruthyMember { path, member: _ } => {
+            if path == target {
+                if want_subset {
+                    Predicate::False
+                } else {
+                    Predicate::True
+                }
+            } else {
+                Predicate::from(guard.clone())
+            }
+        }
+        Guard::Validity(_) | Guard::Or { paths: _ } | Guard::AnyOf { alternatives: _ } => {
+            Predicate::from(guard.clone())
+        }
     }
 }
 

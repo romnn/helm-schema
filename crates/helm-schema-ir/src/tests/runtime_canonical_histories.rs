@@ -191,7 +191,8 @@ fn cold_table(table: &CanonicalGuards) -> CanonicalGuards {
     CanonicalGuards {
         nodes: table.nodes.clone(),
         unique: table.unique.clone(),
-        forms: AHashMap::new(),
+        // A fresh generation sees none of the warm table's node forms.
+        generation: super::next_canonical_generation(),
         composed: cold_memo(&table.composed),
         compatible: cold_memo(&table.compatible),
         memo_capacity: table.memo_capacity,
@@ -434,7 +435,7 @@ fn canonical_guard_queries_ignore_warm_shuffled_and_tiny_histories() {
             // Force generation eviction between queries without changing guard contents.
             tiny.nodes.clear();
             tiny.unique.clear();
-            tiny.forms.clear();
+            tiny.generation = super::next_canonical_generation();
             tiny.composed.clear();
             tiny.compatible.clear();
             sim_assert_eq!(have: tiny.compatible(operands, context), want: cold);

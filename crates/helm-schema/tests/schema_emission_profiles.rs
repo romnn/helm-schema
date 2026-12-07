@@ -61,7 +61,10 @@ use known_false_acceptances::{
     KNOWN_CONTEXT_FALSE_ACCEPTANCES, KNOWN_EXACT_FALSE_ACCEPTANCES, KNOWN_FALSE_ACCEPTANCES,
     KnownFalseAcceptances, Probe, ROSTER_BASELINE, Rejection,
 };
-use known_inherited_failures::{KNOWN_INHERITED_FAILURES, validate_inherited_failures};
+use known_inherited_failures::{
+    InheritedFailureScope, KNOWN_INHERITED_FAILURES, KnownInheritedFailure,
+    validate_inherited_failures_with_scope,
+};
 use known_undecided_acceptances::{
     ContextUndecidedAcceptance, ExactUndecidedAcceptance, KNOWN_CONTEXT_UNDECIDED_ACCEPTANCES,
     KNOWN_EXACT_UNDECIDED_ACCEPTANCES, KNOWN_UNDECIDED_ACCEPTANCES, KnownUndecidedAcceptances,
@@ -335,6 +338,88 @@ fn validate_helm_adjudication_coverage_with_contexts(
     )
 }
 
+#[derive(Clone, Copy)]
+struct AdjudicationPolicy<'a> {
+    inherited_failures: &'a [KnownInheritedFailure],
+    inherited_scope: InheritedFailureScope,
+    false_acceptances: &'a [KnownFalseAcceptances],
+    undecided_acceptances: &'a [KnownUndecidedAcceptances],
+    context_false_acceptances: &'a [ContextFalseAcceptance],
+    context_undecided_acceptances: &'a [ContextUndecidedAcceptance],
+    exact: ExactRosters<'a>,
+}
+
+impl AdjudicationPolicy<'static> {
+    fn round74() -> Self {
+        Self {
+            inherited_failures: KNOWN_INHERITED_FAILURES,
+            inherited_scope: InheritedFailureScope::Complete,
+            false_acceptances: KNOWN_FALSE_ACCEPTANCES,
+            undecided_acceptances: KNOWN_UNDECIDED_ACCEPTANCES,
+            context_false_acceptances: KNOWN_CONTEXT_FALSE_ACCEPTANCES,
+            context_undecided_acceptances: KNOWN_CONTEXT_UNDECIDED_ACCEPTANCES,
+            exact: ExactRosters {
+                false_acceptances: KNOWN_EXACT_FALSE_ACCEPTANCES,
+                undecided_acceptances: KNOWN_EXACT_UNDECIDED_ACCEPTANCES,
+            },
+        }
+    }
+
+    /// An external pair does not compare against `ROSTER_BASELINE`, so the
+    /// baseline-relative false/undecided rosters never apply; a registered
+    /// corpus chart still shares `KNOWN_INHERITED_FAILURES` for observed
+    /// chart and oracle failures.
+    fn external(registered_corpus_chart: bool) -> Self {
+        Self {
+            inherited_failures: if registered_corpus_chart {
+                KNOWN_INHERITED_FAILURES
+            } else {
+                &[]
+            },
+            inherited_scope: InheritedFailureScope::ObservedOnly,
+            false_acceptances: &[],
+            undecided_acceptances: &[],
+            context_false_acceptances: &[],
+            context_undecided_acceptances: &[],
+            exact: ExactRosters::default(),
+        }
+    }
+}
+
+fn validate_adjudication_outcomes(
+    context: &str,
+    screening_failures: &[String],
+    coverage: &HelmAdjudicationCoverage,
+    flips_len: usize,
+    policy: &AdjudicationPolicy<'_>,
+) -> eyre::Result<usize> {
+    eyre::ensure!(
+        screening_failures.is_empty(),
+        "{context} Helm adjudication failures:\n{}",
+        screening_failures.join("\n")
+    );
+    let inherited_oracle_false_acceptances = if coverage.enabled {
+        validate_inherited_failures_with_scope(
+            coverage,
+            policy.inherited_failures,
+            policy.inherited_scope,
+        )?
+    } else {
+        eyre::ensure!(
+            coverage.adjudication_failures.is_empty(),
+            "{context} Helm adjudication failures:\n{:?}",
+            coverage.adjudication_failures
+        );
+        0
+    };
+    eyre::ensure!(
+        coverage.flips_adjudicated == flips_len,
+        "{context} flips were not all live-adjudicated: {coverage:?}"
+    );
+    validate_helm_adjudication_coverage_with_policy(coverage, policy)?;
+    Ok(inherited_oracle_false_acceptances)
+}
+
 fn validate_helm_adjudication_coverage_with_rosters(
     coverage: &HelmAdjudicationCoverage,
     roster: &[KnownFalseAcceptances],
@@ -343,10 +428,37 @@ fn validate_helm_adjudication_coverage_with_rosters(
     contextual_undecided: &[ContextUndecidedAcceptance],
     exact: ExactRosters<'_>,
 ) -> eyre::Result<()> {
-    let ExactRosters {
-        false_acceptances: exact_false,
-        undecided_acceptances: exact_undecided,
-    } = exact;
+    validate_helm_adjudication_coverage_with_policy(
+        coverage,
+        &AdjudicationPolicy {
+            inherited_failures: KNOWN_INHERITED_FAILURES,
+            inherited_scope: InheritedFailureScope::Complete,
+            false_acceptances: roster,
+            undecided_acceptances: undecided_roster,
+            context_false_acceptances: contextual_false,
+            context_undecided_acceptances: contextual_undecided,
+            exact,
+        },
+    )
+}
+
+fn validate_helm_adjudication_coverage_with_policy(
+    coverage: &HelmAdjudicationCoverage,
+    policy: &AdjudicationPolicy<'_>,
+) -> eyre::Result<()> {
+    let &AdjudicationPolicy {
+        inherited_failures,
+        inherited_scope: _,
+        false_acceptances: roster,
+        undecided_acceptances: undecided_roster,
+        context_false_acceptances: contextual_false,
+        context_undecided_acceptances: contextual_undecided,
+        exact:
+            ExactRosters {
+                false_acceptances: exact_false,
+                undecided_acceptances: exact_undecided,
+            },
+    } = policy;
     let mut problems = helm_outcome_accounting_problems(coverage);
     for observed in &coverage.loosenings_with_uncertain_kubernetes {
         let listed = undecided_roster
@@ -368,7 +480,7 @@ fn validate_helm_adjudication_coverage_with_rosters(
         let listed = roster
             .iter()
             .any(|group| group.lists(&observed.case, observed.rejection, observed.baseline))
-            || context_false_is_known(contextual_false, observed)?
+            || context_false_is_known(contextual_false, inherited_failures, observed)?
             || exact_false.iter().any(|row| row.lists(observed));
         if !listed {
             problems.push(format!(
@@ -477,6 +589,7 @@ fn exact_rows_not_observed(
 
 fn context_false_is_known(
     rows: &[ContextFalseAcceptance],
+    inherited_failures: &[KnownInheritedFailure],
     observed: &ObservedFalseAcceptance,
 ) -> eyre::Result<bool> {
     for row in rows {
@@ -487,7 +600,7 @@ fn context_false_is_known(
             return Ok(true);
         }
     }
-    known_inherited_failures::oracle_false_acceptance_is_listed(KNOWN_INHERITED_FAILURES, observed)
+    known_inherited_failures::oracle_false_acceptance_is_listed(inherited_failures, observed)
 }
 
 fn context_undecided_lists(
@@ -2666,28 +2779,16 @@ fn round74_fixture_flips_are_adjudicated_and_probe_caps_are_enforced() -> eyre::
         helm_adjudication,
     };
     report.write_and_validate(charts_checked, probes_checked)?;
-    eyre::ensure!(
-        screening_failures.is_empty(),
-        "Round 74 Helm adjudication failures:\n{}",
-        screening_failures.join("\n")
-    );
-    let inherited_oracle_false_acceptances = if report.helm_adjudication.enabled {
-        validate_inherited_failures(&report.helm_adjudication, KNOWN_INHERITED_FAILURES)?
-    } else {
-        0
-    };
+    // Correctness campaigns permit oracle-matched changes; preservation runs keep their count gate.
+    let inherited_oracle_false_acceptances = validate_adjudication_outcomes(
+        "Round 74",
+        &screening_failures,
+        &report.helm_adjudication,
+        flips.len(),
+        &AdjudicationPolicy::round74(),
+    )?;
     let listed_inherited_failures =
         report.helm_adjudication.adjudication_failures.len() + inherited_oracle_false_acceptances;
-    eyre::ensure!(
-        report.helm_adjudication.flips_adjudicated == flips.len(),
-        "fixture flips were not all live-adjudicated: {report:?}"
-    );
-    // Correctness campaigns permit oracle-matched changes; preservation runs keep their count gate.
-    validate_helm_adjudication_coverage(
-        &report.helm_adjudication,
-        KNOWN_FALSE_ACCEPTANCES,
-        KNOWN_UNDECIDED_ACCEPTANCES,
-    )?;
     if std::env::var_os(ALLOW_MATCHED_FLIPS_VAR).is_none()
         && flips.len() != PREREGISTERED_ACCEPTANCE_FLIP_ALLOWANCE
     {
@@ -2757,25 +2858,18 @@ fn external_schema_pair_flips_are_helm_adjudicated() -> eyre::Result<()> {
     let candidate: serde_json::Value =
         serde_json::from_slice(&candidate_bytes).wrap_err("parse external candidate schema")?;
     let defaults = test_util::helm_values::coalesce_chart_values(&chart, json!({}))?;
-    let chart = chart
-        .to_str()
-        .ok_or_eyre("external chart path must be UTF-8")?;
-    let charts = vec![ComparedChart {
-        label: "external".to_string(),
-        chart_relative_path: chart.to_string(),
-        inputs: ChartInputs::Given {
-            baseline,
-            baseline_bytes,
-            candidate,
-            candidate_bytes,
-            defaults,
-        },
-        annotation: None,
-        replay: Replay::default(),
-    }];
+    let (compared, registered) = external_compared_chart(
+        &chart,
+        baseline,
+        baseline_bytes,
+        candidate,
+        candidate_bytes,
+        defaults,
+    )?;
+    let charts = vec![compared];
     let config = battery_config(&charts)?;
     let comparison = compare_charts(charts, &config)?;
-    validate_external_comparison(&comparison)?;
+    validate_external_comparison_for(&comparison, registered)?;
     eprintln!(
         "probes_checked={} flips={}",
         comparison.probes_checked,
@@ -2787,25 +2881,82 @@ fn external_schema_pair_flips_are_helm_adjudicated() -> eyre::Result<()> {
     Ok(())
 }
 
+/// Identifies `chart_dir` as a registered corpus chart when it resolves inside
+/// the workspace's `testdata/charts` directory and matches `ChartId::CORPUS`.
+fn registered_corpus_chart(chart_dir: &std::path::Path) -> Option<registry::ChartId> {
+    let charts_root = test_util::workspace_testdata()
+        .join("charts")
+        .canonicalize()
+        .ok()?;
+    let canonical = chart_dir.canonicalize().ok()?;
+    let relative = canonical.strip_prefix(&charts_root).ok()?;
+    let relative = relative.to_str()?;
+    let chart = registry::ChartId::from_relative_path(relative)?;
+    registry::ChartId::CORPUS.contains(&chart).then_some(chart)
+}
+
+/// Builds the declared-types attribution harness from a registered artifact's
+/// dump name, using the exact recipe that generates that artifact.
+fn declared_types_annotation(dump_name: &str) -> Option<DeclaredTypesAnnotation> {
+    chart_recipe(dump_name)
+        .map(|recipe| DeclaredTypesAnnotation::new(generate::chart_dir(recipe.chart), recipe))
+}
+
+fn external_compared_chart(
+    chart_dir: &std::path::Path,
+    baseline: serde_json::Value,
+    baseline_bytes: Vec<u8>,
+    candidate: serde_json::Value,
+    candidate_bytes: Vec<u8>,
+    defaults: serde_json::Value,
+) -> eyre::Result<(ComparedChart, Option<registry::ChartId>)> {
+    let registered = registered_corpus_chart(chart_dir);
+    let chart = chart_dir
+        .to_str()
+        .ok_or_eyre("external chart path must be UTF-8")?;
+    let label = registered.map_or_else(
+        || "external".to_string(),
+        |id| id.relative_path().to_string(),
+    );
+    let annotation = registered.and_then(|id| {
+        declared_types_annotation(&registry::ArtifactId::Chart(id).spec().dump_name)
+    });
+    Ok((
+        ComparedChart {
+            label,
+            chart_relative_path: chart.to_string(),
+            inputs: ChartInputs::Given {
+                baseline,
+                baseline_bytes,
+                candidate,
+                candidate_bytes,
+                defaults,
+            },
+            annotation,
+            replay: Replay::default(),
+        },
+        registered,
+    ))
+}
+
 fn validate_external_comparison(comparison: &AcceptanceComparison) -> eyre::Result<()> {
+    validate_external_comparison_for(comparison, None)
+}
+
+fn validate_external_comparison_for(
+    comparison: &AcceptanceComparison,
+    registered: Option<registry::ChartId>,
+) -> eyre::Result<()> {
     comparison.validate_lint_completeness(true)?;
     for coverage in &comparison.coverage {
         validate_probe_coverage(coverage)?;
     }
-    eyre::ensure!(
-        comparison.screening_failures.is_empty()
-            && comparison
-                .helm_adjudication
-                .adjudication_failures
-                .is_empty(),
-        "external Helm adjudication failures:\n{}\n{:?}",
-        comparison.screening_failures.join("\n"),
-        comparison.helm_adjudication.adjudication_failures
-    );
-    validate_helm_adjudication_coverage(
+    validate_adjudication_outcomes(
+        "external",
+        &comparison.screening_failures,
         &comparison.helm_adjudication,
-        KNOWN_FALSE_ACCEPTANCES,
-        KNOWN_UNDECIDED_ACCEPTANCES,
+        comparison.flips.len(),
+        &AdjudicationPolicy::external(registered.is_some()),
     )?;
     Ok(())
 }
@@ -3072,8 +3223,7 @@ fn fixture_chart(
     let annotation = candidate_path
         .file_name()
         .and_then(|name| name.to_str())
-        .and_then(chart_recipe)
-        .map(|recipe| DeclaredTypesAnnotation::new(generate::chart_dir(recipe.chart), recipe));
+        .and_then(declared_types_annotation);
     let (baseline_ref, chart_name, candidate) = (
         baseline_ref.to_string(),
         chart.to_string(),

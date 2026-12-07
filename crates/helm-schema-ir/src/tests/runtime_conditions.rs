@@ -40,8 +40,8 @@ fn reservation_carries_raw_threshold_without_ambient_support() -> eyre::Result<(
     }]);
     let counts = BranchCounts::selected(
         &choice,
-        &BranchCounts::constant_on(127, RuntimeGuard::True),
-        &BranchCounts::constant_on(128, RuntimeGuard::True),
+        &BranchCounts::constant_on(super::OUTPUT_EVENT_LIMIT - 1, RuntimeGuard::True),
+        &BranchCounts::constant_on(super::OUTPUT_EVENT_LIMIT, RuntimeGuard::True),
         &arena,
     );
     for index in 0..32 {
@@ -192,8 +192,8 @@ fn reservation_retains_joint_admission_across_repeated_materialization() -> eyre
     let domain = arena.path_guard(&state.active);
     let counts = BranchCounts::selected(
         &choice,
-        &BranchCounts::constant_on(127, RuntimeGuard::True),
-        &BranchCounts::constant_on(128, RuntimeGuard::True),
+        &BranchCounts::constant_on(super::OUTPUT_EVENT_LIMIT - 1, RuntimeGuard::True),
+        &BranchCounts::constant_on(super::OUTPUT_EVENT_LIMIT, RuntimeGuard::True),
         &arena,
     )
     .restrict(&domain, &arena);

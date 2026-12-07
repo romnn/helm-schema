@@ -297,10 +297,11 @@ pub(super) fn projected_paths(
     cached.unwrap_or_else(|| {
         let found = Rc::new(paths(inputs, roots));
         if let Some(arena) = &arena {
-            arena
-                .region_paths
-                .borrow_mut()
-                .insert(key, Rc::clone(&found));
+            let mut cache = arena.region_paths.borrow_mut();
+            if cache.len() >= 4_096 {
+                cache.clear();
+            }
+            cache.insert(key, Rc::clone(&found));
         }
         found
     })

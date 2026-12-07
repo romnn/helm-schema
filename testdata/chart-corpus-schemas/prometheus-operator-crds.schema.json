@@ -4,70 +4,6 @@
   "definitions": {
     "constrains/annotations": {
       "not": {
-        "$ref": "#/definitions/constrains~1annotations@4"
-      }
-    },
-    "constrains/annotations+annotations=null": {
-      "anyOf": [
-        {
-          "properties": {
-            "annotations": {
-              "enum": [
-                null
-              ]
-            }
-          },
-          "required": [
-            "annotations"
-          ],
-          "type": "object"
-        },
-        {
-          "$ref": "#/definitions/constrains~1annotations@3"
-        }
-      ]
-    },
-    "constrains/annotations+annotations=null@2": {
-      "not": {
-        "allOf": [
-          {
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1annotations+annotations=null"
-          }
-        ]
-      }
-    },
-    "constrains/annotations:helm-marker-free": {
-      "properties": {
-        "annotations": {
-          "$ref": "#/definitions/helm-marker-free"
-        }
-      },
-      "required": [
-        "annotations"
-      ],
-      "type": "object"
-    },
-    "constrains/annotations:t": {
-      "properties": {
-        "annotations": {
-          "$ref": "#/definitions/t"
-        }
-      },
-      "required": [
-        "annotations"
-      ],
-      "type": "object"
-    },
-    "constrains/annotations@2": {
-      "not": {
-        "$ref": "#/definitions/constrains~1annotations@5"
-      }
-    },
-    "constrains/annotations@3": {
-      "not": {
         "properties": {
           "annotations": {}
         },
@@ -77,28 +13,50 @@
         "type": "object"
       }
     },
-    "constrains/annotations@4": {
-      "properties": {
-        "annotations": {
-          "minProperties": 1,
+    "constrains/annotations+annotations:helm-marker-free+annotations=null": {
+      "anyOf": [
+        {
+          "properties": {
+            "annotations": {
+              "$ref": "#/definitions/helm-marker-free"
+            }
+          },
+          "required": [
+            "annotations"
+          ],
           "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1annotations+annotations=null"
         }
-      },
-      "required": [
-        "annotations"
-      ],
-      "type": "object"
+      ]
     },
-    "constrains/annotations@5": {
-      "properties": {
-        "annotations": {
+    "constrains/annotations+annotations=null": {
+      "allOf": [
+        {
           "type": "object"
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "annotations": {
+                  "enum": [
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "annotations"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1annotations"
+            }
+          ]
         }
-      },
-      "required": [
-        "annotations"
-      ],
-      "type": "object"
+      ]
     },
     "constrains/prometheusrules.enabled:t": {
       "properties": {
@@ -338,143 +296,105 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1annotations:helm-marker-free"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations+annotations=null@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations@5"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1prometheusrules.enabled:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1annotations:helm-marker-free"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "annotations": {
-                          "additionalProperties": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1annotations+annotations:helm-marker-free+annotations=null"
                           },
-                          "type": [
-                            "object",
-                            "null"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "annotations"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "not": {
-                      "anyOf": [
-                        {
-                          "properties": {
-                            "annotations": {
-                              "type": "null"
+                          {
+                            "not": {
+                              "allOf": [
+                                {
+                                  "properties": {
+                                    "annotations": {
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "annotations"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "properties": {
+                                    "annotations": {
+                                      "minProperties": 1,
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "annotations"
+                                  ],
+                                  "type": "object"
+                                }
+                              ]
                             }
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1annotations+annotations:helm-marker-free+annotations=null"
                           },
-                          "required": [
-                            "annotations"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1annotations@3"
-                        }
-                      ]
-                    }
+                          {
+                            "not": {
+                              "anyOf": [
+                                {
+                                  "properties": {
+                                    "annotations": {
+                                      "type": "null"
+                                    }
+                                  },
+                                  "required": [
+                                    "annotations"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "properties": {
+                                    "annotations": {
+                                      "additionalProperties": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "type": [
+                                        "object",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "annotations"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1annotations+annotations=null"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1annotations"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
                   },
                   {
-                    "$ref": "#/definitions/constrains~1annotations+annotations=null@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations@5"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations@4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1prometheusrules.enabled:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1annotations@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations:t"
-                  },
-                  {
+                    "properties": {
+                      "annotations": {
+                        "$ref": "#/definitions/t"
+                      }
+                    },
+                    "required": [
+                      "annotations"
+                    ],
                     "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations+annotations=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1prometheusrules.enabled:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1annotations"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations@5"
-                  },
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations+annotations=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1prometheusrules.enabled:t"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1annotations:helm-marker-free"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations+annotations=null@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1annotations:t"
                   },
                   {
                     "$ref": "#/definitions/constrains~1prometheusrules.enabled:t"

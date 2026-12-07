@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{Executor, HelperBranch, HelperTarget, State, Value};
 use crate::analysis_db::IrAnalysisDb;
+use crate::value::output::OUTPUT_EVENT_LIMIT;
 use crate::value::{Exit, Flow, TextBuffer};
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_ast::DefineIndex;
@@ -68,23 +69,26 @@ fn bounded_helper_capture_keeps_terms_through_symbolic_forks_and_joins() -> eyre
     assert!(output.counter.is_none());
     sim_assert_eq!(have: output.exact_text(), want: Some("beforesameafter".to_owned()));
 
-    let source = r#"x{{ "y" }}"#.repeat(63) + "z";
+    let pairs = (OUTPUT_EVENT_LIMIT / 2) - 1;
+    let source = r#"x{{ "y" }}"#.repeat(pairs) + "z";
     let output = run_capture(&source, &Value::nil(), State::new(Value::nil()))?;
     assert!(output.counter.is_none());
-    sim_assert_eq!(have: output.exact_text(), want: Some("xy".repeat(63) + "z"));
+    sim_assert_eq!(have: output.exact_text(), want: Some("xy".repeat(pairs) + "z"));
     Ok(())
 }
 
 #[test]
-fn oversized_and_repeated_capture_widen_on_the_129th_term() -> eyre::Result<()> {
-    let flat = r#"x{{ "y" }}"#.repeat(64);
-    let repeated = r#"{{ range 32 }}x{{ "y" }}x{{ "y" }}{{ end }}"#.to_owned();
+fn oversized_and_repeated_capture_widen_past_the_output_event_limit() -> eyre::Result<()> {
+    let pairs = OUTPUT_EVENT_LIMIT / 2;
+    let flat = r#"x{{ "y" }}"#.repeat(pairs);
+    let repeated =
+        r#"{{ range 32 }}{{ range 32 }}x{{ "y" }}x{{ "y" }}{{ end }}{{ end }}"#.to_owned();
     for source in [flat, repeated] {
         let (output, crossings) =
             count_crossings(|| run_capture(&source, &Value::nil(), State::new(Value::nil())));
         let output = output?;
         assert!(output.counter.is_some());
-        sim_assert_eq!(have: output.exact_text(), want: Some("xy".repeat(64)));
+        sim_assert_eq!(have: output.exact_text(), want: Some("xy".repeat(pairs)));
         sim_assert_eq!(have: crossings, want: 0);
         let (output, crossings) = count_crossings(|| {
             run_capture(&(source + "z"), &Value::nil(), State::new(Value::nil()))
@@ -99,14 +103,21 @@ fn oversized_and_repeated_capture_widen_on_the_129th_term() -> eyre::Result<()> 
 
 #[test]
 fn long_helper_keeps_the_output_prefix_through_repeated_overflow() -> eyre::Result<()> {
-    let prefix = r#"x{{ "y" }}"#.repeat(64);
+    let pairs = OUTPUT_EVENT_LIMIT / 2;
+    let prefix = r#"x{{ "y" }}"#.repeat(pairs);
     let argument = Value::input(ValuesPath::parse("tail"));
     for suffix in ["{{ . }}".to_owned(), "{{ . }}x".repeat(193)] {
         let source = prefix.clone() + &suffix;
         let output = run_capture(&source, &argument, State::new(Value::nil()))?;
-        let retained =
-            TextBuffer::immutable_text(output.parts.iter().take(128).cloned().collect::<Vec<_>>());
-        sim_assert_eq!(have: retained.exact_text(), want: Some("xy".repeat(64)));
+        let retained = TextBuffer::immutable_text(
+            output
+                .parts
+                .iter()
+                .take(OUTPUT_EVENT_LIMIT)
+                .cloned()
+                .collect::<Vec<_>>(),
+        );
+        sim_assert_eq!(have: retained.exact_text(), want: Some("xy".repeat(pairs)));
         sim_assert_eq!(have: output.exact_text(), want: None);
         assert!(output.inputs().contains(&ValuesPath::parse("tail")));
     }

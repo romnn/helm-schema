@@ -811,7 +811,12 @@ fn requirement_path_mapping_is_local_to_each_consumption() -> eyre::Result<()> {
     let victim = observations("{{ $_ := upper .Values.victim }}");
     let expected = consumptions.len() + victim.len();
     consumptions.extend(victim);
-    super::map_consumption_paths(&mut consumptions, &mut |path| path, false);
+    super::map_consumption_paths(
+        &mut consumptions,
+        &mut |path| path,
+        false,
+        &mut helm_schema_core::ValidityMapping::default(),
+    );
     sim_assert_eq!(have: consumptions.len(), want: expected);
     assert!(
         consumptions
@@ -1018,7 +1023,7 @@ fn shared_predicate_mapping_uses_a_fixed_measurement_ceiling() {
     for _ in 0..8 {
         predicate = Predicate::And(vec![predicate.clone(), predicate]);
     }
-    let guard = FrozenRequirementGuard::Predicate(predicate);
+    let guard = std::sync::Arc::new(FrozenRequirementGuard::Predicate(predicate));
     let mut memo = AHashMap::new();
     assert!(
         guard

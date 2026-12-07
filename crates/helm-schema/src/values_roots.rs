@@ -24,6 +24,8 @@ pub(crate) struct ValuesRoots {
     /// consumers use them only when a template explicitly evaluates the
     /// selected default as a program (for example, `tpl .Values.query .`).
     pub(crate) string_defaults: BTreeMap<String, String>,
+    /// Coalesced chart defaults document, when the composed `values.yaml` is a mapping.
+    pub(crate) defaults_document: Option<std::sync::Arc<serde_json::Value>>,
 }
 
 impl ValuesRoots {
@@ -31,6 +33,7 @@ impl ValuesRoots {
         let mut roots = Self::default();
 
         if let YamlValue::Mapping(mapping) = doc {
+            roots.defaults_document = Some(std::sync::Arc::new(yaml_to_json(doc)));
             for key in mapping.keys() {
                 let Some(key) = key.as_str() else {
                     continue;
@@ -87,6 +90,38 @@ fn collect_values_facts(
         current_path.push(key.to_string());
         collect_values_facts(child, current_path, explicit_paths, string_defaults);
         current_path.pop();
+    }
+}
+
+fn yaml_to_json(value: &YamlValue) -> serde_json::Value {
+    match value {
+        YamlValue::Null => serde_json::Value::Null,
+        YamlValue::Bool(flag) => serde_json::Value::Bool(*flag),
+        YamlValue::Number(number) => number
+            .as_i64()
+            .map(serde_json::Value::from)
+            .or_else(|| number.as_u64().map(serde_json::Value::from))
+            .or_else(|| {
+                number
+                    .as_f64()
+                    .and_then(serde_json::Number::from_f64)
+                    .map(serde_json::Value::Number)
+            })
+            .unwrap_or(serde_json::Value::Null),
+        YamlValue::String(text) => serde_json::Value::String(text.clone()),
+        YamlValue::Sequence(items) => {
+            serde_json::Value::Array(items.iter().map(yaml_to_json).collect())
+        }
+        YamlValue::Mapping(mapping) => {
+            let mut object = serde_json::Map::new();
+            for (key, child) in mapping {
+                if let Some(key) = key.as_str() {
+                    object.insert(key.to_owned(), yaml_to_json(child));
+                }
+            }
+            serde_json::Value::Object(object)
+        }
+        YamlValue::Tagged(tagged) => yaml_to_json(&tagged.value),
     }
 }
 

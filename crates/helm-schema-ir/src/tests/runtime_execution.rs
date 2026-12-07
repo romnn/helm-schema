@@ -272,9 +272,10 @@ fn live_string_slot_is_copied_at_call_consumption_and_emission() {
 
 #[test]
 fn text_budget_neighbors_preserve_prior_exact_text_and_widen_the_suffix() {
-    for count in [127, 128, 129] {
+    let limit = super::output::OUTPUT_EVENT_LIMIT;
+    for count in [limit - 1, limit, limit + 1] {
         let source = r#"{{ "x" }}"#.repeat(count);
-        let expected = if count <= 128 {
+        let expected = if count <= limit {
             Some("x".repeat(count))
         } else {
             None
@@ -1839,7 +1840,10 @@ mod observation_certainty {
     #[test]
     fn later_output_cap_does_not_rewrite_an_earlier_exact_observation() -> eyre::Result<()> {
         let db = IrAnalysisDb::new(&DefineIndex::new());
-        let source = format!("{{{{ \"earlier\" }}}}{}", r#"{{ "x" }}"#.repeat(129));
+        let source = format!(
+            "{{{{ \"earlier\" }}}}{}",
+            r#"{{ "x" }}"#.repeat(super::super::output::OUTPUT_EVENT_LIMIT)
+        );
         let execution = execute_document(&source, None, &db);
         let earlier = execution
             .sites()

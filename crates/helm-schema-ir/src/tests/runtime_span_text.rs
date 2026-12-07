@@ -232,7 +232,7 @@ fn dropped_observations_keep_even_an_earlier_literal_query_incomplete() {
     let span = Span::new(0, 4);
     let mut state = State::new(Value::nil());
     state.emit_bytes(span, None, "Kind");
-    for _ in 0..128 {
+    for _ in 0..super::output::OUTPUT_EVENT_LIMIT {
         state.emit_bytes(Span::new(10, 11), None, "X");
     }
     let execution = document(state);

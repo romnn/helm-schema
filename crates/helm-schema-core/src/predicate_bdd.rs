@@ -13,6 +13,14 @@ const MAX_BDD_WORK: usize = 16_384;
 const MAX_RESIDUAL_INPUT_DEPTH: usize = 512;
 const MAX_NORMAL_FORM_PATHS: usize = 256;
 const MAX_NORMAL_FORM_LITERALS: usize = 8_192;
+const MAX_PREDICATE_MEMO_ENTRIES: usize = 1 << 19;
+
+fn bounded_insert<K: Eq + Hash, V>(map: &mut AHashMap<K, V>, key: K, value: V) {
+    if map.len() >= MAX_PREDICATE_MEMO_ENTRIES {
+        map.clear();
+    }
+    map.insert(key, value);
+}
 
 /// Per-analysis cache for bounded Boolean predicate operations.
 #[derive(Debug, Default)]
@@ -60,7 +68,7 @@ impl PredicateMemo {
         }
         let key = predicate.clone();
         let normalized = normalize_with_memo(predicate, self);
-        self.normalized.borrow_mut().insert(key, normalized.clone());
+        bounded_insert(&mut self.normalized.borrow_mut(), key, normalized.clone());
         normalized
     }
 
@@ -104,9 +112,11 @@ impl PredicateMemo {
             tracing::debug!("widen exhausted predicate normalization");
         }
         let result = result?;
-        self.normal_forms
-            .borrow_mut()
-            .insert(predicate, result.clone());
+        bounded_insert(
+            &mut self.normal_forms.borrow_mut(),
+            predicate,
+            result.clone(),
+        );
         Some(result)
     }
 
@@ -129,7 +139,7 @@ impl PredicateMemo {
         let simplified = simplify_structure(predicate, self);
         if normalization_leaf(&simplified) {
             let feasible = simplified != Predicate::False;
-            self.feasibility.borrow_mut().insert(key, feasible);
+            bounded_insert(&mut self.feasibility.borrow_mut(), key, feasible);
             return feasible;
         }
         let normal_form = self
@@ -145,14 +155,12 @@ impl PredicateMemo {
             true
         } else if let Some(normalized) = normalize_literal_conjunction(&simplified) {
             let feasible = normalized != Predicate::False;
-            self.normal_forms
-                .borrow_mut()
-                .insert(simplified, normalized);
+            bounded_insert(&mut self.normal_forms.borrow_mut(), simplified, normalized);
             feasible
         } else {
             self.fallback_may_be_true(simplified)
         };
-        self.feasibility.borrow_mut().insert(key, feasible);
+        bounded_insert(&mut self.feasibility.borrow_mut(), key, feasible);
         feasible
     }
 
@@ -166,10 +174,11 @@ impl PredicateMemo {
             return entry.feasible;
         }
         let entry = feasible_simplified(&simplified);
-        self.fallback_feasibility
-            .borrow_mut()
-            .entry(simplified)
-            .or_insert(entry);
+        let mut cache = self.fallback_feasibility.borrow_mut();
+        if cache.len() >= MAX_PREDICATE_MEMO_ENTRIES {
+            cache.clear();
+        }
+        cache.entry(simplified).or_insert(entry);
         entry.feasible
     }
 
@@ -199,7 +208,7 @@ impl PredicateMemo {
             return *cached;
         }
         let implies = exact_implies(antecedent, consequent);
-        self.implications.borrow_mut().insert(key, implies);
+        bounded_insert(&mut self.implications.borrow_mut(), key, implies);
         implies
     }
 }
@@ -1560,16 +1569,16 @@ fn normalize_with_memo_checked(predicate: Predicate, memo: &PredicateMemo) -> (P
         } else {
             normalize_simplified_checked(predicate)
         };
-    memo.normal_forms
-        .borrow_mut()
-        .insert(key, normalized.clone());
+    bounded_insert(&mut memo.normal_forms.borrow_mut(), key, normalized.clone());
     if idempotent
         && !normalization_leaf(&normalized)
         && simplify_structure(normalized.clone(), memo) == normalized
     {
-        memo.idempotent_normal_forms
-            .borrow_mut()
-            .insert(normalized.clone());
+        let mut idempotent_forms = memo.idempotent_normal_forms.borrow_mut();
+        if idempotent_forms.len() >= MAX_PREDICATE_MEMO_ENTRIES {
+            idempotent_forms.clear();
+        }
+        idempotent_forms.insert(normalized.clone());
     }
     (normalized, idempotent)
 }
@@ -1743,6 +1752,9 @@ fn simplify_structure(predicate: Predicate, memo: &PredicateMemo) -> Predicate {
     let key = predicate.clone();
     let simplified = simplify_structure_uncached(predicate, memo);
     let mut cache = memo.simplified.borrow_mut();
+    if cache.len() >= MAX_PREDICATE_MEMO_ENTRIES {
+        cache.clear();
+    }
     cache.insert(key, simplified.clone());
     // Removing approximate factors leaves the exact entailment antecedent unchanged.
     cache

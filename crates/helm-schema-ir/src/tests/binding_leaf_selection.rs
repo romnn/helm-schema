@@ -12,10 +12,12 @@ use crate::observed_facts::CaptureKind;
 
 fn execute(source: &str) -> crate::value::DocumentExecution {
     let mut defines = DefineIndex::new();
+    // `fromYaml` yields an unresolved map truthiness (bare `{{ .Values.unknown }}` is exact:
+    // Go `fmt.Fprint` outputs `""` iff the value is the empty string).
     defines.add_file_source(
         "selection.tpl",
         indoc! {r#"
-        {{- define "unknown" -}}{{ .Values.unknown }}{{- end -}}
+        {{- define "unknown" -}}{{- if fromYaml .Values.unknown -}}yes{{- end -}}{{- end -}}
         {{- define "rooted" -}}{{ $.Values.child }}{{- end -}}
     "#},
     );

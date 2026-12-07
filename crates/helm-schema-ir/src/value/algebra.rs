@@ -312,13 +312,34 @@ impl Arena {
             coverage,
             capability: None,
             runtime: None,
+            string_check: None,
         });
         if let Some(key) = key {
-            self.exact_decisions
-                .borrow_mut()
-                .insert(key, Rc::downgrade(&test));
+            let mut exact = self.exact_decisions.borrow_mut();
+            let limit = self.exact_decisions_limit.get().max(4_096);
+            if exact.len() >= limit {
+                exact.retain(|_, weak| weak.strong_count() != 0);
+                self.exact_decisions_limit
+                    .set(exact.len().saturating_mul(2).max(4_096));
+            }
+            exact.insert(key, Rc::downgrade(&test));
         }
         test
+    }
+
+    /// A partial decision that evaluates to `true` whenever `subject` holds a Go `string`.
+    pub(super) fn string_check_decision(&self, subject: Rc<ValueNode>) -> Rc<FrozenTest> {
+        let id = self.next_decision.get();
+        self.next_decision.set(id + 1);
+        Rc::new(FrozenTest {
+            id,
+            when_true: Predicate::True,
+            when_false: Predicate::True,
+            coverage: Coverage::Partial,
+            capability: None,
+            runtime: None,
+            string_check: Some(subject),
+        })
     }
 }
 

@@ -7,6 +7,7 @@ use test_util::prelude::sim_assert_eq;
 use crate::analysis_db::IrAnalysisDb;
 use crate::losses::lost;
 use crate::value::Flow;
+use crate::value::output::OUTPUT_EVENT_LIMIT;
 use crate::value::tests::execute_document;
 
 #[test]
@@ -16,7 +17,11 @@ fn output_budget_neighbors_keep_exact_text_and_all_widened_dependencies() {
     use crate::value::{State, Value};
     use helm_schema_core::ValuesPath;
 
-    for count in [127, 128, 129] {
+    for count in [
+        OUTPUT_EVENT_LIMIT - 1,
+        OUTPUT_EVENT_LIMIT,
+        OUTPUT_EVENT_LIMIT + 1,
+    ] {
         let mut state = State::new(Value::nil());
         let paths = (0..count)
             .map(|index| ValuesPath::parse(&format!("items.{index}")))
@@ -34,10 +39,10 @@ fn output_budget_neighbors_keep_exact_text_and_all_widened_dependencies() {
         // Exact neighbors remain renderable; overflow keeps every influencing input.
         sim_assert_eq!(
             have: captured.exact_text(),
-            want: (count <= 128).then(|| "x".repeat(count)),
+            want: (count <= OUTPUT_EVENT_LIMIT).then(|| "x".repeat(count)),
             "count={count}"
         );
-        if count > 128 {
+        if count > OUTPUT_EVENT_LIMIT {
             sim_assert_eq!(have: captured.inputs(), want: paths);
         }
     }
@@ -94,7 +99,13 @@ fn joined_outputs_charge_only_the_selected_branch_and_keep_suffixes() -> eyre::R
     use crate::value::{Coverage, State, Value};
     use color_eyre::eyre::OptionExt as _;
     use std::rc::Rc;
-    for count in [63, 64, 127, 128, 129] {
+    for count in [
+        OUTPUT_EVENT_LIMIT / 2 - 1,
+        OUTPUT_EVENT_LIMIT / 2,
+        OUTPUT_EVENT_LIMIT - 1,
+        OUTPUT_EVENT_LIMIT,
+        OUTPUT_EVENT_LIMIT + 1,
+    ] {
         let initial = State::new(Value::nil());
         let predicate = helm_schema_core::Predicate::from(helm_schema_core::Guard::Truthy {
             path: helm_schema_core::ValuesPath::parse("a"),
@@ -121,10 +132,10 @@ fn joined_outputs_charge_only_the_selected_branch_and_keep_suffixes() -> eyre::R
         )
         .ok_or_eyre("compatible branches must join")?;
         for taken in [true, false] {
-            sim_assert_eq!(have: joined.output.as_value().under(&decision, taken).constant().cloned(), want: if count <= 128 {Some(GuardValue::String(if taken {"L"} else {"R"}.repeat(count)))} else {None});
+            sim_assert_eq!(have: joined.output.as_value().under(&decision, taken).constant().cloned(), want: if count <= OUTPUT_EVENT_LIMIT {Some(GuardValue::String(if taken {"L"} else {"R"}.repeat(count)))} else {None});
         }
         joined.output.bytes("!");
-        if count < 128 {
+        if count < OUTPUT_EVENT_LIMIT {
             sim_assert_eq!(have: joined.output.as_value().under(&decision, true).constant().cloned(), want: Some(GuardValue::String(format!("{}!", "L".repeat(count)))));
         }
     }
@@ -189,7 +200,8 @@ fn observation_union_keeps_full_branch_order_and_reserves_suffix_per_branch() ->
             .decision(condition.clone(), condition.negated(), Coverage::Exact);
     let mut yes = initial.fork(Rc::clone(&decision), true);
     let mut no = initial.fork(Rc::clone(&decision), false);
-    for index in 0..100 {
+    let prefix = OUTPUT_EVENT_LIMIT - 28;
+    for index in 0..prefix {
         yes.emit_bytes(helm_schema_syntax::Span::new(index, index + 1), None, "L");
         no.emit_bytes(helm_schema_syntax::Span::new(index, index + 1), None, "R");
     }
@@ -203,11 +215,11 @@ fn observation_union_keeps_full_branch_order_and_reserves_suffix_per_branch() ->
         &no,
     )
     .ok_or_eyre("compatible histories must join")?;
-    sim_assert_eq!(have: joined.text_sites.len(), want: 200);
-    for index in 100..128 {
+    sim_assert_eq!(have: joined.text_sites.len(), want: 2 * prefix);
+    for index in prefix..OUTPUT_EVENT_LIMIT {
         joined.emit_bytes(helm_schema_syntax::Span::new(index, index + 1), None, "!");
     }
-    sim_assert_eq!(have: joined.text_sites.len(), want: 228);
+    sim_assert_eq!(have: joined.text_sites.len(), want: 2 * prefix + 28);
     for branch in [&yes, &no] {
         let condition = branch.path_predicate();
         let ordinals = joined
@@ -220,15 +232,19 @@ fn observation_union_keeps_full_branch_order_and_reserves_suffix_per_branch() ->
             })
             .map(|site| site.ordinal)
             .collect::<Vec<_>>();
-        sim_assert_eq!(have: ordinals.len(), want: 128);
+        sim_assert_eq!(have: ordinals.len(), want: OUTPUT_EVENT_LIMIT);
         assert!(
             ordinals
                 .windows(2)
                 .all(|pair| matches!(pair, [first, second] if first < second))
         );
     }
-    joined.emit_bytes(helm_schema_syntax::Span::new(128, 129), None, "overflow");
-    sim_assert_eq!(have: joined.text_sites.len(), want: 228);
+    joined.emit_bytes(
+        helm_schema_syntax::Span::new(OUTPUT_EVENT_LIMIT, OUTPUT_EVENT_LIMIT + 1),
+        None,
+        "overflow",
+    );
+    sim_assert_eq!(have: joined.text_sites.len(), want: 2 * prefix + 28);
     Ok(())
 }
 
@@ -262,10 +278,12 @@ fn invocation_union_admits_a_suffix_only_on_branches_with_capacity() -> eyre::Re
             .decision(condition.clone(), condition.negated(), Coverage::Exact);
     let mut yes = initial.fork(Rc::clone(&decision), true);
     let mut no = initial.fork(Rc::clone(&decision), false);
-    for invocation in 0..128 {
+    let limit = OUTPUT_EVENT_LIMIT as u64;
+    let half = limit / 2;
+    for invocation in 0..limit {
         record(&mut yes, invocation);
     }
-    for invocation in 128..192 {
+    for invocation in limit..(limit + half) {
         record(&mut no, invocation);
     }
     let mut joined = State::join_branches(
@@ -278,16 +296,17 @@ fn invocation_union_admits_a_suffix_only_on_branches_with_capacity() -> eyre::Re
         &no,
     )
     .ok_or_eyre("invocation histories join")?;
-    sim_assert_eq!(have: joined.invocations.len(), want: 192);
-    record(&mut joined, 192);
-    sim_assert_eq!(have: joined.invocations.len(), want: 193);
+    let total = usize::try_from(limit + half)?;
+    sim_assert_eq!(have: joined.invocations.len(), want: total);
+    record(&mut joined, limit + half);
+    sim_assert_eq!(have: joined.invocations.len(), want: total + 1);
     let suffix = joined
         .invocations
         .iter()
-        .filter(|record| record.invocation == 192)
+        .filter(|record| record.invocation == limit + half)
         .map(|record| (record.ordinal, record.condition.clone()))
         .collect::<Vec<_>>();
-    sim_assert_eq!(have: suffix, want: vec![(192, no.path_predicate().into())]);
+    sim_assert_eq!(have: suffix, want: vec![(total, no.path_predicate().into())]);
     sim_assert_eq!(have: joined.fork(Rc::clone(&decision), true).invocations_complete(), want: false);
     sim_assert_eq!(have: joined.fork(decision, false).invocations_complete(), want: true);
     Ok(())
@@ -311,7 +330,7 @@ fn restricting_a_join_keeps_the_under_budget_output_and_observations_exact() -> 
     let span = helm_schema_syntax::Span::new(0, 1);
     let mut yes = initial.fork(Rc::clone(&decision), true);
     let mut no = initial.fork(Rc::clone(&decision), false);
-    for _ in 0..128 {
+    for _ in 0..OUTPUT_EVENT_LIMIT {
         yes.emit_bytes(span, None, "L");
     }
     no.emit_bytes(span, None, "R");

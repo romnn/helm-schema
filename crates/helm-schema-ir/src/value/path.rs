@@ -5,8 +5,12 @@
 //! differing link. Each link carries one of three kinds of condition, which stay separate:
 //!
 //! - [`LinkKind::Branch`]: a template branch was taken (reachability).
-//! - [`LinkKind::Survival`]: a check passed on the path. Helm rejects every document that failed
-//!   it, so survival refines values and feasibility but never appears in an exported guard.
+//! - [`LinkKind::Survival`]: a check passed in the current file. Helm rejects every document that
+//!   failed it, so survival refines values, feasibility, and this file's abort/survivor partition,
+//!   but never appears in an exported guard.
+//! - [`LinkKind::PriorSurvival`]: a survival link carried from an earlier file in the same chart
+//!   instance. It refines values and feasibility during execution, but never re-enters a later
+//!   file's abort/survivor partition (the earlier file already sealed its own abort proof).
 //!
 //! Analysis validity is not a link: it is a chain beside the path ([`super::validity`]), which
 //! facts conjoin once when they are recorded.
@@ -27,6 +31,7 @@ use super::{Coverage, DecisionEdge};
 pub(super) enum LinkKind {
     Branch,
     Survival,
+    PriorSurvival,
 }
 
 impl LinkKind {
@@ -34,7 +39,23 @@ impl LinkKind {
     pub(super) fn is_exported(self) -> bool {
         match self {
             Self::Branch => true,
-            Self::Survival => false,
+            Self::Survival | Self::PriorSurvival => false,
+        }
+    }
+
+    /// Whether the link represents a survival condition (either current-file or prior-file).
+    pub(super) fn is_survival(self) -> bool {
+        match self {
+            Self::Branch => false,
+            Self::Survival | Self::PriorSurvival => true,
+        }
+    }
+
+    /// Whether the link belongs to the current file's abort/survivor partition.
+    pub(super) fn in_file_survival(self) -> bool {
+        match self {
+            Self::Branch | Self::Survival => true,
+            Self::PriorSurvival => false,
         }
     }
 
@@ -60,6 +81,7 @@ pub(super) struct PathLink {
     parent: Path,
     edge: DecisionEdge,
     kind: LinkKind,
+    has_prior_survival: bool,
     depth: usize,
     /// The analysis validity active when this branch or survival link was evaluated.
     validity: super::validity::Heads,
@@ -174,11 +196,17 @@ impl Path {
         kind: LinkKind,
         validity: super::validity::Heads,
     ) -> Self {
+        let has_prior_survival = kind == LinkKind::PriorSurvival
+            || self
+                .head
+                .as_ref()
+                .is_some_and(|parent| parent.has_prior_survival);
         Self {
             head: Some(Rc::new(PathLink {
                 parent: self.clone(),
                 edge,
                 kind,
+                has_prior_survival,
                 depth: self.len() + 1,
                 validity,
                 guard: OnceCell::new(),
@@ -257,6 +285,7 @@ impl Path {
     }
 
     /// Every edge, whatever its kind, in root-to-leaf order.
+    #[cfg(test)]
     pub(super) fn edges(&self) -> Vec<DecisionEdge> {
         self.links()
             .into_iter()
@@ -338,18 +367,49 @@ impl Path {
         path
     }
 
-    /// The same conditions without the links of `kind`, or `None` when the path has none.
-    pub(super) fn without(&self, kind: LinkKind) -> Option<Self> {
+    /// The same conditions without survival links (current- or prior-file), or `None` when none exist.
+    pub(super) fn without_survivals(&self) -> Option<Self> {
         let links = self.links();
-        let first = links.iter().position(|link| link.kind == kind)?;
+        let first = links.iter().position(|link| link.kind.is_survival())?;
         let mut path = self.clone();
         path.truncate(first);
         for link in links.get(first..).unwrap_or_default() {
-            if link.kind != kind {
+            if !link.kind.is_survival() {
                 path.push_with_validity(link.edge.clone(), link.kind, link.validity.clone());
             }
         }
         Some(path)
+    }
+
+    /// Marks every current-file survival link as a prior-file survival for subsequent files.
+    pub(super) fn archive_survivals(&mut self) {
+        let links = self.links();
+        let Some(first) = links
+            .iter()
+            .position(|link| link.kind == LinkKind::Survival)
+        else {
+            return;
+        };
+        let mut path = self.clone();
+        path.truncate(first);
+        for link in links.get(first..).unwrap_or_default() {
+            let kind = if link.kind == LinkKind::Survival {
+                LinkKind::PriorSurvival
+            } else {
+                link.kind
+            };
+            path.push_with_validity(link.edge.clone(), kind, link.validity.clone());
+        }
+        *self = path;
+    }
+
+    /// Branches and current-file survivals only (excludes prior-file survivals).
+    pub(super) fn file_survival_edges(&self) -> Vec<DecisionEdge> {
+        self.links()
+            .into_iter()
+            .filter(|link| link.kind.in_file_survival())
+            .map(|link| link.edge.clone())
+            .collect()
     }
 }
 
@@ -424,6 +484,23 @@ impl Path {
     /// The possible predicate of the branches and survivals: what feasibility may assume.
     pub(super) fn feasible_predicate(&self) -> Predicate {
         self.predicate(View::Feasibility)
+    }
+
+    /// The possible predicate of branches and current-file survivals (excluding prior-file survivals).
+    pub(super) fn file_survival_predicate(&self) -> Predicate {
+        let Some(head) = self.head.as_ref() else {
+            return Predicate::True;
+        };
+        if !head.has_prior_survival {
+            return self.feasible_predicate();
+        }
+        Predicate::all(
+            self.links()
+                .into_iter()
+                .filter(|link| link.kind.in_file_survival())
+                .map(|link| link.edge.test.possible_predicate(link.edge.taken))
+                .collect(),
+        )
     }
 
     /// A proved sufficient condition for taking every exported (branch) link on this path.

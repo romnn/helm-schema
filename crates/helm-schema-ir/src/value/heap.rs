@@ -218,17 +218,27 @@ impl Heap {
     }
 
     pub(super) fn install(&mut self, id: ObjectId, object: ObjectVersion) {
-        if matches!(
-            object.data,
+        let has_widened_remainder = match &object.data {
             ObjectData::Widened {
                 inputs: _,
                 reachable: _,
-            } | ObjectData::Map {
+            }
+            | ObjectData::Map {
                 fields: _,
                 remainder: Remainder::Unknown { inputs: _ },
+            } => true,
+            ObjectData::Map {
+                fields: _,
+                remainder: Remainder::Layered(layers),
+            } => layers.unknown_inputs().is_some(),
+            ObjectData::Map {
+                fields: _,
+                remainder: Remainder::Closed | Remainder::Input | Remainder::Open,
             }
-        ) && self.version.input_paths.get(&id).is_some()
-        {
+            | ObjectData::Strings(_)
+            | ObjectData::Opaque { reachable: _ } => false,
+        };
+        if has_widened_remainder && self.version.input_paths.get(&id).is_some() {
             self.arena.widened_input.set(true);
         }
         self.advance(&HeapUpdate::Install {

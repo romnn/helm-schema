@@ -549,7 +549,7 @@
                 "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
               },
               {
-                "$ref": "#/definitions/values~1not~1anyOf~1:t+object"
+                "$ref": "#/definitions/values~1not~1:t"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride"
@@ -612,7 +612,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/values~1not~1anyOf~1:t+object"
+                "$ref": "#/definitions/values~1not~1:t"
               },
               {
                 "$ref": "#/definitions/constrains~1nameOverride"
@@ -1823,16 +1823,9 @@
         }
       ]
     },
-    "values/not/anyOf/:t+object": {
+    "values/not/:t": {
       "not": {
-        "anyOf": [
-          {
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/t"
-          }
-        ]
+        "$ref": "#/definitions/t"
       }
     }
   },

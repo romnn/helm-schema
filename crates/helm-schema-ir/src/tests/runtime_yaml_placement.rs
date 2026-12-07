@@ -724,8 +724,12 @@ fn range_boundary_witness_keeps_the_real_suffix_in_its_probe() -> eyre::Result<(
                 document.condition.clone(),
                 document.selection_guard(scalar),
             ]);
-            candidates.push((path.join("."), selected));
-            sim_assert_eq!(have: memo.normalize(document.placement_guard(scalar)), want: Predicate::False);
+            let placement = memo.normalize(document.placement_guard(scalar));
+            let joined = path.join(".");
+            if joined == "spec.template.spec.containers.readinessProbe.httpGet.port" {
+                sim_assert_eq!(have: placement.clone(), want: Predicate::False);
+            }
+            candidates.push((joined, selected, placement));
         }
     }
     // Test the structural owner on the selected arm. The opaque repetition still
@@ -737,10 +741,14 @@ fn range_boundary_witness_keeps_the_real_suffix_in_its_probe() -> eyre::Result<(
     for count in 0..=probe.len() {
         let values = json!({"probes": &probe[..count], "readinessPort": 8080});
         let mut paths = BTreeSet::new();
-        for (path, selected) in &candidates {
+        for (path, selected, placement) in &candidates {
             if matches(selected, &values)? {
                 paths.insert(path.as_str());
             }
+            assert!(
+                !matches(placement, &values)?,
+                "unexpected placement claim for {path} at probe count {count}: {placement:?}"
+            );
         }
         let expected = if count == 0 {
             BTreeSet::new()

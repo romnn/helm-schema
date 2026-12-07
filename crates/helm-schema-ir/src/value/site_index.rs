@@ -41,8 +41,13 @@ pub(super) struct SiteIndex {
 impl SiteIndex {
     pub(super) fn new(exits: &[Exit]) -> Self {
         let mut index = Self::default();
+        let mut seen_text = ahash::AHashSet::new();
+        let mut seen_values = ahash::AHashSet::new();
         for (exit, execution) in exits.iter().enumerate() {
             for (record, site) in execution.state.text_sites.iter().enumerate() {
+                if !seen_text.insert(std::ptr::from_ref(site)) {
+                    continue;
+                }
                 let ExecutedText {
                     program,
                     coverage_exact: _,
@@ -64,6 +69,9 @@ impl SiteIndex {
                     .push(SiteLocation::Text { exit, record });
             }
             for (record, site) in execution.state.sites.iter().enumerate() {
+                if !seen_values.insert(std::ptr::from_ref(site)) {
+                    continue;
+                }
                 let ExecutedSite {
                     program,
                     coverage_exact: _,

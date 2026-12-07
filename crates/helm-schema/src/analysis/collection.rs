@@ -41,6 +41,7 @@ pub(crate) fn analyze_charts(
         &parsed_defines,
         SymbolicPolicy {
             chart_default_strings: values_roots.string_defaults.clone(),
+            chart_defaults: values_roots.defaults_document.clone(),
             kubernetes_version: kubernetes_version.map(str::to_string),
             static_root_strings: std::collections::BTreeMap::new(),
         },

@@ -68,6 +68,12 @@ pub(super) enum TextTransform {
         pattern: String,
         replacement: String,
     },
+    /// A string round-tripped through `toYaml | fromYaml` or `toJson | fromJson`.
+    ///
+    /// Go's codecs replace invalid UTF-8 bytes (`>= 0x80`) with U+FFFD and YAML 1.1 normalizes
+    /// U+0085 (NEL) to `\n`, so byte-for-byte equality is not claimed, while ASCII delimiters
+    /// (`{`, `{{`) and emptiness are preserved identically.
+    CodecRoundTrip,
 }
 
 impl TextTransform {
@@ -84,7 +90,8 @@ impl TextTransform {
             | Self::RegexReplace {
                 pattern: _,
                 replacement: _,
-            } => false,
+            }
+            | Self::CodecRoundTrip => false,
         }
     }
 
@@ -113,7 +120,8 @@ impl TextTransform {
             | Self::RegexReplace {
                 pattern: _,
                 replacement: _,
-            } => return None,
+            }
+            | Self::CodecRoundTrip => return None,
             Self::Truncate(length) => {
                 let width = usize::try_from(length.unsigned_abs()).ok()?;
                 if *length < 0 {

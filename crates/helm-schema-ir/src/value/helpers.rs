@@ -219,7 +219,7 @@ impl Executor<'_> {
             namespace: state.namespace.id(),
             program,
         };
-        let recursive = state.calls.len() >= 8 || program.is_some() && state.calls.contains(&call);
+        let recursive = state.calls.len() >= 16 || program.is_some() && state.calls.contains(&call);
         state.enter_call(argument, target_validity);
         state.calls.push(call);
         match target {
@@ -230,14 +230,6 @@ impl Executor<'_> {
             HelperTarget::Program(program) if !recursive && program.syntax().is_some() => {
                 if function == "tpl" {
                     return self.execute_memoized_tpl(&program, state, argument);
-                }
-                // An execution summary can replace an empty prefix with one placeholder.
-                if program
-                    .syntax()
-                    .and_then(|syntax| syntax.text_term_bound)
-                    .is_some_and(|bound| bound < super::output::OUTPUT_EVENT_LIMIT)
-                {
-                    state.output.counter = None;
                 }
                 self.parsed_body(&program, state)
             }
@@ -264,15 +256,6 @@ impl Executor<'_> {
                     .then(|| arguments.first())
                     .flatten()
                     .filter(|_| function == "tpl");
-                // An unknown program is analyzed under the assumption that it writes nothing:
-                // facts recorded after it are claimed only where it holds no template action
-                // (ADR 0072 §2, §5). Helm executes it against its data argument alone, in a
-                // cloned template namespace (`engine.go` `tpl`, `include`), so the assumption
-                // belongs to the chart instance that argument (or else the executing file)
-                // belongs to. Where it cannot be stated, its effect is still an unknown write to
-                // what that argument reaches.
-                let assumed =
-                    program.is_some_and(|program| state.assume_action_free(program, argument));
                 let lost = match &target {
                     HelperTarget::Unknown if program.is_some() => {
                         lost!(OpaqueTpl, Opaque)
@@ -285,10 +268,28 @@ impl Executor<'_> {
                         lost!(HelperTarget)
                     }
                 };
-                let states = if !assumed && !read_only_inputs {
-                    super::operations::opaque_call(argument, arguments, state, lost)
-                } else {
+                // An unknown `tpl` program keeps the heap untouched and records its reach in the
+                // validity chain of the scopes its context can write (ADR 0072 §2, §5). Where no
+                // satisfiable atom can be stated, fall back to widening the subchart's `.Values`
+                // or `argument`'s full reach.
+                let write = program
+                    .map_or(super::state::OpaqueTplWrite::WidenArgument, |program| {
+                        state.write_opaque_tpl(program, argument, self.db)
+                    });
+                let states = if read_only_inputs {
                     vec![state]
+                } else {
+                    match write {
+                        super::state::OpaqueTplWrite::Retained => vec![state],
+                        super::state::OpaqueTplWrite::WidenInstanceValues => {
+                            super::operations::widen_instance_values(
+                                argument, arguments, state, lost,
+                            )
+                        }
+                        super::state::OpaqueTplWrite::WidenArgument => {
+                            super::operations::opaque_call(argument, arguments, state, lost)
+                        }
+                    }
                 };
                 states
                     .into_iter()
@@ -300,6 +301,494 @@ impl Executor<'_> {
                     .collect()
             }
         }
+    }
+}
+
+/// Extends `action_free` for an unknown `tpl` call over a ranged input collection (`collection.*`)
+/// whose chart-authored default programs are proved read-only and `define`-free.
+///
+/// Any member that is either template-action-free or literally equal to one of those proved
+/// read-only default programs cannot mutate the heap or template namespace when passed to `tpl`.
+pub(super) fn ranged_default_readonly_tpl_ok(
+    program: &Value,
+    action_free: &Predicate,
+    state: &State,
+    db: &crate::analysis_db::IrAnalysisDb,
+) -> Option<Predicate> {
+    let mut budget = 32_usize;
+    let mut branch_guards = Vec::new();
+    let member = ranged_tpl_member_within(program, &mut branch_guards, &mut budget)?;
+    if member.collection.segments().any(Segment::is_each_member) {
+        return None;
+    }
+    let mut wildcard = member.collection.clone();
+    wildcard.push_each_member();
+    if !ranged_collection_unchanged(state, &member, &wildcard) {
+        return None;
+    }
+    let taf = Predicate::from(Guard::MatchesValue {
+        path: member.collection.clone(),
+        pattern: helm_schema_core::ValuePattern::TemplateActionFree.into(),
+    });
+    if !taf_implies_ranged_action_free(state, &taf, member.member_path.as_ref(), action_free) {
+        return None;
+    }
+    // On a `toYaml` branch (e.g. the `!typeIs "string"` arm of `common.tplvalues.render`), string
+    // defaults cannot reach this branch whenever the active path proves the member is not a
+    // string; every non-string member in `safe_collection` must satisfy `TemplateActionFree`, so
+    // `toYaml` produces no template actions.
+    if member.yaml_serialized
+        && !active_path_excludes_string(state, &member.leaf_node, member.member_path.as_ref())
+    {
+        return None;
+    }
+    let readonly_defaults =
+        collect_readonly_ranged_defaults(state, db, &member, &wildcard, &branch_guards);
+    if readonly_defaults.is_empty() {
+        return None;
+    }
+    let safe_member = helm_schema_core::ValuePattern::AnyOf(vec![
+        helm_schema_core::ValuePattern::TemplateActionFree,
+        helm_schema_core::ValuePattern::StringEnum(readonly_defaults),
+    ]);
+    let safe_collection = helm_schema_core::ValuePattern::AnyOf(vec![
+        helm_schema_core::ValuePattern::TemplateActionFree,
+        helm_schema_core::ValuePattern::Object {
+            keys: Box::new(helm_schema_core::ValuePattern::Any),
+            values: Box::new(safe_member.clone()),
+        },
+        helm_schema_core::ValuePattern::Array {
+            prefix: Vec::new(),
+            items: Some(Box::new(safe_member)),
+        },
+    ]);
+    let safe = Predicate::from(Guard::MatchesValue {
+        path: member.collection,
+        pattern: safe_collection.into(),
+    });
+    if *action_free == taf {
+        return Some(safe);
+    }
+    Some(
+        state
+            .heap
+            .arena
+            .predicate_memo
+            .normalize(Predicate::Or(vec![action_free.clone(), safe])),
+    )
+}
+
+/// Extends `action_free` for an unknown `tpl` call over a concrete input path (directly or
+/// through `toYaml` / `quote`) whose chart-authored default string is proved read-only and
+/// `define`-free.
+pub(super) fn scalar_default_readonly_tpl_ok(
+    program: &Value,
+    action_free: &Predicate,
+    state: &State,
+    db: &crate::analysis_db::IrAnalysisDb,
+) -> Option<Predicate> {
+    let mut budget = 32_usize;
+    let (path, wrapped) = scalar_tpl_input_within(program, &mut budget)?;
+    if path.segments().any(Segment::is_each_member) {
+        return None;
+    }
+    if state
+        .heap
+        .version
+        .member_input_may_be_written(&path, super::heap_snapshot::MemberRead::Contents)
+    {
+        return None;
+    }
+    let (default_source, parsed) = db.chart_default_tpl_source(&path)?;
+    if !parsed.declarations.is_empty()
+        || parsed.error.is_some()
+        || parsed.inventory != crate::analysis_db::DefinitionInventory::Complete
+        || !super::write_footprint::program_is_read_only(&parsed.root, &state.namespace)
+    {
+        return None;
+    }
+    if wrapped && !default_source_actions_preserved_under_wrapping(default_source, &parsed) {
+        return None;
+    }
+    let exact_default = Predicate::from(Guard::Eq {
+        path,
+        value: GuardValue::String(default_source.to_owned()),
+    });
+    if *action_free == Predicate::False {
+        return Some(exact_default);
+    }
+    Some(
+        state
+            .heap
+            .arena
+            .predicate_memo
+            .normalize(Predicate::Or(vec![action_free.clone(), exact_default])),
+    )
+}
+
+fn default_source_actions_preserved_under_wrapping(
+    default_source: &str,
+    parsed: &ParsedTemplateSource,
+) -> bool {
+    if default_source
+        .bytes()
+        .any(|byte| byte.is_ascii_control() && byte != b'\n' && byte != b'\t')
+        || default_source.contains("{\n")
+        || default_source.contains("{\r")
+    {
+        return false;
+    }
+    let Some(syntax) = parsed.root.syntax() else {
+        return false;
+    };
+    syntax.actions.iter().all(|action| {
+        default_source
+            .get(action.span.start..action.span.end)
+            .is_some_and(|slice| {
+                !slice.bytes().any(|byte| {
+                    matches!(byte, b'"' | b'\\' | b'\n' | b'\r') || byte.is_ascii_control()
+                })
+            })
+    })
+}
+
+fn scalar_tpl_input_within(program: &Value, budget: &mut usize) -> Option<(ValuesPath, bool)> {
+    let next = budget.checked_sub(1)?;
+    *budget = next;
+    let ValueNode::Leaf(Leaf { datum, origin }) = program.node.as_ref() else {
+        return None;
+    };
+    if origin.derivation.is_none()
+        && let Some(path) = &origin.identity
+    {
+        return Some((path.clone(), false));
+    }
+    if let Some(derivation) = &origin.derivation
+        && matches!(
+            derivation.operation,
+            super::relationship::ValueOperation::Format(
+                super::relationship::TextFormat::String | super::relationship::TextFormat::Value
+            ) | super::relationship::ValueOperation::Copy
+        )
+    {
+        return scalar_tpl_input_within(&derivation.source.value, budget);
+    }
+    if let super::Datum::Text(text) = datum {
+        return scalar_tpl_text_input(text.term(), budget);
+    }
+    None
+}
+
+fn scalar_tpl_text_input(
+    term: &super::text::TextTerm,
+    budget: &mut usize,
+) -> Option<(ValuesPath, bool)> {
+    let next = budget.checked_sub(1)?;
+    *budget = next;
+    match term {
+        super::text::TextTerm::Resolved { term, literal: _ } => scalar_tpl_text_input(term, budget),
+        super::text::TextTerm::Yaml { value, pretty: _ }
+        | super::text::TextTerm::Quote { value } => {
+            let (path, _) = scalar_tpl_input_within(&value.value, budget)?;
+            Some((path, true))
+        }
+        super::text::TextTerm::Capture {
+            graph,
+            strip_marker: _,
+        } => {
+            let mut inner = None;
+            for part in &graph.parts {
+                match part.content() {
+                    super::TextPart::Frozen(value) if inner.is_none() => inner = Some(&value.value),
+                    super::TextPart::Bytes(bytes) if bytes.is_empty() => {}
+                    _ => return None,
+                }
+            }
+            scalar_tpl_input_within(inner?, budget)
+        }
+        super::text::TextTerm::Encoded {
+            value: _,
+            alphabet: _,
+        }
+        | super::text::TextTerm::Json {
+            value: _,
+            pretty: _,
+            escape_html: _,
+            literal: _,
+        }
+        | super::text::TextTerm::Tpl {
+            source: _,
+            result: _,
+        }
+        | super::text::TextTerm::Indent {
+            value: _,
+            width: _,
+            newline: _,
+        } => None,
+    }
+}
+
+fn ranged_collection_unchanged(
+    state: &State,
+    member: &RangedTplMember,
+    wildcard: &ValuesPath,
+) -> bool {
+    if state
+        .heap
+        .version
+        .member_input_may_be_written(wildcard, super::heap_snapshot::MemberRead::Contents)
+    {
+        return false;
+    }
+    let inputs = state.heap.arena.input_objects.borrow();
+    let mut query =
+        super::relationship::RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 128);
+    query.original_unchanged(&member.collection, &state.heap.version)
+        && member
+            .source_heap
+            .as_ref()
+            .is_none_or(|heap| query.original_unchanged(&member.collection, heap))
+}
+
+fn taf_implies_ranged_action_free(
+    state: &State,
+    taf: &Predicate,
+    member_path: Option<&ValuesPath>,
+    action_free: &Predicate,
+) -> bool {
+    state
+        .heap
+        .arena
+        .predicate_memo
+        .exactly_implies(taf, action_free)
+        || member_path.is_some_and(|member| {
+            let member_taf = Predicate::from(Guard::MatchesValue {
+                path: member.clone(),
+                pattern: helm_schema_core::ValuePattern::TemplateActionFree.into(),
+            });
+            state
+                .heap
+                .arena
+                .predicate_memo
+                .exactly_implies(&member_taf, action_free)
+                || super::text_actions::is_action_free_member_input(action_free, member)
+        })
+}
+
+fn collect_readonly_ranged_defaults(
+    state: &State,
+    db: &crate::analysis_db::IrAnalysisDb,
+    member: &RangedTplMember,
+    wildcard: &ValuesPath,
+    branch_guards: &[RangedBranchGuard],
+) -> Vec<String> {
+    let mut readonly_defaults = std::collections::BTreeSet::new();
+    for (_, default_source) in db.chart_default_programs_matching(&wildcard.encode()) {
+        if !member.yaml_serialized {
+            if member.strip_marker && default_source.contains("<no value>") {
+                continue;
+            }
+            let branch_ok = branch_guards.iter().all(|guard| match guard {
+                RangedBranchGuard::StringCheck(subject) => Rc::ptr_eq(subject, &member.leaf_node),
+                RangedBranchGuard::Predicate(predicate) => {
+                    if let Some(member_path) = &member.member_path {
+                        let equal = Predicate::from(Guard::Eq {
+                            path: member_path.clone(),
+                            value: GuardValue::String(default_source.to_owned()),
+                        });
+                        state
+                            .heap
+                            .arena
+                            .predicate_memo
+                            .exactly_implies(&equal, predicate)
+                    } else {
+                        *predicate == Predicate::True
+                    }
+                }
+            });
+            if !branch_ok {
+                continue;
+            }
+        }
+        let parsed = db.parsed_source(default_source, None, "gotpl");
+        if !parsed.declarations.is_empty()
+            || parsed.error.is_some()
+            || parsed.inventory != crate::analysis_db::DefinitionInventory::Complete
+        {
+            continue;
+        }
+        if super::write_footprint::program_is_read_only(&parsed.root, &state.namespace) {
+            readonly_defaults.insert(default_source.to_owned());
+        }
+    }
+    readonly_defaults.into_iter().collect()
+}
+
+fn active_path_excludes_string(
+    state: &State,
+    leaf_node: &Rc<ValueNode>,
+    member_path: Option<&ValuesPath>,
+) -> bool {
+    for link in state.active.links() {
+        let edge = link.edge();
+        if !edge.taken
+            && edge
+                .test
+                .string_check
+                .as_ref()
+                .is_some_and(|subject| Rc::ptr_eq(subject, leaf_node))
+        {
+            return true;
+        }
+        if let Some(member) = member_path {
+            let not_string = Predicate::from(Guard::TypeIs {
+                path: member.clone(),
+                schema_type: "string".to_owned(),
+            })
+            .negated();
+            let edge_pred = if edge.taken {
+                &edge.test.when_true
+            } else {
+                &edge.test.when_false
+            };
+            if edge.test.coverage == super::Coverage::Exact
+                && state
+                    .heap
+                    .arena
+                    .predicate_memo
+                    .exactly_implies(edge_pred, &not_string)
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+enum RangedBranchGuard {
+    Predicate(Predicate),
+    StringCheck(Rc<ValueNode>),
+}
+
+struct RangedTplMember {
+    collection: ValuesPath,
+    member_path: Option<ValuesPath>,
+    source_heap: Option<Rc<super::HeapVersion>>,
+    leaf_node: Rc<ValueNode>,
+    strip_marker: bool,
+    yaml_serialized: bool,
+}
+
+fn ranged_tpl_member_within(
+    program: &Value,
+    branch_guards: &mut Vec<RangedBranchGuard>,
+    budget: &mut usize,
+) -> Option<RangedTplMember> {
+    let next = budget.checked_sub(1)?;
+    *budget = next;
+    match program.node.as_ref() {
+        ValueNode::Select { decision, yes, no } => {
+            let saved = branch_guards.len();
+            if let Some(subject) = &decision.string_check {
+                branch_guards.push(RangedBranchGuard::StringCheck(Rc::clone(subject)));
+            } else {
+                branch_guards.push(RangedBranchGuard::Predicate(decision.when_true.clone()));
+            }
+            if let Some(found) = ranged_tpl_member_within(yes, branch_guards, budget) {
+                return Some(found);
+            }
+            branch_guards.truncate(saved);
+            branch_guards.push(RangedBranchGuard::Predicate(decision.when_false.clone()));
+            if let Some(found) = ranged_tpl_member_within(no, branch_guards, budget) {
+                return Some(found);
+            }
+            branch_guards.truncate(saved);
+            None
+        }
+        ValueNode::Leaf(Leaf { datum, origin }) => {
+            if origin.derivation.is_none()
+                && let Some(path) = &origin.identity
+                && path.segments().last().is_some_and(Segment::is_each_member)
+                && let Some(collection) = path.parent()
+            {
+                return Some(RangedTplMember {
+                    collection,
+                    member_path: Some(path.clone()),
+                    source_heap: None,
+                    leaf_node: Rc::clone(&program.node),
+                    strip_marker: false,
+                    yaml_serialized: false,
+                });
+            }
+            if let Some(derivation) = &origin.derivation {
+                match &derivation.operation {
+                    super::relationship::ValueOperation::Item(_) => {
+                        if let Some(collection) = derivation.source.identity() {
+                            return Some(RangedTplMember {
+                                collection: collection.clone(),
+                                member_path: None,
+                                source_heap: Some(Rc::clone(&derivation.source.heap)),
+                                leaf_node: Rc::clone(&program.node),
+                                strip_marker: false,
+                                yaml_serialized: false,
+                            });
+                        }
+                    }
+                    super::relationship::ValueOperation::Format(
+                        super::relationship::TextFormat::String
+                        | super::relationship::TextFormat::Value,
+                    )
+                    | super::relationship::ValueOperation::Copy => {
+                        return ranged_tpl_member_within(
+                            &derivation.source.value,
+                            branch_guards,
+                            budget,
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            if let super::Datum::Text(text) = datum {
+                return ranged_tpl_text_member(text.term(), branch_guards, budget);
+            }
+            None
+        }
+    }
+}
+
+fn ranged_tpl_text_member(
+    term: &super::text::TextTerm,
+    branch_guards: &mut Vec<RangedBranchGuard>,
+    budget: &mut usize,
+) -> Option<RangedTplMember> {
+    let next = budget.checked_sub(1)?;
+    *budget = next;
+    match term {
+        super::text::TextTerm::Resolved { term, literal: _ } => {
+            ranged_tpl_text_member(term, branch_guards, budget)
+        }
+        super::text::TextTerm::Yaml { value, pretty: _ } => {
+            let mut found = ranged_tpl_member_within(&value.value, branch_guards, budget)?;
+            found.yaml_serialized = true;
+            Some(found)
+        }
+        super::text::TextTerm::Capture {
+            graph,
+            strip_marker,
+        } => {
+            let mut inner = None;
+            for part in &graph.parts {
+                match part.content() {
+                    super::TextPart::Frozen(value) if inner.is_none() => inner = Some(&value.value),
+                    super::TextPart::Bytes(bytes) if bytes.is_empty() => {}
+                    _ => return None,
+                }
+            }
+            let mut found = ranged_tpl_member_within(inner?, branch_guards, budget)?;
+            found.strip_marker |= *strip_marker;
+            Some(found)
+        }
+        _ => None,
     }
 }
 

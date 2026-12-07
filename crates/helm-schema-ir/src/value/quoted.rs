@@ -282,7 +282,8 @@ impl LexicalState {
             | TextTransform::RegexReplace {
                 pattern: _,
                 replacement: _,
-            } => false,
+            }
+            | TextTransform::CodecRoundTrip => false,
         };
         if !preserves_word {
             return None;

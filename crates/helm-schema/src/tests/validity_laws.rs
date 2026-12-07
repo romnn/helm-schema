@@ -1751,3 +1751,1519 @@ fn a_serialized_type_error_cannot_execute_an_action_in_a_later_tpl() -> eyre::Re
         ],
     )
 }
+
+fn ranged_readonly_default_schema() -> eyre::Result<Value> {
+    let values = indoc::indoc! {r#"
+        flag: true
+        rbac:
+          create: true
+        files:
+          a.conf: |
+            {{- if .Values.flag }}
+            on
+            {{- end }}
+          b.conf: |
+            name={{ include "law.name" . }}
+    "#};
+    let helpers = indoc::indoc! {r#"
+        {{- define "law.name" -}}
+        {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
+        {{- end -}}
+        {{- define "law.render" -}}
+        {{- $value := typeIs "string" .value | ternary .value (.value | toYaml) }}
+        {{- if contains "{{" (toJson .value) }}
+          {{- tpl $value .context }}
+        {{- else }}
+          {{- $value }}
+        {{- end }}
+        {{- end -}}
+    "#};
+    // Reverse lexical order executes `cm.yaml` before `aa-rbac.yaml`.
+    let cm = indoc::indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: cfg
+        data:
+          {{- range $k, $v := .Values.files }}
+          {{ $k }}: |
+            {{- include "law.render" (dict "value" $v "context" $) | nindent 4 }}
+          {{- end }}
+    "#};
+    let rbac = indoc::indoc! {r"
+        {{- if .Values.rbac.create }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: rbac
+        {{- end }}
+    "};
+    super::r3b_laws::law_schema(&[
+        (
+            "Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: law
+                version: 0.1.0
+            "},
+        ),
+        ("values.yaml", values),
+        ("templates/_helpers.tpl", helpers),
+        ("templates/cm.yaml", cm),
+        ("templates/aa-rbac.yaml", rbac),
+    ])
+}
+
+/// Ranged `tpl` over chart-authored default programs that are proved read-only and `define`-free
+/// (including through `typeIs "string" | ternary $v ($v | toYaml)`) preserves downstream facts on
+/// defaults and plain overrides while still accepting repairing overrides, added keys, and
+/// non-string map overrides (verified against Helm 4.2.3).
+#[test]
+fn ranged_readonly_default_tpl_programs_preserve_downstream_facts() -> eyre::Result<()> {
+    let a_conf = indoc::indoc! {r"
+        {{- if .Values.flag }}
+        on
+        {{- end }}
+    "};
+    let b_conf = "name={{ include \"law.name\" . }}\n";
+    let schema = ranged_readonly_default_schema()?;
+    let defaults = json!({
+        "flag": true,
+        "rbac": {"create": true},
+        "files": {"a.conf": a_conf, "b.conf": b_conf},
+    });
+    let validator = jsonschema::validator_for(&schema)?;
+    let repair = r#"{{ $_ := set .Values "rbac" (dict "create" false) }}"#;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        ("defaults_bad_rbac", json!({"rbac": 123}), false),
+        (
+            "plain_override_bad_rbac",
+            json!({"files": {"a.conf": "plain"}, "rbac": 123}),
+            false,
+        ),
+        (
+            "repair_override_bad_rbac",
+            json!({"files": {"a.conf": repair}, "rbac": 123}),
+            true,
+        ),
+        (
+            "repair_added_key_bad_rbac",
+            json!({"files": {"extra.conf": repair}, "rbac": 123}),
+            true,
+        ),
+        (
+            "repair_nonstring_map_bad_rbac",
+            json!({"files": {"a.conf": {"k": repair}}, "rbac": 123}),
+            true,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// A subchart's conditional opaque `tpl` under an unlowerable `*.global.*` guard must not fall
+/// back to widening the shared `.Release` map and poisoning the root chart's `common.labels`-style
+/// `toJson`/`tpl` checks on defaults (verified against Helm 4.2.3).
+#[test]
+fn subchart_conditional_global_opaque_tpl_does_not_widen_shared_release() -> eyre::Result<()> {
+    let parent_chart = indoc::indoc! {r"
+        apiVersion: v2
+        name: parent
+        version: 0.1.0
+        dependencies:
+          - name: sub
+            version: 0.1.0
+            condition: sub.enabled
+    "};
+    let sub_chart = indoc::indoc! {r"
+        apiVersion: v2
+        name: sub
+        version: 0.1.0
+    "};
+    let root_tpl = indoc::indoc! {r#"
+        {{- $labels := dict "instance" .Release.Name "managed" .Release.Service }}
+        {{- if contains "{{" (toJson $labels) }}
+          {{- $_ := tpl (toYaml $labels) $ }}
+        {{- end }}
+        {{- if .Values.networkPolicy.enabled }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: root
+        {{- end }}
+    "#};
+    let sub_tpl = indoc::indoc! {r#"
+        {{- if .Values.global.flag }}
+        {{- $_ := tpl (join "" .Values.parts) $ }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: sub
+    "#};
+    let schema = super::r3b_laws::law_schema(&[
+        ("Chart.yaml", parent_chart),
+        (
+            "values.yaml",
+            indoc::indoc! {r"
+                global:
+                  flag: false
+                networkPolicy:
+                  enabled: true
+                sub:
+                  enabled: true
+            "},
+        ),
+        ("templates/root.yaml", root_tpl),
+        ("charts/sub/Chart.yaml", sub_chart),
+        ("charts/sub/values.yaml", "parts: []\n"),
+        ("charts/sub/templates/sub.yaml", sub_tpl),
+    ])?;
+    let defaults = json!({
+        "global": {"flag": false},
+        "networkPolicy": {"enabled": true},
+        "sub": {"enabled": true, "parts": []},
+    });
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        ("defaults_bad_np", json!({"networkPolicy": "bad"}), false),
+        (
+            "global_flag_empty_parts_bad_np",
+            json!({"global": {"flag": true}, "networkPolicy": "bad"}),
+            false,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// Exhausting `CallAlternatives` on a pure read-only function in a subchart must not widen the
+/// shared `.Release` map (verified against Helm 4.2.3).
+#[test]
+fn call_alternatives_on_readonly_function_does_not_widen_shared_release() -> eyre::Result<()> {
+    let parent_chart = indoc::indoc! {r"
+        apiVersion: v2
+        name: parent
+        version: 0.1.0
+        dependencies:
+          - name: sub
+            version: 0.1.0
+            condition: sub.enabled
+    "};
+    let sub_chart = indoc::indoc! {r"
+        apiVersion: v2
+        name: sub
+        version: 0.1.0
+    "};
+    let root_tpl = indoc::indoc! {r#"
+        {{- $labels := dict "instance" .Release.Name }}
+        {{- if contains "{{" (toJson $labels) }}
+          {{- $_ := tpl (toYaml $labels) $ }}
+        {{- end }}
+        {{- if .Values.target.enabled }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: root
+        {{- end }}
+    "#};
+    let sub_tpl = indoc::indoc! {r#"
+        {{- $s := printf "%s-%s-%s-%s-%s-%s-%s-%s" (ternary "a" "b" .Values.f1) (ternary "a" "b" .Values.f2) (ternary "a" "b" .Values.f3) (ternary "a" "b" .Values.f4) (ternary "a" "b" .Values.f5) (ternary "a" "b" .Values.f6) (ternary "a" "b" .Values.f7) (ternary "a" "b" .Values.f8) }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: {{ $s }}
+    "#};
+    let schema = super::r3b_laws::law_schema(&[
+        ("Chart.yaml", parent_chart),
+        (
+            "values.yaml",
+            indoc::indoc! {r"
+                target:
+                  enabled: true
+                sub:
+                  enabled: true
+            "},
+        ),
+        ("templates/root.yaml", root_tpl),
+        ("charts/sub/Chart.yaml", sub_chart),
+        (
+            "charts/sub/values.yaml",
+            indoc::indoc! {r"
+                f1: true
+                f2: true
+                f3: true
+                f4: true
+                f5: true
+                f6: true
+                f7: true
+                f8: true
+            "},
+        ),
+        ("charts/sub/templates/sub.yaml", sub_tpl),
+    ])?;
+    let defaults = json!({
+        "target": {"enabled": true},
+        "sub": {
+            "enabled": true,
+            "f1": true, "f2": true, "f3": true, "f4": true,
+            "f5": true, "f6": true, "f7": true, "f8": true,
+        },
+    });
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        ("defaults_bad_target", json!({"target": "bad"}), false),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// An unquoted `tpl` over a dependency's `.Values.global.*` path projects the `action_free`
+/// guard onto both root `global.*` and subchart `sub.global.*` sources (verified against Helm 4.2.3).
+#[test]
+fn dependency_global_tpl_validity_projects_ancestor_sources() -> eyre::Result<()> {
+    let parent_chart = indoc::indoc! {r"
+        apiVersion: v2
+        name: parent
+        version: 0.1.0
+        dependencies:
+          - name: sub
+            version: 0.1.0
+            condition: sub.enabled
+    "};
+    let sub_chart = indoc::indoc! {r"
+        apiVersion: v2
+        name: sub
+        version: 0.1.0
+    "};
+    let sub_tpl = indoc::indoc! {r"
+        {{- if .Values.global.existingSecret }}
+        {{- $_ := tpl .Values.global.existingSecret $ }}
+        {{- end }}
+        {{- if .Values.target.enabled }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: sub
+        {{- end }}
+    "};
+    let schema = super::r3b_laws::law_schema(&[
+        ("Chart.yaml", parent_chart),
+        (
+            "values.yaml",
+            indoc::indoc! {r"
+                global: {}
+                sub:
+                  enabled: true
+            "},
+        ),
+        ("charts/sub/Chart.yaml", sub_chart),
+        (
+            "charts/sub/values.yaml",
+            indoc::indoc! {r"
+                target:
+                  enabled: true
+            "},
+        ),
+        ("charts/sub/templates/sub.yaml", sub_tpl),
+    ])?;
+    let defaults = json!({
+        "global": {},
+        "sub": {
+            "enabled": true,
+            "target": {"enabled": true},
+        },
+    });
+    let action = r#"{{- $_ := set .Values "target" (dict "enabled" true) -}}"#;
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        (
+            "bad_target_rejected",
+            json!({"sub": {"target": "bad"}}),
+            false,
+        ),
+        (
+            "plain_global_secret_bad_target_rejected",
+            json!({"global": {"existingSecret": "plain"}, "sub": {"target": "bad"}}),
+            false,
+        ),
+        (
+            "root_global_action_repairs",
+            json!({"global": {"existingSecret": action}, "sub": {"target": "bad"}}),
+            true,
+        ),
+        (
+            "sub_global_action_repairs",
+            json!({"sub": {"global": {"existingSecret": action}, "target": "bad"}}),
+            true,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// Ranging over a guarded parenthesized `.Values.global.*` selector keeps the range's non-empty
+/// guard and projects `action_free` across both root and subchart global sources (verified against
+/// Helm 4.2.3).
+#[test]
+fn range_over_guarded_global_selector_keeps_range_guard() -> eyre::Result<()> {
+    let parent_chart = indoc::indoc! {r"
+        apiVersion: v2
+        name: parent
+        version: 0.1.0
+        dependencies:
+          - name: sub
+            version: 0.1.0
+            condition: sub.enabled
+    "};
+    let sub_chart = indoc::indoc! {r"
+        apiVersion: v2
+        name: sub
+        version: 0.1.0
+    "};
+    let sub_tpl = indoc::indoc! {r"
+        {{- range (($.Values.global).pullSecrets) }}
+        {{- $_ := tpl . $ }}
+        {{- end }}
+        {{- if .Values.target.enabled }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: sub
+        {{- end }}
+    "};
+    let schema = super::r3b_laws::law_schema(&[
+        ("Chart.yaml", parent_chart),
+        (
+            "values.yaml",
+            indoc::indoc! {r"
+                global: {}
+                sub:
+                  enabled: true
+            "},
+        ),
+        ("charts/sub/Chart.yaml", sub_chart),
+        (
+            "charts/sub/values.yaml",
+            indoc::indoc! {r"
+                target:
+                  enabled: true
+            "},
+        ),
+        ("charts/sub/templates/sub.yaml", sub_tpl),
+    ])?;
+    let defaults = json!({
+        "global": {},
+        "sub": {
+            "enabled": true,
+            "target": {"enabled": true},
+        },
+    });
+    let action = r#"{{- $_ := set .Values "target" (dict "enabled" true) -}}"#;
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        (
+            "bad_target_rejected",
+            json!({"sub": {"target": "bad"}}),
+            false,
+        ),
+        (
+            "root_global_pull_secret_action_repairs",
+            json!({"global": {"pullSecrets": [action]}, "sub": {"target": "bad"}}),
+            true,
+        ),
+        (
+            "sub_global_pull_secret_action_repairs",
+            json!({"sub": {"global": {"pullSecrets": [action]}, "target": "bad"}}),
+            true,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// A scalar chart default containing a read-only `{{ ... }}` action rendered through `toYaml | tpl`
+/// preserves downstream constraints on defaults while accepting mutating user overrides (verified
+/// against Helm 4.2.3).
+#[test]
+fn scalar_default_to_yaml_readonly_tpl_stays_valid_on_defaults() -> eyre::Result<()> {
+    let defaults = json!({
+        "config": "key: {{ .Release.Name }}\n",
+        "target": {"enabled": true},
+    });
+    let template = indoc::indoc! {r"
+        {{- $_ := tpl (.Values.config | toYaml) . }}
+        {{- if .Values.target.enabled }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: cm
+        {{- end }}
+    "};
+    let action = r#"{{- $_ := set .Values "target" (dict "enabled" true) -}}"#;
+    assert_cases(
+        &defaults,
+        template,
+        &[
+            ("defaults_valid", json!({}), true),
+            (
+                "defaults_bad_target_rejected",
+                json!({"target": "bad"}),
+                false,
+            ),
+            (
+                "plain_config_bad_target_rejected",
+                json!({"config": "plain", "target": "bad"}),
+                false,
+            ),
+            (
+                "action_config_repairs_bad_target",
+                json!({"config": action, "target": "bad"}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// A subchart's defaults-active `ok: None` `tpl` confined to its own scope widens only that
+/// subchart's own `.Values` subtree without poisoning shared `.Release` or appending a
+/// defaults-false validity atom onto `sub`'s validity chain, so root templates reading
+/// `.Release.Name` (Bitnami `common.labels.standard`) and root templates also reading
+/// `.Values.sub.enabled` keep their downstream root requirements (matching `validity_scopes`'s
+/// subchart isolation boundary).
+#[test]
+fn subchart_defaults_active_unknown_tpl_does_not_poison_root_release_labels() -> eyre::Result<()> {
+    let parent_chart = indoc::indoc! {r"
+        apiVersion: v2
+        name: parent
+        version: 0.1.0
+        dependencies:
+          - name: sub
+            version: 0.1.0
+            condition: sub.enabled
+    "};
+    let sub_chart = indoc::indoc! {r"
+        apiVersion: v2
+        name: sub
+        version: 0.1.0
+    "};
+    let sub_helpers = indoc::indoc! {r#"
+        {{- define "sub.cfg" -}}
+        a: {{ .Values.val }}
+        {{- end -}}
+    "#};
+    let sub_tpl = indoc::indoc! {r#"
+        {{- range $k, $v := (include "sub.cfg" . | fromYaml) }}
+        {{- $_ := tpl ($v | toString) $ }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: sub
+    "#};
+    let root_tpl = indoc::indoc! {r#"
+        {{- $labels := dict "instance" .Release.Name }}
+        {{- if contains "{{" (toJson $labels) }}
+          {{- $_ := tpl (toYaml $labels) $ }}
+        {{- end }}
+        {{- if .Values.target.enabled }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: root
+        data:
+          sub: {{ .Values.sub.enabled }}
+        {{- end }}
+    "#};
+    let schema = super::r3b_laws::law_schema(&[
+        ("Chart.yaml", parent_chart),
+        (
+            "values.yaml",
+            indoc::indoc! {r"
+                target:
+                  enabled: true
+                sub:
+                  enabled: true
+            "},
+        ),
+        ("templates/root.yaml", root_tpl),
+        ("charts/sub/Chart.yaml", sub_chart),
+        ("charts/sub/values.yaml", "val: hello\n"),
+        ("charts/sub/templates/_helpers.tpl", sub_helpers),
+        ("charts/sub/templates/sub.yaml", sub_tpl),
+    ])?;
+    let defaults = json!({
+        "target": {"enabled": true},
+        "sub": {"enabled": true, "val": "hello"},
+    });
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        (
+            "defaults_bad_target_rejected",
+            json!({"target": "bad"}),
+            false,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// `regexReplaceAll` with a brace-free literal replacement cannot synthesize a template action
+/// opener `{{` from an action-free subject, so `tpl` on the result stays valid under
+/// `AssumedActionFree` on the subject (verified against Helm 4.2.3).
+#[test]
+fn regex_replace_without_brace_stays_action_free() -> eyre::Result<()> {
+    let tpl = indoc::indoc! {r#"
+        {{- $s := regexReplaceAll "z" .Values.prefix "b" }}
+        {{- $_ := tpl $s . }}
+        {{- if .Values.target.enabled }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: cm
+        {{- end }}
+    "#};
+    let schema = super::r3b_laws::law_schema(&[
+        (
+            "Chart.yaml",
+            indoc::indoc! {r"
+                apiVersion: v2
+                name: lawa
+                version: 0.1.0
+            "},
+        ),
+        (
+            "values.yaml",
+            indoc::indoc! {r"
+                prefix: foo
+                target:
+                  enabled: true
+            "},
+        ),
+        ("templates/a.yaml", tpl),
+    ])?;
+    let defaults = json!({"prefix": "foo", "target": {"enabled": true}});
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        (
+            "action_free_prefix_bad_target_rejected",
+            json!({"target": "bad"}),
+            false,
+        ),
+        (
+            "tpl_prefix_mutates_and_repairs_bad_target",
+            json!({
+                "prefix": r#"{{ $_ := set .Values "target" (dict "enabled" true) }}"#,
+                "target": "bad",
+            }),
+            true,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// A `certain_flow_abort` proof whose aborting arms run before a later `tpl` on a surviving
+/// `Normal` exit must not inherit that later `tpl`'s validity atom (verified against Helm 4.2.3).
+#[test]
+fn certain_flow_abort_not_polluted_by_later_tpl_on_surviving_exit() -> eyre::Result<()> {
+    let tpl = indoc::indoc! {r#"
+        {{- if eq .Values.mode "bad" }}
+          {{- if regexMatch (printf "^%s$" .Values.mode) (toJson .Capabilities) }}
+            {{- fail "arm1" }}
+          {{- else }}
+            {{- fail "arm2" }}
+          {{- end }}
+        {{- end }}
+        {{- $_ := tpl .Values.custom . }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: cm
+    "#};
+    let schema = super::r3b_laws::law_schema(&[
+        (
+            "Chart.yaml",
+            indoc::indoc! {r"
+                apiVersion: v2
+                name: lawd
+                version: 0.1.0
+            "},
+        ),
+        (
+            "values.yaml",
+            indoc::indoc! {r"
+                mode: a
+                custom: hello
+            "},
+        ),
+        ("templates/d.yaml", tpl),
+    ])?;
+    let defaults = json!({"mode": "a", "custom": "hello"});
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        (
+            "earlier_certain_abort_rejects_even_with_action_in_later_tpl",
+            json!({"mode": "bad", "custom": "{{ .Release.Name }}"}),
+            false,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// Repeated nil-strict map consumers on the same operand (such as `or (dig ...) (dig ...)`)
+/// disjoin a first-call guard that does not mention the operand with a second-call guard gated on
+/// `TypeIs(operand, "object")`. Specializing the disjunction under `Absent(operand)` preserves
+/// the first call's absence abort instead of dropping it (verified against Helm 4.2.3).
+#[test]
+fn repeated_map_argument_retains_absence_abort_from_first_call() -> eyre::Result<()> {
+    let tpl = indoc::indoc! {r#"
+        {{- if .Values.enabled }}
+        {{- if or (dig "a" "x" "" .Values.cfg) (dig "a" "y" "" .Values.cfg) }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: cm
+        {{- end }}
+        {{- end }}
+    "#};
+    let schema = super::r3b_laws::law_schema(&[
+        (
+            "Chart.yaml",
+            indoc::indoc! {r"
+                apiVersion: v2
+                name: lawb
+                version: 0.1.0
+            "},
+        ),
+        (
+            "values.yaml",
+            indoc::indoc! {r#"
+                enabled: true
+                cfg:
+                  a:
+                    x: ""
+            "#},
+        ),
+        ("templates/b.yaml", tpl),
+    ])?;
+    let defaults = json!({"enabled": true, "cfg": {"a": {"x": ""}}});
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        ("cfg_deleted_rejected", json!({"cfg": null}), false),
+        ("cfg_string_rejected", json!({"cfg": "bad"}), false),
+        (
+            "disabled_cfg_deleted_valid",
+            json!({"enabled": false, "cfg": null}),
+            true,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// Long Kubernetes manifests (>128 output terms with many optional blocks, both loop-free and
+/// with symbolic `range` loops) preserve tail Kubernetes destination constraints without
+/// triggering `OutputBound[OutputTerms]` or `OutputBound[BudgetNodes]` (verified against Helm
+/// 4.2.3).
+fn long_deployment_chart(with_range: bool) -> eyre::Result<(vfs::VfsPath, Value)> {
+    use std::fmt::Write as _;
+
+    let mut values_yaml = String::new();
+    let mut defaults_map = serde_json::Map::new();
+    let mut optional_env = String::new();
+    for index in 0..75 {
+        writeln!(values_yaml, "opt{index}: false")?;
+        writeln!(values_yaml, "val{index}: \"v{index}\"")?;
+        defaults_map.insert(format!("opt{index}"), json!(false));
+        defaults_map.insert(format!("val{index}"), json!(format!("v{index}")));
+        optional_env.push_str(&indoc::formatdoc! {"
+            {{{{- if .Values.opt{index} }}}}
+                    - name: OPT_{index}
+                      value: {{{{ .Values.val{index} | quote }}}}
+            {{{{- end }}}}
+        "});
+    }
+    values_yaml.push_str(indoc::indoc! {"
+        extraArgs: {}
+        affinity: {}
+        enableServiceLinks: true
+        tailLabel: ok
+    "});
+    defaults_map.insert("extraArgs".to_owned(), json!({}));
+    defaults_map.insert("affinity".to_owned(), json!({}));
+    defaults_map.insert("enableServiceLinks".to_owned(), json!(true));
+    defaults_map.insert("tailLabel".to_owned(), json!("ok"));
+    let range_block = if with_range {
+        indoc::indoc! {"
+            |        args:
+            |        {{- range $k, $v := .Values.extraArgs }}
+            |        - --{{ $k }}={{ $v }}
+            |        {{- end }}
+        "}
+        .replace('|', "")
+    } else {
+        String::new()
+    };
+    let deployment = indoc::formatdoc! {"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: law
+        spec:
+          selector:
+            matchLabels:
+              app: law
+          template:
+            metadata:
+              labels:
+                app: law
+            spec:
+              containers:
+              - name: main
+                image: busybox:1.36
+                env:
+                - name: BASE
+                  value: \"0\"
+        {optional_env}{range_block}      {{{{- with .Values.affinity }}}}
+              affinity:
+                {{{{- toYaml . | nindent 8 }}}}
+              {{{{- end }}}}
+              enableServiceLinks: {{{{ .Values.enableServiceLinks }}}}
+              schedulerName: {{{{ upper .Values.tailLabel | quote }}}}
+    "};
+    let chart_dir = vfs::VfsPath::new(vfs::MemoryFS::new());
+    test_util::write(
+        &chart_dir.join("Chart.yaml")?,
+        indoc::indoc! {"
+            apiVersion: v2
+            name: law-outbound
+            version: 0.1.0
+        "},
+    )?;
+    test_util::write(&chart_dir.join("values.yaml")?, &values_yaml)?;
+    test_util::write(&chart_dir.join("templates/deployment.yaml")?, &deployment)?;
+    Ok((chart_dir, Value::Object(defaults_map)))
+}
+
+#[test]
+fn long_deployment_with_many_optional_blocks_keeps_tail_k8s_constraints() -> eyre::Result<()> {
+    let bundle = test_util::workspace_testdata().join("provider-bundle");
+    let crds = bundle.join("crds-catalog-cache");
+    for with_range in [false, true] {
+        let (chart_dir, defaults) = long_deployment_chart(with_range)?;
+        let session = crate::AnalysisSession::new(crate::GenerateOptions {
+            chart_source: chart_dir.into(),
+            include_tests: false,
+            include_subchart_values: true,
+            values_files: Vec::new(),
+            infer_required: false,
+            emission: crate::generation::SchemaProfile::default().into(),
+            authoring: crate::generation::AuthoringPolicy {
+                declared_types: crate::generation::DeclaredTypes::Annotate,
+                ..Default::default()
+            },
+            provider: crate::provider::ProviderOptions {
+                k8s_versions: vec!["v1.29.0-standalone-strict".to_owned()],
+                k8s_schema_cache_dir: Some(bundle.join("kubernetes-json-schema-cache")),
+                crd_catalog_cache_dir: Some(crds.clone()),
+                crd_override_dir: Some(crds.clone()),
+                allow_net: false,
+                ..Default::default()
+            },
+        });
+        let schema = session.emit(crate::output::EmitRequest {
+            reference_policy: crate::output::ReferencePolicy::SelfContained,
+            output: crate::output::OutputPipelineOptions {
+                strip_descriptions: false,
+                minimize: true,
+                definition_names: crate::output::DefinitionNames::Source,
+            },
+        })?;
+        let validator = jsonschema::validator_for(&schema)?;
+        let cases = [
+            ("defaults_valid", json!({}), true),
+            ("affinity_bool_rejected", json!({"affinity": true}), false),
+            (
+                "enable_service_links_int_rejected",
+                json!({"enableServiceLinks": 0}),
+                false,
+            ),
+            ("tail_label_int_rejected", json!({"tailLabel": 42}), false),
+        ];
+        let have = cases
+            .iter()
+            .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+            .collect::<Vec<_>>();
+        let want = cases
+            .iter()
+            .map(|(label, _, renders)| (*label, *renders))
+            .collect::<Vec<_>>();
+        sim_assert_eq!(have: have, want: want, "with_range={with_range}\n{schema:#}");
+    }
+    Ok(())
+}
+
+fn k8s_provider_schema(files: &[(&str, &str)]) -> eyre::Result<Value> {
+    let bundle = test_util::workspace_testdata().join("provider-bundle");
+    let crds = bundle.join("crds-catalog-cache");
+    let root = vfs::VfsPath::new(vfs::MemoryFS::new());
+    for (relative, contents) in files {
+        let path = root.join(relative)?;
+        path.parent().create_dir_all()?;
+        path.create_file()?.write_all(contents.as_bytes())?;
+    }
+    let session = crate::AnalysisSession::new(crate::GenerateOptions {
+        chart_source: root.into(),
+        include_tests: false,
+        include_subchart_values: true,
+        values_files: Vec::new(),
+        infer_required: false,
+        emission: crate::generation::SchemaProfile::default().into(),
+        authoring: crate::generation::AuthoringPolicy {
+            declared_types: crate::generation::DeclaredTypes::Annotate,
+            ..Default::default()
+        },
+        provider: crate::provider::ProviderOptions {
+            k8s_versions: vec!["v1.29.0-standalone-strict".to_owned()],
+            k8s_schema_cache_dir: Some(bundle.join("kubernetes-json-schema-cache")),
+            crd_catalog_cache_dir: Some(crds.clone()),
+            crd_override_dir: Some(crds),
+            allow_net: false,
+            ..Default::default()
+        },
+    });
+    Ok(session.emit(crate::output::EmitRequest {
+        reference_policy: crate::output::ReferencePolicy::SelfContained,
+        output: crate::output::OutputPipelineOptions {
+            strip_descriptions: false,
+            minimize: true,
+            definition_names: crate::output::DefinitionNames::Source,
+        },
+    })?)
+}
+
+fn optional_tplvalues_render_chart() -> eyre::Result<Value> {
+    k8s_provider_schema(&[
+        (
+            "Chart.yaml",
+            indoc::indoc! {r"
+                apiVersion: v2
+                name: parent
+                version: 0.1.0
+                dependencies:
+                  - name: sub
+                    version: 0.1.0
+                    condition: sub.enabled
+            "},
+        ),
+        (
+            "values.yaml",
+            indoc::indoc! {r"
+                serviceAccount:
+                  create: true
+                  name: my-sa
+                cmName: my-cm
+                commonLabels: {}
+                sub:
+                  enabled: true
+            "},
+        ),
+        (
+            "templates/_helpers.tpl",
+            indoc::indoc! {r#"
+                {{- define "law.tplvalues.render" -}}
+                {{- $value := typeIs "string" .value | ternary .value (.value | toYaml) }}
+                {{- if contains "{{" (toJson .value) }}
+                  {{- tpl $value .context }}
+                {{- else }}
+                  {{- $value }}
+                {{- end }}
+                {{- end -}}
+            "#},
+        ),
+        (
+            "templates/serviceaccount.yaml",
+            indoc::indoc! {r#"
+                {{- if .Values.serviceAccount.create }}
+                apiVersion: v1
+                kind: ServiceAccount
+                metadata:
+                  name: {{ .Values.serviceAccount.name }}
+                  {{- if .Values.commonLabels }}
+                  labels: {{- include "law.tplvalues.render" (dict "value" .Values.commonLabels "context" $) | nindent 4 }}
+                  {{- end }}
+                {{- end }}
+            "#},
+        ),
+        (
+            "templates/cm.yaml",
+            indoc::indoc! {r#"
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  labels:
+                    app: demo
+                    {{- if .Values.commonLabels }}
+                    {{- include "law.tplvalues.render" (dict "value" .Values.commonLabels "context" $) | nindent 4 }}
+                    {{- end }}
+                  name: {{ .Values.cmName }}
+            "#},
+        ),
+        (
+            "charts/sub/Chart.yaml",
+            indoc::indoc! {r"
+                apiVersion: v2
+                name: sub
+                version: 0.1.0
+            "},
+        ),
+        (
+            "charts/sub/values.yaml",
+            indoc::indoc! {r#"
+                script: "{{ .Values.x }}"
+                x: hello
+            "#},
+        ),
+        (
+            "charts/sub/templates/sub.yaml",
+            indoc::indoc! {r"
+                {{- $_ := tpl .Values.script . }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: sub
+            "},
+        ),
+    ])
+}
+
+/// Optional root `tpl` helpers (such as Bitnami `common.tplvalues.render`) pass `$` to `tpl` only
+/// on the `contains "{{"` arm already guarded by the root validity scope, so sibling subchart
+/// defaults-active opaque `tpl` atoms must not poison root placements when `commonLabels` is empty
+/// or action-free (map or string), while still accepting when root `tpl` actually runs and repairs
+/// the value (verified against Helm 4.2.3).
+#[test]
+fn root_optional_tplvalues_render_does_not_inherit_unrelated_subchart_validity() -> eyre::Result<()>
+{
+    let schema = optional_tplvalues_render_chart()?;
+    let defaults = json!({
+        "serviceAccount": {"create": true, "name": "my-sa"},
+        "cmName": "my-cm",
+        "commonLabels": {},
+        "sub": {"enabled": true, "script": "{{ .Values.x }}", "x": "hello"},
+    });
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        (
+            "bad_sa_name_rejected_despite_subchart_tpl",
+            json!({"serviceAccount": {"name": 1.5}}),
+            false,
+        ),
+        (
+            "bad_sa_name_with_action_free_string_labels_rejected",
+            json!({"serviceAccount": {"name": 1.5}, "commonLabels": "foo: bar"}),
+            false,
+        ),
+        (
+            "bad_sa_name_with_action_free_map_labels_rejected",
+            json!({"serviceAccount": {"name": 1.5}, "commonLabels": {"foo": "bar"}}),
+            false,
+        ),
+        (
+            "root_tpl_repairs_bad_cm_name_accepted",
+            json!({
+                "cmName": 1.5,
+                "commonLabels": r#"{{ $_ := set .Values "cmName" "repaired" }}foo: bar"#,
+            }),
+            true,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// A root template that reads a subchart value only inside a local conditional block re-guards
+/// that subchart's validity atoms under the block's condition: sibling root placements stay
+/// enforced when the block is inactive, and subchart `tpl` repairs stay accepted when the block
+/// is active (verified against Helm 4.2.3).
+#[test]
+fn conditional_subchart_read_reguards_subchart_validity_soundly() -> eyre::Result<()> {
+    let schema = k8s_provider_schema(&[
+        (
+            "Chart.yaml",
+            indoc::indoc! {r"
+                apiVersion: v2
+                name: parent
+                version: 0.1.0
+                dependencies:
+                  - name: sub
+                    version: 0.1.0
+                    condition: sub.enabled
+            "},
+        ),
+        (
+            "values.yaml",
+            indoc::indoc! {r"
+                rootName: my-cm
+                useSub: false
+                sub:
+                  enabled: true
+            "},
+        ),
+        (
+            "templates/cm.yaml",
+            indoc::indoc! {r"
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: {{ .Values.rootName }}
+                  {{- if .Values.useSub }}
+                  annotations:
+                    subTarget: {{ .Values.sub.target }}
+                  {{- end }}
+            "},
+        ),
+        (
+            "charts/sub/Chart.yaml",
+            indoc::indoc! {r"
+                apiVersion: v2
+                name: sub
+                version: 0.1.0
+            "},
+        ),
+        (
+            "charts/sub/values.yaml",
+            indoc::indoc! {r#"
+                script: "{{ .Values.target }}"
+                target: ok
+            "#},
+        ),
+        (
+            "charts/sub/templates/sub.yaml",
+            indoc::indoc! {r"
+                {{- $_ := tpl .Values.script . }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: sub
+            "},
+        ),
+    ])?;
+    let defaults = json!({
+        "rootName": "my-cm",
+        "useSub": false,
+        "sub": {"enabled": true, "script": "{{ .Values.target }}", "target": "ok"},
+    });
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        (
+            "bad_root_name_rejected_when_subchart_block_inactive",
+            json!({"rootName": 123, "useSub": false}),
+            false,
+        ),
+        (
+            "subchart_tpl_repairs_target_when_subchart_block_active",
+            json!({
+                "useSub": true,
+                "sub": {
+                    "script": r#"{{ $_ := set .Values "target" "repaired" }}"#,
+                    "target": 123,
+                },
+            }),
+            true,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}
+
+/// Law (`opaque-tpl-1`): `include` emitting a `Select` of untyped values (as in
+/// `external-dns.providerName`) formats via Go `fmt.Fprint` without stripping `<no value>`, so
+/// `tpl (include ...)` retains downstream constraints on action-free inputs while remaining sound
+/// when a template action mutates `.Values` (verified against Helm 4.2.3).
+#[test]
+fn include_select_untyped_values_into_tpl_matches_helm() -> eyre::Result<()> {
+    let defaults = json!({
+        "provider": {"name": "aws"},
+        "target": "ok",
+    });
+    let helpers = indoc::indoc! {r#"
+        {{- define "providerName" -}}
+        {{- if eq (typeOf .Values.provider) "string" -}}
+        {{- .Values.provider -}}
+        {{- else -}}
+        {{- .Values.provider.name -}}
+        {{- end -}}
+        {{- end -}}
+    "#};
+    let cm = indoc::indoc! {r#"
+        {{- $p := tpl (include "providerName" .) $ -}}
+        {{- if not (kindIs "string" .Values.target) -}}{{- fail "bad target" -}}{{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: law
+        data:
+          p: {{ $p | quote }}
+          t: {{ .Values.target | quote }}
+    "#};
+    assert_chart_cases(
+        &defaults,
+        &[
+            ("templates/_helpers.tpl", helpers),
+            ("templates/cm.yaml", cm),
+        ],
+        &[
+            ("defaults_valid", json!({}), true),
+            ("bad_target_aborts", json!({"target": 123}), false),
+            (
+                "provider_string_bad_target_aborts",
+                json!({"provider": "aws", "target": 123}),
+                false,
+            ),
+            (
+                "provider_name_tpl_repairs_target",
+                json!({
+                    "provider": {"name": r#"{{ $_ := set .Values "target" "repaired" }}aws"#},
+                    "target": 123,
+                }),
+                true,
+            ),
+            (
+                "provider_string_tpl_repairs_target",
+                json!({
+                    "provider": r#"{{ $_ := set .Values "target" "repaired" }}aws"#,
+                    "target": 123,
+                }),
+                true,
+            ),
+            (
+                "provider_name_marker_inert_bad_target_aborts",
+                json!({
+                    "provider": {"name": r#"{<no value>{ $_ := set .Values "target" "repaired" }}"#},
+                    "target": 123,
+                }),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Law (`opaque-tpl-1`): merging a dict containing a `Select` of strings (`semver` `printf` vs
+/// literal fallback) through `toYaml | fromYaml | merge` and back into `tpl` (as in Bitnami
+/// `common.images.version` + `common.tplvalues.merge` + `common.labels.standard`) preserves
+/// non-map and action-free proof across the round-trip (verified against Helm 4.2.3).
+#[test]
+fn merge_select_strings_and_yaml_roundtrip_into_tpl_matches_helm() -> eyre::Result<()> {
+    let defaults = json!({
+        "tag": "1.5.1-debian-12-r0",
+        "labels": {},
+        "target": "ok",
+    });
+    let helpers = indoc::indoc! {r#"
+        {{- define "imgVer" -}}
+        {{- $t := .Values.tag | toString -}}
+        {{- if regexMatch `^([0-9]+)(\.[0-9]+)?(\.[0-9]+)?(-([0-9A-Za-z\-]+(\.[0-9A-Za-z\-]+)*))?$` $t -}}
+        {{- $v := semver $t -}}
+        {{- printf "%d.%d.%d" $v.Major $v.Minor $v.Patch -}}
+        {{- else -}}
+        {{- print "0.0.0" -}}
+        {{- end -}}
+        {{- end -}}
+        {{- define "renderVal" -}}
+        {{- $v := typeIs "string" .value | ternary .value (.value | toYaml) -}}
+        {{- if contains "{{" (toJson .value) -}}
+        {{- tpl $v .context -}}
+        {{- else -}}
+        {{- $v -}}
+        {{- end -}}
+        {{- end -}}
+        {{- define "mergeVals" -}}
+        {{- $dst := dict -}}
+        {{- range .values -}}
+        {{- $dst = include "renderVal" (dict "value" . "context" $.context) | fromYaml | merge $dst -}}
+        {{- end -}}
+        {{- $dst | toYaml -}}
+        {{- end -}}
+    "#};
+    let cm = indoc::indoc! {r#"
+        {{- $ver := dict "ver" (include "imgVer" .) -}}
+        {{- $m1 := include "mergeVals" (dict "values" (list .Values.labels $ver) "context" .) -}}
+        {{- $m2 := include "mergeVals" (dict "values" (list $m1 (dict "app" "demo")) "context" .) -}}
+        {{- if not (kindIs "string" .Values.target) -}}{{- fail "bad target" -}}{{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: law
+        data:
+          out: {{ $m2 | quote }}
+    "#};
+    assert_chart_cases(
+        &defaults,
+        &[
+            ("templates/_helpers.tpl", helpers),
+            ("templates/cm.yaml", cm),
+        ],
+        &[
+            ("defaults_semver_tag_valid", json!({}), true),
+            (
+                "semver_tag_bad_target_aborts",
+                json!({"target": 123}),
+                false,
+            ),
+            (
+                "non_semver_tag_bad_target_aborts",
+                json!({"tag": "latest", "target": 123}),
+                false,
+            ),
+            (
+                "labels_tpl_repairs_target",
+                json!({
+                    "labels": {"a": r#"{{ $_ := set .Values "target" "repaired" }}"#},
+                    "target": 123,
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Law (`opaque-tpl-1`): YAML 1.1 normalizes U+0085 (NEL) to `\n` during `toYaml | fromYaml`, so
+/// `CodecRoundTrip` must not assume byte-for-byte equality and falsely reject strings containing
+/// NEL when a template fails only on equality (verified against Helm 4.2.3).
+#[test]
+fn yaml_roundtrip_does_not_falsely_reject_nel_inequality() -> eyre::Result<()> {
+    let defaults = json!({"s": "hello"});
+    let helpers = indoc::indoc! {r#"
+        {{- define "echo" -}}{{ .Values.s }}{{- end -}}
+    "#};
+    let cm = indoc::indoc! {r#"
+        {{- $rt := dict "k" (include "echo" .) | toYaml | fromYaml -}}
+        {{- if eq $rt.k .Values.s -}}{{- fail "equal" -}}{{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: law
+    "#};
+    let schema = super::r3b_laws::law_schema(&[
+        (
+            "Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: law
+                version: 0.1.0
+            "},
+        ),
+        ("values.yaml", &serde_json::to_string(&defaults)?),
+        ("templates/_helpers.tpl", helpers),
+        ("templates/cm.yaml", cm),
+    ])?;
+    let validator = jsonschema::validator_for(&schema)?;
+    sim_assert_eq!(
+        have: validator.is_valid(&coalesced(&defaults, &json!({"s": "a\u{0085}b"}))),
+        want: true,
+        "{schema:#}"
+    );
+    Ok(())
+}
+
+/// Law (`opaque-tpl-1`): a subchart `OpaqueTpl` whose `reach => ok` is false on `chart_defaults()`
+/// (for example after one branch widened the subchart's `.Values` and rejoined before a later
+/// `tpl`) widens only that subchart instead of appending a default-false atom that disables
+/// unrelated root constraints (verified against Helm 4.2.3).
+#[test]
+fn subchart_default_false_ok_widens_subchart_without_disabling_root() -> eyre::Result<()> {
+    let schema = super::r3b_laws::law_schema(&[
+        (
+            "Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: law
+                version: 0.1.0
+                dependencies:
+                  - name: sub
+                    version: 0.1.0
+                    condition: sub.enabled
+            "},
+        ),
+        (
+            "values.yaml",
+            indoc::indoc! {r#"
+                rootTarget: ok
+                sub: {enabled: true, customUser: appuser, keyName: secretVal, nameOverride: "", secretVal: ""}
+            "#},
+        ),
+        (
+            "templates/root.yaml",
+            indoc::indoc! {r#"
+                {{- if not (kindIs "string" .Values.rootTarget) -}}{{- fail "bad rootTarget" -}}{{- end }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: root
+                data:
+                  t: {{ .Values.rootTarget | quote }}
+            "#},
+        ),
+        (
+            "charts/sub/Chart.yaml",
+            indoc::indoc! {"
+                apiVersion: v2
+                name: sub
+                version: 0.1.0
+            "},
+        ),
+        (
+            "charts/sub/values.yaml",
+            r#"{customUser: "", keyName: secretVal, nameOverride: "", secretVal: ""}"#,
+        ),
+        (
+            "charts/sub/templates/sub.yaml",
+            indoc::indoc! {r#"
+                {{- if and .Values.customUser (ne .Values.customUser "postgres") }}
+                {{- $v := index .Values (printf "%s" .Values.keyName) }}
+                {{- if $v }}{{- $_ := tpl ($v | toString) $ }}{{- end }}
+                {{- end }}
+                {{- $lbl := default "sub" .Values.nameOverride }}
+                {{- if contains "{{" (toJson (dict "n" $lbl)) }}
+                {{- $_ := tpl $lbl $ }}
+                {{- end }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: sub
+            "#},
+        ),
+    ])?;
+    let defaults = json!({
+        "rootTarget": "ok",
+        "sub": {
+            "enabled": true,
+            "customUser": "appuser",
+            "keyName": "secretVal",
+            "nameOverride": "",
+            "secretVal": "",
+        },
+    });
+    let validator = jsonschema::validator_for(&schema)?;
+    let cases = [
+        ("defaults_valid", json!({}), true),
+        ("bad_root_target_aborts", json!({"rootTarget": 123}), false),
+        (
+            "sub_disabled_bad_root_target_aborts",
+            json!({"sub": {"enabled": false}, "rootTarget": 123}),
+            false,
+        ),
+    ];
+    let have = cases
+        .iter()
+        .map(|(label, overlay, _)| (*label, validator.is_valid(&coalesced(&defaults, overlay))))
+        .collect::<Vec<_>>();
+    let want = cases
+        .iter()
+        .map(|(label, _, renders)| (*label, *renders))
+        .collect::<Vec<_>>();
+    sim_assert_eq!(have: have, want: want, "{schema:#}");
+    Ok(())
+}

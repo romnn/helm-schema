@@ -149,13 +149,18 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
     record_operand_demands(function, input.arguments, state);
     match crate::function_semantics::function_semantics(function).behavior {
         crate::function_semantics::OutputBehavior::Encoded(alphabet) => {
-            return Ok(Value::frozen_text(
+            let extra = (input.arguments.len() > 1).then(|| input.influences.clone());
+            let mut value = Value::frozen_text(
                 super::text::TextTerm::Encoded {
                     value: state.heap.freeze(&input.first),
                     alphabet,
                 },
                 input.influences,
-            ));
+            );
+            if let Some(extra) = extra {
+                value = value.with_influences(extra, lost!(flat TextCapture));
+            }
+            return Ok(value);
         }
         crate::function_semantics::OutputBehavior::Opaque
         | crate::function_semantics::OutputBehavior::NonEmpty
@@ -1712,7 +1717,7 @@ fn decoded_map_with_error(state: &mut State, error: Value) -> Value {
 }
 
 struct DecodeSnapshot<'a> {
-    heap: &'a super::HeapVersion,
+    heap: &'a Rc<super::HeapVersion>,
     decoder: Decoder,
     yaml_inputs: BTreeSet<ValuesPath>,
     unchanged_guards: Vec<Predicate>,
@@ -1936,7 +1941,13 @@ impl DecodeSnapshot<'_> {
                 }
                 Datum::Text(_) => Some(
                     Value::scalar(ScalarType::String, None)
-                        .with_influences(value.inputs(), lost!(flat Decode)),
+                        .with_influences(value.inputs(), lost!(flat Decode))
+                        .derived(
+                            super::FrozenValue::at(Rc::clone(self.heap), value.clone()),
+                            ValueOperation::Text(
+                                super::relationship::TextTransform::CodecRoundTrip,
+                            ),
+                        ),
                 ),
                 Datum::Unknown(_)
                 | Datum::Strings(_)
@@ -2069,12 +2080,16 @@ fn transfer_quote(input: TransferInput<'_>, state: &State) -> Value {
                     character.is_control() || matches!(character, '\u{2028}' | '\u{2029}')
                 }))
         {
-            return Value::frozen_text(
+            let mut quoted = Value::frozen_text(
                 super::text::TextTerm::Quote {
                     value: state.heap.freeze(value),
                 },
                 influences.clone(),
             );
+            if arguments.len() > 1 {
+                quoted = quoted.with_influences(influences.clone(), lost!(flat Quote));
+            }
+            return quoted;
         }
         let quoted = if function == "quote" {
             serde_json::to_string(&text).ok()
@@ -2834,7 +2849,8 @@ fn edit_keeps_every_spelling(
         | TextTransform::RegexReplace {
             pattern: _,
             replacement: _,
-        } => false,
+        }
+        | TextTransform::CodecRoundTrip => false,
     }
 }
 
@@ -2947,7 +2963,8 @@ fn derivation_max_bytes(
             | super::relationship::TextTransform::RegexReplace {
                 pattern: _,
                 replacement: _,
-            },
+            }
+            | super::relationship::TextTransform::CodecRoundTrip,
         )
         | super::relationship::ValueOperation::Format(_)
         | super::relationship::ValueOperation::Capability { decision: _ }
@@ -3249,7 +3266,7 @@ fn transfer_regex_replace(input: TransferInput<'_>, state: &State) -> Value {
 fn transfer_indent(input: TransferInput<'_>, state: &State) -> Value {
     let TransferInput {
         function,
-        arguments: _,
+        arguments,
         influences,
         first,
         last,
@@ -3264,7 +3281,8 @@ fn transfer_indent(input: TransferInput<'_>, state: &State) -> Value {
     let newline = function == "nindent";
     let apply_leaf = |leaf: &Value| {
         if let Some(GuardValue::String(text)) = leaf.constant() {
-            return Value::string(&super::text::indent(text, width, newline));
+            return Value::string(&super::text::indent(text, width, newline))
+                .with_influences(leaf.inputs(), lost!(flat Indent));
         }
         let value = state.heap.freeze(leaf);
         let inputs = value.inputs();
@@ -3295,7 +3313,12 @@ fn transfer_indent(input: TransferInput<'_>, state: &State) -> Value {
             return Value::select(Rc::clone(decision), apply_leaf(yes), apply_leaf(no));
         }
     }
-    apply_leaf(&last).with_influences(influences, lost!(flat Indent))
+    let extra = if arguments.len() == 2 {
+        first.inputs()
+    } else {
+        influences
+    };
+    apply_leaf(&last).with_influences(extra, lost!(flat Indent))
 }
 
 #[tracing::instrument(skip_all, level = "debug", fields(arguments = arguments.len()))]
@@ -3513,6 +3536,164 @@ pub(super) fn opaque_call(
     done
 }
 
+/// How an unknown `tpl` call against `argument` can write heap storage.
+pub(super) enum TplWriteEffect {
+    /// Every reached object is read-only (for example `.Chart` or `.Files`) or a scalar: writes
+    /// nothing.
+    ReadOnly,
+    /// Reaches only a bounded set of non-instance objects (for example a `deepCopy` or local
+    /// `dict`, possibly referencing non-instance input subtrees) with no chart-instance root
+    /// reachable: widen those objects directly via [`opaque_call`] without polluting any chart
+    /// instance's validity chain.
+    BoundedNonInstance,
+    /// Reaches chart-instance storage or unmodified non-instance input subtrees covered by these
+    /// validity scopes.
+    Scoped(Vec<helm_schema_core::ValuesPath>),
+}
+
+/// Classifies the write reach of an unknown `tpl` call against `argument`.
+///
+/// When `argument` reaches only a bounded set of non-root, non-instance unmodified input-map
+/// subtrees (for example `.Values.scratch`), returns [`TplWriteEffect::Scoped`] over just those
+/// minimal input paths so sibling values stay unaffected without mutating or widening the heap
+/// (ADR 0072 §2, §5). When it reaches a bounded non-instance set that includes freshly allocated
+/// or already-mutated local maps (for example `deepCopy .` or `dict`), returns
+/// [`TplWriteEffect::BoundedNonInstance`] so [`opaque_call`] widens only those objects and leaves
+/// every chart instance's `.Values` and validity chain untouched.
+pub(super) fn tpl_write_effect(argument: &Value, state: &mut State) -> TplWriteEffect {
+    if instance_values_path(argument, state).is_some() {
+        return TplWriteEffect::Scoped(validity_scopes(argument, state));
+    }
+    let reached = reached_objects(std::slice::from_ref(argument), state, ReachMode::ReadOnly);
+    if !reached.bounded {
+        return TplWriteEffect::Scoped(validity_scopes(argument, state));
+    }
+    let read_only = state.heap.arena.read_only_objects.borrow();
+    let instance_objects = state.heap.arena.instance_objects.borrow();
+    let input_paths = state.heap.arena.input_paths.borrow();
+    let covers_instance = |path: &helm_schema_core::ValuesPath| {
+        path.segments().next().is_none()
+            || instance_objects
+                .values()
+                .any(|root| path == root || root.is_descendant_of(path))
+    };
+    let mut writable_count = 0_usize;
+    let mut non_input_writable = Vec::new();
+    let mut reaches_instance = reached.inputs.iter().any(covers_instance);
+    let mut all_unmodified_inputs = true;
+    let mut scoped_inputs = BTreeSet::new();
+    for id in &reached.objects {
+        if read_only.contains(id) {
+            continue;
+        }
+        writable_count += 1;
+        if instance_objects.contains_key(id) {
+            reaches_instance = true;
+            all_unmodified_inputs = false;
+            continue;
+        }
+        if let Some(path) = input_paths.get(id) {
+            if covers_instance(path) {
+                reaches_instance = true;
+                all_unmodified_inputs = false;
+                continue;
+            }
+            let unmodified = state
+                .heap
+                .version
+                .borrowed_object(id)
+                .is_some_and(|object| {
+                    matches!(
+                        &object.data,
+                        ObjectData::Map {
+                            fields,
+                            remainder: Remainder::Input,
+                        } if fields.is_empty()
+                    )
+                });
+            if unmodified {
+                scoped_inputs.insert(path.clone());
+            } else {
+                all_unmodified_inputs = false;
+            }
+        } else {
+            non_input_writable.push(id.clone());
+        }
+    }
+    if writable_count == 0 && reached.inputs.is_empty() {
+        // Every reached object is read-only (e.g. `.Chart`, `.Files`) or a scalar: writes nothing.
+        return TplWriteEffect::ReadOnly;
+    }
+    drop(input_paths);
+    drop(instance_objects);
+    drop(read_only);
+    if !reaches_instance {
+        let live_local = !non_input_writable.is_empty()
+            && any_object_live_in_caller_frames(&non_input_writable, state);
+        if !live_local && all_unmodified_inputs {
+            scoped_inputs.extend(reached.inputs);
+            let scopes = scoped_inputs
+                .iter()
+                .filter(|scope| {
+                    !scoped_inputs
+                        .iter()
+                        .any(|other| *other != **scope && scope.is_descendant_of(other))
+                })
+                .cloned()
+                .collect::<Vec<_>>();
+            if scopes.is_empty() {
+                // Every writable object is an unreachable ephemeral dict/copy with no input
+                // backing (for example `tpl .Values.note (dict "k" "v")`): mutations die on return.
+                return TplWriteEffect::ReadOnly;
+            }
+            return TplWriteEffect::Scoped(scopes);
+        }
+        return TplWriteEffect::BoundedNonInstance;
+    }
+    TplWriteEffect::Scoped(validity_scopes(argument, state))
+}
+
+/// Whether any object in `objects` is still reachable from the caller's live template frames
+/// (excluding the callee frame pushed by `enter_call`, which is popped on return), or a live
+/// widened/unknown mutable object could alias it.
+fn any_object_live_in_caller_frames(objects: &[super::ObjectId], state: &mut State) -> bool {
+    let caller_frames = state
+        .frames
+        .len()
+        .checked_sub(1)
+        .and_then(|len| state.frames.get(..len))
+        .unwrap_or_default();
+    let live_roots: Vec<Value> = caller_frames
+        .iter()
+        .flat_map(|frame| frame.bindings.values().chain(frame.dot.iter()))
+        .cloned()
+        .collect();
+    let live = reached_objects(&live_roots, state, ReachMode::ReadScopes);
+    if objects.iter().any(|id| live.objects.contains(id)) {
+        return true;
+    }
+    let read_only = state.heap.arena.read_only_objects.borrow();
+    live.objects.iter().any(|id| {
+        !read_only.contains(id)
+            && state
+                .heap
+                .version
+                .borrowed_object(id)
+                .is_some_and(|object| {
+                    matches!(
+                        &object.data,
+                        ObjectData::Widened {
+                            inputs: _,
+                            reachable: _,
+                        } | ObjectData::Map {
+                            fields: _,
+                            remainder: Remainder::Unknown { inputs: _ },
+                        }
+                    )
+                })
+    })
+}
+
 /// The values path of the chart instance whose file is executing.
 pub(super) fn executing_values_path(state: &State) -> Option<helm_schema_core::ValuesPath> {
     instance_values_path(state.frames.first()?.bindings.get("$")?, state)
@@ -3560,7 +3741,216 @@ pub(super) fn validity_scopes(
     if scopes.iter().any(|scope| scope.segments().next().is_none()) {
         return vec![helm_schema_core::ValuesPath::default()];
     }
-    scopes.into_iter().collect()
+    scopes
+        .iter()
+        .filter(|scope| {
+            !scopes
+                .iter()
+                .any(|other| *other != **scope && scope.is_descendant_of(other))
+        })
+        .cloned()
+        .collect()
+}
+
+/// Widens only a subchart instance's own `.Values` subtree (and non-foreign objects reachable
+/// through it, excluding shared `.Release`), keeping `Reach::Bounded` so shared `.Release` stays
+/// intact for other chart instances.
+pub(super) fn widen_instance_values(
+    argument: &Value,
+    sources: &[Value],
+    mut state: State,
+    lost: &'static crate::losses::Lost,
+) -> Vec<State> {
+    let Some(owner) =
+        instance_values_path(argument, &state).filter(|path| path.segments().next().is_some())
+    else {
+        return opaque_call(argument, sources, state, lost);
+    };
+    let Some(values) = instance_values_object(argument, &state) else {
+        return opaque_call(argument, sources, state, lost);
+    };
+    let map_target_ref = |value: &Value| {
+        let ValueNode::Leaf(Leaf {
+            datum:
+                Datum::Map {
+                    view: _,
+                    target: Some(id),
+                },
+            origin: _,
+        }) = value.node.as_ref()
+        else {
+            return None;
+        };
+        Some(id.clone())
+    };
+    let release_id = state
+        .frames
+        .first()
+        .and_then(|frame| frame.bindings.get("$"))
+        .and_then(map_target_ref)
+        .and_then(|root_id| {
+            let object = state.heap.version.borrowed_object(&root_id)?;
+            let ObjectData::Map {
+                fields,
+                remainder: _,
+            } = &object.data
+            else {
+                return None;
+            };
+            let Field::Present(release) = fields.get("Release")? else {
+                return None;
+            };
+            map_target_ref(release)
+        });
+    let in_subtree =
+        |path: &helm_schema_core::ValuesPath| path == &owner || path.is_descendant_of(&owner);
+    let mut objects = BTreeSet::new();
+    let reached = reached_objects(
+        std::slice::from_ref(&values),
+        &mut state,
+        ReachMode::ForWrite,
+    );
+    let input_paths = state.heap.arena.input_paths.borrow();
+    let instance_objects = state.heap.arena.instance_objects.borrow();
+    for id in reached.objects {
+        if release_id.as_ref() == Some(&id) {
+            continue;
+        }
+        let foreign = input_paths.get(&id).is_some_and(|path| !in_subtree(path))
+            || instance_objects
+                .get(&id)
+                .is_some_and(|path| !in_subtree(path));
+        if !foreign {
+            objects.insert(id);
+        }
+    }
+    for id in state.heap.version.store.objects() {
+        if input_paths.get(&id).is_some_and(in_subtree) {
+            objects.insert(id);
+        }
+    }
+    drop(input_paths);
+    drop(instance_objects);
+    let read_only = state.heap.arena.read_only_objects.borrow();
+    let written: BTreeSet<_> = objects
+        .into_iter()
+        .filter(|id| !read_only.contains(id))
+        .collect();
+    drop(read_only);
+    let mut influences = inputs(sources, &state);
+    influences.insert(owner.clone());
+    let mut merged = ahash::AHashSet::new();
+    for id in &written {
+        if let Some(object) = state.heap.version.object(id)
+            && let ObjectData::Widened {
+                inputs,
+                reachable: _,
+            } = &object.data
+            && merged.insert(Rc::as_ptr(inputs))
+        {
+            influences.extend(inputs.iter().cloned());
+        }
+    }
+    let reachable = super::Reach::bounded(written.clone(), BTreeSet::from([owner]));
+    let influences = Rc::new(influences);
+    widen_objects(written, &influences, &reachable, &mut state);
+    crate::losses::record_region(&influences, lost);
+    vec![state]
+}
+
+/// Returns the `.Values` map stored on `argument` when `argument` is a chart-instance root (`$`).
+pub(super) fn instance_values_object(argument: &Value, state: &State) -> Option<Value> {
+    instance_values_path(argument, state)?;
+    let ValueNode::Leaf(Leaf {
+        datum: Datum::Map {
+            view: _,
+            target: Some(target),
+        },
+        origin: _,
+    }) = argument.node.as_ref()
+    else {
+        return None;
+    };
+    let object = state.heap.version.borrowed_object(target)?;
+    let ObjectData::Map {
+        fields,
+        remainder: _,
+    } = &object.data
+    else {
+        return None;
+    };
+    let Field::Present(values) = fields.get("Values")? else {
+        return None;
+    };
+    Some(values.clone())
+}
+
+/// Returns `true` when `argument` is a map (or chart-instance context) whose mutable target
+/// map is already widened on every live arm of `state.active`, so widening it again via
+/// [`opaque_call`] loses no further heap precision and avoids appending spurious validity atoms
+/// produced by reading already-widened values.
+pub(super) fn tpl_context_already_widened(argument: &Value, state: &State) -> bool {
+    // Only skip recording validity atoms when `argument` is an actual chart-instance root whose
+    // own `.Values` map is already widened. A loop-widened local `deepCopy .` must not trigger
+    // `opaque_call` fallback onto the enclosing chart instance.
+    if instance_values_path(argument, state).is_none() {
+        return false;
+    }
+    let ValueNode::Leaf(Leaf {
+        datum: Datum::Map {
+            view: _,
+            target: Some(target),
+        },
+        origin: _,
+    }) = argument.node.as_ref()
+    else {
+        return false;
+    };
+    let guard = state.heap.arena.path_guard(&state.active);
+    let is_object_widened = |id: &super::ObjectId| -> bool {
+        let Some(object) = state.heap.version.borrowed_object(id) else {
+            return false;
+        };
+        match &object.data {
+            ObjectData::Widened {
+                inputs: _,
+                reachable: _,
+            } => true,
+            ObjectData::Map {
+                fields: _,
+                remainder,
+            } => super::layers::remainder_is_widened(remainder, &guard),
+            ObjectData::Strings(_) | ObjectData::Opaque { reachable: _ } => false,
+        }
+    };
+    if is_object_widened(target) {
+        return true;
+    }
+    let Some(object) = state.heap.version.borrowed_object(target) else {
+        return false;
+    };
+    // An instance root map (`$`) is read-only at its top-level struct; check its `.Values` map.
+    let ObjectData::Map {
+        fields,
+        remainder: _,
+    } = &object.data
+    else {
+        return false;
+    };
+    let Some(Field::Present(values)) = fields.get("Values") else {
+        return false;
+    };
+    let ValueNode::Leaf(Leaf {
+        datum: Datum::Map {
+            view: _,
+            target: Some(values_target),
+        },
+        origin: _,
+    }) = values.node.as_ref()
+    else {
+        return false;
+    };
+    is_object_widened(values_target)
 }
 
 /// The values path of the chart instance whose root map is `root`.

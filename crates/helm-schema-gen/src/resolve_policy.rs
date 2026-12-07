@@ -1332,8 +1332,15 @@ fn preserve_positive_self_type_domains(
     // that contradicts its partition (an object guess for a `kindIs "slice"`
     // arm) merges with the partition instead.
     let mut positive_self_types = std::collections::BTreeSet::new();
+    let mut visited = None;
     for guard in &overlay.guards {
-        collect_positive_self_types(guard, target_value_path, false, &mut positive_self_types);
+        collect_positive_self_types(
+            guard,
+            target_value_path,
+            false,
+            &mut visited,
+            &mut positive_self_types,
+        );
     }
     for schema_type in positive_self_types {
         // A "number" partition over an integer-allowing branch is not a
@@ -1356,8 +1363,16 @@ fn collect_positive_self_types(
     guard: &helm_schema_core::ConditionalGuard,
     target_value_path: &ValuesPath,
     negated: bool,
+    visited: &mut Option<ahash::AHashSet<(crate::condition_encoding::CompoundGuardId, bool)>>,
     out: &mut std::collections::BTreeSet<String>,
 ) {
+    if let Some(id) = crate::condition_encoding::CompoundGuardId::of(guard)
+        && !visited
+            .get_or_insert_with(ahash::AHashSet::new)
+            .insert((id, negated))
+    {
+        return;
+    }
     match guard {
         helm_schema_core::ConditionalGuard::TypeIs { path, schema_type }
             if !negated && path == target_value_path =>
@@ -1365,12 +1380,12 @@ fn collect_positive_self_types(
             out.insert(schema_type.clone());
         }
         helm_schema_core::ConditionalGuard::Not(inner) => {
-            collect_positive_self_types(inner, target_value_path, !negated, out);
+            collect_positive_self_types(inner, target_value_path, !negated, visited, out);
         }
         helm_schema_core::ConditionalGuard::AllOf(guards)
         | helm_schema_core::ConditionalGuard::AnyOf(guards) => {
             for guard in guards.iter() {
-                collect_positive_self_types(guard, target_value_path, negated, out);
+                collect_positive_self_types(guard, target_value_path, negated, visited, out);
             }
         }
         helm_schema_core::ConditionalGuard::Validity(_)

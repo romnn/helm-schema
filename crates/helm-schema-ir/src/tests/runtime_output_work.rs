@@ -1,4 +1,4 @@
-use super::{TextBuffer, TextPart, TextQuery, TextRetention};
+use super::{OUTPUT_EVENT_LIMIT, TextBuffer, TextPart, TextQuery, TextRetention};
 use crate::value::{Coverage, State, Value};
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_core::{Predicate, ValuesPath};
@@ -233,7 +233,10 @@ fn repeated_output_overflow_releases_unreachable_frozen_heap_snapshots() -> eyre
         // Output owns each captured value; live history separately owns its ancestors.
         let mut snapshots = Vec::new();
         let mut histories = Vec::new();
-        for index in 1..=385 {
+        let overflow_1 = OUTPUT_EVENT_LIMIT + 1;
+        let overflow_2 = 2 * OUTPUT_EVENT_LIMIT + 1;
+        let overflow_3 = 3 * OUTPUT_EVENT_LIMIT + 1;
+        for index in 1..=overflow_3 {
             state.heap.write(
                 &object,
                 "value",
@@ -247,7 +250,7 @@ fn repeated_output_overflow_releases_unreachable_frozen_heap_snapshots() -> eyre
             histories.push(Rc::downgrade(&frozen.heap));
             drop(observed);
             state.output.emit(frozen);
-            if [129, 257, 385].contains(&index) {
+            if [overflow_1, overflow_2, overflow_3].contains(&index) {
                 sim_assert_eq!(have: state.output.parts.len(), want: 1);
                 assert!(matches!(
                     state.output.parts.iter().collect::<Vec<_>>().as_slice(),
@@ -310,7 +313,10 @@ fn phase_offset_overflows_release_snapshots_after_both_paths_widen() -> eyre::Re
     // Output owns each captured value; live history separately owns its ancestors.
     let mut snapshots = Vec::new();
     let mut histories = Vec::new();
-    for index in 1..=385 {
+    let overflow_1 = OUTPUT_EVENT_LIMIT + 1;
+    let overflow_2 = 2 * OUTPUT_EVENT_LIMIT + 1;
+    let overflow_3 = 3 * OUTPUT_EVENT_LIMIT + 1;
+    for index in 1..=overflow_3 {
         state.heap.write(
             &object,
             "value",
@@ -324,7 +330,7 @@ fn phase_offset_overflows_release_snapshots_after_both_paths_widen() -> eyre::Re
         histories.push(Rc::downgrade(&frozen.heap));
         drop(observed);
         state.output.emit(frozen);
-        if [129, 257, 385].contains(&index) {
+        if [overflow_1, overflow_2, overflow_3].contains(&index) {
             assert!(
                 snapshots
                     .iter()

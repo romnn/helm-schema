@@ -174,9 +174,19 @@ fn partial_policy_does_not_claim_unknown_capabilities_absent() {
     );
 }
 
+/// Exact text tracking holds through `OUTPUT_EVENT_LIMIT` terms and widens
+/// the whole captured result past it rather than synthesizing an unconditional
+/// failure (`[[]]`).
+///
+/// Helm receipt (`v4.2.3+g43e8b7f`): a 129-term `include` equals
+/// `"x".repeat(129)` and aborts with
+/// `Error: execution error at (ob129/templates/cm.yaml:1:168): matched`
+/// (exit 1). Thus `<= limit` matches Helm unconditionally, while `limit + 1`
+/// widens to unknown (`terminal_clauses = []`).
 #[test]
 fn output_budget_neighbors_widen_the_whole_result() {
-    for terms in [127, 128, 129] {
+    let limit = helm_schema_ir::OUTPUT_EVENT_LIMIT;
+    for terms in [limit - 1, limit, limit + 1] {
         let helper = format!(
             "{{{{ define \"bounded\" }}}}{}{{{{ end }}}}",
             r#"{{ "x" }}"#.repeat(terms)
@@ -189,7 +199,7 @@ fn output_budget_neighbors_widen_the_whole_result() {
         );
         sim_assert_eq!(
             have: SymbolicIrContext::new(&defines).generate_contract_ir(&source).finalize().into_schema_signals(),
-            want: expected_failure(terms <= 128),
+            want: expected_failure(terms <= limit),
             "output terms: {terms}"
         );
     }

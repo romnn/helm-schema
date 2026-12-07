@@ -1126,6 +1126,25 @@ pub(super) fn record_contract_use_conjunction(
                 guard,
                 paths: guard_paths,
             } = evidence.as_ref();
+            // `GoFormattedMap` and `GoFormattedSequence` carry a synthetic self-`TypeIs` guard
+            // partitioning plain-scalar Go formatting (`map[...]` / `[...]`), not a chart-authored
+            // type-dispatch guard on the path.
+            let synthetic_go_format_guard = matches!(
+                (contract_use.kind, guard),
+                (
+                    ValueKind::GoFormattedMap,
+                    ConditionalGuard::TypeIs { path, schema_type }
+                ) if *path == source_path && schema_type == "object"
+            ) || matches!(
+                (contract_use.kind, guard),
+                (
+                    ValueKind::GoFormattedSequence,
+                    ConditionalGuard::TypeIs { path, schema_type }
+                ) if *path == source_path && schema_type == "array"
+            );
+            if synthetic_go_format_guard {
+                continue;
+            }
             for path in guard_paths {
                 let acc = path_accumulator(paths, path);
                 if !acc.guard_predicates.contains(guard) {

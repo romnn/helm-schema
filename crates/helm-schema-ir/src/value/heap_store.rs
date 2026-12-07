@@ -146,6 +146,24 @@ impl Store {
         self.epoch.is_some()
     }
 
+    pub(super) fn epoch_inputs(&self) -> Option<&Rc<BTreeSet<ValuesPath>>> {
+        self.epoch.as_ref().map(|epoch| &epoch.inputs)
+    }
+
+    /// Objects allocated in only one of the two stores: `(only_in_yes, only_in_no)`.
+    pub(super) fn one_sided_identities(yes: &Self, no: &Self) -> (Vec<ObjectId>, Vec<ObjectId>) {
+        let mut only_in_yes = Vec::new();
+        let mut only_in_no = Vec::new();
+        for difference in yes.identities.diff(&no.identities) {
+            match difference {
+                DiffItem::Remove(object, _) => only_in_yes.push(object.clone()),
+                DiffItem::Add(object, _) => only_in_no.push(object.clone()),
+                DiffItem::Update { old: _, new: _ } => {}
+            }
+        }
+        (only_in_yes, only_in_no)
+    }
+
     pub(super) fn region_projection(&self) -> &Projection {
         &self.projection
     }

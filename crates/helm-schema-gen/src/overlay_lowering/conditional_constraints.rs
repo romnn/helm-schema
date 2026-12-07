@@ -154,53 +154,75 @@ fn implication_guards_supported<'guard>(
     target_value_path: &ValuesPath,
     resolved_by_path: &BTreeMap<&ValuesPath, &ResolvedPathSchema>,
 ) -> bool {
+    implication_guards_supported_memo(guards, target_value_path, resolved_by_path, &mut None)
+}
+
+fn implication_guards_supported_memo<'guard>(
+    guards: impl IntoIterator<Item = &'guard ConditionalGuard>,
+    target_value_path: &ValuesPath,
+    resolved_by_path: &BTreeMap<&ValuesPath, &ResolvedPathSchema>,
+    visited: &mut Option<ahash::AHashSet<crate::condition_encoding::CompoundGuardId>>,
+) -> bool {
     let mut guards = guards.into_iter().peekable();
     guards.peek().is_some()
-        && guards.all(|guard| match guard {
-            // The values ROOT owns no resolved path entry, but its
-            // truthiness encodes at the document node itself. Rejecting it
-            // here would drop the WHOLE implication — every sibling arm
-            // with it — because an unsupported guard is fatal to the
-            // any-of, which is how a root-scoped `with` cost nats the
-            // member-host typing of the five hosts it navigates.
-            ConditionalGuard::Truthy { path } | ConditionalGuard::With { path } => {
-                path.segments().next().is_none()
-                    || path == target_value_path
-                    || resolved_by_path.contains_key(path)
+        && guards.all(|guard| {
+            if let Some(id) = crate::condition_encoding::CompoundGuardId::of(guard)
+                && !visited.get_or_insert_with(ahash::AHashSet::new).insert(id)
+            {
+                return true;
             }
-            ConditionalGuard::Validity(_)
-            | ConditionalGuard::Decision(_)
-            | ConditionalGuard::Requirement(_)
-            | ConditionalGuard::Eq { .. }
-            | ConditionalGuard::NotEq { .. }
-            | ConditionalGuard::Absent { .. }
-            | ConditionalGuard::TypeIs { .. }
-            | ConditionalGuard::MatchesPattern { .. }
-            | ConditionalGuard::MatchesValue {
-                path: _,
-                pattern: _,
-            }
-            | ConditionalGuard::CollectionPattern {
-                path: _,
-                domain: _,
-                quantifier: _,
-                pattern: _,
-            }
-            | ConditionalGuard::IntGt { .. }
-            | ConditionalGuard::IntLt { .. }
-            | ConditionalGuard::HasKey { .. }
-            | ConditionalGuard::ContainsMemberEquals { .. }
-            | ConditionalGuard::ContainsTruthyMember { .. }
-            | ConditionalGuard::ContainsEquals { .. }
-            | ConditionalGuard::AtMostOneMember { .. }
-            | ConditionalGuard::MinMembers { .. } => true,
-            ConditionalGuard::Not(inner) => implication_guards_supported(
-                std::iter::once(inner.as_ref()),
-                target_value_path,
-                resolved_by_path,
-            ),
-            ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => {
-                implication_guards_supported(guards.iter(), target_value_path, resolved_by_path)
+            match guard {
+                // The values ROOT owns no resolved path entry, but its
+                // truthiness encodes at the document node itself. Rejecting it
+                // here would drop the WHOLE implication — every sibling arm
+                // with it — because an unsupported guard is fatal to the
+                // any-of, which is how a root-scoped `with` cost nats the
+                // member-host typing of the five hosts it navigates.
+                ConditionalGuard::Truthy { path } | ConditionalGuard::With { path } => {
+                    path.segments().next().is_none()
+                        || path == target_value_path
+                        || resolved_by_path.contains_key(path)
+                }
+                ConditionalGuard::Validity(_)
+                | ConditionalGuard::Decision(_)
+                | ConditionalGuard::Requirement(_)
+                | ConditionalGuard::Eq { .. }
+                | ConditionalGuard::NotEq { .. }
+                | ConditionalGuard::Absent { .. }
+                | ConditionalGuard::TypeIs { .. }
+                | ConditionalGuard::MatchesPattern { .. }
+                | ConditionalGuard::MatchesValue {
+                    path: _,
+                    pattern: _,
+                }
+                | ConditionalGuard::CollectionPattern {
+                    path: _,
+                    domain: _,
+                    quantifier: _,
+                    pattern: _,
+                }
+                | ConditionalGuard::IntGt { .. }
+                | ConditionalGuard::IntLt { .. }
+                | ConditionalGuard::HasKey { .. }
+                | ConditionalGuard::ContainsMemberEquals { .. }
+                | ConditionalGuard::ContainsTruthyMember { .. }
+                | ConditionalGuard::ContainsEquals { .. }
+                | ConditionalGuard::AtMostOneMember { .. }
+                | ConditionalGuard::MinMembers { .. } => true,
+                ConditionalGuard::Not(inner) => implication_guards_supported_memo(
+                    std::iter::once(inner.as_ref()),
+                    target_value_path,
+                    resolved_by_path,
+                    visited,
+                ),
+                ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => {
+                    implication_guards_supported_memo(
+                        guards.iter(),
+                        target_value_path,
+                        resolved_by_path,
+                        visited,
+                    )
+                }
             }
         })
 }
@@ -452,57 +474,82 @@ fn guards_supported_with_self_path(
     resolved_by_path: &BTreeMap<&ValuesPath, &ResolvedPathSchema>,
     values_yaml_doc: &YamlValue,
 ) -> bool {
+    guards_supported_with_self_path_memo(
+        guards,
+        self_path,
+        resolved_by_path,
+        values_yaml_doc,
+        &mut None,
+    )
+}
+
+fn guards_supported_with_self_path_memo(
+    guards: &[ConditionalGuard],
+    self_path: Option<&ValuesPath>,
+    resolved_by_path: &BTreeMap<&ValuesPath, &ResolvedPathSchema>,
+    values_yaml_doc: &YamlValue,
+    visited: &mut Option<ahash::AHashSet<crate::condition_encoding::CompoundGuardId>>,
+) -> bool {
     !guards.is_empty()
-        && guards.iter().all(|guard| match guard {
-            // The truthiness condition encoding is type-generic (const true,
-            // non-zero number, non-empty string/array/object). Approximate
-            // lookups never reach conditional overlays, so every resolved
-            // guard path here is structural evidence even when values.yaml
-            // does not declare the finite member (literal-dict range keys).
-            ConditionalGuard::Truthy { path } | ConditionalGuard::With { path } => {
-                self_path.is_some_and(|self_path| path == self_path)
-                    || yaml_value_at_values_path(values_yaml_doc, path).is_some()
-                    || resolved_by_path.contains_key(path)
+        && guards.iter().all(|guard| {
+            if let Some(id) = crate::condition_encoding::CompoundGuardId::of(guard)
+                && !visited.get_or_insert_with(ahash::AHashSet::new).insert(id)
+            {
+                return true;
             }
-            ConditionalGuard::Validity(_)
-            | ConditionalGuard::Decision(_)
-            | ConditionalGuard::Requirement(_)
-            | ConditionalGuard::Eq { .. }
-            | ConditionalGuard::NotEq { .. }
-            | ConditionalGuard::Absent { .. }
-            | ConditionalGuard::TypeIs { .. }
-            | ConditionalGuard::MatchesPattern { .. }
-            | ConditionalGuard::MatchesValue {
-                path: _,
-                pattern: _,
-            }
-            | ConditionalGuard::CollectionPattern {
-                path: _,
-                domain: _,
-                quantifier: _,
-                pattern: _,
-            }
-            | ConditionalGuard::IntGt { .. }
-            | ConditionalGuard::IntLt { .. }
-            | ConditionalGuard::HasKey { .. }
-            | ConditionalGuard::ContainsMemberEquals { .. }
-            | ConditionalGuard::ContainsTruthyMember { .. }
-            | ConditionalGuard::ContainsEquals { .. }
-            | ConditionalGuard::AtMostOneMember { .. }
-            | ConditionalGuard::MinMembers { .. } => true,
-            ConditionalGuard::Not(inner) => guards_supported_with_self_path(
-                std::slice::from_ref(inner),
-                self_path,
-                resolved_by_path,
-                values_yaml_doc,
-            ),
-            ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => {
-                guards_supported_with_self_path(
-                    guards,
+            match guard {
+                // The truthiness condition encoding is type-generic (const true,
+                // non-zero number, non-empty string/array/object). Approximate
+                // lookups never reach conditional overlays, so every resolved
+                // guard path here is structural evidence even when values.yaml
+                // does not declare the finite member (literal-dict range keys).
+                ConditionalGuard::Truthy { path } | ConditionalGuard::With { path } => {
+                    self_path.is_some_and(|self_path| path == self_path)
+                        || yaml_value_at_values_path(values_yaml_doc, path).is_some()
+                        || resolved_by_path.contains_key(path)
+                }
+                ConditionalGuard::Validity(_)
+                | ConditionalGuard::Decision(_)
+                | ConditionalGuard::Requirement(_)
+                | ConditionalGuard::Eq { .. }
+                | ConditionalGuard::NotEq { .. }
+                | ConditionalGuard::Absent { .. }
+                | ConditionalGuard::TypeIs { .. }
+                | ConditionalGuard::MatchesPattern { .. }
+                | ConditionalGuard::MatchesValue {
+                    path: _,
+                    pattern: _,
+                }
+                | ConditionalGuard::CollectionPattern {
+                    path: _,
+                    domain: _,
+                    quantifier: _,
+                    pattern: _,
+                }
+                | ConditionalGuard::IntGt { .. }
+                | ConditionalGuard::IntLt { .. }
+                | ConditionalGuard::HasKey { .. }
+                | ConditionalGuard::ContainsMemberEquals { .. }
+                | ConditionalGuard::ContainsTruthyMember { .. }
+                | ConditionalGuard::ContainsEquals { .. }
+                | ConditionalGuard::AtMostOneMember { .. }
+                | ConditionalGuard::MinMembers { .. } => true,
+                ConditionalGuard::Not(inner) => guards_supported_with_self_path_memo(
+                    std::slice::from_ref(inner),
                     self_path,
                     resolved_by_path,
                     values_yaml_doc,
-                )
+                    visited,
+                ),
+                ConditionalGuard::AllOf(guards) | ConditionalGuard::AnyOf(guards) => {
+                    guards_supported_with_self_path_memo(
+                        guards,
+                        self_path,
+                        resolved_by_path,
+                        values_yaml_doc,
+                        visited,
+                    )
+                }
             }
         })
 }
@@ -1194,7 +1241,20 @@ fn unique_values_default_source_path(
 /// Whether the guard can be satisfied with its path (or an ancestor)
 /// absent from the document.
 fn guard_holds_vacuously(guard: &ConditionalGuard) -> bool {
-    match guard {
+    guard_holds_vacuously_memo(guard, &mut None)
+}
+
+fn guard_holds_vacuously_memo(
+    guard: &ConditionalGuard,
+    memo: &mut Option<ahash::AHashMap<crate::condition_encoding::CompoundGuardId, bool>>,
+) -> bool {
+    let compound_id = crate::condition_encoding::CompoundGuardId::of(guard);
+    if let Some(id) = compound_id
+        && let Some(&cached) = memo.as_ref().and_then(|cache| cache.get(&id))
+    {
+        return cached;
+    }
+    let result = match guard {
         ConditionalGuard::Truthy { .. }
         | ConditionalGuard::With { .. }
         | ConditionalGuard::TypeIs { .. }
@@ -1224,9 +1284,18 @@ fn guard_holds_vacuously(guard: &ConditionalGuard) -> bool {
         | ConditionalGuard::Absent { .. }
         | ConditionalGuard::AtMostOneMember { .. }
         | ConditionalGuard::Not(_) => true,
-        ConditionalGuard::AllOf(inner) => inner.iter().all(guard_holds_vacuously),
-        ConditionalGuard::AnyOf(inner) => inner.iter().any(guard_holds_vacuously),
+        ConditionalGuard::AllOf(inner) => inner
+            .iter()
+            .all(|child| guard_holds_vacuously_memo(child, memo)),
+        ConditionalGuard::AnyOf(inner) => inner
+            .iter()
+            .any(|child| guard_holds_vacuously_memo(child, memo)),
+    };
+    if let Some(id) = compound_id {
+        memo.get_or_insert_with(ahash::AHashMap::new)
+            .insert(id, result);
     }
+    result
 }
 
 #[derive(Debug, Clone, Default)]

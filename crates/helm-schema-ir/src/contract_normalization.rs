@@ -8,34 +8,86 @@ use helm_schema_core::{GuardDnf, Predicate};
 
 /// Finalizes primary and dependency claims through one normalization pipeline.
 ///
-/// Raw DNF rows expand once into single-conjunction rows. Subsumption,
-/// append, and pathless-resource merging preserve that expanded form. The
-/// final pass compacts equal render sites back into DNF.
+/// Every pass partitions independently by `(source_expr, path)` (the first two
+/// keys of [`contract_use_base_cmp`]), so rows are normalized and compacted one
+/// group at a time without materializing every chart site's expanded disjuncts
+/// simultaneously.
 #[tracing::instrument(skip_all)]
 pub(crate) fn normalize_contract_uses(
-    mut uses: Vec<ContractUse>,
-    mut dependency_uses: Vec<ContractUse>,
+    uses: Vec<ContractUse>,
+    dependency_uses: Vec<ContractUse>,
 ) -> Vec<ContractUse> {
-    canonicalize_contract_use_inputs(&mut uses);
-    canonicalize_contract_use_inputs(&mut dependency_uses);
-    expand_condition_disjuncts(&mut uses);
-    expand_condition_disjuncts(&mut dependency_uses);
+    let mut groups: BTreeMap<
+        (helm_schema_core::ValuesPath, YamlPath),
+        (Vec<ContractUse>, Vec<ContractUse>),
+    > = BTreeMap::new();
+    for contract_use in uses {
+        groups
+            .entry((contract_use.source_expr.clone(), contract_use.path.clone()))
+            .or_default()
+            .0
+            .push(contract_use);
+    }
+    for contract_use in dependency_uses {
+        groups
+            .entry((contract_use.source_expr.clone(), contract_use.path.clone()))
+            .or_default()
+            .1
+            .push(contract_use);
+    }
+    let mut out = Vec::new();
+    let mut folded = AHashMap::<Vec<GuardDnf>, GuardDnf>::new();
+    for (_, (mut group_uses, mut group_dependency_uses)) in groups {
+        normalize_site_group(&mut group_uses, &mut group_dependency_uses, &mut folded);
+        out.append(&mut group_uses);
+    }
+    out
+}
 
-    drop_default_guard_subsumed_duplicates(&mut uses);
-    drop_self_truthy_subsumed_duplicates(&mut uses);
-    merge_pathless_resource_variants(&mut uses);
-    drop_self_truthy_subsumed_duplicates(&mut uses);
-    canonicalize_expanded_contract_uses(&mut uses);
+fn normalize_site_group(
+    uses: &mut Vec<ContractUse>,
+    dependency_uses: &mut Vec<ContractUse>,
+    folded: &mut AHashMap<Vec<GuardDnf>, GuardDnf>,
+) {
+    canonicalize_contract_use_inputs(uses);
+    dedup_exact_contract_uses(uses);
+    expand_condition_disjuncts(uses);
+    dedup_exact_contract_uses(uses);
 
-    drop_self_truthy_subsumed_duplicates(&mut dependency_uses);
-    canonicalize_expanded_contract_uses(&mut dependency_uses);
-    uses.append(&mut dependency_uses);
+    drop_default_guard_subsumed_duplicates(uses);
+    drop_self_truthy_subsumed_duplicates(uses);
+    merge_pathless_resource_variants(uses);
+    drop_self_truthy_subsumed_duplicates(uses);
+    canonicalize_expanded_contract_uses(uses);
 
-    drop_default_guard_subsumed_duplicates(&mut uses);
-    drop_self_truthy_subsumed_duplicates(&mut uses);
-    canonicalize_expanded_contract_uses(&mut uses);
-    compact_contract_uses(&mut uses);
-    uses
+    canonicalize_contract_use_inputs(dependency_uses);
+    dedup_exact_contract_uses(dependency_uses);
+    expand_condition_disjuncts(dependency_uses);
+    dedup_exact_contract_uses(dependency_uses);
+    drop_self_truthy_subsumed_duplicates(dependency_uses);
+    canonicalize_expanded_contract_uses(dependency_uses);
+    uses.append(dependency_uses);
+
+    drop_default_guard_subsumed_duplicates(uses);
+    drop_self_truthy_subsumed_duplicates(uses);
+    canonicalize_expanded_contract_uses(uses);
+    compact_contract_uses_with(uses, folded);
+}
+
+/// Removes byte-for-byte identical rows while preserving first-appearance order.
+#[tracing::instrument(skip_all)]
+fn dedup_exact_contract_uses(uses: &mut Vec<ContractUse>) {
+    if uses.len() < 2 {
+        return;
+    }
+    let mut seen = AHashSet::with_capacity(uses.len().min(65_536));
+    let keep: Vec<bool> = uses
+        .iter()
+        .map(|contract_use| seen.insert(contract_use))
+        .collect();
+    drop(seen);
+    let mut iter = keep.into_iter();
+    uses.retain(|_| iter.next().unwrap_or(true));
 }
 
 /// Canonicalize contract claims without dropping semantically distinct rows.
@@ -99,29 +151,35 @@ fn canonicalize_expanded_contract_uses(uses: &mut Vec<ContractUse>) {
             .then_with(|| left.omitted_members.cmp(&right.omitted_members))
     });
 
-    let mut semantic_rows: Vec<(u32, ContractUse)> = Vec::with_capacity(rows.len());
+    let mut semantic_rows: Vec<ContractUse> = Vec::new();
+    let mut last_rank = u32::MAX;
     for (rank, contract_use) in rows {
-        if let Some((existing_rank, existing)) = semantic_rows.last_mut()
-            && *existing_rank == rank
-            && contract_use_base_cmp_ranked(existing, *existing_rank, &contract_use, rank).is_eq()
+        if let Some(existing) = semantic_rows.last_mut()
+            && last_rank == rank
+            && contract_use_base_cmp_ranked(existing, last_rank, &contract_use, rank).is_eq()
         {
             merge_contract_use_provenance(existing, contract_use.provenance);
             continue;
         }
-        semantic_rows.push((rank, contract_use));
+        last_rank = rank;
+        semantic_rows.push(contract_use);
     }
 
-    *uses = semantic_rows
-        .into_iter()
-        .map(|(_, contract_use)| contract_use)
-        .collect();
+    *uses = semantic_rows;
 }
 
 #[tracing::instrument(skip_all)]
 fn compact_contract_uses(uses: &mut Vec<ContractUse>) {
-    let mut merged_sites: Vec<ContractUse> = Vec::with_capacity(uses.len());
+    let mut folded = AHashMap::<Vec<GuardDnf>, GuardDnf>::new();
+    compact_contract_uses_with(uses, &mut folded);
+}
+
+fn compact_contract_uses_with(
+    uses: &mut Vec<ContractUse>,
+    folded: &mut AHashMap<Vec<GuardDnf>, GuardDnf>,
+) {
+    let mut merged_sites: Vec<ContractUse> = Vec::new();
     let mut conditions = Vec::new();
-    let mut folded = ahash::AHashMap::<Vec<GuardDnf>, GuardDnf>::new();
     let mut finish = |row: &mut ContractUse, conditions: &mut Vec<GuardDnf>| {
         if conditions.is_empty() {
             return;
@@ -513,7 +571,12 @@ pub(crate) fn drop_self_truthy_subsumed_duplicates(uses: &mut Vec<ContractUse>) 
 
     let mut keep = vec![true; uses.len()];
     for indices in buckets.values() {
-        if indices.len() < 2 {
+        if indices.len() < 2
+            || !indices.iter().any(|&index| {
+                uses.get(index)
+                    .is_some_and(|row| !row.provenance.is_empty())
+            })
+        {
             continue;
         }
         mark_bucket_subsumed_rows(uses, indices, &mut keep);
@@ -636,17 +699,47 @@ fn contract_predicates(contract_use: &ContractUse) -> Option<&BTreeSet<Predicate
 #[tracing::instrument(skip_all)]
 fn expand_condition_disjuncts(uses: &mut Vec<ContractUse>) {
     let mut expanded = Vec::new();
-    for contract_use in std::mem::take(uses) {
-        // The single-disjunct row (the common case after the first expansion)
-        // moves through unchanged instead of being re-cloned per pass.
-        if contract_use.condition.disjuncts().len() <= 1 {
+    // Intern each single-conjunction DNF once so expanded rows share one Arc per distinct disjunct.
+    let mut single_by_conjunction: AHashMap<BTreeSet<Predicate>, GuardDnf> = AHashMap::new();
+    let mut disjuncts_by_dnf: AHashMap<GuardDnf, Vec<GuardDnf>> = AHashMap::new();
+    for mut contract_use in std::mem::take(uses) {
+        let len = contract_use.condition.disjuncts().len();
+        if len == 0 {
             expanded.push(contract_use);
             continue;
         }
-        for conjunction in contract_use.condition.disjuncts() {
+        if len == 1 {
+            if let Some(conjunction) = contract_use.condition.disjuncts().iter().next() {
+                if let Some(shared) = single_by_conjunction.get(conjunction) {
+                    contract_use.condition = shared.clone();
+                } else {
+                    single_by_conjunction
+                        .insert(conjunction.clone(), contract_use.condition.clone());
+                }
+            }
+            expanded.push(contract_use);
+            continue;
+        }
+        let conditions = disjuncts_by_dnf
+            .entry(contract_use.condition.clone())
+            .or_insert_with(|| {
+                contract_use
+                    .condition
+                    .disjuncts()
+                    .iter()
+                    .map(|conjunction| {
+                        single_by_conjunction
+                            .entry(conjunction.clone())
+                            .or_insert_with(|| {
+                                GuardDnf::from_conjunction(conjunction.iter().cloned())
+                            })
+                            .clone()
+                    })
+                    .collect()
+            });
+        for condition in conditions {
             let mut branch = contract_use.clone();
-            branch.condition =
-                helm_schema_core::GuardDnf::from_conjunction(conjunction.iter().cloned());
+            branch.condition = condition.clone();
             expanded.push(branch);
         }
     }

@@ -15,6 +15,10 @@ use crate::contract::ContractIr;
 pub struct SymbolicPolicy {
     /// Chart-authored string defaults executed through `tpl`.
     pub chart_default_strings: BTreeMap<String, String>,
+    /// Coalesced chart default values document, used only to choose between sound analysis
+    /// strategies (for example falling back to widening instead of recording a subchart validity
+    /// atom whose `ok` is unknown and whose `reach` holds on chart defaults).
+    pub chart_defaults: Option<std::sync::Arc<serde_json::Value>>,
     /// Normalized Kubernetes version used by `.Capabilities.KubeVersion`.
     pub kubernetes_version: Option<String>,
     /// Exact initial scalar strings beneath roots such as `.Chart`.

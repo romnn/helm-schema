@@ -9,11 +9,15 @@
 //! head already holds is not appended again, so a helper called many times with one program adds
 //! one node and loop passes reach a fixpoint.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use ahash::AHashMap;
-use helm_schema_core::{ConditionalGuard, Predicate, Validity, ValidityAtom, ValuesPath};
+use ahash::{AHashMap, AHashSet};
+use helm_schema_core::{
+    ConditionalGuard, Guard, Predicate, PredicateKind, PredicateMemo, Validity, ValidityAtom,
+    ValuePattern, ValuesPath,
+};
 
 /// Precomputed `BTreeSet` probes for one non-root instance scope so `validity_reading` never
 /// allocates parent or descendant-bound `ValuesPath` keys on hot queries.
@@ -50,38 +54,127 @@ impl ScopeBounds {
                 .next()
                 .is_some_and(|path| path.is_descendant_of(scope))
     }
+
+    /// Whether any path in `paths` lies within `scope` (`path == scope || path.is_descendant_of(scope)`).
+    /// Used for shallow node-header checks (such as `Absent`, `TypeIs`, `Truthy`, `HasKey`) that a
+    /// strict descendant subchart cannot alter.
+    fn contains_within(&self, paths: &BTreeSet<ValuesPath>, scope: &ValuesPath) -> bool {
+        paths.contains(scope)
+            || paths
+                .range(&self.first_child..)
+                .next()
+                .is_some_and(|path| path.is_descendant_of(scope))
+    }
 }
 
 /// The chain nodes and atoms of one analysis, and the atoms each node holds with its anchors'.
 #[derive(Debug, Default)]
 pub(super) struct Chain {
-    nodes: AHashMap<u64, Validity>,
-    held: AHashMap<u64, Rc<BTreeSet<u32>>>,
+    nodes: AHashMap<Rc<[u32]>, Validity>,
+    held: AHashMap<u64, Rc<[u32]>>,
     both_cache: AHashMap<(u64, u64), Validity>,
     atom_ids: AHashMap<(Predicate, bool, Option<Predicate>), u32>,
     atoms: Vec<ValidityAtom>,
-    conditions: AHashMap<Predicate, Option<ConditionalGuard>>,
+    reach_conditions: AHashMap<Predicate, Option<(ConditionalGuard, bool)>>,
+    ok_conditions: AHashMap<Predicate, Option<ConditionalGuard>>,
     scope_bounds: AHashMap<ValuesPath, ScopeBounds>,
+    refuters: AHashMap<u64, Rc<RootValidityRefuter>>,
+}
+
+fn sorted_contains(set: &[u32], id: u32) -> bool {
+    set.binary_search(&id).is_ok()
+}
+
+fn sorted_insert(set: &[u32], id: u32) -> Rc<[u32]> {
+    let position = set.partition_point(|existing| *existing < id);
+    let mut next = Vec::with_capacity(set.len() + 1);
+    if let Some(prefix) = set.get(..position) {
+        next.extend_from_slice(prefix);
+    }
+    next.push(id);
+    if let Some(suffix) = set.get(position..) {
+        next.extend_from_slice(suffix);
+    }
+    Rc::from(next)
+}
+
+fn sorted_is_subset(sub: &[u32], sup: &[u32]) -> bool {
+    if sub.len() > sup.len() {
+        return false;
+    }
+    let mut sup_iter = sup.iter().copied();
+    'outer: for &needed in sub {
+        for candidate in sup_iter.by_ref() {
+            if candidate == needed {
+                continue 'outer;
+            }
+            if candidate > needed {
+                return false;
+            }
+        }
+        return false;
+    }
+    true
+}
+
+fn sorted_union(left: &[u32], right: &[u32]) -> Rc<[u32]> {
+    let mut merged = Vec::with_capacity(left.len() + right.len());
+    let mut left_iter = left.iter().copied().peekable();
+    let mut right_iter = right.iter().copied().peekable();
+    while let (Some(&l), Some(&r)) = (left_iter.peek(), right_iter.peek()) {
+        match l.cmp(&r) {
+            std::cmp::Ordering::Less => {
+                merged.push(l);
+                left_iter.next();
+            }
+            std::cmp::Ordering::Greater => {
+                merged.push(r);
+                right_iter.next();
+            }
+            std::cmp::Ordering::Equal => {
+                merged.push(l);
+                left_iter.next();
+                right_iter.next();
+            }
+        }
+    }
+    merged.extend(left_iter);
+    merged.extend(right_iter);
+    Rc::from(merged)
+}
+
+fn sorted_difference(left: &[u32], right: &[u32]) -> Vec<u32> {
+    let mut diff = Vec::new();
+    let mut right_iter = right.iter().copied().peekable();
+    for &item in left {
+        while right_iter.peek().is_some_and(|&r| r < item) {
+            right_iter.next();
+        }
+        if right_iter.peek() == Some(&item) {
+            right_iter.next();
+        } else {
+            diff.push(item);
+        }
+    }
+    diff
 }
 
 impl Chain {
-    fn intern(&mut self, node: Validity, held: Rc<BTreeSet<u32>>) -> Validity {
-        if let Some(existing) = self.nodes.get(&node.key())
-            && *existing == node
-        {
+    fn intern(&mut self, node: Validity, held: Rc<[u32]>) -> Validity {
+        if let Some(existing) = self.nodes.get(&held) {
             return existing.clone();
         }
         let _node =
             tracing::debug_span!(target: "helm_schema_ir::counters", "validity_node").entered();
-        self.held.insert(node.key(), held);
-        self.nodes.insert(node.key(), node.clone());
+        self.held.insert(node.key(), Rc::clone(&held));
+        self.nodes.insert(held, node.clone());
         node
     }
 
-    fn held_by(&self, node: Option<&Validity>) -> Rc<BTreeSet<u32>> {
+    fn held_by(&self, node: Option<&Validity>) -> Rc<[u32]> {
         node.and_then(|node| self.held.get(&node.key()))
             .cloned()
-            .unwrap_or_default()
+            .unwrap_or_else(|| Rc::from([]))
     }
 
     /// Interns `atom` once and returns its stable identifier in this chain.
@@ -97,14 +190,38 @@ impl Chain {
             .entry((reach.clone(), exact_reach, ok.clone()))
             .or_insert(next);
         if id == next {
-            let atom = ValidityAtom::new(reach, exact_reach, ok, &mut |predicate| {
-                self.conditions
-                    .entry(predicate.clone())
-                    .or_insert_with(|| {
-                        crate::contract_signal_builder::validity_condition(predicate)
-                    })
-                    .clone()
-            });
+            let reach_conditions = &mut self.reach_conditions;
+            let ok_conditions = &mut self.ok_conditions;
+            let atom = ValidityAtom::new_with_polarity(
+                reach,
+                exact_reach,
+                ok,
+                &mut |predicate, over_approx| {
+                    if over_approx {
+                        if let Some(cached) = reach_conditions.get(predicate) {
+                            return cached.clone();
+                        }
+                        let lowered =
+                            crate::contract_signal_builder::validity_reach_condition(predicate);
+                        if reach_conditions.len() >= 16_384 {
+                            reach_conditions.clear();
+                        }
+                        reach_conditions.insert(predicate.clone(), lowered.clone());
+                        lowered
+                    } else {
+                        if let Some(cached) = ok_conditions.get(predicate) {
+                            return cached.clone().map(|guard| (guard, false));
+                        }
+                        let lowered =
+                            crate::contract_signal_builder::validity_ok_condition(predicate);
+                        if ok_conditions.len() >= 16_384 {
+                            ok_conditions.clear();
+                        }
+                        ok_conditions.insert(predicate.clone(), lowered.clone());
+                        lowered.map(|guard| (guard, false))
+                    }
+                },
+            );
             self.atoms.push(atom);
         }
         id
@@ -114,7 +231,7 @@ impl Chain {
     fn append_id(&mut self, head: Option<&Validity>, id: u32) -> Validity {
         let head_atoms = self.held_by(head);
         if let Some(head) = head
-            && head_atoms.contains(&id)
+            && sorted_contains(&head_atoms, id)
         {
             return head.clone();
         }
@@ -123,9 +240,11 @@ impl Chain {
                 .cloned()
                 .unwrap_or_else(|| Validity::new(None, Vec::new()));
         };
-        let mut next_held = BTreeSet::clone(&head_atoms);
-        next_held.insert(id);
-        self.intern(Validity::new(head.cloned(), vec![atom]), Rc::new(next_held))
+        let next_held = sorted_insert(&head_atoms, id);
+        if let Some(existing) = self.nodes.get(&next_held) {
+            return existing.clone();
+        }
+        self.intern(Validity::new(head.cloned(), vec![atom]), next_held)
     }
 
     /// `head ∧ (reach ⇒ ok)`, or `head` when it already holds the atom.
@@ -151,30 +270,34 @@ impl Chain {
         }
         let left_held = self.held_by(Some(left));
         let right_held = self.held_by(Some(right));
-        let result = if left_held.is_subset(&right_held) {
+        let result = if sorted_is_subset(&left_held, &right_held) {
             right.clone()
-        } else if right_held.is_subset(&left_held) {
+        } else if sorted_is_subset(&right_held, &left_held) {
             left.clone()
         } else {
-            let left_ancestry = left
-                .ancestry()
-                .map(Validity::key)
-                .collect::<ahash::AHashSet<_>>();
-            let anchor = right
-                .ancestry()
-                .find(|node| left_ancestry.contains(&node.key()))
-                .cloned();
-            let anchored = self.held_by(anchor.as_ref());
-            let held = left_held
-                .union(&right_held)
-                .copied()
-                .collect::<BTreeSet<_>>();
-            let atoms = held
-                .difference(&anchored)
-                .filter_map(|id| self.atoms.get(*id as usize).cloned())
-                .collect();
-            self.intern(Validity::new(anchor, atoms), Rc::new(held))
+            let held = sorted_union(&left_held, &right_held);
+            if let Some(existing) = self.nodes.get(&held) {
+                existing.clone()
+            } else {
+                let left_ancestry = left
+                    .ancestry()
+                    .map(Validity::key)
+                    .collect::<ahash::AHashSet<_>>();
+                let anchor = right
+                    .ancestry()
+                    .find(|node| left_ancestry.contains(&node.key()))
+                    .cloned();
+                let anchored = self.held_by(anchor.as_ref());
+                let atoms = sorted_difference(&held, &anchored)
+                    .into_iter()
+                    .filter_map(|id| self.atoms.get(id as usize).cloned())
+                    .collect();
+                self.intern(Validity::new(anchor, atoms), held)
+            }
         };
+        if self.both_cache.len() >= 32_768 {
+            self.both_cache.clear();
+        }
         self.both_cache.insert(cache_key, result.clone());
         result
     }
@@ -186,9 +309,7 @@ impl Chain {
             (None, Some(_)) => false,
             (Some(head), Some(other)) => {
                 head.ptr_eq(other)
-                    || self
-                        .held_by(Some(other))
-                        .is_subset(&self.held_by(Some(head)))
+                    || sorted_is_subset(&self.held_by(Some(other)), &self.held_by(Some(head)))
             }
         }
     }
@@ -227,10 +348,27 @@ impl Heads {
     fn get(&self, scope: &ValuesPath) -> Option<&Validity> {
         self.0.get(scope)
     }
+
+    pub(super) fn root(&self) -> Option<&Validity> {
+        self.0.get(&ValuesPath::default())
+    }
+}
+
+/// Outcome of attempting to record one lowered validity atom on `scopes`.
+pub(super) enum AppendValidity {
+    /// Atom recorded on `scopes`; heap remains untouched.
+    Appended(Heads),
+    /// Defaults-active `ok: None` subchart effect confined to the subchart's own scope: widen
+    /// only that subchart's `.Values` subtree without appending a defaults-false validity atom
+    /// and without widening shared `.Release`.
+    WidenValues,
+    /// No satisfiable atom can be stated (or the effect requires full argument widening).
+    Unsatisfiable,
 }
 
 impl super::Arena {
     /// The heads after an effect whose reachable objects span `scopes`.
+    #[cfg(test)]
     pub(super) fn append_validity(
         &self,
         heads: &Heads,
@@ -239,6 +377,106 @@ impl super::Arena {
     ) -> Heads {
         let mut chain = self.validity.borrow_mut();
         let id = chain.intern_atom(atom);
+        Self::append_validity_id(&mut chain, heads, scopes, id)
+    }
+
+    /// Whether `heads` already holds an atom with the same `(reach, ok)` on every scope in
+    /// `scopes` (regardless of `exact_reach`, e.g. a loop's `rest_fixpoint` pass repeating an
+    /// already-recorded exact pass).
+    pub(super) fn validity_covers_atom(
+        &self,
+        heads: &Heads,
+        scopes: &[ValuesPath],
+        reach: &Predicate,
+        ok: Option<&Predicate>,
+    ) -> bool {
+        if scopes.is_empty() || heads.is_empty() {
+            return false;
+        }
+        let chain = self.validity.borrow();
+        let exact_id = chain
+            .atom_ids
+            .get(&(reach.clone(), true, ok.cloned()))
+            .copied();
+        let partial_id = chain
+            .atom_ids
+            .get(&(reach.clone(), false, ok.cloned()))
+            .copied();
+        if exact_id.is_none() && partial_id.is_none() {
+            return false;
+        }
+        scopes.iter().all(|scope| {
+            let Some(head) = heads.get(scope) else {
+                return false;
+            };
+            let atoms = chain.held_by(Some(head));
+            exact_id.is_some_and(|id| sorted_contains(&atoms, id))
+                || partial_id.is_some_and(|id| sorted_contains(&atoms, id))
+        })
+    }
+
+    /// The heads after an effect whose reachable objects span `scopes`, classifying whether the
+    /// lowered atom keeps the heap untouched, widens only a subchart's own `.Values` subtree, or
+    /// falls back to widening `argument`.
+    pub(super) fn append_validity_if_satisfiable(
+        &self,
+        heads: &Heads,
+        scopes: &[ValuesPath],
+        atom: Atom,
+        in_subchart: bool,
+        subchart_own_scope_only: bool,
+        chart_defaults: Option<&serde_json::Value>,
+    ) -> AppendValidity {
+        let exact_reach = atom.exact_reach;
+        let mut chain = self.validity.borrow_mut();
+        let id = chain.intern_atom(atom);
+        let Some(lowered) = chain
+            .atoms
+            .get(id as usize)
+            .map(|atom| atom.lowered().clone())
+        else {
+            return AppendValidity::Unsatisfiable;
+        };
+        if lowered.ok.is_none() {
+            let Some(lowered_reach) = lowered.reach.as_ref() else {
+                return AppendValidity::Unsatisfiable;
+            };
+            let enabled_implies = self
+                .instance_enabled
+                .borrow()
+                .as_ref()
+                .is_some_and(|enabled| {
+                    let mut budget = 64_usize;
+                    lowered_guard_predicate(lowered_reach, &mut budget).is_some_and(|reach_pred| {
+                        predicate_implies(enabled, &reach_pred, &self.predicate_memo)
+                    })
+                });
+            if enabled_implies {
+                if !in_subchart || exact_reach || !subchart_own_scope_only {
+                    return AppendValidity::Unsatisfiable;
+                }
+                return AppendValidity::WidenValues;
+            }
+        }
+        if subchart_own_scope_only
+            && let Some(defaults) = chart_defaults
+            && let Some(lowered_reach) = lowered.reach.as_ref()
+            && guard_holds_on_defaults(lowered_reach, defaults) == Some(true)
+            && lowered.ok.as_ref().is_none_or(|lowered_ok| {
+                guard_holds_on_defaults(lowered_ok, defaults) == Some(false)
+            })
+        {
+            return AppendValidity::WidenValues;
+        }
+        AppendValidity::Appended(Self::append_validity_id(&mut chain, heads, scopes, id))
+    }
+
+    fn append_validity_id(
+        chain: &mut Chain,
+        heads: &Heads,
+        scopes: &[ValuesPath],
+        id: u32,
+    ) -> Heads {
         let mut map: Option<BTreeMap<ValuesPath, Validity>> = None;
         for scope in scopes {
             let current = map
@@ -296,8 +534,8 @@ impl super::Arena {
         let mut stated = Vec::new();
         for (scope, head) in heads.0.iter() {
             let held = chain.held_by(base.get(scope));
-            for id in chain.held_by(Some(head)).difference(&held) {
-                if let Some(atom) = chain.atoms.get(*id as usize) {
+            for id in sorted_difference(&chain.held_by(Some(head)), &held) {
+                if let Some(atom) = chain.atoms.get(id as usize) {
                     stated.push(atom.ok().cloned());
                 }
             }
@@ -486,6 +724,28 @@ impl Chain {
         self.scope_bounds.insert(scope.clone(), bounds);
         overlaps
     }
+
+    fn shallow_paths_overlap_scope(
+        &mut self,
+        paths: &BTreeSet<ValuesPath>,
+        scope: &ValuesPath,
+    ) -> bool {
+        if paths.is_empty() {
+            return false;
+        }
+        if paths.len() <= 8 {
+            return paths
+                .iter()
+                .any(|path| path == scope || path.is_descendant_of(scope));
+        }
+        if let Some(bounds) = self.scope_bounds.get(scope) {
+            return bounds.contains_within(paths, scope);
+        }
+        let bounds = ScopeBounds::new(scope);
+        let overlaps = bounds.contains_within(paths, scope);
+        self.scope_bounds.insert(scope.clone(), bounds);
+        overlaps
+    }
 }
 
 impl super::Arena {
@@ -511,6 +771,307 @@ impl super::Arena {
         validities
             .into_iter()
             .reduce(|left, right| chain.both(&left, &right))
+    }
+
+    /// Re-guards every atom of `validity` under `caller_reach`, returning `None` when every atom
+    /// becomes vacuously true and falling back to `validity` when normalization exceeds budget.
+    fn reguard_validity_bounded(
+        &self,
+        validity: &Validity,
+        caller_reach: &Predicate,
+        caller_exact: bool,
+    ) -> Option<Validity> {
+        if *caller_reach == Predicate::True && caller_exact {
+            return Some(validity.clone());
+        }
+        if *caller_reach == Predicate::False {
+            return None;
+        }
+        if caller_reach.node_work(128).is_none() {
+            return Some(validity.clone());
+        }
+        let atoms = {
+            let chain = self.validity.borrow();
+            chain
+                .held_by(Some(validity))
+                .iter()
+                .filter_map(|id| chain.atoms.get(*id as usize).cloned())
+                .collect::<Vec<_>>()
+        };
+        let mut chain = self.validity.borrow_mut();
+        let mut current: Option<Validity> = None;
+        for atom in atoms {
+            let mut budget = 1024_usize;
+            let Some(reach) = self.predicate_memo.normalize_bounded(
+                Predicate::all(vec![caller_reach.clone(), atom.reach().clone()]),
+                &mut budget,
+            ) else {
+                return Some(validity.clone());
+            };
+            if reach == Predicate::False {
+                continue;
+            }
+            let next = chain.append(
+                current.as_ref(),
+                Atom {
+                    reach,
+                    exact_reach: caller_exact && atom.exact_reach(),
+                    ok: atom.ok().cloned(),
+                },
+            );
+            current = Some(next);
+        }
+        current
+    }
+
+    /// Returns the cached root-scope validity refuter for `heads`'s root (`""`) chain head.
+    pub(super) fn root_validity_refuter(&self, heads: &Heads) -> Rc<RootValidityRefuter> {
+        let Some(root) = heads.get(&ValuesPath::default()) else {
+            return Rc::new(RootValidityRefuter::default());
+        };
+        let key = root.key();
+        if let Some(cached) = self.validity.borrow().refuters.get(&key) {
+            return Rc::clone(cached);
+        }
+        let atoms = {
+            let chain = self.validity.borrow();
+            chain
+                .held_by(Some(root))
+                .iter()
+                .filter_map(|id| chain.atoms.get(*id as usize))
+                .filter_map(|atom| {
+                    let under_reach = under_approximate(atom.reach());
+                    if under_reach == Predicate::False {
+                        return None;
+                    }
+                    let over_ok = atom.ok().map(over_approximate);
+                    if over_ok == Some(Predicate::True) {
+                        return None;
+                    }
+                    let reach_paths = under_reach.value_paths();
+                    Some(RefutingAtom {
+                        under_reach,
+                        over_ok,
+                        reach_paths,
+                    })
+                })
+                .collect()
+        };
+        let refuter = Rc::new(RootValidityRefuter {
+            atoms,
+            cache: RefCell::new(AHashMap::new()),
+        });
+        let mut chain = self.validity.borrow_mut();
+        if chain.refuters.len() >= 1024 {
+            chain.refuters.clear();
+        }
+        chain.refuters.insert(key, Rc::clone(&refuter));
+        refuter
+    }
+
+    /// Resolves validity for a fact whose condition is `condition` and whose subject reads
+    /// unconditional deep `subjects` (fast path avoiding `ConditionalInputCollector` when no
+    /// conditional text/selector refinement is possible).
+    pub(super) fn validity_reading_predicate_and_paths(
+        &self,
+        heads: &Heads,
+        condition: &Predicate,
+        subjects: &BTreeSet<ValuesPath>,
+        instance: Option<&ValuesPath>,
+    ) -> Option<Validity> {
+        if heads.is_empty() {
+            return None;
+        }
+        if !heads.has_instance_scopes() {
+            return heads.0.values().next().cloned();
+        }
+        let mut cache = ScopeMaskCache::new(self, heads, instance);
+        let combined = cache
+            .deep_paths_summary(subjects)
+            .join(cache.predicate_summary(condition));
+        if !combined.overflow {
+            return cache.resolve_unconditional(combined);
+        }
+        let mut unconditional = subjects.clone();
+        let mut unconditional_shallow = BTreeSet::new();
+        collect_predicate_scoped_paths(condition, &mut unconditional_shallow, &mut unconditional);
+        if unconditional.is_empty() && unconditional_shallow.is_empty() {
+            return self.validity_of(heads, |_| true);
+        }
+        let reads_global = (!unconditional.is_empty() && paths_contain_global(&unconditional))
+            || (!unconditional_shallow.is_empty() && paths_contain_global(&unconditional_shallow));
+        let mut chain = self.validity.borrow_mut();
+        let mut conjoined: Option<Validity> = None;
+        for (scope, head) in heads.0.iter() {
+            let selected = scope.segments().next().is_none()
+                || (reads_global
+                    && instance
+                        .is_some_and(|owner| owner == scope || owner.is_descendant_of(scope)))
+                || chain.paths_overlap_scope(&unconditional, scope)
+                || chain.shallow_paths_overlap_scope(&unconditional_shallow, scope);
+            if !selected {
+                continue;
+            }
+            conjoined = Some(match conjoined {
+                Some(existing) => chain.both(&existing, head),
+                None => head.clone(),
+            });
+        }
+        conjoined
+    }
+
+    /// Resolves validity for a fact whose reads split into unconditional paths and guarded paths.
+    ///
+    /// Root scope `""` and every non-root scope overlapping an unconditional read are conjoined
+    /// directly. A non-root scope `S` overlapping only guarded reads `g_1, ..., g_k` is conjoined
+    /// re-guarded under an over-approximation of `g_1 ∨ ... ∨ g_k`, preserving soundness while
+    /// keeping unrelated subchart atoms off inactive branches.
+    pub(super) fn validity_reading_conditional(
+        &self,
+        heads: &Heads,
+        reads: &ConditionalReads,
+        instance: Option<&ValuesPath>,
+    ) -> Option<Validity> {
+        if heads.is_empty() {
+            return None;
+        }
+        if !heads.has_instance_scopes() {
+            return heads.0.values().next().cloned();
+        }
+        if reads.unconditional_mask == 0
+            && reads.guarded_by_scope.is_empty()
+            && reads.unconditional.is_empty()
+            && reads.unconditional_shallow.is_empty()
+            && reads.guarded.is_empty()
+            && reads.guarded_shallow.is_empty()
+            && !reads.saw_any_read
+        {
+            return self.validity_of(heads, |_| true);
+        }
+        let (mut direct, mut reguarded_scopes) =
+            self.collect_conditional_scopes(heads, reads, instance);
+        let mut selected = std::mem::take(&mut direct);
+        for (head, guards) in reguarded_scopes.drain(..) {
+            let mut budget = 256_usize;
+            let combined = match guards.as_slice() {
+                [single] => Some(single.clone()),
+                _ => self
+                    .predicate_memo
+                    .normalize_bounded(Predicate::Or(guards), &mut budget),
+            };
+            let Some(combined) = combined else {
+                selected.push(head);
+                continue;
+            };
+            let exact = !combined.contains_approximation();
+            let over = over_approximate(&combined);
+            if over == Predicate::False {
+                continue;
+            }
+            if over == Predicate::True {
+                selected.push(head);
+                continue;
+            }
+            if let Some(reguarded) = self.reguard_validity_bounded(&head, &over, exact) {
+                selected.push(reguarded);
+            }
+        }
+        let mut chain = self.validity.borrow_mut();
+        selected
+            .into_iter()
+            .reduce(|left, right| chain.both(&left, &right))
+    }
+
+    fn collect_conditional_scopes(
+        &self,
+        heads: &Heads,
+        reads: &ConditionalReads,
+        instance: Option<&ValuesPath>,
+    ) -> (Vec<Validity>, Vec<(Validity, Vec<Predicate>)>) {
+        let mut direct = Vec::new();
+        let mut reguarded_scopes = Vec::new();
+        let has_overflow_paths = !reads.unconditional.is_empty()
+            || !reads.unconditional_shallow.is_empty()
+            || !reads.guarded.is_empty()
+            || !reads.guarded_shallow.is_empty();
+        if !has_overflow_paths {
+            for (bit, (scope, head)) in heads.0.iter().enumerate() {
+                if scope.segments().next().is_none()
+                    || (bit < 128 && (reads.unconditional_mask & (1_u128 << bit)) != 0)
+                {
+                    direct.push(head.clone());
+                    continue;
+                }
+                if let Some(guards) = u8::try_from(bit)
+                    .ok()
+                    .and_then(|index| reads.guarded_by_scope.get(&index))
+                    && !guards.is_empty()
+                {
+                    let mut sorted = guards.clone();
+                    if sorted.len() > 1 {
+                        sorted.sort();
+                        sorted.dedup();
+                    }
+                    reguarded_scopes.push((head.clone(), sorted));
+                }
+            }
+            return (direct, reguarded_scopes);
+        }
+        let unconditional_global = (!reads.unconditional.is_empty()
+            && paths_contain_global(&reads.unconditional))
+            || (!reads.unconditional_shallow.is_empty()
+                && paths_contain_global(&reads.unconditional_shallow));
+        let guarded_global: Vec<bool> = reads
+            .guarded
+            .values()
+            .map(|paths| !paths.is_empty() && paths_contain_global(paths))
+            .collect();
+        let guarded_shallow_global: Vec<bool> = reads
+            .guarded_shallow
+            .values()
+            .map(|paths| !paths.is_empty() && paths_contain_global(paths))
+            .collect();
+        let mut chain = self.validity.borrow_mut();
+        for (bit, (scope, head)) in heads.0.iter().enumerate() {
+            let in_instance =
+                instance.is_some_and(|owner| owner == scope || owner.is_descendant_of(scope));
+            let unconditional_selected = scope.segments().next().is_none()
+                || (bit < 128 && (reads.unconditional_mask & (1_u128 << bit)) != 0)
+                || (unconditional_global && in_instance)
+                || chain.paths_overlap_scope(&reads.unconditional, scope)
+                || chain.shallow_paths_overlap_scope(&reads.unconditional_shallow, scope);
+            if unconditional_selected {
+                direct.push(head.clone());
+                continue;
+            }
+            let mut guards = u8::try_from(bit)
+                .ok()
+                .and_then(|index| reads.guarded_by_scope.get(&index))
+                .cloned()
+                .unwrap_or_default();
+            for ((guard, paths), &has_global) in reads.guarded.iter().zip(guarded_global.iter()) {
+                if (has_global && in_instance) || chain.paths_overlap_scope(paths, scope) {
+                    guards.push(guard.clone());
+                }
+            }
+            for ((guard, paths), &has_global) in reads
+                .guarded_shallow
+                .iter()
+                .zip(guarded_shallow_global.iter())
+            {
+                if (has_global && in_instance) || chain.shallow_paths_overlap_scope(paths, scope) {
+                    guards.push(guard.clone());
+                }
+            }
+            if !guards.is_empty() {
+                if guards.len() > 1 {
+                    guards.sort();
+                    guards.dedup();
+                }
+                reguarded_scopes.push((head.clone(), guards));
+            }
+        }
+        (direct, reguarded_scopes)
     }
 
     /// Re-guards every atom of `validity` under `caller_reach` and returns their conjunction, or
@@ -610,5 +1171,1691 @@ pub(super) fn conjoin(predicate: Predicate, validity: Option<&Validity>) -> Pred
             Predicate::from(helm_schema_core::Guard::Validity(validity.clone())),
         ]),
         Some(_) | None => predicate,
+    }
+}
+
+/// Whether `antecedent` entails `consequent` under the domain-aware feasibility solver.
+pub(super) fn predicate_implies(
+    antecedent: &Predicate,
+    consequent: &Predicate,
+    memo: &PredicateMemo,
+) -> bool {
+    if antecedent.contains_approximation() || consequent.contains_approximation() {
+        return false;
+    }
+    let counterexample = Predicate::And(vec![antecedent.clone(), consequent.negated()]);
+    counterexample.node_work(512).is_some() && !memo.may_be_true(counterexample)
+}
+
+/// Over-approximation of `predicate` with no `Approximate` nodes (`predicate ⇒ result`).
+pub(super) fn over_approximate(predicate: &Predicate) -> Predicate {
+    if !predicate.contains_approximation() {
+        return predicate.clone();
+    }
+    let mut cache = AHashMap::new();
+    approx_with_polarity(predicate, true, &mut cache)
+}
+
+/// Under-approximation of `predicate` with no `Approximate` nodes (`result ⇒ predicate`).
+fn under_approximate(predicate: &Predicate) -> Predicate {
+    if !predicate.contains_approximation() {
+        return predicate.clone();
+    }
+    let mut cache = AHashMap::new();
+    approx_with_polarity(predicate, false, &mut cache)
+}
+
+fn approx_with_polarity(
+    predicate: &Predicate,
+    over: bool,
+    cache: &mut AHashMap<(usize, bool), Predicate>,
+) -> Predicate {
+    let key = (predicate.node_id(), over);
+    if let Some(cached) = cache.get(&key) {
+        return cached.clone();
+    }
+    let resolved = match predicate.kind() {
+        PredicateKind::True => Predicate::True,
+        PredicateKind::False => Predicate::False,
+        PredicateKind::Guard(_) => predicate.clone(),
+        PredicateKind::Approximate {
+            marker: _,
+            paths: _,
+            role: _,
+            sound_subset,
+        } => {
+            if over {
+                Predicate::True
+            } else if let Some(subset) = sound_subset {
+                approx_with_polarity(subset, false, cache)
+            } else {
+                Predicate::False
+            }
+        }
+        PredicateKind::Not(inner) => approx_with_polarity(inner, !over, cache).negated(),
+        PredicateKind::And(items) => {
+            let mut resolved = Vec::with_capacity(items.len());
+            for item in items {
+                let next = approx_with_polarity(item, over, cache);
+                if next == Predicate::False {
+                    cache.insert(key, Predicate::False);
+                    return Predicate::False;
+                }
+                if next != Predicate::True {
+                    resolved.push(next);
+                }
+            }
+            Predicate::all(resolved)
+        }
+        PredicateKind::Or(items) => {
+            let mut resolved = Vec::with_capacity(items.len());
+            for item in items {
+                let next = approx_with_polarity(item, over, cache);
+                if next == Predicate::True {
+                    cache.insert(key, Predicate::True);
+                    return Predicate::True;
+                }
+                if next != Predicate::False {
+                    resolved.push(next);
+                }
+            }
+            match resolved.as_slice() {
+                [] => Predicate::False,
+                [single] => single.clone(),
+                _ => Predicate::Or(resolved),
+            }
+        }
+    };
+    cache.insert(key, resolved.clone());
+    resolved
+}
+
+#[derive(Debug)]
+struct RefutingAtom {
+    under_reach: Predicate,
+    over_ok: Option<Predicate>,
+    reach_paths: BTreeSet<ValuesPath>,
+}
+
+/// For any JSON string, `¬MatchesPattern(path, r"\{\{")` entails `MatchesValue(path, TemplateActionFree)`,
+/// bridging `input_shape`'s string pattern guard and `toJson`'s recursive `TemplateActionFree` guard.
+fn collect_string_action_free_consequences(predicate: &Predicate, out: &mut Vec<Predicate>) {
+    match predicate.kind() {
+        PredicateKind::And(items) => {
+            for item in items {
+                collect_string_action_free_consequences(item, out);
+            }
+        }
+        PredicateKind::Not(inner) => {
+            if let PredicateKind::Guard(Guard::MatchesPattern {
+                path,
+                pattern,
+                templated: false,
+            }) = inner.kind()
+                && pattern == r"\{\{"
+            {
+                out.push(Predicate::Or(vec![
+                    Predicate::from(Guard::TypeIs {
+                        path: path.clone(),
+                        schema_type: "string".to_owned(),
+                    })
+                    .negated(),
+                    Predicate::from(Guard::MatchesValue {
+                        path: path.clone(),
+                        pattern: ValuePattern::TemplateActionFree.into(),
+                    }),
+                ]));
+            }
+        }
+        PredicateKind::True
+        | PredicateKind::False
+        | PredicateKind::Guard(_)
+        | PredicateKind::Or(_)
+        | PredicateKind::Approximate {
+            marker: _,
+            paths: _,
+            role: _,
+            sound_subset: _,
+        } => {}
+    }
+}
+
+/// Atoms from the root validity scope (`""`), which is always conjoined into every fact's validity.
+/// Any branch condition refuted by these atoms is impossible whenever the fact's validity holds.
+#[derive(Debug, Default)]
+pub(super) struct RootValidityRefuter {
+    atoms: Vec<RefutingAtom>,
+    cache: RefCell<AHashMap<Predicate, bool>>,
+}
+
+impl RootValidityRefuter {
+    pub(super) fn refutes(&self, condition: &Predicate, memo: &PredicateMemo) -> bool {
+        if self.atoms.is_empty() {
+            return false;
+        }
+        if let Some(&cached) = self.cache.borrow().get(condition) {
+            return cached;
+        }
+        let refuted = self.compute_refutes(condition, memo);
+        let mut cache = self.cache.borrow_mut();
+        if cache.len() >= 4096 {
+            cache.clear();
+        }
+        cache.insert(condition.clone(), refuted);
+        refuted
+    }
+
+    fn compute_refutes(&self, condition: &Predicate, memo: &PredicateMemo) -> bool {
+        let over_cond = over_approximate(condition);
+        if over_cond == Predicate::False {
+            return true;
+        }
+        if over_cond.node_work(512).is_none() {
+            return false;
+        }
+        let cond_paths = over_cond.value_paths();
+        let mut contradicting_reaches = Vec::new();
+        for atom in &self.atoms {
+            let ok_contradicted = match &atom.over_ok {
+                None => true,
+                Some(ok) if *ok == Predicate::False => true,
+                Some(ok) => {
+                    let mut conjuncts = vec![over_cond.clone(), ok.clone()];
+                    collect_string_action_free_consequences(ok, &mut conjuncts);
+                    let conj = Predicate::And(conjuncts);
+                    conj.node_work(512).is_some() && !memo.may_be_true(conj)
+                }
+            };
+            if !ok_contradicted {
+                continue;
+            }
+            let overlaps = atom.under_reach == Predicate::True
+                || atom.reach_paths.iter().any(|reach_path| {
+                    cond_paths.iter().any(|cond_path| {
+                        cond_path == reach_path
+                            || cond_path.is_descendant_of(reach_path)
+                            || reach_path.is_descendant_of(cond_path)
+                    })
+                });
+            if !overlaps {
+                continue;
+            }
+            if predicate_implies(&over_cond, &atom.under_reach, memo) {
+                return true;
+            }
+            if contradicting_reaches.len() < 8 {
+                contradicting_reaches.push(atom.under_reach.clone());
+            }
+        }
+        if contradicting_reaches.len() >= 2 {
+            let combined = Predicate::Or(contradicting_reaches);
+            if predicate_implies(&over_cond, &combined, memo) {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+/// Over-approximating bitmask of `heads` non-root scopes that a predicate, value, or output
+/// subtree can touch, plus whether it reads any `.Values` path at all.
+///
+/// Computed without BDD normalization or path cloning so documents, `Select` arms, and `observe`
+/// sites whose reachable scopes are already unconditionally selected or covered by an ancestor
+/// guard bypass `ConditionalInputCollector` and `refine_guard` entirely.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct ScopeSummary {
+    /// Bit `i` is set iff the `i`-th entry of `heads.0` (a non-root scope) may be touched.
+    pub(super) mask: u128,
+    /// Whether any `.Values` path (root or non-root) is read.
+    pub(super) any_read: bool,
+    /// Set when `heads.0.len() > 128` so bitmask pruning falls back to full traversal.
+    pub(super) overflow: bool,
+}
+
+impl ScopeSummary {
+    pub(super) const EMPTY: Self = Self {
+        mask: 0,
+        any_read: false,
+        overflow: false,
+    };
+
+    pub(super) fn join(self, other: Self) -> Self {
+        Self {
+            mask: self.mask | other.mask,
+            any_read: self.any_read || other.any_read,
+            overflow: self.overflow || other.overflow,
+        }
+    }
+
+    /// Whether this summary may touch a scope not already covered by `selected` (or overflows).
+    pub(super) fn has_unselected_scope(self, selected: u128) -> bool {
+        self.overflow || (self.mask & !selected) != 0
+    }
+}
+
+/// Per-exit zero-BDD memo classifying predicates, output nodes, parts, text terms, and frozen
+/// values into exact bitmasks over the non-root scopes in `heads`.
+pub(super) struct ScopeMaskCache<'a> {
+    arena: &'a super::Arena,
+    heads: &'a Heads,
+    overflow: bool,
+    root_mask: u128,
+    all_mask: u128,
+    non_root_all_mask: u128,
+    global_mask: u128,
+    non_root_scopes: Vec<(u128, &'a ValuesPath, Option<&'a str>)>,
+    predicates: AHashMap<Predicate, ScopeSummary>,
+    parts: AHashMap<*const super::text_dag::TextParts, ScopeSummary>,
+    nodes: AHashMap<*const super::OutputNode, ScopeSummary>,
+    values: AHashMap<(*const super::ValueNode, u64), ScopeSummary>,
+    terms: AHashMap<*const super::text::TextTerm, ScopeSummary>,
+}
+
+impl<'a> ScopeMaskCache<'a> {
+    pub(super) fn new(
+        arena: &'a super::Arena,
+        heads: &'a Heads,
+        instance: Option<&'a ValuesPath>,
+    ) -> Self {
+        let overflow = heads.0.len() > 128;
+        let mut root_mask = 0_u128;
+        let mut all_mask = 0_u128;
+        let mut non_root_all_mask = 0_u128;
+        let mut global_mask = 0_u128;
+        let mut non_root_scopes = Vec::with_capacity(heads.0.len());
+        for (bit, scope) in heads.0.keys().enumerate() {
+            if bit >= 128 {
+                break;
+            }
+            let mask_bit = 1_u128 << bit;
+            all_mask |= mask_bit;
+            match scope.segments().next() {
+                None => {
+                    root_mask |= mask_bit;
+                }
+                Some(first) => {
+                    non_root_all_mask |= mask_bit;
+                    if instance.is_some_and(|owner| owner == scope || owner.is_descendant_of(scope))
+                    {
+                        global_mask |= mask_bit;
+                    }
+                    non_root_scopes.push((mask_bit, scope, first.literal()));
+                }
+            }
+        }
+        Self {
+            arena,
+            heads,
+            overflow,
+            root_mask,
+            all_mask,
+            non_root_all_mask,
+            global_mask,
+            non_root_scopes,
+            predicates: AHashMap::new(),
+            parts: AHashMap::new(),
+            nodes: AHashMap::new(),
+            values: AHashMap::new(),
+            terms: AHashMap::new(),
+        }
+    }
+
+    pub(super) fn root_mask(&self) -> u128 {
+        self.root_mask
+    }
+
+    pub(super) fn all_mask(&self) -> u128 {
+        self.all_mask
+    }
+
+    pub(super) fn is_overflow(&self) -> bool {
+        self.overflow
+    }
+
+    pub(super) fn resolve_unconditional(&self, summary: ScopeSummary) -> Option<Validity> {
+        if !summary.any_read {
+            return self.arena.validity_of(self.heads, |_| true);
+        }
+        self.arena
+            .validity_for_scope_mask(self.heads, self.root_mask | summary.mask)
+    }
+
+    fn is_saturated(&self, summary: ScopeSummary) -> bool {
+        summary.overflow || (summary.any_read && summary.mask == self.non_root_all_mask)
+    }
+
+    fn deep_path_summary(&self, path: &ValuesPath) -> ScopeSummary {
+        match path.segments().next() {
+            None => ScopeSummary {
+                mask: self.non_root_all_mask,
+                any_read: true,
+                overflow: self.overflow,
+            },
+            Some(helm_schema_core::Segment::Literal(first)) => {
+                let mut mask = if first == "global" {
+                    self.global_mask
+                } else {
+                    0
+                };
+                for &(bit, scope, scope_first) in &self.non_root_scopes {
+                    if (mask & bit) != 0 {
+                        continue;
+                    }
+                    if scope_first.is_some_and(|seg| seg != first.as_str()) {
+                        continue;
+                    }
+                    if path == scope || path.is_descendant_of(scope) || scope.is_descendant_of(path)
+                    {
+                        mask |= bit;
+                    }
+                }
+                ScopeSummary {
+                    mask,
+                    any_read: true,
+                    overflow: self.overflow,
+                }
+            }
+            Some(_) => {
+                let mut mask = 0_u128;
+                for &(bit, scope, _) in &self.non_root_scopes {
+                    if path == scope || path.is_descendant_of(scope) || scope.is_descendant_of(path)
+                    {
+                        mask |= bit;
+                    }
+                }
+                ScopeSummary {
+                    mask,
+                    any_read: true,
+                    overflow: self.overflow,
+                }
+            }
+        }
+    }
+
+    fn shallow_path_summary(&self, path: &ValuesPath) -> ScopeSummary {
+        match path.segments().next() {
+            None => ScopeSummary {
+                mask: 0,
+                any_read: true,
+                overflow: false,
+            },
+            Some(helm_schema_core::Segment::Literal(first)) => {
+                let mut mask = if first == "global" {
+                    self.global_mask
+                } else {
+                    0
+                };
+                for &(bit, scope, scope_first) in &self.non_root_scopes {
+                    if (mask & bit) != 0 {
+                        continue;
+                    }
+                    if scope_first.is_some_and(|seg| seg != first.as_str()) {
+                        continue;
+                    }
+                    if path == scope || path.is_descendant_of(scope) {
+                        mask |= bit;
+                    }
+                }
+                ScopeSummary {
+                    mask,
+                    any_read: true,
+                    overflow: self.overflow,
+                }
+            }
+            Some(_) => {
+                let mut mask = 0_u128;
+                for &(bit, scope, _) in &self.non_root_scopes {
+                    if path == scope || path.is_descendant_of(scope) {
+                        mask |= bit;
+                    }
+                }
+                ScopeSummary {
+                    mask,
+                    any_read: true,
+                    overflow: self.overflow,
+                }
+            }
+        }
+    }
+
+    pub(super) fn deep_paths_summary(&self, paths: &BTreeSet<ValuesPath>) -> ScopeSummary {
+        if paths.is_empty() {
+            return ScopeSummary::EMPTY;
+        }
+        if self.overflow {
+            return ScopeSummary {
+                mask: self.non_root_all_mask,
+                any_read: true,
+                overflow: true,
+            };
+        }
+        if paths.len() <= 8 {
+            let mut acc = ScopeSummary::EMPTY;
+            for path in paths {
+                acc = acc.join(self.deep_path_summary(path));
+                if self.is_saturated(acc) {
+                    break;
+                }
+            }
+            return acc;
+        }
+        let mut mask = if self.global_mask != 0 && paths_contain_global(paths) {
+            self.global_mask
+        } else {
+            0
+        };
+        let mut chain = self.arena.validity.borrow_mut();
+        for &(bit, scope, _) in &self.non_root_scopes {
+            if (mask & bit) != 0 {
+                continue;
+            }
+            if chain.paths_overlap_scope(paths, scope) {
+                mask |= bit;
+            }
+        }
+        ScopeSummary {
+            mask,
+            any_read: true,
+            overflow: false,
+        }
+    }
+
+    pub(super) fn predicate_summary(&mut self, predicate: &Predicate) -> ScopeSummary {
+        match predicate.kind() {
+            PredicateKind::True | PredicateKind::False => return ScopeSummary::EMPTY,
+            PredicateKind::Guard(guard) => return self.guard_summary(guard),
+            PredicateKind::Not(_)
+            | PredicateKind::And(_)
+            | PredicateKind::Or(_)
+            | PredicateKind::Approximate {
+                marker: _,
+                paths: _,
+                role: _,
+                sound_subset: _,
+            } => {}
+        }
+        if let Some(&cached) = self.predicates.get(predicate) {
+            return cached;
+        }
+        let summary = match predicate.kind() {
+            PredicateKind::True | PredicateKind::False => ScopeSummary::EMPTY,
+            PredicateKind::Guard(guard) => self.guard_summary(guard),
+            PredicateKind::Not(inner) => self.predicate_summary(inner),
+            PredicateKind::And(items) | PredicateKind::Or(items) => {
+                let mut acc = ScopeSummary::EMPTY;
+                for item in items {
+                    acc = acc.join(self.predicate_summary(item));
+                    if self.is_saturated(acc) {
+                        break;
+                    }
+                }
+                acc
+            }
+            PredicateKind::Approximate {
+                marker: _,
+                paths,
+                role: _,
+                sound_subset,
+            } => {
+                let acc = self.deep_paths_summary(paths);
+                if self.is_saturated(acc) {
+                    acc
+                } else if let Some(subset) = sound_subset {
+                    acc.join(self.predicate_summary(subset))
+                } else {
+                    acc
+                }
+            }
+        };
+        self.predicates.insert(predicate.clone(), summary);
+        summary
+    }
+
+    fn guard_summary(&self, guard: &Guard) -> ScopeSummary {
+        match guard {
+            Guard::Truthy { path }
+            | Guard::Not { path }
+            | Guard::Eq { path, value: _ }
+            | Guard::NotEq { path, value: _ }
+            | Guard::Absent { path }
+            | Guard::MatchesPattern {
+                path,
+                pattern: _,
+                templated: _,
+            }
+            | Guard::NotMatchesPattern { path, pattern: _ }
+            | Guard::RangeKeyPrefix { path, prefix: _ }
+            | Guard::RangeKeyEquals { path, key: _ }
+            | Guard::RangeKeyMatches { path, pattern: _ }
+            | Guard::Range { path }
+            | Guard::With { path }
+            | Guard::Default { path }
+            | Guard::TypeIs {
+                path,
+                schema_type: _,
+            }
+            | Guard::NotTypeIs {
+                path,
+                schema_type: _,
+            }
+            | Guard::IntGt { path, bound: _ }
+            | Guard::IntLt { path, bound: _ }
+            | Guard::AtMostOneMember { path }
+            | Guard::MinMembers { path, bound: _ }
+            | Guard::HasKey { path, key: _ }
+            | Guard::NotHasKey { path, key: _ } => self.shallow_path_summary(path),
+            Guard::Or { paths } => {
+                let mut acc = ScopeSummary::EMPTY;
+                for path in paths {
+                    acc = acc.join(self.shallow_path_summary(path));
+                    if self.is_saturated(acc) {
+                        break;
+                    }
+                }
+                acc
+            }
+            Guard::AnyOf { alternatives } => {
+                let mut acc = ScopeSummary::EMPTY;
+                for branch in alternatives {
+                    for inner in branch {
+                        acc = acc.join(self.guard_summary(inner));
+                        if self.is_saturated(acc) {
+                            return acc;
+                        }
+                    }
+                }
+                acc
+            }
+            Guard::MatchesValue { path, pattern: _ }
+            | Guard::CollectionPattern {
+                path,
+                domain: _,
+                quantifier: _,
+                pattern: _,
+            }
+            | Guard::ContainsEquals { path, value: _ }
+            | Guard::ContainsMemberEquals {
+                path,
+                member: _,
+                value: _,
+            }
+            | Guard::ContainsTruthyMember { path, member: _ } => self.deep_path_summary(path),
+            Guard::Validity(_) => ScopeSummary::EMPTY,
+        }
+    }
+
+    pub(super) fn parts_summary(&mut self, parts: &super::text_dag::TextParts) -> ScopeSummary {
+        let key = std::ptr::from_ref(parts);
+        if let Some(&cached) = self.parts.get(&key) {
+            return cached;
+        }
+        let mut acc = ScopeSummary::EMPTY;
+        for node in parts {
+            acc = acc.join(self.output_node_summary(node));
+            if self.is_saturated(acc) {
+                break;
+            }
+        }
+        self.parts.insert(key, acc);
+        acc
+    }
+
+    pub(super) fn output_node_summary(&mut self, node: &super::OutputNode) -> ScopeSummary {
+        let key = std::ptr::from_ref(node);
+        if let Some(&cached) = self.nodes.get(&key) {
+            return cached;
+        }
+        let summary = match node.content() {
+            super::TextPart::Bytes(_) => ScopeSummary::EMPTY,
+            super::TextPart::Unknown(paths) => self.deep_paths_summary(paths),
+            super::TextPart::Repeat(repeat) => self.deep_paths_summary(&repeat.inputs),
+            super::TextPart::Frozen(frozen) => self.frozen_summary(frozen),
+            super::TextPart::Select { decision, yes, no } => {
+                let mut acc = self.predicate_summary(&decision.when_true);
+                if !self.is_saturated(acc) {
+                    acc = acc.join(self.predicate_summary(&decision.when_false));
+                }
+                if !self.is_saturated(acc) && decision.possible_predicate(true) != Predicate::False
+                {
+                    acc = acc.join(self.parts_summary(&yes.parts));
+                }
+                if !self.is_saturated(acc) && decision.possible_predicate(false) != Predicate::False
+                {
+                    acc = acc.join(self.parts_summary(&no.parts));
+                }
+                acc
+            }
+        };
+        self.nodes.insert(key, summary);
+        summary
+    }
+
+    pub(super) fn text_term_summary(&mut self, term: &super::text::TextTerm) -> ScopeSummary {
+        let key = std::ptr::from_ref(term);
+        if let Some(&cached) = self.terms.get(&key) {
+            return cached;
+        }
+        let summary = match term {
+            super::text::TextTerm::Resolved { term, literal: _ } => self.text_term_summary(term),
+            super::text::TextTerm::Capture {
+                graph,
+                strip_marker: _,
+            } => self.parts_summary(&graph.parts),
+            super::text::TextTerm::Indent {
+                value,
+                width: _,
+                newline: _,
+            }
+            | super::text::TextTerm::Quote { value }
+            | super::text::TextTerm::Yaml { value, pretty: _ }
+            | super::text::TextTerm::Json {
+                value,
+                pretty: _,
+                escape_html: _,
+                literal: _,
+            }
+            | super::text::TextTerm::Encoded { value, alphabet: _ } => self.frozen_summary(value),
+            super::text::TextTerm::Tpl { source, result } => {
+                let acc = self.frozen_summary(source);
+                if self.is_saturated(acc) {
+                    acc
+                } else {
+                    acc.join(self.frozen_summary(result))
+                }
+            }
+        };
+        self.terms.insert(key, summary);
+        summary
+    }
+
+    pub(super) fn frozen_summary(&mut self, frozen: &super::FrozenValue) -> ScopeSummary {
+        let key = (Rc::as_ptr(&frozen.value.node), frozen.heap.id.ordinal);
+        if let Some(&cached) = self.values.get(&key) {
+            return cached;
+        }
+        let summary = match frozen.value.node.as_ref() {
+            super::ValueNode::Select { decision, yes, no } => {
+                let mut acc = self.predicate_summary(&decision.when_true);
+                if !self.is_saturated(acc) {
+                    acc = acc.join(self.predicate_summary(&decision.when_false));
+                }
+                if !self.is_saturated(acc) && decision.possible_predicate(true) != Predicate::False
+                {
+                    let yes_frozen = super::FrozenValue {
+                        heap: Rc::clone(&frozen.heap),
+                        value: yes.clone(),
+                    };
+                    acc = acc.join(self.frozen_summary(&yes_frozen));
+                }
+                if !self.is_saturated(acc) && decision.possible_predicate(false) != Predicate::False
+                {
+                    let no_frozen = super::FrozenValue {
+                        heap: Rc::clone(&frozen.heap),
+                        value: no.clone(),
+                    };
+                    acc = acc.join(self.frozen_summary(&no_frozen));
+                }
+                acc
+            }
+            super::ValueNode::Leaf(super::Leaf {
+                datum: super::Datum::Text(text),
+                origin,
+            }) if !text.has_extra_influences() && origin.identity.is_none() => {
+                self.text_term_summary(text.term())
+            }
+            super::ValueNode::Leaf(super::Leaf {
+                datum:
+                    super::Datum::Text(_)
+                    | super::Datum::Scalar {
+                        go_type: _,
+                        content: _,
+                    }
+                    | super::Datum::Unknown(_)
+                    | super::Datum::Map {
+                        target: None,
+                        view: _,
+                    }
+                    | super::Datum::Sequence(super::InterfaceSequence {
+                        storage: None,
+                        start: _,
+                        length: _,
+                        capacity: _,
+                    }),
+                origin,
+            }) => {
+                let acc = self.deep_paths_summary(&origin.influences);
+                if self.is_saturated(acc) {
+                    acc
+                } else if let Some(identity) = &origin.identity {
+                    acc.join(self.deep_path_summary(identity))
+                } else {
+                    acc
+                }
+            }
+            super::ValueNode::Leaf(super::Leaf {
+                datum: _,
+                origin: _,
+            }) => {
+                let mut budget = super::work::WorkBudget::new(65_536);
+                let inputs = frozen.collect_inputs_with_budget(false, &mut budget);
+                if budget.is_exhausted() {
+                    ScopeSummary {
+                        mask: self.non_root_all_mask,
+                        any_read: true,
+                        overflow: self.overflow,
+                    }
+                } else {
+                    self.deep_paths_summary(&inputs)
+                }
+            }
+        };
+        self.values.insert(key, summary);
+        summary
+    }
+}
+
+/// Values paths and scope masks read by a fact, split into unconditional and guarded reads.
+#[derive(Default)]
+pub(super) struct ConditionalReads {
+    pub(super) unconditional_mask: u128,
+    pub(super) guarded_by_scope: BTreeMap<u8, Vec<Predicate>>,
+    pub(super) unconditional: BTreeSet<ValuesPath>,
+    pub(super) unconditional_shallow: BTreeSet<ValuesPath>,
+    pub(super) guarded: BTreeMap<Predicate, BTreeSet<ValuesPath>>,
+    pub(super) guarded_shallow: BTreeMap<Predicate, BTreeSet<ValuesPath>>,
+    pub(super) saw_any_read: bool,
+}
+
+fn collect_predicate_scoped_paths(
+    predicate: &Predicate,
+    shallow: &mut BTreeSet<ValuesPath>,
+    deep: &mut BTreeSet<ValuesPath>,
+) {
+    if *predicate == Predicate::True || *predicate == Predicate::False {
+        return;
+    }
+    let mut seen = AHashSet::new();
+    let mut stack = vec![predicate];
+    while let Some(current) = stack.pop() {
+        if !seen.insert(current.node_id()) {
+            continue;
+        }
+        match current.kind() {
+            PredicateKind::True | PredicateKind::False => {}
+            PredicateKind::Guard(guard) => collect_guard_scoped_paths(guard, shallow, deep),
+            PredicateKind::Not(inner) => stack.push(inner),
+            PredicateKind::And(items) | PredicateKind::Or(items) => {
+                stack.extend(items.iter());
+            }
+            PredicateKind::Approximate {
+                marker: _,
+                paths,
+                role: _,
+                sound_subset,
+            } => {
+                deep.extend(paths.iter().cloned());
+                if let Some(subset) = sound_subset {
+                    stack.push(subset);
+                }
+            }
+        }
+    }
+}
+
+fn collect_guard_scoped_paths(
+    guard: &Guard,
+    shallow: &mut BTreeSet<ValuesPath>,
+    deep: &mut BTreeSet<ValuesPath>,
+) {
+    match guard {
+        Guard::Truthy { path }
+        | Guard::Not { path }
+        | Guard::Eq { path, value: _ }
+        | Guard::NotEq { path, value: _ }
+        | Guard::Absent { path }
+        | Guard::MatchesPattern {
+            path,
+            pattern: _,
+            templated: _,
+        }
+        | Guard::NotMatchesPattern { path, pattern: _ }
+        | Guard::RangeKeyPrefix { path, prefix: _ }
+        | Guard::RangeKeyEquals { path, key: _ }
+        | Guard::RangeKeyMatches { path, pattern: _ }
+        | Guard::Range { path }
+        | Guard::With { path }
+        | Guard::Default { path }
+        | Guard::TypeIs {
+            path,
+            schema_type: _,
+        }
+        | Guard::NotTypeIs {
+            path,
+            schema_type: _,
+        }
+        | Guard::IntGt { path, bound: _ }
+        | Guard::IntLt { path, bound: _ }
+        | Guard::AtMostOneMember { path }
+        | Guard::MinMembers { path, bound: _ }
+        | Guard::HasKey { path, key: _ }
+        | Guard::NotHasKey { path, key: _ } => {
+            shallow.insert(path.clone());
+        }
+        Guard::Or { paths } => {
+            shallow.extend(paths.iter().cloned());
+        }
+        Guard::AnyOf { alternatives } => {
+            for branch in alternatives {
+                for inner in branch {
+                    collect_guard_scoped_paths(inner, shallow, deep);
+                }
+            }
+        }
+        Guard::MatchesValue { path, pattern: _ }
+        | Guard::CollectionPattern {
+            path,
+            domain: _,
+            quantifier: _,
+            pattern: _,
+        }
+        | Guard::ContainsEquals { path, value: _ }
+        | Guard::ContainsMemberEquals {
+            path,
+            member: _,
+            value: _,
+        }
+        | Guard::ContainsTruthyMember { path, member: _ } => {
+            deep.insert(path.clone());
+        }
+        Guard::Validity(_) => {}
+    }
+}
+
+/// Collects conditional reads from output graphs and frozen values while pruning arms that are
+/// unreachable under `ambient`, refuted by the root validity scope, or whose scopes are already
+/// unconditionally selected or covered by an enclosing guard.
+pub(super) struct ConditionalInputCollector<'a, 'b, 'c> {
+    arena: &'a super::Arena,
+    ambient: &'c Predicate,
+    refuter: &'c RootValidityRefuter,
+    cache: &'b mut ScopeMaskCache<'a>,
+    unconditional_mask: u128,
+    budget: super::work::WorkBudget,
+    reads: ConditionalReads,
+    seen_parts: AHashSet<(*const super::text_dag::TextParts, Predicate)>,
+    seen_values: AHashSet<(*const super::ValueNode, u64, Predicate)>,
+    seen_terms: AHashSet<(*const super::text::TextTerm, Predicate)>,
+}
+
+impl<'a, 'b, 'c> ConditionalInputCollector<'a, 'b, 'c> {
+    pub(super) fn new(
+        arena: &'a super::Arena,
+        ambient: &'c Predicate,
+        refuter: &'c RootValidityRefuter,
+        cache: &'b mut ScopeMaskCache<'a>,
+    ) -> Self {
+        let unconditional_mask = cache.root_mask();
+        Self {
+            arena,
+            ambient,
+            refuter,
+            cache,
+            unconditional_mask,
+            budget: super::work::WorkBudget::new(16_384),
+            reads: ConditionalReads::default(),
+            seen_parts: AHashSet::new(),
+            seen_values: AHashSet::new(),
+            seen_terms: AHashSet::new(),
+        }
+    }
+
+    fn record_summary(&mut self, guard: &Predicate, summary: ScopeSummary, covered: u128) -> u128 {
+        if *guard == Predicate::False || !summary.any_read {
+            return covered | self.unconditional_mask;
+        }
+        self.reads.saw_any_read = true;
+        let effective_covered = covered | self.unconditional_mask;
+        let mut new_bits = summary.mask & !effective_covered;
+        if new_bits == 0 {
+            return effective_covered;
+        }
+        if *guard == Predicate::True {
+            self.unconditional_mask |= new_bits;
+            self.reads.unconditional_mask |= new_bits;
+            return effective_covered | new_bits;
+        }
+        while new_bits != 0 {
+            let Ok(bit) = u8::try_from(new_bits.trailing_zeros()) else {
+                break;
+            };
+            new_bits &= new_bits - 1;
+            let entry = self.reads.guarded_by_scope.entry(bit).or_default();
+            if !entry
+                .iter()
+                .any(|existing| existing.ptr_eq(guard) || existing == guard)
+            {
+                entry.push(guard.clone());
+            }
+        }
+        effective_covered | summary.mask
+    }
+
+    pub(super) fn record_unconditional_predicate(&mut self, predicate: &Predicate) {
+        let summary = self.cache.predicate_summary(predicate);
+        let _ = self.record_summary(&Predicate::True, summary, self.unconditional_mask);
+        if summary.overflow {
+            collect_predicate_scoped_paths(
+                predicate,
+                &mut self.reads.unconditional_shallow,
+                &mut self.reads.unconditional,
+            );
+        }
+    }
+
+    fn record_guarded_predicate(
+        &mut self,
+        guard: &Predicate,
+        predicate: &Predicate,
+        covered: u128,
+    ) -> u128 {
+        if *guard == Predicate::False {
+            return covered | self.unconditional_mask;
+        }
+        let summary = self.cache.predicate_summary(predicate);
+        let next_covered = self.record_summary(guard, summary, covered);
+        if summary.overflow {
+            if *guard == Predicate::True {
+                collect_predicate_scoped_paths(
+                    predicate,
+                    &mut self.reads.unconditional_shallow,
+                    &mut self.reads.unconditional,
+                );
+            } else {
+                let mut shallow = BTreeSet::new();
+                let mut deep = BTreeSet::new();
+                collect_predicate_scoped_paths(predicate, &mut shallow, &mut deep);
+                if !shallow.is_empty() {
+                    self.reads
+                        .guarded_shallow
+                        .entry(guard.clone())
+                        .or_default()
+                        .extend(shallow);
+                }
+                if !deep.is_empty() {
+                    self.reads
+                        .guarded
+                        .entry(guard.clone())
+                        .or_default()
+                        .extend(deep);
+                }
+            }
+        }
+        next_covered
+    }
+
+    fn record_guarded_paths(
+        &mut self,
+        guard: &Predicate,
+        paths: &BTreeSet<ValuesPath>,
+        covered: u128,
+    ) {
+        if *guard == Predicate::False || paths.is_empty() {
+            return;
+        }
+        let summary = self.cache.deep_paths_summary(paths);
+        let _ = self.record_summary(guard, summary, covered);
+        if summary.overflow {
+            if *guard == Predicate::True {
+                self.reads.unconditional.extend(paths.iter().cloned());
+            } else {
+                self.reads
+                    .guarded
+                    .entry(guard.clone())
+                    .or_default()
+                    .extend(paths.iter().cloned());
+            }
+        }
+    }
+
+    pub(super) fn is_feasible_under_root(&self, branch: &Predicate) -> Option<Predicate> {
+        self.refine_guard(&Predicate::True, branch)
+    }
+
+    pub(super) fn collect_output_node(
+        &mut self,
+        node: &super::OutputNode,
+        local_guard: &Predicate,
+    ) {
+        let summary = self.cache.output_node_summary(node);
+        if summary.any_read {
+            self.reads.saw_any_read = true;
+        }
+        if !summary.has_unselected_scope(self.unconditional_mask) {
+            return;
+        }
+        let Some(guard) = (if *local_guard == Predicate::True {
+            Some(Predicate::True)
+        } else {
+            self.refine_guard(&Predicate::True, local_guard)
+        }) else {
+            return;
+        };
+        let covered = self.unconditional_mask;
+        self.visit_output_node(node, &guard, covered);
+    }
+
+    pub(super) fn collect_frozen(&mut self, frozen: &super::FrozenValue, guard: &Predicate) {
+        let covered = self.unconditional_mask;
+        self.collect_frozen_covered(frozen, guard, covered);
+    }
+
+    fn collect_frozen_covered(
+        &mut self,
+        frozen: &super::FrozenValue,
+        guard: &Predicate,
+        covered: u128,
+    ) {
+        if self.budget.is_exhausted() {
+            return;
+        }
+        let covered = covered | self.unconditional_mask;
+        let summary = self.cache.frozen_summary(frozen);
+        if summary.any_read {
+            self.reads.saw_any_read = true;
+        }
+        if !summary.has_unselected_scope(covered) {
+            return;
+        }
+        if !self.budget.charge(1) {
+            self.exhaust();
+            return;
+        }
+        let key = (
+            Rc::as_ptr(&frozen.value.node),
+            frozen.heap.id.ordinal,
+            guard.clone(),
+        );
+        if !self.seen_values.insert(key) {
+            return;
+        }
+        match frozen.value.node.as_ref() {
+            super::ValueNode::Select { decision, yes, no } => {
+                let covered = self.record_guarded_predicate(guard, &decision.when_true, covered);
+                let covered = self.record_guarded_predicate(guard, &decision.when_false, covered);
+                for (taken, arm) in [(true, yes), (false, no)] {
+                    let branch = decision.possible_predicate(taken);
+                    if branch == Predicate::False {
+                        continue;
+                    }
+                    let arm_frozen = super::FrozenValue {
+                        heap: Rc::clone(&frozen.heap),
+                        value: arm.clone(),
+                    };
+                    let arm_summary = self.cache.frozen_summary(&arm_frozen);
+                    if arm_summary.any_read {
+                        self.reads.saw_any_read = true;
+                    }
+                    if !arm_summary.has_unselected_scope(covered | self.unconditional_mask) {
+                        continue;
+                    }
+                    let Some(next_guard) = self.refine_guard(guard, &branch) else {
+                        continue;
+                    };
+                    self.collect_frozen_covered(&arm_frozen, &next_guard, covered);
+                }
+            }
+            super::ValueNode::Leaf(super::Leaf {
+                datum: super::Datum::Text(text),
+                origin,
+            }) if !text.has_extra_influences() && origin.identity.is_none() => {
+                self.collect_text_term(text.term(), guard, covered);
+            }
+            super::ValueNode::Leaf(super::Leaf {
+                datum: _,
+                origin: _,
+            }) => {
+                let _ = self.record_summary(guard, summary, covered);
+                if summary.overflow {
+                    let mut leaf_budget = super::work::WorkBudget::new(65_536);
+                    let inputs = frozen.collect_inputs_with_budget(false, &mut leaf_budget);
+                    if leaf_budget.is_exhausted() {
+                        self.exhaust();
+                    } else if *guard == Predicate::True {
+                        self.reads.unconditional.extend(inputs);
+                    } else if *guard != Predicate::False {
+                        self.reads
+                            .guarded
+                            .entry(guard.clone())
+                            .or_default()
+                            .extend(inputs);
+                    }
+                }
+            }
+        }
+    }
+
+    pub(super) fn finish(self) -> ConditionalReads {
+        self.reads
+    }
+
+    fn exhaust(&mut self) {
+        self.budget.exhaust();
+        self.reads.saw_any_read = true;
+        let all = self.cache.all_mask();
+        self.unconditional_mask |= all;
+        self.reads.unconditional_mask |= all;
+        if self.cache.is_overflow() {
+            self.reads.unconditional.insert(ValuesPath::default());
+        }
+    }
+
+    fn refine_guard(&self, guard: &Predicate, branch: &Predicate) -> Option<Predicate> {
+        if *branch == Predicate::False {
+            return None;
+        }
+        if *branch == Predicate::True {
+            return Some(guard.clone());
+        }
+        let memo = &self.arena.predicate_memo;
+        let next_guard = if *guard == Predicate::True {
+            branch.clone()
+        } else {
+            let mut norm_budget = 256_usize;
+            memo.normalize_bounded(
+                Predicate::all(vec![guard.clone(), branch.clone()]),
+                &mut norm_budget,
+            )
+            .unwrap_or_else(|| guard.clone())
+        };
+        if next_guard == Predicate::False {
+            return None;
+        }
+        let effective = if *self.ambient == Predicate::True {
+            next_guard.clone()
+        } else {
+            let mut norm_budget = 256_usize;
+            memo.normalize_bounded(
+                Predicate::all(vec![self.ambient.clone(), next_guard.clone()]),
+                &mut norm_budget,
+            )
+            .unwrap_or_else(|| Predicate::And(vec![self.ambient.clone(), next_guard.clone()]))
+        };
+        if effective == Predicate::False {
+            return None;
+        }
+        if effective.node_work(512).is_some() && !memo.may_be_true(effective.clone()) {
+            return None;
+        }
+        if self.refuter.refutes(&effective, memo) {
+            return None;
+        }
+        Some(next_guard)
+    }
+
+    fn visit_output_node(&mut self, node: &super::OutputNode, guard: &Predicate, covered: u128) {
+        if self.budget.is_exhausted() {
+            return;
+        }
+        if !self.budget.charge(1) {
+            self.exhaust();
+            return;
+        }
+        let covered = covered | self.unconditional_mask;
+        match node.content() {
+            super::TextPart::Bytes(_) => {}
+            super::TextPart::Unknown(paths) => {
+                self.record_guarded_paths(guard, paths, covered);
+            }
+            super::TextPart::Repeat(repeat) => {
+                self.record_guarded_paths(guard, &repeat.inputs, covered);
+            }
+            super::TextPart::Frozen(frozen) => {
+                self.collect_frozen_covered(frozen, guard, covered);
+            }
+            super::TextPart::Select { decision, yes, no } => {
+                let covered = self.record_guarded_predicate(guard, &decision.when_true, covered);
+                let covered = self.record_guarded_predicate(guard, &decision.when_false, covered);
+                for (taken, arm) in [(true, yes), (false, no)] {
+                    let branch = decision.possible_predicate(taken);
+                    if branch == Predicate::False {
+                        continue;
+                    }
+                    let arm_summary = self.cache.parts_summary(&arm.parts);
+                    if arm_summary.any_read {
+                        self.reads.saw_any_read = true;
+                    }
+                    if !arm_summary.has_unselected_scope(covered | self.unconditional_mask) {
+                        continue;
+                    }
+                    let Some(next_guard) = self.refine_guard(guard, &branch) else {
+                        continue;
+                    };
+                    self.collect_parts_covered(&arm.parts, &next_guard, covered);
+                }
+            }
+        }
+    }
+
+    pub(super) fn collect_parts(&mut self, parts: &super::text_dag::TextParts, guard: &Predicate) {
+        let covered = self.unconditional_mask;
+        self.collect_parts_covered(parts, guard, covered);
+    }
+
+    fn collect_parts_covered(
+        &mut self,
+        parts: &super::text_dag::TextParts,
+        guard: &Predicate,
+        covered: u128,
+    ) {
+        if self.budget.is_exhausted() {
+            return;
+        }
+        let covered = covered | self.unconditional_mask;
+        let summary = self.cache.parts_summary(parts);
+        if summary.any_read {
+            self.reads.saw_any_read = true;
+        }
+        if !summary.has_unselected_scope(covered) {
+            return;
+        }
+        if !self
+            .seen_parts
+            .insert((std::ptr::from_ref(parts), guard.clone()))
+        {
+            return;
+        }
+        for node in parts {
+            if self.budget.is_exhausted() {
+                return;
+            }
+            let node_summary = self.cache.output_node_summary(node);
+            if node_summary.any_read {
+                self.reads.saw_any_read = true;
+            }
+            if !node_summary.has_unselected_scope(covered | self.unconditional_mask) {
+                continue;
+            }
+            self.visit_output_node(node, guard, covered);
+        }
+    }
+
+    fn collect_text_term(
+        &mut self,
+        term: &super::text::TextTerm,
+        guard: &Predicate,
+        covered: u128,
+    ) {
+        if self.budget.is_exhausted() {
+            return;
+        }
+        let covered = covered | self.unconditional_mask;
+        let summary = self.cache.text_term_summary(term);
+        if summary.any_read {
+            self.reads.saw_any_read = true;
+        }
+        if !summary.has_unselected_scope(covered) {
+            return;
+        }
+        if !self.budget.charge(1) {
+            self.exhaust();
+            return;
+        }
+        if !self
+            .seen_terms
+            .insert((std::ptr::from_ref(term), guard.clone()))
+        {
+            return;
+        }
+        match term {
+            super::text::TextTerm::Resolved { term, literal: _ } => {
+                self.collect_text_term(term, guard, covered);
+            }
+            super::text::TextTerm::Capture {
+                graph,
+                strip_marker: _,
+            } => {
+                self.collect_parts_covered(&graph.parts, guard, covered);
+            }
+            super::text::TextTerm::Indent {
+                value,
+                width: _,
+                newline: _,
+            }
+            | super::text::TextTerm::Quote { value }
+            | super::text::TextTerm::Yaml { value, pretty: _ }
+            | super::text::TextTerm::Json {
+                value,
+                pretty: _,
+                escape_html: _,
+                literal: _,
+            }
+            | super::text::TextTerm::Encoded { value, alphabet: _ } => {
+                self.collect_frozen_covered(value, guard, covered);
+            }
+            super::text::TextTerm::Tpl { source, result } => {
+                self.collect_frozen_covered(source, guard, covered);
+                self.collect_frozen_covered(result, guard, covered);
+            }
+        }
+    }
+}
+
+fn eval_default_path(
+    root: &serde_json::Value,
+    path: &ValuesPath,
+    predicate: impl FnOnce(Option<&serde_json::Value>) -> Option<bool>,
+) -> Option<bool> {
+    let mut current = root;
+    for segment in path.segments() {
+        let key = segment.literal()?;
+        let Some(next) = current.as_object().and_then(|map| map.get(key)) else {
+            return predicate(None);
+        };
+        current = next;
+    }
+    predicate(Some(current))
+}
+
+fn json_is_helm_truthy(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Null => false,
+        serde_json::Value::Bool(flag) => *flag,
+        serde_json::Value::Number(number) => number.as_f64().is_some_and(|value| value != 0.0),
+        serde_json::Value::String(text) => !text.is_empty(),
+        serde_json::Value::Array(items) => !items.is_empty(),
+        serde_json::Value::Object(fields) => !fields.is_empty(),
+    }
+}
+
+fn json_equals_guard_value(
+    value: &serde_json::Value,
+    expected: &helm_schema_core::GuardValue,
+) -> bool {
+    match expected {
+        helm_schema_core::GuardValue::Null => value.is_null(),
+        helm_schema_core::GuardValue::Bool(flag) => value.as_bool() == Some(*flag),
+        helm_schema_core::GuardValue::String(text) => value.as_str() == Some(text.as_str()),
+        helm_schema_core::GuardValue::Int(integer) => {
+            value.as_i64() == Some(*integer)
+                || value.as_f64().is_some_and(|number| {
+                    number.is_finite()
+                        && number.fract() == 0.0
+                        && ((number == 0.0 && *integer == 0)
+                            || number.to_string() == integer.to_string())
+                })
+        }
+        helm_schema_core::GuardValue::Float(text) => text.parse::<f64>().is_ok_and(|target| {
+            value.as_f64().is_some_and(|actual| {
+                actual.to_bits() == target.to_bits() || (actual == 0.0 && target == 0.0)
+            })
+        }),
+    }
+}
+
+fn json_matches_schema_type(value: &serde_json::Value, schema_type: &str) -> bool {
+    match schema_type {
+        "null" => value.is_null(),
+        "boolean" => value.is_boolean(),
+        "string" => value.is_string(),
+        "array" => value.is_array(),
+        "object" => value.is_object(),
+        "number" => value.is_number(),
+        "integer" => {
+            value.is_i64()
+                || value.is_u64()
+                || value.as_f64().is_some_and(|number| number.fract() == 0.0)
+        }
+        _ => false,
+    }
+}
+
+/// Evaluates whether a lowered validity `reach` guard holds on the chart's coalesced `values.yaml`
+/// defaults (`Some(true)` means `¬reach` is false on defaults). Returns `None` when a guard cannot
+/// be decided cheaply or exactly.
+fn guard_holds_on_defaults(guard: &ConditionalGuard, defaults: &serde_json::Value) -> Option<bool> {
+    let mut budget = 512_usize;
+    guard_holds_on_defaults_inner(guard, defaults, &mut budget)
+}
+
+fn guard_holds_on_defaults_inner(
+    guard: &ConditionalGuard,
+    defaults: &serde_json::Value,
+    budget: &mut usize,
+) -> Option<bool> {
+    *budget = budget.checked_sub(1)?;
+    match guard {
+        ConditionalGuard::Not(inner) => {
+            guard_holds_on_defaults_inner(inner, defaults, budget).map(|value| !value)
+        }
+        ConditionalGuard::AllOf(items) => {
+            let mut all_known = true;
+            for item in items.iter() {
+                match guard_holds_on_defaults_inner(item, defaults, budget) {
+                    Some(false) => return Some(false),
+                    Some(true) => {}
+                    None => all_known = false,
+                }
+            }
+            all_known.then_some(true)
+        }
+        ConditionalGuard::AnyOf(items) => {
+            let mut all_known = true;
+            for item in items.iter() {
+                match guard_holds_on_defaults_inner(item, defaults, budget) {
+                    Some(true) => return Some(true),
+                    Some(false) => {}
+                    None => all_known = false,
+                }
+            }
+            all_known.then_some(false)
+        }
+        _ => guard_leaf_holds_on_defaults(guard, defaults),
+    }
+}
+
+fn guard_leaf_holds_on_defaults(
+    guard: &ConditionalGuard,
+    defaults: &serde_json::Value,
+) -> Option<bool> {
+    match guard {
+        ConditionalGuard::Truthy { path } | ConditionalGuard::With { path } => {
+            eval_default_path(defaults, path, |value| {
+                Some(value.is_some_and(json_is_helm_truthy))
+            })
+        }
+        ConditionalGuard::Eq { path, value } => eval_default_path(defaults, path, |current| {
+            Some(current.is_some_and(|item| json_equals_guard_value(item, value)))
+        }),
+        ConditionalGuard::NotEq { path, value } => eval_default_path(defaults, path, |current| {
+            Some(current.is_none_or(|item| !json_equals_guard_value(item, value)))
+        }),
+        ConditionalGuard::Absent { path } => {
+            eval_default_path(defaults, path, |current| Some(current.is_none()))
+        }
+        ConditionalGuard::TypeIs { path, schema_type } => {
+            eval_default_path(defaults, path, |current| {
+                Some(current.is_some_and(|item| json_matches_schema_type(item, schema_type)))
+            })
+        }
+        ConditionalGuard::MatchesPattern { path, pattern } => {
+            eval_default_path(defaults, path, |current| {
+                let Some(text) = current.and_then(serde_json::Value::as_str) else {
+                    return Some(false);
+                };
+                let ecma = helm_schema_core::re2_to_ecma_pattern(pattern)?;
+                let regex = helm_schema_core::compiled_regex(&ecma)?;
+                Some(regex.is_match(text))
+            })
+        }
+        ConditionalGuard::MatchesValue { path, pattern } => {
+            eval_default_path(defaults, path, |current| {
+                let Some(item) = current else {
+                    return Some(false);
+                };
+                pattern.matches(item)
+            })
+        }
+        ConditionalGuard::IntGt { path, bound } => eval_default_path(defaults, path, |current| {
+            Some(
+                current
+                    .and_then(serde_json::Value::as_i64)
+                    .is_some_and(|value| value > *bound),
+            )
+        }),
+        ConditionalGuard::IntLt { path, bound } => eval_default_path(defaults, path, |current| {
+            Some(
+                current
+                    .and_then(serde_json::Value::as_i64)
+                    .is_some_and(|value| value < *bound),
+            )
+        }),
+        ConditionalGuard::HasKey { path, key } => eval_default_path(defaults, path, |current| {
+            Some(
+                current
+                    .and_then(serde_json::Value::as_object)
+                    .is_some_and(|fields| fields.contains_key(key)),
+            )
+        }),
+        ConditionalGuard::Not(_)
+        | ConditionalGuard::AllOf(_)
+        | ConditionalGuard::AnyOf(_)
+        | ConditionalGuard::CollectionPattern {
+            path: _,
+            domain: _,
+            quantifier: _,
+            pattern: _,
+        }
+        | ConditionalGuard::ContainsMemberEquals {
+            path: _,
+            member: _,
+            value: _,
+        }
+        | ConditionalGuard::ContainsTruthyMember { path: _, member: _ }
+        | ConditionalGuard::ContainsEquals { path: _, value: _ }
+        | ConditionalGuard::AtMostOneMember { path: _ }
+        | ConditionalGuard::MinMembers { path: _, bound: _ }
+        | ConditionalGuard::Decision(_)
+        | ConditionalGuard::Requirement(_)
+        | ConditionalGuard::Validity(_) => None,
+    }
+}
+
+fn lowered_leaf_guard(guard: &ConditionalGuard) -> Option<helm_schema_core::Guard> {
+    Some(match guard {
+        ConditionalGuard::Truthy { path } => helm_schema_core::Guard::Truthy { path: path.clone() },
+        ConditionalGuard::With { path } => helm_schema_core::Guard::With { path: path.clone() },
+        ConditionalGuard::Eq { path, value } => helm_schema_core::Guard::Eq {
+            path: path.clone(),
+            value: value.clone(),
+        },
+        ConditionalGuard::NotEq { path, value } => helm_schema_core::Guard::NotEq {
+            path: path.clone(),
+            value: value.clone(),
+        },
+        ConditionalGuard::Absent { path } => helm_schema_core::Guard::Absent { path: path.clone() },
+        ConditionalGuard::TypeIs { path, schema_type } => helm_schema_core::Guard::TypeIs {
+            path: path.clone(),
+            schema_type: schema_type.clone(),
+        },
+        ConditionalGuard::MatchesPattern { path, pattern } => {
+            helm_schema_core::Guard::MatchesPattern {
+                path: path.clone(),
+                pattern: pattern.clone(),
+                templated: false,
+            }
+        }
+        ConditionalGuard::MatchesValue { path, pattern } => helm_schema_core::Guard::MatchesValue {
+            path: path.clone(),
+            pattern: std::sync::Arc::clone(pattern),
+        },
+        ConditionalGuard::CollectionPattern {
+            path,
+            domain,
+            quantifier,
+            pattern,
+        } => helm_schema_core::Guard::CollectionPattern {
+            path: path.clone(),
+            domain: *domain,
+            quantifier: *quantifier,
+            pattern: pattern.clone(),
+        },
+        ConditionalGuard::IntGt { path, bound } => helm_schema_core::Guard::IntGt {
+            path: path.clone(),
+            bound: *bound,
+        },
+        ConditionalGuard::IntLt { path, bound } => helm_schema_core::Guard::IntLt {
+            path: path.clone(),
+            bound: *bound,
+        },
+        ConditionalGuard::HasKey { path, key } => helm_schema_core::Guard::HasKey {
+            path: path.clone(),
+            key: key.clone(),
+        },
+        ConditionalGuard::ContainsMemberEquals {
+            path,
+            member,
+            value,
+        } => helm_schema_core::Guard::ContainsMemberEquals {
+            path: path.clone(),
+            member: member.clone(),
+            value: value.clone(),
+        },
+        ConditionalGuard::ContainsTruthyMember { path, member } => {
+            helm_schema_core::Guard::ContainsTruthyMember {
+                path: path.clone(),
+                member: member.clone(),
+            }
+        }
+        ConditionalGuard::ContainsEquals { path, value } => {
+            helm_schema_core::Guard::ContainsEquals {
+                path: path.clone(),
+                value: value.clone(),
+            }
+        }
+        ConditionalGuard::AtMostOneMember { path } => {
+            helm_schema_core::Guard::AtMostOneMember { path: path.clone() }
+        }
+        ConditionalGuard::MinMembers { path, bound } => helm_schema_core::Guard::MinMembers {
+            path: path.clone(),
+            bound: *bound,
+        },
+        ConditionalGuard::Not(_)
+        | ConditionalGuard::AllOf(_)
+        | ConditionalGuard::AnyOf(_)
+        | ConditionalGuard::Validity(_)
+        | ConditionalGuard::Decision(_)
+        | ConditionalGuard::Requirement(_) => return None,
+    })
+}
+
+/// Converts a lowered [`ConditionalGuard`] back into a [`Predicate`] for domain entailment checks,
+/// returning `None` when the guard exceeds `budget` or contains a non-predicate seam reference.
+fn lowered_guard_predicate(guard: &ConditionalGuard, budget: &mut usize) -> Option<Predicate> {
+    if *budget == 0 {
+        return None;
+    }
+    *budget -= 1;
+    match guard {
+        ConditionalGuard::Not(inner) => Some(lowered_guard_predicate(inner, budget)?.negated()),
+        ConditionalGuard::AllOf(items) => {
+            let parts = items
+                .iter()
+                .map(|item| lowered_guard_predicate(item, budget))
+                .collect::<Option<Vec<_>>>()?;
+            Some(Predicate::all(parts))
+        }
+        ConditionalGuard::AnyOf(items) => {
+            let parts = items
+                .iter()
+                .map(|item| lowered_guard_predicate(item, budget))
+                .collect::<Option<Vec<_>>>()?;
+            Some(if parts.is_empty() {
+                Predicate::False
+            } else {
+                Predicate::Or(parts)
+            })
+        }
+        _ => lowered_leaf_guard(guard).map(Predicate::from),
     }
 }

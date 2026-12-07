@@ -30,6 +30,8 @@ pub use helm_schema_core::{
 pub use symbolic::{
     GraphContracts, SymbolicChart, SymbolicIrContext, SymbolicPolicy, SymbolicTemplate,
 };
+#[doc(hidden)]
+pub use value::output::OUTPUT_EVENT_LIMIT;
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]

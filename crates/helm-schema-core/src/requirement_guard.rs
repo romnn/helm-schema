@@ -353,6 +353,7 @@ impl AtomInventory<'_> {
             | ValuePattern::YamlFlowStable
             | ValuePattern::StringMap => Some(()),
             ValuePattern::String { pattern } => self.text(pattern),
+            ValuePattern::StringEnum(values) => values.iter().try_for_each(|text| self.text(text)),
             ValuePattern::Array { prefix, items } => {
                 prefix
                     .iter()

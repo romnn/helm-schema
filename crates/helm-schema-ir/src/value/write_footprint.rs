@@ -99,3 +99,106 @@ pub(super) fn local_targets(
     }
     complete.then_some(targets)
 }
+
+/// Proves that `program` (and every helper it can call in `namespace`) neither defines templates
+/// nor performs any heap-mutating operation.
+pub(super) fn program_is_read_only(
+    program: &crate::analysis_db::ParsedProgram,
+    namespace: &Namespace,
+) -> bool {
+    let mut visited = BTreeSet::from([program.id()]);
+    let mut budget = 64_usize;
+    program_is_read_only_inner(program, namespace, &mut visited, &mut budget)
+}
+
+fn program_is_read_only_inner(
+    program: &crate::analysis_db::ParsedProgram,
+    namespace: &Namespace,
+    visited: &mut BTreeSet<crate::analysis_db::ParsedProgramId>,
+    budget: &mut usize,
+) -> bool {
+    let Some(next) = budget.checked_sub(1) else {
+        return false;
+    };
+    *budget = next;
+    let Some(syntax) = program.syntax() else {
+        return false;
+    };
+    if syntax.actions.len() > 256
+        || syntax.tree.root_node().has_error()
+        || !syntax.block_calls.is_empty()
+    {
+        return false;
+    }
+    for action in &syntax.actions {
+        if matches!(
+            action.kind,
+            helm_schema_syntax::ActionKind::Error
+                | helm_schema_syntax::ActionKind::RegionOpen {
+                    kind: helm_schema_syntax::ControlKind::Define
+                        | helm_schema_syntax::ControlKind::Block,
+                    ..
+                }
+        ) {
+            return false;
+        }
+    }
+    let expressions = syntax
+        .expressions
+        .starting_in(helm_schema_syntax::Span::new(0, program.source().len()));
+    let mut callees = Vec::new();
+    let mut read_only = true;
+    for action in expressions {
+        for expression in action.expressions.iter() {
+            expression.walk(|expression| {
+                if !read_only {
+                    return;
+                }
+                match expression {
+                    TemplateExpr::Call { function, args } => match function.as_str() {
+                        "include" | "template" => {
+                            let Some(TemplateExpr::Literal(Literal::String(name))) =
+                                args.first().map(TemplateExpr::deparen)
+                            else {
+                                read_only = false;
+                                return;
+                            };
+                            callees.push(name.clone());
+                        }
+                        _ => {
+                            read_only &= matches!(
+                                crate::function_semantics::function_semantics(function).heap_effect,
+                                crate::function_semantics::HeapEffect::ReadOnly
+                            );
+                        }
+                    },
+                    TemplateExpr::Unknown(_) => read_only = false,
+                    TemplateExpr::Literal(_)
+                    | TemplateExpr::Field(_)
+                    | TemplateExpr::Selector { .. }
+                    | TemplateExpr::Variable(_)
+                    | TemplateExpr::Pipeline(_)
+                    | TemplateExpr::Parenthesized(_)
+                    | TemplateExpr::VariableDefinition { .. }
+                    | TemplateExpr::Assignment { .. } => {}
+                }
+            });
+            if !read_only {
+                return false;
+            }
+        }
+    }
+    for callee in callees {
+        let Some(definitions) = namespace.definitions_for_read_only_check(&callee) else {
+            return false;
+        };
+        for definition in definitions {
+            if visited.insert(definition.id())
+                && !program_is_read_only_inner(definition, namespace, visited, budget)
+            {
+                return false;
+            }
+        }
+    }
+    true
+}

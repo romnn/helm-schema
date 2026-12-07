@@ -383,13 +383,23 @@ fn parsed_map_list_body_executes_without_a_recognizer_result() {
 }
 
 #[test]
-fn array_decoder_near_miss_executes_the_authored_program() {
+fn array_decoder_near_miss_executes_the_authored_program() -> eyre::Result<()> {
     let source = PARSED_MAP_MERGE_DEFINES.replace("fromYaml", "fromYamlArray");
     let invocation = r#"{{ include "merge" (dict "values" .Values.layers "context" .) }}"#;
-    let outputs = helper_outputs(&source, invocation);
+    let db = helper_db(&source);
+    let execution = crate::value::tests::execute_document(invocation, None, &db);
+    // Helm 4.2.3 renders `{}` on empty `layers` and aborts `fromYamlArray | merge` on any
+    // non-empty iteration; the abort predicate must never fire on `layers: []`.
+    assert!(!crate::tests::guard_oracle::predicate_holds(
+        &execution.abort_predicate(),
+        &serde_json::json!({"layers": []}),
+    )?);
+    let outputs: Vec<_> = execution
+        .text()
+        .map(|(_, output)| output.exact_text())
+        .collect();
     // Helm's array decoder cannot supply merge's map parameter, so only zero iterations return.
     sim_assert_eq!(have: outputs, want: vec![Some("{}".to_owned())]);
-    let db = helper_db(&source);
     for invocation in [
         r#"{{ include "merge" (dict "values" (list "[]") "context" .) }}"#,
         r#"{{ include "merge" (dict "values" (list (dict "a" "b")) "context" .) }}"#,
@@ -398,6 +408,7 @@ fn array_decoder_near_miss_executes_the_authored_program() {
         sim_assert_eq!(have: execution.abort_predicate(), want: Predicate::True);
         sim_assert_eq!(have: execution.text().count(), want: 0);
     }
+    Ok(())
 }
 
 #[test]
@@ -481,6 +492,7 @@ fn initializer_policy_preserves_pinned_kubernetes_and_release_scalar_fields() {
             kubernetes_version: Some("v1.34.2".to_string()),
             static_root_strings,
             chart_default_strings: BTreeMap::default(),
+            chart_defaults: None,
         },
     );
     let expected: BTreeMap<Vec<String>, String> = BTreeMap::from(

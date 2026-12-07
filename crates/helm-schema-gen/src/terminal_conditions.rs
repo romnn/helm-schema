@@ -520,8 +520,8 @@ impl GuardPaths {
 
     fn for_validity(head: &helm_schema_core::Validity) -> Self {
         let mut paths = Self::default();
-        for path in head.value_paths() {
-            paths.include(&path);
+        for path in head.value_paths_ref() {
+            paths.include(path);
         }
         paths
     }

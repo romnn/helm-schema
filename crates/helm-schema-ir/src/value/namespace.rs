@@ -16,6 +16,8 @@ pub(super) struct NamespaceId {
 pub(super) struct Namespace {
     id: NamespaceId,
     definitions: BTreeMap<String, Vec<Definition>>,
+    /// Priority-ordered definitions with adjacent identical-body entries coalesced.
+    resolved: BTreeMap<String, Vec<Definition>>,
     inventory: DefinitionInventory,
     unknown_sources: helm_schema_core::Predicate,
 }
@@ -99,14 +101,36 @@ impl Namespace {
         if self.unknown_sources != helm_schema_core::Predicate::False {
             return None;
         }
-        let definitions = self.definitions.get(name)?;
-        let definition = definitions
-            .iter()
-            .rev()
-            .find(|definition| !definition.empty)
-            .or_else(|| definitions.first())?;
+        let definition = self.resolved.get(name)?.first()?;
         (definition.enabled == helm_schema_core::Predicate::True)
             .then(|| definition.program.source())
+    }
+
+    /// Returns every program `name` may resolve to when no unknown template source could override
+    /// it. Missing branches abort in Helm without mutating the heap, so a complete inventory needs
+    /// only every present definition to be read-only; an incomplete inventory requires an
+    /// unconditional top definition.
+    pub(super) fn definitions_for_read_only_check(
+        &self,
+        name: &str,
+    ) -> Option<Vec<&Rc<ParsedProgram>>> {
+        if self.unknown_sources != helm_schema_core::Predicate::False {
+            return None;
+        }
+        let definitions = self.resolved.get(name).map(Vec::as_slice).unwrap_or(&[]);
+        if self.inventory != DefinitionInventory::Complete
+            && definitions
+                .first()
+                .is_none_or(|definition| definition.enabled != helm_schema_core::Predicate::True)
+        {
+            return None;
+        }
+        Some(
+            definitions
+                .iter()
+                .map(|definition| &definition.program)
+                .collect(),
+        )
     }
 
     pub(super) fn id(&self) -> NamespaceId {
@@ -142,6 +166,7 @@ impl Namespace {
         let mut namespace = Self {
             id: arena.namespace_id(),
             definitions: BTreeMap::new(),
+            resolved: BTreeMap::new(),
             inventory,
             unknown_sources: helm_schema_core::Predicate::False,
         };
@@ -156,6 +181,16 @@ impl Namespace {
                 });
             namespace.add_source(&source, &enabled, &mut failures);
         }
+        namespace.resolved = namespace
+            .definitions
+            .iter()
+            .map(|(name, definitions)| {
+                (
+                    name.clone(),
+                    coalesce_priority_definitions(definitions, &arena.predicate_memo),
+                )
+            })
+            .collect();
         NamespaceBuild {
             namespace: Rc::new(namespace),
             failures,
@@ -170,11 +205,25 @@ impl Namespace {
         let mut namespace = Self {
             id: arena.namespace_id(),
             definitions: self.definitions.clone(),
+            resolved: self.resolved.clone(),
             inventory: self.inventory,
             unknown_sources: self.unknown_sources.clone(),
         };
         let mut failures = Vec::new();
         namespace.add_source(source, &helm_schema_core::Predicate::True, &mut failures);
+        for name in source
+            .declarations
+            .iter()
+            .map(|declaration| declaration.name.as_str())
+            .chain(std::iter::once(source.name.as_str()))
+        {
+            if let Some(definitions) = namespace.definitions.get(name) {
+                namespace.resolved.insert(
+                    name.to_owned(),
+                    coalesce_priority_definitions(definitions, &arena.predicate_memo),
+                );
+            }
+        }
         let build = NamespaceBuild {
             namespace: Rc::new(namespace),
             failures,
@@ -290,7 +339,7 @@ impl Namespace {
         mut state: State,
         target_validity: Option<&super::validity::Heads>,
     ) -> Vec<TemplateLookup> {
-        let definitions = self.definitions.get(name).map_or(&[][..], Vec::as_slice);
+        let definitions = self.resolved.get(name).map_or(&[][..], Vec::as_slice);
         self.require_active_definition(definitions, &mut state, target_validity);
         let mut lookups = Vec::new();
         let mut pending = vec![state];
@@ -316,15 +365,15 @@ impl Namespace {
             }
             pending = known;
         }
-        for definition in definitions
-            .iter()
-            .rev()
-            .filter(|definition| !definition.empty)
-            .chain(definitions.iter().filter(|definition| definition.empty))
-        {
+        let missing_aborts = self.inventory == DefinitionInventory::Complete
+            && self.unknown_sources == helm_schema_core::Predicate::False;
+        for (index, definition) in definitions.iter().enumerate() {
             if definition.enabled == helm_schema_core::Predicate::False {
                 continue;
             }
+            let last_before_abort = missing_aborts
+                && index + 1 == definitions.len()
+                && !definition.enabled.contains_approximation();
             let mut absent = Vec::new();
             for state in pending {
                 if definition.enabled == helm_schema_core::Predicate::True {
@@ -358,7 +407,11 @@ impl Namespace {
                     }
                     None => {}
                 }
-                let present = state.fork(Rc::clone(&test), true);
+                let present = if last_before_abort {
+                    state.survive(Rc::clone(&test), true)
+                } else {
+                    state.fork(Rc::clone(&test), true)
+                };
                 if !present.path_is_infeasible() {
                     lookups.push(TemplateLookup {
                         state: present,
@@ -384,6 +437,46 @@ impl Namespace {
         }));
         lookups
     }
+}
+
+/// Orders definitions by Helm resolution priority (last non-empty first, then first empty) and
+/// coalesces adjacent definitions whose template bodies are identical.
+fn coalesce_priority_definitions(
+    definitions: &[Definition],
+    memo: &helm_schema_core::PredicateMemo,
+) -> Vec<Definition> {
+    let mut coalesced: Vec<Definition> = Vec::new();
+    for definition in definitions
+        .iter()
+        .rev()
+        .filter(|definition| !definition.empty)
+        .chain(definitions.iter().filter(|definition| definition.empty))
+    {
+        if definition.enabled == helm_schema_core::Predicate::False {
+            continue;
+        }
+        if let Some(previous) = coalesced.last_mut()
+            && previous.empty == definition.empty
+            && previous.program.source() == definition.program.source()
+        {
+            if previous.enabled != helm_schema_core::Predicate::True {
+                previous.enabled = memo.normalize(helm_schema_core::Predicate::Or(vec![
+                    previous.enabled.clone(),
+                    definition.enabled.clone(),
+                ]));
+            }
+            if previous.enabled == helm_schema_core::Predicate::True {
+                break;
+            }
+            continue;
+        }
+        let done = definition.enabled == helm_schema_core::Predicate::True;
+        coalesced.push(definition.clone());
+        if done {
+            break;
+        }
+    }
+    coalesced
 }
 
 impl NamespaceBuild {

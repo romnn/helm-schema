@@ -368,7 +368,7 @@ impl ContractUse {
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        self.map_paths(map, false);
+        self.map_paths(map, false, &mut crate::ValidityMapping::default(), None);
     }
 
     /// Rewrites paths with a deterministic mapping, visiting shared predicate nodes once.
@@ -376,11 +376,45 @@ impl ContractUse {
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        self.map_paths(map, true);
+        let mut predicates = crate::PredicateMapping::default();
+        self.map_paths(
+            map,
+            true,
+            &mut crate::ValidityMapping::default(),
+            Some(&mut predicates),
+        );
     }
 
-    fn map_paths<F>(&mut self, map: &mut F, shared: bool)
+    /// [`Self::map_value_paths_shared`] for one deterministic mapping applied across many uses,
+    /// sharing rewritten validity chains through `mapped`.
+    pub fn map_value_paths_shared_in<F>(&mut self, map: &mut F, mapped: &mut crate::ValidityMapping)
     where
+        F: FnMut(ValuesPath) -> ValuesPath,
+    {
+        let mut predicates = crate::PredicateMapping::default();
+        self.map_paths(map, true, mapped, Some(&mut predicates));
+    }
+
+    /// [`Self::map_value_paths_shared`] sharing both rewritten validity chains and predicate nodes
+    /// across many uses.
+    pub fn map_value_paths_with_caches<F>(
+        &mut self,
+        map: &mut F,
+        mapped: &mut crate::ValidityMapping,
+        predicates: &mut crate::PredicateMapping,
+    ) where
+        F: FnMut(ValuesPath) -> ValuesPath,
+    {
+        self.map_paths(map, true, mapped, Some(predicates));
+    }
+
+    fn map_paths<F>(
+        &mut self,
+        map: &mut F,
+        shared: bool,
+        mapped: &mut crate::ValidityMapping,
+        predicates: Option<&mut crate::PredicateMapping>,
+    ) where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
         let Self {
@@ -406,12 +440,20 @@ impl ContractUse {
         } = self;
         *source_expr = map(source_expr.clone());
         if shared {
-            condition.map_value_paths_shared(map);
+            if let Some(predicates) = predicates {
+                condition.map_value_paths_shared_in(map, predicates);
+            } else {
+                condition.map_value_paths_shared(map);
+            }
         } else {
             condition.map_value_paths(map);
         }
         if let Some(head) = validity {
-            *head = head.map_value_paths(map);
+            *head = if shared {
+                head.map_value_paths_in(map, mapped)
+            } else {
+                head.map_value_paths(map)
+            };
         }
         match merge_layers {
             Some(MergeProjection::Ordered(merge)) => {

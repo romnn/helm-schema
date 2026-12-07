@@ -73,6 +73,22 @@ impl<T> History<T> {
         }
     }
 
+    /// Visits shared chunks once, preserving the first occurrence order across histories.
+    pub(super) fn shared_items<'a>(
+        histories: impl Iterator<Item = &'a Self>,
+    ) -> impl Iterator<Item = &'a T>
+    where
+        T: 'a,
+    {
+        let mut directories = ahash::AHashSet::new();
+        let mut chunks = ahash::AHashSet::new();
+        histories
+            .filter(move |history| directories.insert(Rc::as_ptr(&history.chunks)))
+            .flat_map(|history| history.chunks.iter())
+            .filter(move |chunk| chunks.insert(Rc::as_ptr(chunk)))
+            .flat_map(|chunk| chunk.iter())
+    }
+
     pub(super) fn since(&self, prefix: &Self) -> impl Iterator<Item = &T> {
         self.suffix(self.shared_prefix(prefix))
     }
@@ -176,6 +192,34 @@ impl<T: Clone> History<T> {
             chunks.push(Rc::new(chunk));
         }
         self.length += 1;
+    }
+
+    /// Updates items in place while keeping shared chunks untouched when no item in a chunk changes.
+    pub(super) fn update_each(&mut self, mut update: impl FnMut(&T) -> Option<T>) {
+        let mut any_changed = false;
+        for chunk_index in 0..self.chunks.len() {
+            let Some(chunk) = self.chunks.get(chunk_index) else {
+                break;
+            };
+            let mut replacement: Option<Vec<T>> = None;
+            for (item_index, item) in chunk.iter().enumerate() {
+                if let Some(updated) = update(item) {
+                    let next = replacement.get_or_insert_with(|| chunk.as_ref().clone());
+                    if let Some(slot) = next.get_mut(item_index) {
+                        *slot = updated;
+                    }
+                }
+            }
+            if let Some(next) = replacement {
+                if !any_changed {
+                    self.prefix = Rc::default();
+                    any_changed = true;
+                }
+                if let Some(slot) = Rc::make_mut(&mut self.chunks).get_mut(chunk_index) {
+                    *slot = Rc::new(next);
+                }
+            }
+        }
     }
 
     pub(super) fn iter_mut(&mut self) -> HistoryIterMut<'_, T> {

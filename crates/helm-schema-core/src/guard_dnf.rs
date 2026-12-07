@@ -253,7 +253,7 @@ impl GuardDnf {
     where
         F: FnMut(crate::ValuesPath) -> crate::ValuesPath,
     {
-        self.map_paths(map, false);
+        self.map_paths(map, false, None);
     }
 
     /// Rewrites paths with a deterministic mapping, visiting shared predicate nodes once.
@@ -261,26 +261,56 @@ impl GuardDnf {
     where
         F: FnMut(crate::ValuesPath) -> crate::ValuesPath,
     {
-        self.map_paths(map, true);
+        let mut cache = crate::PredicateMapping::default();
+        self.map_paths(map, true, Some(&mut cache));
     }
 
-    fn map_paths<F>(&mut self, map: &mut F, shared: bool)
+    /// Rewrites paths with a deterministic mapping, sharing rewritten predicates across calls via `cache`.
+    pub fn map_value_paths_shared_in<F>(&mut self, map: &mut F, cache: &mut crate::PredicateMapping)
     where
         F: FnMut(crate::ValuesPath) -> crate::ValuesPath,
     {
+        self.map_paths(map, true, Some(cache));
+    }
+
+    fn map_paths<F>(
+        &mut self,
+        map: &mut F,
+        shared: bool,
+        mut cache: Option<&mut crate::PredicateMapping>,
+    ) where
+        F: FnMut(crate::ValuesPath) -> crate::ValuesPath,
+    {
+        if shared {
+            let mut changed = false;
+            let mut mapped_disjuncts = Vec::with_capacity(self.0.len());
+            for conjunction in self.0.iter() {
+                let mut mapped_conj = Vec::with_capacity(conjunction.len());
+                for predicate in conjunction {
+                    let mapped = match cache.as_deref_mut() {
+                        Some(cache) => predicate.map_value_paths_shared_in(map, cache),
+                        None => predicate.clone().map_value_paths_shared(map),
+                    };
+                    if !mapped.ptr_eq(predicate) {
+                        changed = true;
+                    }
+                    mapped_conj.push(mapped);
+                }
+                mapped_disjuncts.push(mapped_conj);
+            }
+            if !changed {
+                return;
+            }
+            *self = Self::from_disjunction(mapped_disjuncts);
+            return;
+        }
         *self = Self::from_disjunction(
             Arc::unwrap_or_clone(std::mem::take(&mut self.0))
                 .into_iter()
                 .map(|conjunction| {
                     conjunction
                         .into_iter()
-                        .map(|predicate| {
-                            if shared {
-                                predicate.map_value_paths_shared(map)
-                            } else {
-                                predicate.map_value_paths(map)
-                            }
-                        })
+                        .map(|predicate| predicate.map_value_paths(map))
                         .collect::<Vec<_>>()
                 }),
         );

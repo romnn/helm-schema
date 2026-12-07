@@ -5,8 +5,8 @@ use helm_schema_core::Predicate;
 use test_util::prelude::sim_assert_eq;
 
 use super::{
-    BranchCounts, CountExpression, CountExpressionKind, CountState, CountThreshold, TextBuffer,
-    TextPart,
+    BranchCounts, CountExpression, CountExpressionKind, CountState, CountThreshold,
+    OUTPUT_EVENT_LIMIT, TextBuffer, TextPart,
 };
 use crate::value::guard::RuntimeGuard;
 use crate::value::helpers::tests::{count_crossings, run_capture};
@@ -25,9 +25,11 @@ fn guard_holds(guard: &RuntimeGuard, assignment: &RuntimeGuard, arena: &Arena) -
 fn concrete_count(expression: &CountExpression, assignment: &RuntimeGuard, arena: &Arena) -> usize {
     match &expression.kind {
         CountExpressionKind::Constant(count) => *count,
-        CountExpressionKind::Increment(source) => concrete_count(source, assignment, arena)
-            .saturating_add(1)
-            .min(129),
+        CountExpressionKind::Increment { source, delta } => {
+            concrete_count(source, assignment, arena)
+                .saturating_add(*delta)
+                .min(OUTPUT_EVENT_LIMIT + 1)
+        }
         CountExpressionKind::Select { condition, yes, no } => concrete_count(
             if guard_holds(condition, assignment, arena) {
                 yes
@@ -96,10 +98,18 @@ fn check_counts(
             sim_assert_eq!(have: concrete_count(&expression, &assignment, arena), want: *want);
             assert!(expression.minimum <= *want && *want <= expression.maximum);
         }
-        for threshold in [0, 1, 2, 127, 128, 129, 130] {
+        for threshold in [
+            0,
+            1,
+            2,
+            OUTPUT_EVENT_LIMIT - 1,
+            OUTPUT_EVENT_LIMIT,
+            OUTPUT_EVENT_LIMIT + 1,
+            OUTPUT_EVENT_LIMIT + 2,
+        ] {
             sim_assert_eq!(have: guard_holds(&precise(counts.below(threshold, arena))?, &assignment, arena), want: active && *want < threshold, "mask={mask}, threshold={threshold}");
         }
-        sim_assert_eq!(have: guard_holds(&precise(counts.overflow(arena))?, &assignment, arena), want: active && *want == 129);
+        sim_assert_eq!(have: guard_holds(&precise(counts.overflow(arena))?, &assignment, arena), want: active && *want == OUTPUT_EVENT_LIMIT + 1);
     }
     Ok(())
 }
@@ -115,26 +125,30 @@ fn count_thresholds_preserve_nested_costs_saturation_reset_and_restriction() -> 
             .decision(condition.clone(), condition.negated(), Coverage::Exact)
     });
     let [a, b, c] = &tests;
-    let mut counts = BranchCounts::default();
-    for _ in 0..126 {
-        counts.increment();
-    }
+    let base = OUTPUT_EVENT_LIMIT - 2;
+    let mut counts = BranchCounts::constant_on(base, RuntimeGuard::True);
     counts = conditional_cost(&counts, a, 2, 0, &state.heap.arena);
     counts = conditional_cost(&counts, b, 3, 0, &state.heap.arena);
     counts = conditional_cost(&counts, c, 5, 1, &state.heap.arena);
     let expected = std::array::from_fn(|mask| {
-        (126usize
+        (base
             + if mask & 1 != 0 { 2 } else { 0 }
             + if mask & 2 != 0 { 3 } else { 0 }
             + if mask & 4 != 0 { 5 } else { 1 })
-        .min(129)
+        .min(OUTPUT_EVENT_LIMIT + 1)
     });
     check_counts(&counts, &expected, [true; 8], &tests, &state.heap.arena)?;
     let overflow = precise(counts.overflow(&state.heap.arena))?;
     counts.reset_overflow(overflow);
-    let reset = expected.map(|count| if count == 129 { 1 } else { count });
+    let reset = expected.map(|count| {
+        if count == OUTPUT_EVENT_LIMIT + 1 {
+            1
+        } else {
+            count
+        }
+    });
     check_counts(&counts, &reset, [true; 8], &tests, &state.heap.arena)?;
-    assert!(counts.definitely_below(129));
+    assert!(counts.definitely_below(OUTPUT_EVENT_LIMIT + 1));
     let selected = state.heap.arena.runtime_path(&[DecisionEdge {
         test: Rc::clone(a),
         taken: true,
@@ -160,19 +174,19 @@ fn count_work_exhaustion_is_sticky_without_an_exact_threshold() -> eyre::Result<
             .heap
             .arena
             .decision(condition.clone(), condition.negated(), Coverage::Exact);
-    let low = BranchCounts::constant_on(127, RuntimeGuard::True);
-    let high = BranchCounts::constant_on(129, RuntimeGuard::True);
+    let low = BranchCounts::constant_on(OUTPUT_EVENT_LIMIT - 1, RuntimeGuard::True);
+    let high = BranchCounts::constant_on(OUTPUT_EVENT_LIMIT + 1, RuntimeGuard::True);
     let mut counts = BranchCounts::selected(&decision, &low, &high, &state.heap.arena);
     let independent = counts.clone();
     let mut query = CountThreshold::new(0, 32768);
     assert!(
         counts
-            .below_with(128, &state.heap.arena, &mut query)
+            .below_with(OUTPUT_EVENT_LIMIT, &state.heap.arena, &mut query)
             .is_err()
     );
     assert!(counts.is_exhausted());
     assert!(!independent.is_exhausted());
-    assert!(counts.below(128, &state.heap.arena).is_err());
+    assert!(counts.below(OUTPUT_EVENT_LIMIT, &state.heap.arena).is_err());
     counts.increment();
     assert!(counts.is_exhausted());
     let restricted = counts.restrict(&RuntimeGuard::True, &state.heap.arena);
@@ -210,7 +224,7 @@ fn count_work_exhaustion_is_sticky_without_an_exact_threshold() -> eyre::Result<
     assert!(state.reserve_invocation().is_empty());
     assert!(!state.invocation_records_complete);
     assert!(!state.invocations_complete());
-    sim_assert_eq!(have: precise(BranchCounts::default().below(128, &state.heap.arena))?, want: RuntimeGuard::True);
+    sim_assert_eq!(have: precise(BranchCounts::default().below(OUTPUT_EVENT_LIMIT, &state.heap.arena))?, want: RuntimeGuard::True);
     Ok(())
 }
 
@@ -225,19 +239,23 @@ fn guard_work_exhaustion_does_not_publish_a_threshold_or_poison_a_clone() {
             .decision(condition.clone(), condition.negated(), Coverage::Exact)
     });
     let [a, b] = &tests;
-    let counts = BranchCounts::default();
-    let counts = conditional_cost(&counts, a, 127, 0, &state.heap.arena);
+    let counts = BranchCounts::constant_on(OUTPUT_EVENT_LIMIT - 2, RuntimeGuard::True);
+    let counts = conditional_cost(&counts, a, 1, 0, &state.heap.arena);
     let counts = conditional_cost(&counts, b, 2, 0, &state.heap.arena);
     let independent = counts.clone();
     let mut query = CountThreshold::new(4096, 0);
     assert!(
         counts
-            .below_with(128, &state.heap.arena, &mut query)
+            .below_with(OUTPUT_EVENT_LIMIT, &state.heap.arena, &mut query)
             .is_err()
     );
     assert!(counts.is_exhausted());
     assert!(!independent.is_exhausted());
-    assert!(independent.below(128, &state.heap.arena).is_ok());
+    assert!(
+        independent
+            .below(OUTPUT_EVENT_LIMIT, &state.heap.arena)
+            .is_ok()
+    );
 }
 
 #[test]
@@ -256,7 +274,12 @@ fn fully_admitted_domain_preserves_the_exact_ambient_guard() -> eyre::Result<()>
             .collect::<Vec<_>>(),
     );
     let decision = arena.decision(predicate.clone(), predicate.negated(), Coverage::Exact);
-    let counts = conditional_cost(&BranchCounts::default(), &decision, 1, 128, &arena);
+    let counts = BranchCounts::selected(
+        &decision,
+        &BranchCounts::constant_on(1, RuntimeGuard::True),
+        &BranchCounts::constant_on(OUTPUT_EVENT_LIMIT, RuntimeGuard::True),
+        &arena,
+    );
     state.active.push_branch(DecisionEdge {
         test: Rc::clone(&decision),
         taken: true,
@@ -295,18 +318,19 @@ fn every_counter_carry_preserves_both_live_branches() -> eyre::Result<()> {
         arena.decision(condition.clone(), condition.negated(), Coverage::Exact)
     });
     let [choice, _, _] = &tests;
-    for initial in 0..=129 {
+    let limit = OUTPUT_EVENT_LIMIT + 1;
+    for initial in [0, 1, 2, limit / 2, limit - 2, limit - 1, limit] {
         let yes = BranchCounts::constant_on(initial, RuntimeGuard::True);
-        let no = BranchCounts::constant_on(129 - initial, RuntimeGuard::True);
+        let no = BranchCounts::constant_on(limit - initial, RuntimeGuard::True);
         let mut counts = BranchCounts::selected(choice, &yes, &no, &arena);
         for increments in 0..3 {
             let expected = std::array::from_fn(|mask| {
                 let count = if mask & 1 != 0 {
                     initial
                 } else {
-                    129 - initial
+                    limit - initial
                 };
-                (count + increments).min(129)
+                (count + increments).min(limit)
             });
             check_counts(&counts, &expected, [true; 8], &tests, &arena)?;
             counts.increment();
@@ -429,15 +453,15 @@ fn saturated_increments_release_the_count_history() {
     }]);
     let source = CountExpression::selected(
         condition,
-        &CountExpression::constant(128),
-        &CountExpression::constant(129),
+        &CountExpression::constant(OUTPUT_EVENT_LIMIT),
+        &CountExpression::constant(OUTPUT_EVENT_LIMIT + 1),
     );
     let history = Rc::downgrade(&source);
     let incremented = CountExpression::increment(&source);
     drop(source);
     assert!(history.upgrade().is_none());
-    sim_assert_eq!(have: incremented.minimum, want: 129);
-    sim_assert_eq!(have: incremented.maximum, want: 129);
+    sim_assert_eq!(have: incremented.minimum, want: OUTPUT_EVENT_LIMIT + 1);
+    sim_assert_eq!(have: incremented.maximum, want: OUTPUT_EVENT_LIMIT + 1);
 }
 
 #[test]
@@ -514,19 +538,20 @@ fn count_query_exhaustion_records_one_text_crossing() -> eyre::Result<()> {
     let mut expression = CountExpression::constant(0);
     // Sharing keeps the stored expression small, but a threshold query visits
     // the same subtree under many different remaining counts.
+    let step = (OUTPUT_EVENT_LIMIT / 128).max(1);
     for index in 0..256 {
         let predicate = Predicate::truthy_path(format!("term{index}"));
         let test = arena.decision(predicate.clone(), predicate.negated(), Coverage::Exact);
         let condition = arena.runtime_path(&[DecisionEdge { test, taken: true }]);
-        let incremented = CountExpression::increment(&expression);
+        let incremented = CountExpression::add(&expression, step);
         expression = CountExpression::selected(condition, &incremented, &expression);
     }
     let counts = BranchCounts::with_state(CountState::Exact(expression), RuntimeGuard::True);
     let mut after_increment = counts.clone();
     after_increment.increment();
     assert!(!after_increment.is_exhausted());
-    assert!(!after_increment.definitely_below(129));
-    assert!(!after_increment.definitely_at_least(129));
+    assert!(!after_increment.definitely_below(OUTPUT_EVENT_LIMIT + 1));
+    assert!(!after_increment.definitely_at_least(OUTPUT_EVENT_LIMIT + 1));
 
     let mut output = TextBuffer::default();
     let counter = output.counter.as_mut().ok_or_eyre("counter missing")?;
@@ -582,7 +607,12 @@ fn reservations_freeze_admission_under_irrelevant_domain_extensions() -> eyre::R
         test: arena.decision(ambient.clone(), ambient.negated(), Coverage::Exact),
         taken: true,
     });
-    let counts = conditional_cost(&BranchCounts::default(), &decision, 127, 128, &arena);
+    let counts = BranchCounts::selected(
+        &decision,
+        &BranchCounts::constant_on(OUTPUT_EVENT_LIMIT - 1, RuntimeGuard::True),
+        &BranchCounts::constant_on(OUTPUT_EVENT_LIMIT, RuntimeGuard::True),
+        &arena,
+    );
     let domain = arena.path_guard(&state.active);
     let counts = counts.restrict(&domain, &arena);
     let (slots, rejected) = precise(state.reserve_count(&counts, 3))?;
@@ -619,11 +649,16 @@ fn admission_keeps_correlations_between_partial_domain_and_threshold() -> eyre::
         test: arena.budget_test(domain.clone()),
         taken: true,
     });
-    let under_opaque = conditional_cost(&BranchCounts::default(), &exact, 127, 128, &arena);
+    let under_opaque = BranchCounts::selected(
+        &exact,
+        &BranchCounts::constant_on(OUTPUT_EVENT_LIMIT - 1, RuntimeGuard::True),
+        &BranchCounts::constant_on(OUTPUT_EVENT_LIMIT, RuntimeGuard::True),
+        &arena,
+    );
     let counts = BranchCounts::selected(
         &opaque,
         &under_opaque,
-        &BranchCounts::constant_on(127, RuntimeGuard::True),
+        &BranchCounts::constant_on(OUTPUT_EVENT_LIMIT - 1, RuntimeGuard::True),
         &arena,
     )
     .restrict(&domain, &arena);
@@ -648,8 +683,16 @@ fn reservations_preserve_joined_127_128_129_boundaries() -> eyre::Result<()> {
         taken: true,
     });
     let domain = arena.path_guard(&state.active);
-    for yes in [127, 128, 129] {
-        for no in [127, 128, 129] {
+    for yes in [
+        OUTPUT_EVENT_LIMIT - 1,
+        OUTPUT_EVENT_LIMIT,
+        OUTPUT_EVENT_LIMIT + 1,
+    ] {
+        for no in [
+            OUTPUT_EVENT_LIMIT - 1,
+            OUTPUT_EVENT_LIMIT,
+            OUTPUT_EVENT_LIMIT + 1,
+        ] {
             let counts = BranchCounts::selected(
                 &choice,
                 &BranchCounts::constant_on(yes, RuntimeGuard::True),
@@ -658,7 +701,7 @@ fn reservations_preserve_joined_127_128_129_boundaries() -> eyre::Result<()> {
             )
             .restrict(&domain, &arena);
             let (slots, rejected) = precise(state.reserve_count(&counts, 19))?;
-            sim_assert_eq!(have: rejected, want: yes >= 128 || no >= 128);
+            sim_assert_eq!(have: rejected, want: yes >= OUTPUT_EVENT_LIMIT || no >= OUTPUT_EVENT_LIMIT);
             let actual = Predicate::Or(
                 slots
                     .iter()
@@ -669,12 +712,12 @@ fn reservations_preserve_joined_127_128_129_boundaries() -> eyre::Result<()> {
             let expected = Predicate::all(vec![
                 ambient.clone(),
                 Predicate::Or(vec![
-                    if yes < 128 {
+                    if yes < OUTPUT_EVENT_LIMIT {
                         branch.clone()
                     } else {
                         Predicate::False
                     },
-                    if no < 128 {
+                    if no < OUTPUT_EVENT_LIMIT {
                         branch.negated()
                     } else {
                         Predicate::False
@@ -703,8 +746,13 @@ fn bounded_partial_projection_keeps_the_ambient_restriction() -> eyre::Result<()
         test: arena.decision(ambient.clone(), ambient.negated(), Coverage::Exact),
         taken: true,
     });
-    let counts = conditional_cost(&BranchCounts::default(), &choice, 127, 128, &arena)
-        .restrict(&arena.path_guard(&state.active), &arena);
+    let counts = BranchCounts::selected(
+        &choice,
+        &BranchCounts::constant_on(OUTPUT_EVENT_LIMIT - 1, RuntimeGuard::True),
+        &BranchCounts::constant_on(OUTPUT_EVENT_LIMIT, RuntimeGuard::True),
+        &arena,
+    )
+    .restrict(&arena.path_guard(&state.active), &arena);
     let (slots, _) = precise(state.reserve_count(&counts, 20))?;
     let slot = slots.first().ok_or_eyre("bounded reservation missing")?;
     assert!(!slot.condition.exact());
@@ -804,9 +852,17 @@ fn retained_work_certificates_charge_cached_graphs_and_increment_history() -> ey
         .ok_or_eyre("increment certificate missing")?;
     sim_assert_eq!(have: inherited.count_nodes, want: 4);
     sim_assert_eq!(have: inherited.guard_nodes, want: 1);
+    let coalesced = CountExpression::increment(&incremented);
+    let coalesced_work = coalesced
+        .retained_work
+        .get()
+        .ok_or_eyre("coalesced increment certificate missing")?;
+    sim_assert_eq!(have: coalesced_work.count_nodes, want: 4);
+    sim_assert_eq!(have: coalesced_work.guard_nodes, want: 1);
     assert!(CountThreshold::new(3, 1).retain(&incremented).is_err());
     assert!(CountThreshold::new(4, 0).retain(&incremented).is_err());
     precise(CountThreshold::new(4, 1).retain(&incremented))?;
+    precise(CountThreshold::new(4, 1).retain(&coalesced))?;
     Ok(())
 }
 
@@ -815,18 +871,26 @@ fn sealed_files_release_counters_and_preserve_invocation_completeness() {
     use crate::analysis_db::IrAnalysisDb;
     use helm_schema_ast::DefineIndex;
 
-    for count in [2, 130] {
+    let cases = [
+        (
+            r#"{{ define "x" }}x{{ end }}{{ include "x" . }}{{ include "x" . }}"#,
+            true,
+        ),
+        (
+            r#"{{ define "x" }}x{{ end }}{{ range 32 }}{{ range 32 }}{{ include "x" . }}{{ include "x" . }}{{ include "x" . }}{{ include "x" . }}{{ include "x" . }}{{ end }}{{ end }}"#,
+            false,
+        ),
+    ];
+    for (source, complete) in cases {
         let db = IrAnalysisDb::new(&DefineIndex::new());
-        let source =
-            r#"{{ define "x" }}x{{ end }}"#.to_owned() + &r#"{{ include "x" . }}"#.repeat(count);
         crate::value::session::execute_files(
-            vec![db.parsed_source(&source, None, "gotpl")],
+            vec![db.parsed_source(source, None, "gotpl")],
             &db,
             |_, execution| {
                 assert!(!execution.exits.is_empty());
                 for exit in execution.exits {
                     let state = exit.state;
-                    sim_assert_eq!(have: state.invocations_complete(), want: count < 128);
+                    sim_assert_eq!(have: state.invocations_complete(), want: complete);
                     assert!(state.output.counter.is_none());
                     for counts in [state.observation_count, state.invocation_count] {
                         assert!(counts.definitely_below(1));

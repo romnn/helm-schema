@@ -24,8 +24,10 @@ use super::RuntimeGuard;
 
 /// Steps one form construction or one compatibility walk may take.
 const MAX_CANONICAL_WORK: usize = 16_384;
-/// Storage bound for a memo generation and its expanded certificates.
-const MAX_CANONICAL_GENERATION: usize = 1 << 22;
+/// Storage bound for a memo generation.
+const MAX_CANONICAL_GENERATION: usize = 1 << 19;
+/// Live certificate span bound before clearing expanded certificates (completed values stay).
+const MAX_CANONICAL_CERTIFICATES: usize = 1 << 17;
 /// Diagram nodes a context keeps before it starts over (answers do not depend on the tables).
 /// Unit tests start over far more often, so every query is checked against fresh tables.
 const MAX_CANONICAL_NODES: usize = if cfg!(test) {
@@ -46,11 +48,37 @@ struct FormNode {
     yes: u32,
 }
 
+thread_local! {
+    static NEXT_CANONICAL_GENERATION: Cell<u64> = const { Cell::new(1) };
+}
+
+fn next_canonical_generation() -> u64 {
+    NEXT_CANONICAL_GENERATION.with(|next| {
+        let generation = next.get();
+        let following = generation.wrapping_add(1);
+        next.set(if following == 0 { 1 } else { following });
+        generation
+    })
+}
+
+/// A runtime guard node's canonical form, kept on the node so it dies with it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum FormSlot {
+    Unformed,
+    /// The node's construction ran out of its allowance; this belongs to the immutable node.
+    Exhausted,
+    /// A form id, valid only within the table generation that built it.
+    Formed {
+        generation: u64,
+        form: u32,
+    },
+}
+
 pub(super) struct CanonicalGuards {
     nodes: Vec<FormNode>,
     unique: AHashMap<FormNode, u32>,
-    /// The form of each runtime guard node by its id; `None` when its allowance ran out.
-    forms: AHashMap<u64, Option<u32>>,
+    /// Distinct table generation; a node's form id from any other table or generation has expired.
+    generation: u64,
     /// Completed constructions and their cold charges, keyed by operand forms.
     /// Form ids name one diagram within a generation, and `start_query` clears both tables.
     composed: ProofMemo<[u32; 3], u32>,
@@ -796,7 +824,7 @@ impl<K: Copy + Eq + std::hash::Hash, T: Copy> ProofMemo<K, T> {
     fn start_query(&mut self, identities: usize) {
         if self.entries.len() >= identities {
             self.clear();
-        } else if self.storage.live.get() >= MAX_CANONICAL_GENERATION {
+        } else if self.storage.live.get() >= MAX_CANONICAL_CERTIFICATES {
             self.clear_certificates();
         }
     }
@@ -807,7 +835,7 @@ impl Default for CanonicalGuards {
         Self {
             nodes: Vec::new(),
             unique: AHashMap::new(),
-            forms: AHashMap::new(),
+            generation: next_canonical_generation(),
             composed: ProofMemo::default(),
             compatible: ProofMemo::default(),
             memo_capacity: usize::MAX,
@@ -1369,8 +1397,10 @@ impl CanonicalGuards {
         if !std::ptr::eq(std::rc::Rc::as_ptr(&root.queries), context) {
             return None;
         }
-        if let Some(form) = self.forms.get(&root.id) {
-            return *form;
+        match self.recorded(root) {
+            FormSlot::Formed { form, .. } => return Some(form),
+            FormSlot::Exhausted => return None,
+            FormSlot::Unformed => {}
         }
         let mut pending = vec![(guard, 0)];
         'form: while let Some((guard, start)) = pending.pop() {
@@ -1380,7 +1410,7 @@ impl CanonicalGuards {
             if !std::ptr::eq(Rc::as_ptr(&node.queries), context) {
                 return None;
             }
-            if self.forms.contains_key(&node.id) {
+            if !matches!(self.recorded(node), FormSlot::Unformed) {
                 continue;
             }
             let parts = [Some(&node.no), Some(&node.yes), node.test.runtime.as_ref()];
@@ -1391,13 +1421,13 @@ impl CanonicalGuards {
                 if !std::ptr::eq(Rc::as_ptr(&child.queries), context) {
                     return None;
                 }
-                match self.forms.get(&child.id) {
-                    Some(Some(_)) => {}
-                    Some(None) => {
-                        self.forms.insert(node.id, None);
+                match self.recorded(child) {
+                    FormSlot::Formed { .. } => {}
+                    FormSlot::Exhausted => {
+                        self.record(node, None);
                         continue 'form;
                     }
-                    None => {
+                    FormSlot::Unformed => {
                         pending.push((guard, position));
                         pending.push((part, 0));
                         continue 'form;
@@ -1413,7 +1443,7 @@ impl CanonicalGuards {
                     tracing::debug_span!(target: "helm_schema_ir::counters", "canonical_bound")
                         .entered();
             }
-            self.forms.insert(node.id, form);
+            self.record(node, form);
         }
         self.known(guard)
     }
@@ -1439,7 +1469,7 @@ impl CanonicalGuards {
             self.nodes.clear();
             self.unique.clear();
             // Exhaustion belongs to the immutable runtime node; only form IDs expire.
-            self.forms.retain(|_, form| form.is_none());
+            self.generation = next_canonical_generation();
             self.composed.clear();
             self.compatible.clear();
         }
@@ -1449,8 +1479,30 @@ impl CanonicalGuards {
         match guard {
             RuntimeGuard::False => Some(FALSE),
             RuntimeGuard::True => Some(TRUE),
-            RuntimeGuard::Branch(node) => self.forms.get(&node.id).copied().flatten(),
+            RuntimeGuard::Branch(node) => match self.recorded(node) {
+                FormSlot::Formed { form, .. } => Some(form),
+                FormSlot::Unformed | FormSlot::Exhausted => None,
+            },
         }
+    }
+
+    /// The node's form slot in this generation (`FormSlot::Unformed` when stale or unset).
+    fn recorded(&self, node: &super::DecisionNode) -> FormSlot {
+        match node.canonical_form.get() {
+            FormSlot::Formed { generation, form } if generation == self.generation => {
+                FormSlot::Formed { generation, form }
+            }
+            FormSlot::Exhausted => FormSlot::Exhausted,
+            FormSlot::Unformed | FormSlot::Formed { .. } => FormSlot::Unformed,
+        }
+    }
+
+    fn record(&self, node: &super::DecisionNode, form: Option<u32>) {
+        node.canonical_form
+            .set(form.map_or(FormSlot::Exhausted, |form| FormSlot::Formed {
+                generation: self.generation,
+                form,
+            }));
     }
 
     /// A concrete assignment making the already composed guard true.
@@ -1480,7 +1532,7 @@ impl CanonicalGuards {
             RuntimeGuard::False | RuntimeGuard::True => true,
             RuntimeGuard::Branch(node) => {
                 std::ptr::eq(Rc::as_ptr(&node.queries), context)
-                    && self.forms.contains_key(&node.id)
+                    && !matches!(self.recorded(node), FormSlot::Unformed)
             }
         })
     }

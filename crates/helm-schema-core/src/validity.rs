@@ -31,6 +31,11 @@ struct ValidityNode {
     value_paths: Arc<BTreeSet<ValuesPath>>,
 }
 
+/// The chain nodes one deterministic path mapping has rewritten, each held with its original so
+/// the allocation address stays unique while the mapping runs.
+#[derive(Default)]
+pub struct ValidityMapping(ahash::AHashMap<*const ValidityNode, (Validity, Validity)>);
+
 /// One unknown effect's atom, `reach ⇒ ok`.
 #[derive(Clone)]
 pub struct ValidityAtom(Arc<AtomNode>);
@@ -55,6 +60,11 @@ pub struct LoweredEffect {
     pub ok: Option<ConditionalGuard>,
 }
 
+/// Polarity-aware lowering callback for validity atoms: `lower(predicate, true)` over-approximates
+/// `reach` (`predicate ⇒ guard`, returning `(guard, exact)`), and `lower(predicate, false)`
+/// under-approximates `ok` (`guard ⇒ predicate`).
+pub type PolarityLowerer<'a> = dyn FnMut(&Predicate, bool) -> Option<(ConditionalGuard, bool)> + 'a;
+
 impl ValidityAtom {
     /// The atom `reach ⇒ ok`: `reach` is a NECESSARY condition of reaching the effect, exact
     /// when `exact_reach`; `ok` is where the effect changes nothing, or `None` when that cannot
@@ -66,17 +76,36 @@ impl ValidityAtom {
         ok: Option<Predicate>,
         lower: &mut dyn FnMut(&Predicate) -> Option<ConditionalGuard>,
     ) -> Self {
-        let (lowered_reach, exact_reach) = match lower(&reach) {
-            Some(guard) => (Some(guard), exact_reach),
+        Self::new_with_polarity(reach, exact_reach, ok, &mut |predicate, _| {
+            lower(predicate).map(|guard| (guard, true))
+        })
+    }
+
+    /// Like [`Self::new`], with a polarity-aware lowerer: `lower(predicate, true)` encodes
+    /// `reach` (over-approximation `predicate ⇒ guard`, returning `(guard, exact)`), and
+    /// `lower(predicate, false)` encodes `ok` (under-approximation `guard ⇒ predicate`).
+    #[must_use]
+    pub fn new_with_polarity(
+        reach: Predicate,
+        exact_reach: bool,
+        ok: Option<Predicate>,
+        lower: &mut PolarityLowerer<'_>,
+    ) -> Self {
+        let (lowered_reach, exact_reach) = match lower(&reach, true) {
+            Some((guard, exact)) => (Some(guard), exact_reach && exact),
             None if reach == Predicate::True => (None, exact_reach),
-            None => match lower_necessary_reach(&reach, lower) {
+            None => match lower_necessary_reach(&reach, &mut |predicate| {
+                lower(predicate, true).map(|(guard, _)| guard)
+            }) {
                 Some(guard) => (Some(guard), false),
                 None => (None, exact_reach),
             },
         };
         let lowered = LoweredEffect {
             reach: lowered_reach,
-            ok: ok.as_ref().and_then(&mut *lower),
+            ok: ok
+                .as_ref()
+                .and_then(|predicate| lower(predicate, false).map(|(guard, _)| guard)),
         };
         Self::with_lowered(reach, exact_reach, ok, lowered)
     }
@@ -194,7 +223,7 @@ fn lower_necessary_reach(
 }
 
 fn is_simple_reach_guard(guard: &ConditionalGuard) -> bool {
-    is_simple_leaf_guard(guard) || is_compact_single_path_guard(guard)
+    is_simple_leaf_guard(guard) || is_compact_reach_guard(guard)
 }
 
 fn is_simple_leaf_guard(guard: &ConditionalGuard) -> bool {
@@ -243,13 +272,16 @@ fn is_simple_leaf_guard(guard: &ConditionalGuard) -> bool {
     }
 }
 
-/// Whether `guard` is a small boolean formula of simple leaf guards over a single values path
-/// (such as a chart dependency's activation condition `enabled == true ∨ (enabled != false ∧
-/// enabled != true)`).
-fn is_compact_single_path_guard(guard: &ConditionalGuard) -> bool {
-    fn visit(guard: &ConditionalGuard, path: &mut Option<ValuesPath>, nodes: &mut usize) -> bool {
+/// Whether `guard` is a small boolean formula of simple leaf guards over at most a few values
+/// paths (such as a chart dependency's activation condition `enabled == true ∨ (enabled != false ∧
+/// enabled != true)`, or a conditional-widening disjunction `widened ∨ target`).
+fn is_compact_reach_guard(guard: &ConditionalGuard) -> bool {
+    const MAX_PATHS: usize = 3;
+    const MAX_NODES: usize = 12;
+
+    fn visit(guard: &ConditionalGuard, paths: &mut Vec<ValuesPath>, nodes: &mut usize) -> bool {
         *nodes += 1;
-        if *nodes > 12 {
+        if *nodes > MAX_NODES {
             return false;
         }
         match guard {
@@ -264,16 +296,17 @@ fn is_compact_single_path_guard(guard: &ConditionalGuard) -> bool {
                 value: _,
             }
             | ConditionalGuard::Absent { path: current } => {
-                if let Some(existing) = path.as_ref() {
-                    existing == current
-                } else {
-                    *path = Some(current.clone());
-                    true
+                if !paths.iter().any(|existing| existing == current) {
+                    if paths.len() >= MAX_PATHS {
+                        return false;
+                    }
+                    paths.push(current.clone());
                 }
+                true
             }
-            ConditionalGuard::Not(inner) => visit(inner, path, nodes),
+            ConditionalGuard::Not(inner) => visit(inner, paths, nodes),
             ConditionalGuard::AllOf(items) | ConditionalGuard::AnyOf(items) => {
-                !items.is_empty() && items.iter().all(|item| visit(item, path, nodes))
+                !items.is_empty() && items.iter().all(|item| visit(item, paths, nodes))
             }
             ConditionalGuard::Validity(_)
             | ConditionalGuard::Decision(_)
@@ -310,9 +343,9 @@ fn is_compact_single_path_guard(guard: &ConditionalGuard) -> bool {
             | ConditionalGuard::MinMembers { path: _, bound: _ } => false,
         }
     }
-    let mut path = None;
+    let mut paths = Vec::new();
     let mut nodes = 0;
-    visit(guard, &mut path, &mut nodes)
+    visit(guard, &mut paths, &mut nodes)
 }
 
 fn necessary_reach_guards(
@@ -341,17 +374,73 @@ fn necessary_reach_guards(
             let Some((first, rest)) = arms.split_first() else {
                 return BTreeSet::new();
             };
-            let mut common = necessary_reach_guards(first, lower, remaining);
+            let first_guards = necessary_reach_guards(first, lower, remaining);
+            let mut common = first_guards.clone();
+            let mut per_arm = (arms.len() <= 3).then(|| vec![first_guards]);
             for arm in rest {
-                if common.is_empty() {
+                if common.is_empty() && per_arm.is_none() {
                     break;
                 }
                 let arm_guards = necessary_reach_guards(arm, lower, remaining);
                 common.retain(|guard| arm_guards.contains(guard));
+                if let Some(collected) = &mut per_arm {
+                    collected.push(arm_guards);
+                }
+            }
+            if common.is_empty()
+                && let Some(per_arm) = per_arm
+            {
+                let mut disjuncts = BTreeSet::new();
+                let mut all_covered = true;
+                for arm_guards in per_arm {
+                    let best = arm_guards
+                        .into_iter()
+                        .filter(is_simple_reach_guard)
+                        .min_by_key(|guard| {
+                            let paths = guard.value_paths();
+                            let depth = paths
+                                .iter()
+                                .map(|path| path.segments().count())
+                                .min()
+                                .unwrap_or(usize::MAX);
+                            (depth, paths.len(), guard.clone())
+                        });
+                    if let Some(guard) = best {
+                        disjuncts.insert(guard);
+                    } else {
+                        all_covered = false;
+                        break;
+                    }
+                }
+                if all_covered && !disjuncts.is_empty() {
+                    let combined = if disjuncts.len() == 1 {
+                        disjuncts.into_iter().next()
+                    } else {
+                        Some(ConditionalGuard::AnyOf(Arc::new(
+                            disjuncts.into_iter().collect(),
+                        )))
+                    };
+                    if let Some(guard) = combined.filter(is_simple_reach_guard) {
+                        common.insert(guard);
+                    }
+                }
             }
             common
         }
-        crate::PredicateKind::Guard(_) | crate::PredicateKind::Not(_) => lower(predicate)
+        crate::PredicateKind::Guard(guard) => {
+            if let Some(lowered) = lower(predicate).filter(is_simple_reach_guard) {
+                BTreeSet::from([lowered])
+            } else {
+                implied_truthy_path(guard)
+                    .and_then(|path| {
+                        lower(&Predicate::from(crate::Guard::Truthy { path }))
+                            .filter(is_simple_reach_guard)
+                    })
+                    .into_iter()
+                    .collect()
+            }
+        }
+        crate::PredicateKind::Not(_) => lower(predicate)
             .filter(is_simple_reach_guard)
             .into_iter()
             .collect(),
@@ -363,6 +452,74 @@ fn necessary_reach_guards(
             role: _,
             sound_subset: _,
         } => BTreeSet::new(),
+    }
+}
+
+/// Returns `path` when `guard` structurally implies `Truthy { path }` in Go templates (so
+/// `lower_necessary_reach` retains a compact truthiness guard even after normalization absorbs
+/// `Truthy { path }` into a stronger non-simple guard like `Guard::Range`).
+fn implied_truthy_path(guard: &crate::Guard) -> Option<ValuesPath> {
+    match guard {
+        crate::Guard::Range { path }
+        | crate::Guard::HasKey { path, key: _ }
+        | crate::Guard::ContainsEquals { path, value: _ }
+        | crate::Guard::ContainsMemberEquals {
+            path,
+            member: _,
+            value: _,
+        }
+        | crate::Guard::ContainsTruthyMember { path, member: _ } => Some(path.clone()),
+        crate::Guard::IntGt { path, bound } if *bound >= 0 => Some(path.clone()),
+        crate::Guard::IntLt { path, bound } if *bound <= 0 => Some(path.clone()),
+        crate::Guard::MinMembers { path, bound } if *bound >= 1 => Some(path.clone()),
+        crate::Guard::IntGt { path: _, bound: _ }
+        | crate::Guard::IntLt { path: _, bound: _ }
+        | crate::Guard::MinMembers { path: _, bound: _ }
+        | crate::Guard::Truthy { path: _ }
+        | crate::Guard::Not { path: _ }
+        | crate::Guard::Eq { path: _, value: _ }
+        | crate::Guard::NotEq { path: _, value: _ }
+        | crate::Guard::Absent { path: _ }
+        | crate::Guard::MatchesPattern {
+            path: _,
+            pattern: _,
+            templated: _,
+        }
+        | crate::Guard::MatchesValue {
+            path: _,
+            pattern: _,
+        }
+        | crate::Guard::CollectionPattern {
+            path: _,
+            domain: _,
+            quantifier: _,
+            pattern: _,
+        }
+        | crate::Guard::NotMatchesPattern {
+            path: _,
+            pattern: _,
+        }
+        | crate::Guard::RangeKeyPrefix { path: _, prefix: _ }
+        | crate::Guard::RangeKeyEquals { path: _, key: _ }
+        | crate::Guard::RangeKeyMatches {
+            path: _,
+            pattern: _,
+        }
+        | crate::Guard::Or { paths: _ }
+        | crate::Guard::AnyOf { alternatives: _ }
+        | crate::Guard::With { path: _ }
+        | crate::Guard::Default { path: _ }
+        | crate::Guard::TypeIs {
+            path: _,
+            schema_type: _,
+        }
+        | crate::Guard::NotTypeIs {
+            path: _,
+            schema_type: _,
+        }
+        | crate::Guard::AtMostOneMember { path: _ }
+        | crate::Guard::NotHasKey { path: _, key: _ }
+        | crate::Guard::Validity(_) => None,
     }
 }
 
@@ -490,44 +647,50 @@ impl Validity {
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        let anchor = self.anchor().map(|anchor| anchor.map_value_paths(map));
-        self.map_anchored_paths(anchor, map)
+        self.map_value_paths_in(map, &mut ValidityMapping::default())
+    }
+
+    /// [`Self::map_value_paths`] for one deterministic mapping applied across many facts: `mapped`
+    /// keeps each rewritten node so shared chains are rewritten once and stay shared.
+    #[must_use]
+    pub fn map_value_paths_in<F>(&self, map: &mut F, mapped: &mut ValidityMapping) -> Self
+    where
+        F: FnMut(ValuesPath) -> ValuesPath,
+    {
+        let mut pending = Vec::new();
+        let mut anchor = None;
+        for ancestor in self.ancestry() {
+            let key = Arc::as_ptr(&ancestor.0);
+            if let Some((_, existing)) = mapped.0.get(&key) {
+                anchor = Some(existing.clone());
+                break;
+            }
+            if ancestor
+                .value_paths_ref()
+                .iter()
+                .all(|path| map(path.clone()) == *path)
+            {
+                mapped.0.insert(key, (ancestor.clone(), ancestor.clone()));
+                anchor = Some(ancestor.clone());
+                break;
+            }
+            pending.push(ancestor);
+        }
+        for ancestor in pending.into_iter().rev() {
+            let rewritten = ancestor.map_anchored_paths(anchor, map);
+            mapped.0.insert(
+                Arc::as_ptr(&ancestor.0),
+                (ancestor.clone(), rewritten.clone()),
+            );
+            anchor = Some(rewritten);
+        }
+        anchor.unwrap_or_else(|| self.clone())
     }
 
     /// Returns a mapper that reuses mapped chain nodes across a deterministic path rewrite.
     pub fn path_mapper(mut map: impl FnMut(ValuesPath) -> ValuesPath) -> impl FnMut(&Self) -> Self {
-        struct MappedNode {
-            // The weak reference reserves the allocation address for the cache key.
-            _source: std::sync::Weak<ValidityNode>,
-            mapped: Validity,
-        }
-
-        let mut mapped_nodes = ahash::AHashMap::<*const ValidityNode, MappedNode>::new();
-        move |node| {
-            let mut pending = Vec::new();
-            let mut anchor = None;
-            for ancestor in node.ancestry() {
-                let key = Arc::as_ptr(&ancestor.0);
-                if let Some(entry) = mapped_nodes.get(&key) {
-                    anchor = Some(entry.mapped.clone());
-                    break;
-                }
-                pending.push(ancestor);
-            }
-            for ancestor in pending.into_iter().rev() {
-                let mapped = ancestor.map_anchored_paths(anchor, &mut map);
-                let source = Arc::downgrade(&ancestor.0);
-                mapped_nodes.insert(
-                    source.as_ptr(),
-                    MappedNode {
-                        _source: source,
-                        mapped: mapped.clone(),
-                    },
-                );
-                anchor = Some(mapped);
-            }
-            anchor.unwrap_or_else(|| node.clone())
-        }
+        let mut mapped = ValidityMapping::default();
+        move |node| node.map_value_paths_in(&mut map, &mut mapped)
     }
 
     fn map_anchored_paths(
@@ -552,6 +715,12 @@ impl Validity {
     #[must_use]
     pub fn value_paths_ref(&self) -> &BTreeSet<ValuesPath> {
         &self.0.value_paths
+    }
+
+    /// Shared handle to every values path the chain's conditions carry.
+    #[must_use]
+    pub fn value_paths_arc(&self) -> Arc<BTreeSet<ValuesPath>> {
+        Arc::clone(&self.0.value_paths)
     }
 
     /// Every values path the chain's conditions carry.

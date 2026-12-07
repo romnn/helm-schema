@@ -605,8 +605,30 @@ impl Query<'_> {
         if self.prefix_only {
             return self.string(source, depth);
         }
+        if let ValueNode::Select { decision, yes, no } = source.value.node.as_ref() {
+            if !self.charge(depth) {
+                return TextShape::unknown();
+            }
+            let yes = self.formatted(
+                &FrozenValue::at(Rc::clone(&source.heap), yes.clone()),
+                depth + 1,
+            );
+            let no = self.formatted(
+                &FrozenValue::at(Rc::clone(&source.heap), no.clone()),
+                depth + 1,
+            );
+            return self.select(decision, yes, no);
+        }
         let mut shape = self.string(source, depth);
-        if !self.prefix_only && shape.opener == TruthCondition::Unknown {
+        if shape.opener == TruthCondition::Unknown
+            && !matches!(
+                source.value.node.as_ref(),
+                ValueNode::Leaf(Leaf {
+                    datum: Datum::Text(_),
+                    origin: _,
+                })
+            )
+        {
             shape.opener = self.json(source, depth, &mut BTreeSet::new());
         }
         match source.go_type() {
@@ -690,7 +712,11 @@ impl Query<'_> {
                 source.empty = TruthCondition::Unknown;
                 source
             }
-            TextTransform::Replace { from: _, to } if !to.contains('{') => {
+            TextTransform::Replace { from: _, to }
+            | TextTransform::RegexReplace {
+                pattern: _,
+                replacement: to,
+            } if !to.contains('{') => {
                 source.opener = self.only_false(&source.brace);
                 source.brace = source.opener.clone();
                 source.starts = source.opener.clone();
@@ -703,7 +729,7 @@ impl Query<'_> {
                 pattern: _,
                 replacement: _,
             } => TextShape::unknown(),
-            TextTransform::Upper | TextTransform::Lower => source,
+            TextTransform::Upper | TextTransform::Lower | TextTransform::CodecRoundTrip => source,
             TextTransform::TrimPrefix(prefix) if !prefix.contains('{') => {
                 source.starts = self.only_false(&source.brace);
                 source.empty = TruthCondition::Unknown;
@@ -1002,7 +1028,7 @@ impl Query<'_> {
                 } else {
                     text.clone()
                 }),
-                TextPart::Frozen(value) => self.string(value, depth + 1),
+                TextPart::Frozen(value) => self.formatted(value, depth + 1),
                 TextPart::Select { decision, yes, no } => {
                     if self.prefix_only {
                         return self.concatenate(shape, TextShape::unknown());

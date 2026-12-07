@@ -742,6 +742,10 @@ impl<'signals> LoweredEmissionPlan<'signals> {
             &mut materialized.schema,
             std::mem::take(&mut materialized.condition_definitions),
         );
+        crate::condition_encoding::compact_large_condition_definitions(
+            &mut materialized.schema,
+            &mut materialized.definition_origins,
+        );
         materialized
     }
 

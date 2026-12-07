@@ -38,6 +38,18 @@ pub(super) struct ContinuationKey {
     loops: Vec<LoopId>,
 }
 
+/// How [`State::write_opaque_tpl`] handles the heap after an unknown `tpl` call.
+pub(super) enum OpaqueTplWrite {
+    /// Heap stays untouched (effect was action-free, unreachable, read-only, or recorded in the
+    /// validity chain).
+    Retained,
+    /// Widen only the subchart instance's own `.Values` subtree while leaving shared `.Release`
+    /// intact (matching `validity_scopes`'s subchart isolation boundary).
+    WidenInstanceValues,
+    /// Fall back to widening the full call argument via [`super::operations::opaque_call`].
+    WidenArgument,
+}
+
 impl State {
     pub(super) fn with_heap(argument: Value, heap: Heap) -> Self {
         let frame = Frame::call(
@@ -331,13 +343,13 @@ impl State {
             })
     }
 
-    /// Claims the facts recorded from here on only where `program` holds no template action, so
-    /// running it writes nothing (ADR 0072 §2, §5): the atom `reach ⇒ ok` joins the validity
-    /// chains of every chart instance whose objects `argument` reaches.
-    /// Returns false when neither the program nor its reach gives a validity condition.
-    pub(super) fn assume_action_free(&mut self, program: &Value, argument: &Value) -> bool {
+    fn opaque_tpl_action_free(
+        &self,
+        program: &Value,
+        db: &crate::analysis_db::IrAnalysisDb,
+    ) -> Option<helm_schema_core::Predicate> {
         let mut remaining = 2048;
-        let action_free = super::text_actions::action_free(
+        let mut action_free = super::text_actions::action_free(
             &self.heap.freeze(program),
             &self.heap.arena.input_objects.borrow(),
             &self.heap.arena.predicate_memo,
@@ -351,8 +363,35 @@ impl State {
         if action_free == helm_schema_core::Predicate::True
             || self.path_implies_action_free(&action_free)
         {
-            return true;
+            return None;
         }
+        if let Some(extended) =
+            super::helpers::ranged_default_readonly_tpl_ok(program, &action_free, self, db).or_else(
+                || super::helpers::scalar_default_readonly_tpl_ok(program, &action_free, self, db),
+            )
+        {
+            action_free = extended;
+            if action_free == helm_schema_core::Predicate::True
+                || self.path_implies_action_free(&action_free)
+            {
+                return None;
+            }
+        }
+        Some(action_free)
+    }
+
+    /// Records an unknown `tpl` call (ADR 0072 §2, §5): leaves the heap untouched and appends
+    /// `reach ⇒ ok` to the validity chains of the scopes `argument` may write, or directs the
+    /// caller to widen only the subchart's own `.Values` subtree or `argument`'s full reach.
+    pub(super) fn write_opaque_tpl(
+        &mut self,
+        program: &Value,
+        argument: &Value,
+        db: &crate::analysis_db::IrAnalysisDb,
+    ) -> OpaqueTplWrite {
+        let Some(action_free) = self.opaque_tpl_action_free(program, db) else {
+            return OpaqueTplWrite::Retained;
+        };
         let ok = (action_free != helm_schema_core::Predicate::False
             && !action_free.contains_approximation())
         .then_some(action_free);
@@ -364,29 +403,76 @@ impl State {
             .predicate_memo
             .normalize(self.active.exported_predicate());
         if reach == helm_schema_core::Predicate::False {
-            return true;
+            return OpaqueTplWrite::Retained;
         }
+        let scopes = match super::operations::tpl_write_effect(argument, self) {
+            super::operations::TplWriteEffect::ReadOnly => return OpaqueTplWrite::Retained,
+            super::operations::TplWriteEffect::BoundedNonInstance => {
+                if ok.is_none() {
+                    return OpaqueTplWrite::WidenArgument;
+                }
+                super::operations::validity_scopes(argument, self)
+            }
+            super::operations::TplWriteEffect::Scoped(scopes) => scopes,
+        };
         let exact_reach = self.active.exported_coverage_exact();
-        // Even partial branch coverage proves the call was skipped outside its possible reach.
-        // Preserve that fact for calls receiving the root chart context.
-        let root_context = super::operations::instance_values_path(argument, self)
-            .is_some_and(|path| path.segments().next().is_none());
-        if ok.is_none()
-            && (reach == helm_schema_core::Predicate::True || !exact_reach && !root_context)
+        if self
+            .heap
+            .arena
+            .validity_covers_atom(&self.validity, &scopes, &reach, ok.as_ref())
         {
-            return false;
+            return OpaqueTplWrite::Retained;
         }
-        let scopes = super::operations::validity_scopes(argument, self);
+        let owner_subchart = super::operations::instance_values_path(argument, self)
+            .filter(|path| path.segments().next().is_some());
+        let in_subchart = owner_subchart.is_some()
+            || super::operations::executing_values_path(self)
+                .is_some_and(|path| path.segments().next().is_some());
+        let subchart_own_scope_only = owner_subchart
+            .as_ref()
+            .is_some_and(|owner| scopes.as_slice() == [owner.clone()]);
+        if ok.is_none() {
+            if super::operations::tpl_context_already_widened(argument, self) {
+                return if subchart_own_scope_only {
+                    OpaqueTplWrite::Retained
+                } else {
+                    OpaqueTplWrite::WidenArgument
+                };
+            }
+            if reach == helm_schema_core::Predicate::True {
+                return OpaqueTplWrite::WidenArgument;
+            }
+            if (!in_subchart || exact_reach)
+                && let Some(enabled) = self.heap.arena.instance_enabled.borrow().as_ref()
+                && super::validity::predicate_implies(
+                    enabled,
+                    &reach,
+                    &self.heap.arena.predicate_memo,
+                )
+            {
+                return OpaqueTplWrite::WidenArgument;
+            }
+        }
         let atom = super::validity::Atom {
             reach,
             exact_reach,
             ok,
         };
-        self.validity = self
-            .heap
-            .arena
-            .append_validity(&self.validity, &scopes, atom);
-        true
+        match self.heap.arena.append_validity_if_satisfiable(
+            &self.validity,
+            &scopes,
+            atom,
+            in_subchart,
+            subchart_own_scope_only,
+            db.chart_defaults(),
+        ) {
+            super::validity::AppendValidity::Appended(next) => {
+                self.validity = next;
+                OpaqueTplWrite::Retained
+            }
+            super::validity::AppendValidity::WidenValues => OpaqueTplWrite::WidenInstanceValues,
+            super::validity::AppendValidity::Unsatisfiable => OpaqueTplWrite::WidenArgument,
+        }
     }
 
     fn path_implies_action_free(&self, action_free: &helm_schema_core::Predicate) -> bool {
@@ -601,8 +687,11 @@ impl State {
         {
             return None;
         }
-        let mut heap = yes.heap.clone();
-        if let Err(err) = heap.join(decision, &yes.heap, &no.heap) {
+        let (yes_prepared, no_prepared) = prepare_merged_input_baselines(yes, no);
+        let yes_heap = yes_prepared.as_ref().map_or(&yes.heap, |state| &state.heap);
+        let no_heap = no_prepared.as_ref().map_or(&no.heap, |state| &state.heap);
+        let mut heap = yes_heap.clone();
+        if let Err(err) = heap.join(decision, yes_heap, no_heap) {
             tracing::trace!(?err, "decline incompatible branch heap join");
             return None;
         }
@@ -827,4 +916,55 @@ fn join_optional_validity(
         (Some(head), None) | (None, Some(head)) => Some(head.clone()),
         (Some(left), Some(right)) => Some(arena.join_validity(left, right)),
     }
+}
+
+/// Materializes one-sided input objects on the missing branch whenever that branch has an
+/// ancestor with open merge layers, so `Heap::join` joins against the missing branch's own
+/// derived layers rather than another branch's state.
+fn prepare_merged_input_baselines(yes: &State, no: &State) -> (Option<State>, Option<State>) {
+    if !yes.heap.arena.layered.get() {
+        return (None, None);
+    }
+    let (only_in_yes, only_in_no) = super::heap_store::Store::one_sided_identities(
+        &yes.heap.version.store,
+        &no.heap.version.store,
+    );
+    if only_in_yes.is_empty() && only_in_no.is_empty() {
+        return (None, None);
+    }
+    let materialize = |side: &State, missing: Vec<super::ObjectId>| -> Option<State> {
+        let needed: Vec<(super::ObjectId, helm_schema_core::ValuesPath)> = {
+            let paths = side.heap.arena.input_paths.borrow();
+            let input_objects = side.heap.arena.input_objects.borrow();
+            missing
+                .into_iter()
+                .filter_map(|id| {
+                    let path = paths.get(&id)?;
+                    super::layers::ancestor_has_merges_in(&side.heap.version, &input_objects, path)
+                        .then(|| (id, path.clone()))
+                })
+                .collect()
+        };
+        if needed.is_empty() {
+            return None;
+        }
+        let mut prepared = side.clone();
+        let snapshot = Rc::clone(&side.heap.version);
+        for (id, path) in needed {
+            let remainder = prepared
+                .derived_input_remainder_at(&snapshot, &path)
+                .unwrap_or(super::Remainder::Input);
+            let storage = super::ObjectVersion {
+                revision: prepared.heap.arena.snapshot(),
+                multiplicity: super::Multiplicity::Singleton,
+                data: super::ObjectData::Map {
+                    fields: Rc::default(),
+                    remainder,
+                },
+            };
+            prepared.heap.install(id, storage);
+        }
+        Some(prepared)
+    };
+    (materialize(yes, only_in_no), materialize(no, only_in_yes))
 }

@@ -88,7 +88,8 @@ impl Prefix {
                 TextTransform::RegexReplace {
                     pattern: _,
                     replacement: _,
-                } => return Self::unknown(),
+                }
+                | TextTransform::CodecRoundTrip => return Self::unknown(),
                 TextTransform::Upper
                 | TextTransform::Lower
                 | TextTransform::TrimPrefix(_)

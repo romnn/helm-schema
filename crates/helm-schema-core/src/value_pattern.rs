@@ -32,6 +32,8 @@ pub enum ValuePattern {
         /// The interpreter lowers chart-authored Go regexes before building this pattern.
         pattern: String,
     },
+    /// A string equal to one of the sorted distinct literal values.
+    StringEnum(Vec<String>),
     /// An array containing every required prefix item in order.
     Array {
         /// Required items, beginning at index zero.
@@ -102,42 +104,16 @@ impl ValuePattern {
                 | Value::Array(_)
                 | Value::Object(_) => Some(false),
             },
-            Self::Array { prefix, items } => match value {
-                Value::Array(values) => {
-                    if values.len() < prefix.len()
-                        || (items.is_none() && values.len() != prefix.len())
-                    {
-                        return Some(false);
-                    }
-                    quantify(
-                        CollectionQuantifier::All,
-                        values.iter().enumerate().map(|(index, value)| {
-                            prefix.get(index).or(items.as_deref())?.matches(value)
-                        }),
-                    )
-                }
+            Self::StringEnum(values) => Some(match value {
+                Value::String(value) => values.binary_search(value).is_ok(),
                 Value::Null
                 | Value::Bool(_)
                 | Value::Number(_)
-                | Value::String(_)
-                | Value::Object(_) => Some(false),
-            },
-            Self::Object { keys, values } => match value {
-                Value::Object(fields) => quantify(
-                    CollectionQuantifier::All,
-                    fields.iter().flat_map(|(key, value)| {
-                        [
-                            keys.matches(&Value::String(key.clone())),
-                            values.matches(value),
-                        ]
-                    }),
-                ),
-                Value::Null
-                | Value::Bool(_)
-                | Value::Number(_)
-                | Value::String(_)
-                | Value::Array(_) => Some(false),
-            },
+                | Value::Array(_)
+                | Value::Object(_) => false,
+            }),
+            Self::Array { prefix, items } => matches_array(prefix, items.as_deref(), value),
+            Self::Object { keys, values } => matches_object(keys, values, value),
             Self::Not(pattern) => pattern.matches(value).map(|matched| !matched),
             Self::AllOf(patterns) => quantify(
                 CollectionQuantifier::All,
@@ -160,6 +136,41 @@ impl ValuePattern {
             ),
         }
     }
+}
+
+fn matches_array(
+    prefix: &[ValuePattern],
+    items: Option<&ValuePattern>,
+    value: &Value,
+) -> Option<bool> {
+    let Value::Array(values) = value else {
+        return Some(false);
+    };
+    if values.len() < prefix.len() || (items.is_none() && values.len() != prefix.len()) {
+        return Some(false);
+    }
+    quantify(
+        CollectionQuantifier::All,
+        values
+            .iter()
+            .enumerate()
+            .map(|(index, value)| prefix.get(index).or(items)?.matches(value)),
+    )
+}
+
+fn matches_object(keys: &ValuePattern, values: &ValuePattern, value: &Value) -> Option<bool> {
+    let Value::Object(fields) = value else {
+        return Some(false);
+    };
+    quantify(
+        CollectionQuantifier::All,
+        fields.iter().flat_map(|(key, value)| {
+            [
+                keys.matches(&Value::String(key.clone())),
+                values.matches(value),
+            ]
+        }),
+    )
 }
 
 fn quantify(

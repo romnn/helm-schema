@@ -479,6 +479,7 @@ pub(crate) struct IrAnalysisDb {
     receiver_calls: RefCell<HashMap<String, Option<ReceiverCall>>>,
     parsed_defines: ParsedDefines,
     chart_default_strings: BTreeMap<String, String>,
+    chart_defaults: Option<std::sync::Arc<serde_json::Value>>,
     predicate_memo: Rc<helm_schema_core::PredicateMemo>,
     guard_conditions:
         RefCell<ahash::AHashMap<helm_schema_core::Predicate, helm_schema_core::GuardDnf>>,
@@ -531,6 +532,7 @@ impl IrAnalysisDb {
     ) -> Self {
         let SymbolicPolicy {
             chart_default_strings,
+            chart_defaults,
             kubernetes_version,
             mut static_root_strings,
         } = policy;
@@ -541,6 +543,7 @@ impl IrAnalysisDb {
             receiver_calls: RefCell::new(HashMap::new()),
             parsed_defines: parsed_defines.clone(),
             chart_default_strings,
+            chart_defaults,
             predicate_memo: Rc::new(helm_schema_core::PredicateMemo::new()),
             guard_conditions: RefCell::default(),
             static_root_strings,
@@ -573,6 +576,10 @@ impl IrAnalysisDb {
         }
         conditions.insert(predicate, condition.clone());
         condition
+    }
+
+    pub(crate) fn chart_defaults(&self) -> Option<&serde_json::Value> {
+        self.chart_defaults.as_deref()
     }
 
     pub(crate) fn static_root_strings(&self) -> &BTreeMap<Vec<String>, String> {

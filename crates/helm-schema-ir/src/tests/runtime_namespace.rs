@@ -488,3 +488,24 @@ fn incomplete_parsed_source_prevents_known_and_missing_resolution() {
         sim_assert_eq!(have: lookups[0].state.path_predicate(), want: Predicate::True);
     }
 }
+
+#[test]
+fn non_recursive_helper_call_depth_beyond_eight_completes() -> eyre::Result<()> {
+    use std::fmt::Write as _;
+
+    let mut helpers = String::new();
+    for depth in 0..10 {
+        let next = depth + 1;
+        writeln!(
+            helpers,
+            "{{{{- define \"h{depth}\" -}}}}{{{{- include \"h{next}\" . -}}}}{{{{- end -}}}}"
+        )?;
+    }
+    helpers.push_str("{{- define \"h10\" -}}done{{- end -}}\n");
+    let mut defines = DefineIndex::new();
+    defines.add_file_source("chart/templates/_h.tpl", &helpers);
+    let execution = execute(&defines, r#"{{ include "h0" . }}"#)?;
+    sim_assert_eq!(have: execution.abort_predicate(), want: Predicate::False);
+    sim_assert_eq!(have: text(&execution), want: vec![Some("done".to_owned())]);
+    Ok(())
+}
